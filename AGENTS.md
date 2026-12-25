@@ -88,7 +88,7 @@ Keep original art, concepts, approved references, final comparisons, reproducibl
 
 ## Local Git repositories
 
-Use one shared `staging` branch in each of Core, Live, 3D, Circuit, Site and Fastbreak for routine work and progress commits. Check the branch and coordinate file ownership before editing. Stage only your changes. Integrate other contributors' commits without force-pushing, resetting their work or changing branches underneath them.
+Use one shared `staging` branch in each of Core, Live, 3D, Circuit, Site and Fastbreak for routine work and progress commits. Everyone has standing permission to commit and push their own work to `staging`. Do this regularly without asking the user or waiting for DevOps. Check the branch and coordinate file ownership before editing. Stage only your changes. Integrate other contributors' commits without force-pushing, resetting their work or changing branches underneath them.
 
 If an experiment could break shared work, use a temporary branch from that repository's `staging` in an isolated checkout. Test it, merge the verified changes back into `staging` and retire the temporary branch once its work is safely integrated. Do not create a separate branch per agent or ordinary task.
 
