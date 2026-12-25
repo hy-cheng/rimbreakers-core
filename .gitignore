@@ -72,6 +72,7 @@ DerivedDataCache/
 !/.gitignore
 !/.gitattributes
 !/*.md
+!/check-repos.py
 !/.agents/
 !/Game/
 !/design/
