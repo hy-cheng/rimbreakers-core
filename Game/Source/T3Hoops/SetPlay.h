@@ -18,6 +18,7 @@ struct FSetCall
     int Forced = -1; // Lab selection still uses the normal stops and reads.
     enum EBreak { Unread, Curl, PopOut, SlipInside } Break = Unread;
     int AwayTarget = -1;
+    int EarlyReceiver = -1; // Target of an open entry pass, recorded before any role swaps.
     bool Manual = false;
     bool PopCatch(int Id,int I) const
     {

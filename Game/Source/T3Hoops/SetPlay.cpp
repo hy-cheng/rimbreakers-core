@@ -536,6 +536,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
         S.DoubleCut=false;
         S.HighEntry=false;
         S.AwayTarget=-1;
+        S.EarlyReceiver=-1;
         S.Since=M.Live;
         S.Index = S.Phase = -1;
         S.Exit = FSetCall::None;
@@ -690,7 +691,11 @@ void UpdateSet(FMatch &G, const FMatch &M)
     // A switch is a new matchup, not a reason to discard every remaining
     // action. Keep genuine breakaways, the beaten hip and the vacated shooter.
     const auto Edge = Advantage(M,I);
-    if (Edge.Beaten || Edge.Continuation || Edge.Receiver >= 0 || M.Breakaway(I) || M.ThreatState.Bit)
+    // CommitKick also marks the planned entry as a kick-out. The catch
+    // itself is expected on this beat. Still act on a real opening below.
+    const bool EntryCatch = S.Phase==2 && S.EarlyReceiver==I && IsKickCatch(M,I);
+    if (Edge.Beaten || (Edge.Continuation && !EntryCatch) || Edge.Receiver >= 0 ||
+        M.Breakaway(I) || M.ThreatState.Bit)
         return End(G,FSetCall::Advantage);
     for (int J : S.Slots)
         if (M.A[J].Down) return End(G,FSetCall::Broken);
@@ -909,7 +914,7 @@ bool TakeOpenShooter(FMatch &G, const FPlanRead &R)
 bool RunSet(FMatch &G, const FPlanRead &R)
 {
     using namespace Book;
-    const auto &S = G.Audit.Set;
+    auto &S = G.Audit.Set;
     const auto &M = R.M;
     const int I = R.I;
     if (S.Trip != M.Id || M.Phase != EPlay::Carry || M.TeamOf(I) != M.Team || !R.P.Free()) return false;
@@ -975,6 +980,18 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             CommitKick(G,I,N.Edge);
             N.FollowFake = false;
             N.EscapeUntil = 0;
+            // A lead can spot the planned receiver during formation or
+            // while waiting to feed. Only the real catch starts the cut.
+            if (S.Phase<=1 && Role==Lead)
+            {
+                const auto &Entry = Sets[S.Index].Beats[1].Jobs[Lead];
+                if (Entry.Move==Feed && Entry.Partner!=Nobody && To==S.Slots[Entry.Partner])
+                {
+                    S.EarlyReceiver=To;
+                    if (S.Phase==0) Advance(G,M);
+                    return true;
+                }
+            }
             // Sending the scripted feed early still lets the receiver
             // complete the play. Scissors accepts either cutter.
             const bool Scripted = Job.Move == Feed &&
