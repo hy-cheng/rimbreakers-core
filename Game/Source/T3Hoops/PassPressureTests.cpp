@@ -1,0 +1,241 @@
+#include "Match.h"
+#include "Scouting.h"
+#include "PassBoundary.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+
+namespace PassPressureFixture
+{
+static void SetUp(FMatch& M)
+{
+    M.Start(0,97,nullptr,180,false,FString(),3);
+    M.Gain(0);
+    M.Live=3;
+    for (int I:M.Players())
+    {
+        auto& P=M.A[I];
+        P.Cancel();
+        P.P=P.Prev={-6.,double(I)};
+        P.Velocity={};
+        P.Face={-1,0};
+    }
+    M.A[0].P=M.Ball={};
+    M.A[0].Face={1,0};
+    M.A[1].P={6,0};
+    M.Data[0].ReplacesMove="Chest:Pass";
+    M.Data[4].Steal=95;
+    M.A[4].P=M.A[4].Prev={1,0};
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureTouch,"T3.Trio.PassPressure.Touch",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPassPressureTouch::RunTest(const FString&)
+{
+    FMatch Base;
+    PassPressureFixture::SetUp(Base);
+    {
+        const auto Lane=Base.ReadRelease(0,Base.A[1].P);
+        const float Reach=Base.PickReach(0,4,false);
+        TestTrue(TEXT("An idle close defender only obstructs the body lane"),
+            Lane.Radius(4,Reach,false)<=.33f && Lane.Radius(4,Reach,true)==Reach);
+        TestEqual(TEXT("Downcourt interception reach is preserved"),Lane.Radius(5,Reach,false),Reach);
+    }
+    {
+        auto D=Base.A[4];
+        D.Reach=Base.T.Poke;
+        TestTrue(TEXT("Poke startup retains normal reach"),Base.ReadPassHand(D).Eligible && !Base.ReadPassHand(D).Active);
+        D.Reach=0;
+        D.Swipe=Base.SwipeStart*.5f;
+        TestTrue(TEXT("Swipe startup remains eligible"),Base.ReadPassHand(D).Eligible && !Base.ReadPassHand(D).Swipe);
+        HoopsAI::Project(Base,4,D,Base.SwipeStart*.6f);
+        TestTrue(TEXT("Projected swipe reaches active frames"),Base.ReadPassHand(D).Swipe);
+        D.Swipe=.2501f;
+        TestTrue(TEXT("Last active frame inclusive"),Base.ReadPassHand(D).Swipe);
+        D.Swipe=.2505f;
+        TestTrue(TEXT("Tail has normal reach"),Base.ReadPassHand(D).Eligible && !Base.ReadPassHand(D).Swipe);
+        HoopsAI::Project(Base,4,D,.01f);
+        TestTrue(TEXT("Forecast serves the missed swipe lock"),!D.Swipe && D.Lock>0 && !Base.ReadPassHand(D).Eligible);
+    }
+    for (bool Forward:{false,true})
+    for (int Hand:{0,1,2})
+    {
+        const bool Active=Hand!=0;
+        FMatch M=Base;
+        M.A[0].ForwardRig=Forward;
+        auto& D=M.A[4];
+        D.Palm=Hand==1 ? 1.f : 0.f;
+        if (Hand==2) D.Reach=M.T.Poke*.4f;
+        M.BeginPass(0,false,{},1);
+        TestTrue(TEXT("Release clears body"),M.ReleaseLane.Close(4) && M.Origin.Size()>.3);
+        M.Travel(1.f/60);
+        TestTrue(TEXT("No first tick award"),M.Phase==EPlay::Pass);
+        M.Travel(M.Duration-1.f/60);
+        TestFalse(TEXT("Point guard cannot secure release"),M.Owner==4);
+        TestEqual(TEXT("No steal credit for a touch"),M.BoxScore[4].Steals,0);
+        if (Active)
+        {
+            if (!TestTrue(TEXT("Timed hand sends ball loose"),M.Spill.Active() && M.Phase==EPlay::Loose)) return false;
+            TestTrue(TEXT("Hand pose and energy loss"),D.PassHandS>0 && M.Spill.Velocity.Size()<M.PassRate);
+            TestTrue(TEXT("Poke and palm tips share the race cap"),M.Spill.Footrace && M.Spill.Velocity.Size2D()<=4.201);
+            const V2 Contact=M.Ball;
+            M.Travel(.04f);
+            TestTrue(TEXT("Moves away before either side can claim it"),M.Phase==EPlay::Loose && M.Ball!=Contact);
+        }
+    }
+    // First hand contact, not the defender's centre, must clear two metres.
+    Base.A[4].P=Base.A[4].Prev={4,0};
+    Base.BeginPass(0,false,{},1);
+    Base.Travel(Base.Duration);
+    TestTrue(TEXT("Lane defender still intercepts"),Base.Owner==4 && Base.BoxScore[4].Steals==1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureErrors,"T3.Trio.PassPressure.Errors",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPassPressureErrors::RunTest(const FString&)
+{
+    FMatch M;
+    PassPressureFixture::SetUp(M);
+    auto& D=M.A[4];
+    D.P=D.Prev={0,1};
+    D.Face={0,1};
+    TestEqual(TEXT("Facing away"),M.ReadRelease(0,M.A[1].P).ErrorChance,0.f);
+    D.Face={0,-1};
+    const auto Single=M.ReadRelease(0,M.A[1].P);
+    {
+        FMatch Release=M;
+        Release.A[4].Fuel=Release.T.MaxTurbo;
+        Release.A[4].GuardState.Handler=0;
+        Release.A[4].GuardState.RunTarget=-1;
+        Release.Phase=EPlay::Dunk;
+        Release.A[0].Finish=EFinish::Power;
+        Release.Duration=1;
+        Release.Elapsed=.3f;
+        FCommands C;
+        C.Pass=true;
+        C.PassTarget=1;
+        TestTrue(TEXT("Dunk winds up in carry"),Release.TryJumpPass(0,C) && Release.Phase==EPlay::Carry);
+        const auto Expected=Release.ReadRelease(0,Release.A[1].P);
+        Release.Travel(Release.JumpPassReleaseS());
+        TestTrue(TEXT("Lockdown survives cancellation"),Expected.ErrorChance>Single.ErrorChance &&
+            Release.ReleaseLane.ErrorChance==Expected.ErrorChance);
+    }
+    M.A[3].P=M.A[3].Prev={0,-1};
+    M.A[3].Face={0,1};
+    const auto Double=M.ReadRelease(0,M.A[1].P);
+    TestTrue(TEXT("Double increases hurried misses"),Single.ErrorChance>0 && Double.ErrorChance>Single.ErrorChance);
+    TestTrue(TEXT("Guard and timing affect first contact"),
+        Double.Earliest(4,90,false,.4f)<Double.Earliest(4,40,false,.4f) &&
+        Double.Earliest(4,90,true,.4f)<Double.Earliest(4,90,false,.4f));
+    bool Reach=false, Loose=false;
+    // Exercise the independent placement stream without playing any fixtures.
+    for (int N=0; N<128 && !(Reach && Loose); ++N)
+    {
+        FMatch Trial=M;
+        Trial.PassRolls.Initialize(N);
+        Trial.BeginPass(0,false,{},1);
+        if (Trial.ReleaseLane.Error.IsNearlyZero()) continue;
+        Trial.Travel(Trial.Duration);
+        Reach|=Trial.Owner==1 && Trial.A[1].Lock>0;
+        Loose|=Trial.Phase==EPlay::Loose && Trial.Spill.Active() && Trial.Last==0;
+    }
+    TestTrue(TEXT("Catchable and uncatchable errors"),Reach && Loose);
+    M.BeginPass(0,false,{},1);
+    // Isolate the untouched overthrow from a legal earlier swipe in the double.
+    for (int J:M.Opponents(0)) M.A[J].Lock=1;
+    M.ReleaseLane.Error={0,1};
+    M.Goal={6,M.T.Width*.5+1};
+    M.Travel(M.Duration);
+    TestTrue(TEXT("Overthrown sideline belongs to defense"),M.Phase==EPlay::Inbound && M.Team==1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureSideline,"T3.Trio.PassPressure.Sideline",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPassPressureSideline::RunTest(const FString&)
+{
+    FMatch M;
+    PassPressureFixture::SetUp(M);
+    const V2 Corner(M.T.Length*.5,M.T.Width*.5);
+    for (V2 Outward:{V2(0,1),V2(0,-1),V2(1,0),V2(-1,0),V2(1,1)})
+    {
+        auto& Receiver=M.A[1];
+        const V2 Line(Corner.X*Outward.X,Corner.Y*Outward.Y);
+        const V2 Dir=Outward.GetSafeNormal();
+        Receiver.P=Line;
+        Receiver.Velocity=Dir*6.;
+        const auto Lead=M.Lead(Receiver);
+        int Outside=0;
+        for (int K=0;K<100;++K)
+        {
+            const auto Aim=PassBoundary::PressureTarget(M,Lead,Dir,(K+.5f)/100);
+            Outside+=Aim!=M.Bound(Aim);
+        }
+        TestEqual(TEXT("Only severe errors can cross the line on an outward lead"),Outside,4);
+
+        // Force a covered receiver to drop a fast pass headed for the line.
+        // With nobody collecting it, the bobble should stop short of the line.
+        FMatch Drop=M;
+        Drop.A[1].Velocity={};
+        Drop.A[1].P=Line-Dir*3.;
+        Drop.A[3].P=Drop.A[3].Prev=Drop.A[1].P+V2(-Dir.Y,Dir.X)*.75;
+        Drop.A[3].Lock=1;
+        Drop.A[5].P=Drop.A[5].Prev=-Line;
+        Drop.A[4].Face={0,-1};
+        Drop.A[4].Lock=1;
+        Drop.A[0].P=Drop.Ball=Line-Dir*6.;
+        Drop.A[4].P=Drop.A[4].Prev=Drop.Ball+V2(0,1);
+        Drop.BeginPass(0,false,{},1);
+        TestTrue(TEXT("Passer is pressured"),Drop.ReleaseLane.ErrorChance>0);
+        Drop.Goal=Line-Dir*2.;
+        Drop.ReleaseLane.Error=Drop.Goal-Drop.A[1].P;
+        Drop.Duration=float((Drop.Goal-Drop.Origin).Size()/17.25);
+        Drop.Travel(Drop.Duration);
+        if (!TestTrue(TEXT("Uncatchable ball remains live"),Drop.Spill.Active())) return false;
+        const V2 DropPoint=Drop.Ball;
+        Drop.Spill.Step(Drop.Ball,Drop.Z,Drop.T.FumbleGravity,3.f);
+        TestTrue(TEXT("Unclaimed bobble rolls and stops in play"),Drop.Ball!=DropPoint &&
+            Drop.Ball==Drop.Bound(Drop.Ball) && Drop.Spill.Velocity.IsNearlyZero());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureRoll,"T3.Trio.PassPressure.Roll",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPassPressureRoll::RunTest(const FString&)
+{
+    FMatch Base;
+    PassPressureFixture::SetUp(Base);
+    Base.BeginPass(0,false,{},1);
+    Base.Ball={1,0};
+    Base.Z=1.2f;
+    Base.SpillPass(4,{-1,0},true);
+    for (auto& P:Base.A) P.P={-6,-4};
+    for (int J:{1,4,5})
+    {
+        FMatch Claim=Base;
+        Claim.Travel(.25f);
+        Claim.A[J].P=Claim.Ball;
+        Claim.Travel(.01f);
+        if (J==4)
+            TestTrue(TEXT("Tipper must recover after the swipe"),Claim.Phase==EPlay::Loose);
+        else
+            TestTrue(TEXT("Other players can win the tip immediately"),Claim.Phase==EPlay::Carry && Claim.Owner==J);
+    }
+    Base.Travel(.5f);
+    TestTrue(TEXT("Free rebound off floor"),Base.Spill.Bounced && Base.Z>.12f && Base.Phase==EPlay::Loose);
+    for (int J:{1,4})
+    {
+        FMatch Claim=Base;
+        Claim.A[J].P=Claim.Ball;
+        Claim.Travel(.01f);
+        TestTrue(TEXT("Either side may recover"),Claim.Owner==J && Claim.Phase==EPlay::Carry);
+    }
+    Base.Travel(1.f);
+    TestTrue(TEXT("Rolling after bounces"),Base.Spill.Velocity.Z==0 && Base.Spill.Velocity.Size2D()>0);
+    Base.Travel(2.f);
+    TestTrue(TEXT("Friction stops rolling"),Base.Spill.Velocity.IsNearlyZero() && FMath::IsNearlyEqual(Base.Z,.12f));
+    return true;
+}
+#endif

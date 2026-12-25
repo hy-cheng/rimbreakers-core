@@ -1,0 +1,99 @@
+{
+  "Crossover": {
+    "InputMin": 0.45,
+    "TravelM": 0.90,
+    "DurationS": 0.40,
+    "CooldownS": 0.80,
+    "TargetRangeM": 1.65,
+    "BreakBasePct": 45,
+    "HandleMinusGuardScale": 0.65,
+    "BreakMinPct": 10,
+    "BreakMaxPct": 80,
+    "RepeatPenaltyPoints": 30,
+    "RepeatMinPct": 10,
+    "RepeatMaxPct": 80,
+    "ResetGapS": 1.80,
+    "IdleResetS": 2.00,
+    "IdleMaxMps": 0.20,
+    "FirstExposureS": [0.15, 0.25],
+    "RepeatExposureS": [0.05, 0.38],
+    "RepeatPokeRangeM": 1.65,
+    "RepeatPokeHalfAngleDeg": 80,
+    "PokeContactS": 0.12,
+    "AiReactionS": 0.15,
+    "BreakResolveS": 0.40,
+    "StumbleS": 0.35,
+    "StumbleSpeedScale": 0.25,
+    "BonusStepM": 0.45,
+    "BonusStepS": 0.12
+  },
+  "HandleMoveTimeScale": 1.08,
+  "MoveTiming": {
+    "Spin": {
+      "FumbleS": 0.3333333333333333,
+      "ChainCancelS": [0.8666666666666667, 0.9333333333333333],
+      "FumbleExit": {
+        "LocalAxes": ["carry_side", "forward", "up"],
+        "VelocityMps": [3.8, 2.65, 2.15],
+        "SpeedMps": 5.107348,
+        "Direction": [0.7440261, 0.5188603, 0.4209621],
+        "Restitution": 0.62,
+        "RadiusM": 0.12
+      },
+      "DurationS": 1.0,
+      "GatherS": 0.0,
+      "BreakResolveS": 1.0,
+      "FirstExposureS": [0.2833333333333333, 0.38333333333333336],
+      "RepeatExposureS": [0.18333333333333332, 0.5133333333333333]
+    },
+    "Quick": {
+      "FumbleS": 1.1333333333333333,
+      "ChainCancelS": [1.2333333333333334, 1.3333333333333333],
+      "FumbleExit": {
+        "LocalAxes": ["carry_side", "forward", "up"],
+        "VelocityMps": [2.8, 4.2, 2.0],
+        "SpeedMps": 5.429549,
+        "Direction": [0.5156966, 0.7735449, 0.3683547],
+        "Restitution": 0.62,
+        "RadiusM": 0.12
+      },
+      "DurationS": 1.5,
+      "GatherS": 0.4666666666666667,
+      "BreakResolveS": 1.5,
+      "FirstExposureS": [1.0833333333333333, 1.1833333333333333],
+      "RepeatExposureS": [0.9666666666666667, 1.2966666666666666]
+    },
+    "Hesitation": {
+      "FumbleS": 1.0,
+      "ChainCancelS": [1.1666666666666667, 1.2666666666666666],
+      "FumbleExit": {
+        "LocalAxes": ["carry_side", "forward", "up"],
+        "VelocityMps": [2.1, 4.7, -1.6],
+        "SpeedMps": 5.390733,
+        "Direction": [0.3895574, 0.8718666, -0.2968057],
+        "Restitution": 0.62,
+        "RadiusM": 0.12
+      },
+      "DurationS": 1.3333333333333333,
+      "GatherS": 0.0,
+      "BreakResolveS": 1.3333333333333333,
+      "FirstExposureS": [1.0833333333333333, 1.1833333333333333],
+      "RepeatExposureS": [0.9666666666666667, 1.2966666666666666]
+    },
+    "Euro_Step": {
+      "FumbleS": 0.9,
+      "ChainCancelS": [0.5333333333333333, 0.6666666666666666],
+      "FumbleExit": {
+        "LocalAxes": ["carry_side", "forward", "up"],
+        "VelocityMps": [3.0, 3.8, -2.1],
+        "SpeedMps": 5.27731,
+        "Direction": [0.5684714, 0.7200638, -0.39793],
+        "Restitution": 0.62,
+        "RadiusM": 0.12
+      },
+      "LayTime": 2.0,
+      "LaneOpenS": 1.4666666666666666,
+      "ClipDurationS": 2.533333333333333
+    }
+  }
+}

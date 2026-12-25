@@ -1,0 +1,10 @@
+{
+  "BiteOffsetS": { "Quick": 0.0, "Hesitation": 0.0, "Euro_Step": 0.0, "Spin": 0.0 },
+  "HandleMargin": 25,
+  "AnkleBreakerPct": 35,
+  "FakeSideSpeedMps": 0.25,
+  "LateralDotMin": 0.15,
+  "Beaten": ["DefBite_Beaten_L", "DefBite_Beaten_R"],
+  "TotallyBit": ["DefBite_AnkleBreaker_L", "DefBite_AnkleBreaker_R"],
+  "Euro": ["DefBite_Euro_L", "DefBite_Euro_R"]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "start": 0,
+  "signature": {
+    "cost": 50,
+    "turboCost": 0,
+    "maxPerAthletePerPossession": 1,
+    "segments": 3,
+    "awardScale": 0.7,
+    "maxPerAthletePerGame": 0,
+    "maxPerTeamPerGame": 0
+  },
+  "ultimate": {
+    "cost": 100,
+    "maxPerAthletePerGame": 0,
+    "maxPerTeamPerGame": 0,
+    "screenAssist": 34,
+    "support2v2": 25,
+    "support3v3": 30,
+    "refillMultiplier": 1.5,
+    "firstTrioMultiplier": 2,
+    "firstTrioByS": 0,
+    "trioPlay": 80,
+    "trioPlayStartS": 15,
+    "trioPlayRefillMin": 32,
+    "formatScale": { "2": 1.0, "3": 0.135 }
+  },
+  "assistWindowS": 3,
+  "defenseAvailability": 0.7,
+  "defenseSkillAvailability": 0.62,
+  "awards": {
+    "make": 20,
+    "assist": 34,
+    "stop": 46,
+    "defensiveBoard": 16,
+    "offensiveBoard": 14,
+    "contest": 16,
+    "shared": 0,
+    "perfect": 0,
+    "forcedStumble": 0,
+    "idlePerS": 0
+  },
+  "bankOverflow": false,
+  "awardSpecialActions": false,
+  "highestDefensiveAwardPerMiss": true,
+  "resetAtHalftime": false,
+  "resetAtOvertime": false
+}

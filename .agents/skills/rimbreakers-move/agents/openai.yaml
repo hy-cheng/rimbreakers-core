@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rim Breakers Move"
+  short_description: "Turn a video and move idea into reviewed 3v3 gameplay"
+  default_prompt: "Use $rimbreakers-move to add this move from the supplied clip to Rim Breakers 3v3 and show me the in-game recording."

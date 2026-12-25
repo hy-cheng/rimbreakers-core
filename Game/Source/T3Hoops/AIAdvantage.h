@@ -1,0 +1,31 @@
+#pragma once
+
+struct FMatch;
+struct FIntent;
+struct FCommands;
+namespace HoopsAI
+{
+struct FAdvantage
+{
+    bool Beaten = false, Continuation = false;
+    int Defender = -1, Receiver = -1;
+    float EarnedUntil = 0;
+};
+
+// Supply the same delayed court used for the rest of the decision.
+struct FPlanRead;
+bool IsKickCatch(const FMatch &View, int Handler);
+bool RecentCrossExit(const FMatch &View, int Handler, float Window);
+FAdvantage Advantage(const FMatch &View, int Handler);
+bool TurnedGuard(const FMatch &View, int Handler);
+// Aim from the delayed view. Only commit when the planner issues the pass.
+FCommands AimKick(const FPlanRead &Read, int Receiver, bool Lob = false);
+void CommitKick(FMatch &Game, int From, FCommands &Pass);
+bool TurnCorner(const FPlanRead &Read, FIntent &Plan, bool Attack, int Receiver = -1);
+bool DriveToRim(const FPlanRead &Read, FIntent &Plan, double Wanted);
+bool ClearRimRun(const FPlanRead &Read);
+// Use the same open finish on receipt and at each subsequent handler read.
+bool TakeOpenPaint(const FPlanRead &Read, FCommands &Cmd, float &Hold);
+bool PlayAdvantage(FMatch &Game, const FPlanRead &Read, FAdvantage Edge);
+void RedirectDrive(FMatch &Game, const FPlanRead &Read);
+} // namespace HoopsAI

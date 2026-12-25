@@ -1,0 +1,1180 @@
+#pragma once
+#include "HoopsData.h"
+#include "HeroStyle.h"
+#include "SigMoves.h"
+#include "HandleRhythm.h"
+#include "BlockContact.h"
+#include "ActionBanner.h"
+#include "HeavyLegs.h"
+#include "Defense.h"
+#include "BowlThrough.h"
+#include "PostUp.h"
+#include "TripleThreat.h"
+#include "ContestedLayup.h"
+#include "AlleyOop.h"
+#include "ScreenPass.h"
+#include "PassPressure.h"
+#include "SpinGesture.h"
+#include "PowerDunks.h"
+#include "PosterPair.h"
+
+using V2 = FVector2D;
+enum class EPlay
+{
+    Inbound,
+    Carry,
+    Tell,
+    Pass,
+    Shot,
+    Dunk,
+    Loose,
+    Final
+};
+enum class EFinish
+{
+    Jumper,
+    Fade,
+    Lay,
+    Auto,
+    Power,
+    Putback,
+    StepBack
+};
+enum class EShotCue { None, Jumper, Layup };
+
+namespace ShotOpenness { struct FRead; }
+
+struct FLayupTiming
+{
+    float Peak=.78f, Window=.06f, Penalty=16, Average=5;
+    float SlowError=.21f, FastError=.035f, ShortS=.62f, LongS=.88f;
+    float Spread(float Rating) const { return FMath::Lerp(SlowError,FastError,FMath::Clamp(Rating*.01f,0.f,1.f)); }
+    float Span(float Clip) const { return FMath::Clamp(Clip,ShortS,LongS); }
+    void Load();
+    float Quality(float Age,float Span) const;
+    float Chance(float Base,float Age,float Span,float Floor) const;
+};
+
+enum class ERoute
+{
+    Space,
+    Backdoor,
+    Flash,
+    Approach,
+    Set,
+    Roll,
+    Face,
+    Deny,
+    Help,
+    Recover,
+    Box,
+    Crash, Outlet, Leak, Pop, Closeout, PostSeal
+};
+struct FCommands
+{
+    V2 Move{}, Flick{};
+    bool Lob = false, Stance = false, Palm = false;
+    bool Turbo = false, Pass = false, Shoot = false, Release = false, Reach = false, Jump = false,
+         Ultimate = false, Special = false, SpecialUp = false;
+    int8 Spin=0; // +1 clockwise in screen space, -1 counterclockwise
+    bool SigHeld=false;
+    bool Post=false, Pick=false, PlainLob=false, Pause=false;
+    bool TrapOutlet=false, PressureReach=false;
+    bool CallScreen=false, ScreenEdge=false, OopHeld=false;
+    bool ScreenCalled=false, GoUnder=false;
+    int PassTarget=-1; // Optional explicit receiver, validated on release.
+    bool ShootHeld=false, SkillHeld=false; // Levels survive substeps, unlike press edges.
+    bool Analog=false; // Move came from a pad's analog stick: its speed follows FStickCurve (StickCurve.h).
+    // AI seats, shared context picker (ContextPicker.h): with Pick, Take != Auto plays that take
+    // instead of the stick pick. ContextFamily is the final decision SigMoves::Commit records.
+    SigMoves::ETake Take=SigMoves::ETake::Auto;
+    SigMoves::EFamily ContextFamily=SigMoves::EFamily::None;
+};
+// Per-player event survives a same-frame recovery and subsequent notices.
+struct FHandleLoss
+{
+    int Serial=0, Actor=-1;
+    FName Move;
+    FVector Release{}, ExitMps{};
+    V2 Target{}, LastBall{};
+    int RecoveredBy=-1;
+};
+enum class EMidDrive : uint8 { None, Euro, Running, Contact };
+struct FHooper
+{
+    FGuardState GuardState;
+    struct FResponse
+    {
+        FName Clip;
+        float Age=0;
+        int Trip=-1;
+        bool Chase=false;
+    } Response;
+    FBowlState Bowl;
+    V2 P{}, Face{}, Velocity{}, Stride{};
+    V2 CrossEntryMps{};
+    bool DrivingCross=false;
+    float Fallen=0, Wind=0, Chasing=0, PriorSide=0;
+    bool Planted=false, CatchJumper=false, RearClaw=false;
+    uint8 PullUpLocks=0; // Defender bits at the press, retained through shot flight.
+    float BlockPeakS=0, BlockLiftM=0;
+    float Down=0, Stationary=0, Pinch=0, Buff=0, Slow=0, ReadTimer=0, Arm=0, Near=0;
+    bool Passive=false, Hook=false, FloatShot=false, CatchFloater=false, Feed=false;
+    float Fuel = 0, Rest = 0, Lock = 0, Immune = 0, Caught = 100, Air = 0, Hold = 0,
+          Help = 0, Step = 0;
+    float TurboLimit=100.f;
+    bool SprintRecovery=false;
+    float LaunchAt=-10.f;
+    bool CanSprint() const { return Fuel>0 && (!SprintRecovery || Fuel>=.2f*TurboLimit); }
+    bool TurboExhausted() const { return Fuel<=0 && Rest>0; }
+    float Plant = 0, Shield = 0, Exposed = 0, Reach = 0, Delay = 0, Stun = 0, Whiff = 0, Retreat = 0, Cut = 0,
+          Sparks = 0, PoseTime = 0, Landing = 0, LandingSpan = 0;
+    int Used = -1, Meter = 0, Awards = 0, Victim = -1, Contact = -1;
+    bool TrapReach = false, PressureReach = false;
+    bool LongLanding = false, Comet = false, Rush = false, Cross = false, Slide = false,
+         Passing = false, SkillHands = false;
+    FName Pose, MoveClip;
+    SigMoves::EMove SigMove{}, LastSig{};
+    FName SigId; // Catalogue move behind SigMove.
+    // Optional right stick. One byte each: ACourtHUD's UPROPERTY offsets after FMatch are uint16.
+    int8 StickCross=0;   // The current move came from the stick: 1 crossover, 2 spin, 3 double return.
+    int8 DoubleSide=0;   // A buffered flick back (side of the attack line) for the double crossover.
+    // Contested layup take, latched at StartLay from ShotOpenness::Read (A21 presentation). One byte.
+    ContestedLayup::ETake LayContest=ContestedLayup::ETake::Base;
+    // Dribble read (DribbleRead.h): a defender's last stick and turbo, and an AI defender's
+    // plan for the handler's current move (keyed by its LastCross).
+    V2 ReadMove{};
+    bool ReadTurbo=false;
+    int16 SprintCommit=0; // 1/6000 s. Positive elapsed AI burst, negative cooldown remaining.
+    struct FGuardRead
+    {
+        float Move=-100, ReactAge=0, PressAge=-1;
+        float ReachSince=-1; // CrossAge the ball first looked reachable, -1 while it does not.
+        // Trace of this defender's last reach during a move (DribbleRead::TraceContact).
+        float ContactAge=-1, ContactOpen=0, ContactClose=0;
+        float PressedAt=-1; // CrossAge the planned reach actually left (never before ReactAge).
+        uint8 MissWhy=0; // 1 victim, 2 handler state, 4 timing window, 8 shielded hand, 16 range, 32 facing
+        bool ContactLeft=false;
+        uint8 Choice=0; // 0 reads the true side, 1 bites the fake, 2 hard-commits to it, 3 plain-dribble poke
+        bool Pressed=false;
+    } GuardRead;
+    // A forward's plain dribble: the bounce (Live) that already took its one poke roll.
+    float PlainRolledAt=-1;
+    // Earned space (ShotOpenness::Earned, EarnedSpace.cpp): this defender bit. Until is the Live
+    // time the window ends; Away latches once he has been displaced, so recovering ends it.
+    struct FEarnedBite
+    {
+        float Until=0;
+        uint8 Tier=0;   // 1 bites, 2 bites terribly
+        uint8 Source=0; // 1 dribble move, 2 jab, 3 pump fake, 4 screen
+        bool Away=false;
+    } EarnedBite;
+    // Shared context picker ledger (ContextPicker.h): this game's committed decisions.
+    SigMoves::FMoveLedger MoveLedger;
+    int SigSerial=0;
+    bool SigBuffered=false;
+    struct FBite
+    {
+        FName Clip;
+        V2 Facing{};
+        float Age=0, Speed=0, Elapsed=0, PlantAt=0;
+        float Rate=1, Scale=1, Lunge=0;
+        int CatchSide=0;
+    } Bite;
+    struct FRead
+    {
+        V2 Fake{};
+        bool Committed=false, Resolved=false, Won=false, Rated=false, Severe=false;
+        bool Finish=false; // A double crossover's return after a won read: no exposure.
+    } Read;
+    FScreenPassWindow ScreenWindow;
+    bool CurtainChain=false, ForwardRig=false;
+    bool DeadDribble=false, StrongLeft=false, StepBackCard=false, CardHopActive=false;
+    float StepButtonS=0, StepBonusS=0, CardDistanceM=0, CardWindowS=0, CardGapM=0;
+    // Button time drives grading while Hold continues through the lift.
+    float JumperButtonS=0;
+    // Charged on the meter, excluded from the shared fade animation clock.
+    float PostTurnS=0;
+    float GatherProgress(float Target) const
+    {
+        return FMath::Clamp((Hold-PostTurnS)/FMath::Max(UE_SMALL_NUMBER,Target-PostTurnS),0.f,1.f);
+    }
+    float SpinClearanceM=0;
+    // Live time of the last completed transfer. Its clip is gone by the first free read.
+    float CrossExitAt=-100;
+    struct FHandleLink
+    {
+        FName Clip;
+        V2 Flick{};
+        float Age=0;
+        bool Queued=false, Euro=false, Consumed=false;
+        SigMoves::ETake Take{};
+        bool Turbo=false, SigHeld=false, Plain=false; // Plain: a buffered B chain, no Curtain Call perks
+        int8 Spin=0;
+    } Link;
+    FHandleLoss LastFumble;
+    int SelfLosses=0, CurtainChains=0;
+    V2 Prev{}, Lean{}, Destination{};
+    EFinish Finish = EFinish::Jumper;
+    ERoute Route = ERoute::Space;
+    float PressD = 0, Lay = 0, Palm = 0, Stance = 0, LastCross = -100, Idle = 0, CrossAge = 0, TravelM = 0,
+          Extra = 0, Swipe = 0;
+    float Seal = 0, Lost = 0, Rank = -1, Takeoff = -1, Leading = 0, Still = 0, RouteTime = 0, Covered = 0,
+          Overplay = 0, Call = 0, Clear = 0, CallWait = 0, Cool = 0, Side = 0;
+    int Mark = -1, Rival = -1, TargetMark = -1, Turnovers = 0;
+    bool Repeat = false, CleanChain = false, Sealed = false, Deck = false, Brace = false, Broken = false, Left = false,
+         Sprinting = false, Committed = false;
+    FPostState Post;
+    // The passer can still be landing after a teammate has caught the ball.
+    float PassHandS=0;
+    float JumpPassAge=-1, JumpPassLandS=0, JumpPassLift=0;
+    V2 JumpPassDir{}, JumpPassFacing{};
+    bool JumpPassLeft=false, JumpPassHigh=false;
+    float JumpPassHeight(float Age,float Gravity) const
+    {
+        if (JumpPassLandS<=0) return 0;
+        const float U=FMath::Clamp(Age/JumpPassLandS,0.f,1.f);
+        return JumpPassLift*(1-U)+.5f*Gravity*JumpPassLandS*JumpPassLandS*U*(1-U);
+    }
+    struct FThrowTurn
+    {
+        V2 Aim{};
+        float Left=0, Span=0, Look=0, Hips=0;
+        bool Lob=false, Wrap=false, PlainLob=false, Cut=false, Overhead=false;
+    } Throw;
+    // ScreenResult can outlive the hit. Use the same live clocks in the
+    // movement sweep and the AI's projected view of the defender.
+    bool LaidOutByScreen() const
+    {
+        return Bowl.ScreenResult==EScreenResult::LaidOut && Bowl.ScreenLeft>0 && Stun>0;
+    }
+    bool Free() const
+    {
+        return !Post.Drop && !Post.Hook && !Throw.Left && !Wind && !Down && !Arm && !CrossAge && !Extra && !Lay && !Swipe && Lock <= 0 && Air <= 0 && Step <= 0 && Reach <= 0 &&
+               Hold <= 0;
+    }
+    void Cancel()
+    {
+        SigMove={}; SigId=NAME_None; SigBuffered=false;
+        StickCross=DoubleSide=0;
+        DrivingCross=false;
+        CrossEntryMps={};
+        CrossExitAt=-100;
+        Committed = false;
+        MidDrive=EMidDrive::None; LeadTurbo=false; LeadM=LeadS=CutAtM=CutSideM=0;
+        RunIn={}; LayButton=-1; LayAim=LaySpan=LayElapsed=0; GroundRate=1;
+        Post={};
+        Throw={};
+        Wind=0;
+        if (!Air) { Chasing=0; BoardCarry=false; }
+        Hook=FloatShot=CatchFloater=CatchJumper=Feed=false;
+        MoveClip=NAME_None;
+        CardHopActive=false;
+        StepButtonS=JumperButtonS=PostTurnS=0;
+        if (!Bite.Clip.IsNone()) { Bite={}; Broken=false; Lock=0; }
+        GuardState.Reaction={};
+        GuardState.LastStop=GuardState.LastContact=-1;
+        GuardState.ExitHeld=false;
+        GuardState.Pressured=GuardState.Burst=false;
+        Read={};
+        CurtainChain=false;
+        Link={};
+        LayReleaseLift=LayFollowSpan=0;
+        CrossAge = Extra = Lay = Swipe = 0;
+        Hold = Step = Delay = Reach = Exposed = Plant = 0;
+        TrapReach = PressureReach = false;
+        Pending = Margin = Comet = Rush = Cross = Slide = false;
+    }
+    int Chain = 0;
+    FBlockHistory Blocks;
+    bool LobLay=false;
+    float AlleyLift=0;
+    // The follow pose and vertical recovery share one release clock.
+    static constexpr float LayPeakM=.62f;
+    static float LayLandingS(float Follow)
+    {
+        return FMath::Min(Follow,FMath::Sqrt(2.f*LayPeakM/9.81f));
+    }
+    float LayReleaseLift=0, LayFollowSpan=0;
+    bool NormalJump = false, JumpBlocked = false, BoardCarry = false;
+    // Active until the authored landing, including the first frames of inbound.
+    FName FinishClip;
+    float FinishAge=0, FinishLift=0, FinishLand=0;
+    V2 FinishOrigin{}, FinishAxis{};
+    bool Hot = false, Roof = false, Margin = false, Pending = false;
+    // Turbo drive rule: >0 a rim-attack X press driving on to its finish, <0 that finish launched.
+    float RimPress = 0;
+    // Visual choice is latched at entry. MoveClip owns the simulation clock.
+    FName LayTake;
+    bool LayLeft=false, LeadTurbo=false;
+    EMidDrive MidDrive=EMidDrive::None;
+    float LeadM=0, LeadS=0;
+    float CutAtM=0, CutSideM=0;
+    // Wall-clock end of the run-in. The physical take keeps its own markers.
+    float LeadEnd(const FMoveTiming& D) const
+    {
+        const float Early=D.SellS>0 ? D.SellS*.5f : D.LaneOpenS*.25f;
+        return LeadS+Early/GroundRate;
+    }
+    V2 RunIn{};
+    float LayButton=-1, LayAim=0, GroundRate=1, LaySpan=0, LayElapsed=0;
+    bool RimFinish() const
+    {
+        return !Margin && !Comet && (Finish==EFinish::Power || Finish==EFinish::Auto || Finish==EFinish::Lay);
+    }
+    EShotCue ShotCue() const
+    {
+        if (Lay) return Finish==EFinish::Lay && !Hook ? EShotCue::Layup : EShotCue::None;
+        if (!Hold || StepButtonS) return EShotCue::None;
+        if (RimFinish()) return EShotCue::None;
+        return EShotCue::Jumper;
+    }
+};
+#include "Policy.h"
+enum class EInputDeny : int32; // PadProbe.h
+
+struct FMatch
+{
+    static constexpr int MaxPlayers=6;
+    static bool ValidLineup(TConstArrayView<FName> Lineup,int PerTeam,FString* Error=nullptr);
+    static bool ValidTriplets(TConstArrayView<FName> Lineup) { return ValidLineup(Lineup,MaxPlayers/2); }
+    int TeamSize=2;
+    int PlayerCount() const { return 2*TeamSize; }
+    bool IsPlayer(int I) const { return I>=0 && I<PlayerCount(); }
+    int TeamOf(int I) const { return IsPlayer(I) ? I/TeamSize : INDEX_NONE; }
+    int First(int Side) const { return Side*TeamSize; }
+    int TeamMask(int Side) const { return ((1<<TeamSize)-1)<<First(Side); }
+    bool IsTeammate(int I,int J) const { return I!=J && IsPlayer(I) && TeamOf(I)==TeamOf(J); }
+
+    // Small value ranges stay valid across match copies and never allocate.
+    using FSlots=TArray<int,TInlineAllocator<MaxPlayers>>;
+    FSlots Players() const
+    {
+        FSlots Result;
+        for(int I=0;I<PlayerCount();++I) Result.Add(I);
+        return Result;
+    }
+    FSlots TeamPlayers(int Side,int Skip=INDEX_NONE) const
+    {
+        FSlots Result;
+        if(Side==0 || Side==1)
+            for(int I=First(Side);I<First(Side)+TeamSize;++I)
+                if(I!=Skip) Result.Add(I);
+        return Result;
+    }
+    FSlots Teammates(int I) const { return TeamPlayers(TeamOf(I),I); }
+    FSlots Opponents(int I) const { return TeamPlayers(1-TeamOf(I)); }
+    const FMoveTiming& MoveTiming(FName Clip) const
+    {
+        const auto* Profile=T.MoveTiming.Find(Clip);
+        return Profile ? *Profile : T.DefaultTiming;
+    }
+    FActionBanner Action;
+    // A charged defensive move is locked at activation, but ownership
+    // stays with the attack until the defender reaches the contact point.
+    struct FStopTrack
+    {
+        enum EKind { Block, Catch, Dive, Rip } Kind=Block;
+        V2 Start{}, Feet{}, Contact{};
+        float Height=0, Age=0, Hit=0, Duration=0, Pause=0, Release=0, Receive=0;
+        int Receiver=-1, Side=1;
+        bool Secured=false, Shot=false;
+    } StopTrack;
+    bool PlanStop(int I, FStopTrack& Out) const;
+    void BeginPlannedStop(int I);
+    void AdvanceStop(float Dt);
+    void SecureStop();
+    float StopLeft=0, StopZ=0;
+    int Stopper=-1, Stopped=-1;
+    V2 StopBall{};
+    float ControlAt=0, Takeaway=-100, Grace=0, Repair=0, BoardAt=-100;
+    // Change clears Takeaway. Only Gain on a live defensive recovery sets it.
+    bool AfterLiveStop(float WindowS) const
+    {
+        return Takeaway >= 0 && Live >= Takeaway && Live - Takeaway <= WindowS;
+    }
+    int Victims=0, Falls=0, Guarded=0, Violations=0, BrokenEnd=-1, Caller=-1;
+    V2 FeedSpot{}, Hex{};
+    float HexStart=-100, HexDuration=0;
+    bool Passives=true;
+    int HexTeam=-1;
+    void Knock(int Mask,float Seconds);
+    bool Setup(int I,const FMatch& View);
+    bool Harness=false;
+    FBehavior Audit;
+    TArray<FCourtSample> Samples;
+    FIntent Plans[MaxPlayers];
+    float NextRead=0,Transition=-1;
+    bool Outlet=false,Evading=false;
+    void ObserveCourt(float Dt);
+    bool ContinueChoice(const FMatch& View,int I) const;
+    void MoveBy(int I,V2 Delta,double Cap);
+    static float RegulationSeconds(int Size,float Fallback);
+    float FloaterFlightS=.75f;
+    // Tremor Hook flies the jumper's time with the jumper's arc; other layups keep LayFlight.
+    float ShotFlightS(bool Lay,bool Float,bool Hook=false) const { return Float ? FloaterFlightS : Lay && !Hook ? T.LayFlight : T.ShotTime; }
+    int MaxPace=MAX_int32;
+    float OnBallSpeedScale=1, OffBallSpeedScale=1;
+    float SlowMps2=105, BrakeMps2=120;
+    float SkillAirS=.65f, SkillSpeedMps=3.f;
+    FHeavyLegsRules Legs;
+    int HeavyLegs(int I) const { return A[I].Blocks.Count(Live,Legs); }
+    float TurboCapacity(int I) const { return A[I].TurboLimit; }
+    bool CanSprint(int I) const { return A[I].CanSprint(); }
+    void CommitSprint(int I,FCommands& C,float Dt);
+    float StealRating(int I) const { return Data[I].Steal*(A[I].TurboExhausted() ? .75f : 1.f); }
+    float SecureHandle(int I) const { return Data[I].Handle*(A[I].TurboExhausted() ? .85f : 1.f); }
+    float Turbo(int I) const { return A[I].Fuel; }
+
+    // Athlete index, stacks, remaining turbo. Listeners belong to this court:
+    // Start resets match state by assignment and forecasts copy it by value.
+    class FBlockJumpEvent : public TMulticastDelegate<void(int,int,float)>
+    {
+        friend struct FMatch;
+        using TMulticastDelegate<void(int,int,float)>::Broadcast;
+    public:
+        FBlockJumpEvent() = default;
+        FBlockJumpEvent(const FBlockJumpEvent&) : TMulticastDelegate<void(int,int,float)>() {}
+        FBlockJumpEvent& operator=(const FBlockJumpEvent&) { return *this; }
+    };
+    FBlockJumpEvent OnBlockJump;
+    // Forecast copies must never play the court's splash or audio.
+    class FUltimateEvent : public TMulticastDelegate<void(int32)>
+    {
+        friend struct FMatch;
+        using TMulticastDelegate<void(int32)>::Broadcast;
+    public:
+        FUltimateEvent() = default;
+        FUltimateEvent(const FUltimateEvent&) : TMulticastDelegate<void(int32)>() {}
+        FUltimateEvent& operator=(const FUltimateEvent&) { Clear(); return *this; }
+    };
+    FUltimateEvent OnScreenCall;
+    FUltimateEvent OnUltimateActivated;
+    FUltimateEvent OnUltimateResolved;
+    uint8 UltimateReached=0;
+    FUltimateEvent OnLegendaryUltimate;
+    class FTwoIntEvent : public TMulticastDelegate<void(int32,int32)>
+    {
+        friend struct FMatch;
+        using TMulticastDelegate<void(int32,int32)>::Broadcast;
+    public:
+        FTwoIntEvent()=default;
+        FTwoIntEvent(const FTwoIntEvent&) : TMulticastDelegate<void(int32,int32)>() {}
+        FTwoIntEvent& operator=(const FTwoIntEvent&) { Clear(); return *this; }
+    };
+    FTwoIntEvent PowerSpent; // team, zero-based segment consumed
+    FTwoIntEvent UI_AnkleBreaker;
+    FTwoIntEvent UI_LaidOut; // screener, on-ball defender
+    // Same non-copying delegate contract as ankle breaks. Forecasts stay silent.
+    FTwoIntEvent UI_BuzzerBeater; // shooter, points
+    // A human RB or LB press that started nothing. Fires once per press, never for CPU plans or forecasts.
+    FTwoIntEvent UI_InputDenied; // actor, int32(EInputDeny)
+    int32 SpecialGrants[MaxPlayers]{}; // SpendSpecial calls; Step answers every RB/LB edge against it
+    int StepDepth=0;
+    uint32 AskedSpecials(const FCommands& Input) const;
+    void AnswerSpecials(uint32 Asked,const int32 (&Granted)[MaxPlayers]);
+    EInputDeny DenyReason(int I,bool Super) const;
+    bool HornAttempt=false;
+    static constexpr float RimPressS=1.5f; // Longest drive a rim-attack press waits for its finish.
+    bool ContinueAtHorn();
+    void CommitGather(int I);
+    bool LaunchGather(int I);
+    static bool UltimateDunks(const FString& Kind);
+    class FGuardEvent : public TMulticastDelegate<void(int,int)>
+    {
+    public:
+        FGuardEvent()=default;
+        FGuardEvent(const FGuardEvent&) : TMulticastDelegate<void(int,int)>() {}
+        FGuardEvent& operator=(const FGuardEvent&) { return *this; }
+    };
+    FGuardEvent OnContainmentStarted, OnContainmentEnded, OnLockdownStarted, OnLockdownEnded;
+    TripleThreat::FRules ThreatRules;
+    TripleThreat::FState ThreatState;
+    FRandomStream ThreatRolls;
+    FLockdownRules DefenseRules;
+    FBowlRules BowlRules;
+    bool ScreenVisible(int S,int D) const;
+    bool CanCallScreen(int S,int D) const;
+    bool ScreenAware(int S,int D) const;
+    float ScreenEdge(int S,int D) const;
+    EScreenResult ResolveScreen(int S,int D);
+    void UpdateScreen(int I,float Dt);
+#if WITH_EDITOR
+    void ScreenProof(int I,FCommands& C);
+#endif
+    float DriveChance(int I,int J) const;
+    bool ResolveDrive(int I,int J,V2 Dir,float Closing);
+    void BowlThrough(int I,int J,V2 Dir,float SpeedMps);
+    void BowlStep(int I,float Dt);
+    int HeldHandler=-1, HeldDefender=-1;
+    int ContainingDefender(int H) const;
+    bool IsContained(int H) const { return ContainingDefender(H)>=0; }
+    bool IsLockedDown(int D) const;
+    bool CanBlowBy(int H) const;
+    float FumbleMultiplier(int H) const;
+    float PokeMultiplier(int H) const;
+    V2 AngleDirection(int H) const;
+    V2 LockdownSpot(int D,V2 Stick={}) const;
+    void AssistLockdown(int D,FCommands& C,bool HumanInput);
+    void RefreshDefense(float Dt);
+    void StartDefenseMove(int H,bool TurboHeld);
+    V2 AngleDrive(int H,V2 Desired);
+    bool HandlerReaction(int H,V2 Stick,V2 Previous,float Dt);
+    void ProtectContact(int H,int D,V2 Axis);
+    bool ReactionBall(int H,float Dt=0);
+    FName DefenseClip(int I) const;
+    void LockdownProof(int I,FCommands& C) const;
+    void UpdateDefenderResponses();
+    float BiteRecovery(const FHooper& P) const;
+    bool ProjectBite(FHooper& P,float Dt,const V2* Target) const;
+    void PreviewBite(int I,int J,V2 Flick);
+    V2 BiteDelta(FHooper& P,float Dt,V2 Input) const;
+    bool AdvanceBite(int I,float Dt,const FCommands& C);
+    void TrackRead(int I,float Before,float NextAge);
+    void BeginRead(int I);
+    void SetBite(int J,V2 Fake,bool Severe,bool Euro);
+    bool ResolveRead(int I,bool CatchFake=false);
+    float BreakChance(int I,int J,bool Repeat,float Quality=-1) const;
+    void PumpFake(int I,bool FromCatch);
+    float LegendaryDurationS=0, LegendaryBufferS=0;
+    double LegendaryLeft=0;
+    int LegendaryActor=INDEX_NONE;
+    bool CanLegendaryFreeze(int I) const;
+    bool LegendaryFrozen() const { return LegendaryActor!=INDEX_NONE; }
+    struct FLateAction { FCommands Edge; bool Buffered=false; };
+    FLateAction LateActions[MaxPlayers];
+    void BufferLegendary(FCommands Input);
+    void ClearLegendary();
+    void ResolveStop(int I);
+    bool ShotClockExpired();
+    static bool OrdinaryBlock(const FHooper& P)
+    {
+        return P.NormalJump && !P.Roof && !P.Chasing && !P.RearClaw;
+    }
+    float ContestShortfall(int Defender,float Raw) const;
+    float OrdinaryExtraReach() const;
+    float OrdinaryPad() const;
+    float BlockWindowEnd(const FHooper& P) const { return T.BlockEnd+(OrdinaryBlock(P) ? OrdinaryPad() : 0.f); }
+    float OrdinaryOpen(const FHooper& P) const;
+    float OrdinaryReach(int J) const;
+    float BlockOpen(const FHooper& P) const { return OrdinaryBlock(P) ? OrdinaryOpen(P) : T.BlockStart; }
+    int BlockLoad(const FHooper& P) const
+    {
+        return OrdinaryBlock(P) ? P.Blocks.Load : 0;
+    }
+    float Windup(const FHooper& P) const { return Legs.TakeoffS*BlockLoad(P); }
+    float BlockAge(const FHooper& P) const { return FMath::Max(0.f,P.Air-Windup(P)); }
+    bool BlockActive(const FHooper& P) const { return BlockAge(P)>=BlockOpen(P) && BlockAge(P)<=BlockWindowEnd(P); }
+    float BlockPhase(const FHooper& P) const { return FMath::Clamp(BlockAge(P)/T.Jump,0.f,1.f); }
+    float AirTime(const FHooper& P) const { return P.NormalJump && !P.FinishClip.IsNone() ? P.FinishLand : P.Roof || P.Chasing || P.RearClaw ? SkillAirS : T.Jump+Windup(P); }
+    float BlockRecovery(const FHooper& P) const { return T.Land+Legs.LandingS*BlockLoad(P); }
+    float AirSpeed(const FHooper& P) const { return P.Roof || P.Chasing || P.RearClaw ? SkillSpeedMps : T.JumpSpeed; }
+    float AirHeight(const FHooper& P) const
+    {
+        return JumpLift(P)*(P.TurboExhausted() ? .85f : 1.f);
+    }
+    float JumpLift(const FHooper& P) const
+    {
+        if (P.BlockPeakS>0 && P.Air)
+        {
+            const float Half=P.Air<P.BlockPeakS ? P.BlockPeakS : AirTime(P)-P.BlockPeakS;
+            const float X=(P.Air-P.BlockPeakS)/FMath::Max(.001f,Half);
+            return P.BlockLiftM*FMath::Max(0.f,1-X*X);
+        }
+        if (P.Roof || P.Chasing || P.RearClaw)
+            return T.JumpLift*FMath::Sin(PI*FMath::Clamp(P.Air/SkillAirS,0.f,1.f));
+        const float U=BlockPhase(P);
+        return 4*(T.JumpLift+P.AlleyLift)*U*(1-U)*FMath::Max(0.f,1-Legs.HeightLoss*BlockLoad(P));
+    }
+    V2 Motor(int I,V2 Previous,V2 Desired,float Dt) const;
+    V2 Motor(int I,V2 Previous,V2 Desired,float Dt,bool Turbo) const;
+    void Turn(FHooper& P,V2 Aim,float Dt,int Slot=INDEX_NONE) const;
+    double TurnRate(int I) const;
+    bool RunReady(const FHooper& P,V2 Move,V2 Velocity) const;
+    V2 FootSpeed(V2 Face,V2 Desired,int Actor=-1) const;
+    V2 RecoveryLine(int I,V2 To,V2 Guard,bool Turbo) const;
+    V2 ReceiveLine(const FHooper& P,V2 Move,V2 Source,float Left) const;
+    V2 MovementLook(int I,const FCommands& C,V2 Aim,int* NextAimOwner=nullptr) const;
+    bool CanSeeShooter(const FHooper& Defender) const;
+    void PrepareJumper(int I);
+    float ShotTarget(int I, float RangeM=-1.f) const;
+    float LeftMarginTarget() const { return T.Perfect-.19f; }
+    static constexpr float ShotHalfSpan=.40f;
+    float ShotLimit(int I) const;
+    FVector ReleaseOffset(int I,EFinish Finish) const;
+    bool InContestRange(int I,int J,V2 At,float Radius,EFinish Finish) const;
+    // Open: the shared ShotOpenness read (Shoot passes the release read). Without one, Contest assumes c 1 or 0.
+    int ZoneRating(int I, float Distance, float Lateral, bool Lay) const
+    {
+        const auto& D=Data[I];
+        if (A[I].FloatShot) return D.MidShot();
+        if (Lay || Distance<=T.Close) return D.InsideShot();
+        return BeyondThree(Distance,Lateral) ? D.ArcShot() : D.MidShot();
+    }
+    FShotGrade Grade(int I,V2 From,EFinish Finish,float Hold,float Press,bool Comet,bool Contest,
+                     const ShotOpenness::FRead* Open=nullptr, bool ProjectedCatch=false) const;
+    FVector Arc(V2 From,V2 To,float U,bool Dunk,bool Lay,bool GlassBank) const;
+    // Ability shots use the game's shot arc (BASKETBALL_FIRST.md, 18 Dec). Every non-dunk shot flies
+    // Arc from its own release Socket (offset over From at T.Hand). A floater or a lifted shape (hook,
+    // fade) adds lift until its peak reaches the regular jumper's from the same spot: never lower.
+    enum class EShotShape : uint8 { Plain, AtLeastJumper, Floater, Fade };
+    bool MidrangeFade(int I,V2 From) const;
+    static constexpr float FloaterAboveJumperM=.75f, AboveJumperM=.05f;
+    float ArcApex(float ReleaseZ,float Lift) const;
+    float JumperApex(int I) const;
+    float ShapeLift(int I,float ReleaseZ,EShotShape Shape) const;
+    FVector ShotArc(int I,V2 From,V2 To,float U,bool Lay,bool GlassBank,EShotShape Shape,FVector Socket) const;
+    EShotShape LiveShape() const { return Floater ? EShotShape::Floater : HookFlight ? EShotShape::AtLeastJumper : Fading ? EShotShape::Fade : EShotShape::Plain; }
+    FVector ShotPoint(float U) const { return ShotArc(Owner,Origin,Goal,U,Scoop,Bank,LiveShape(),ShotSocketOffset); }
+    // Orbital Three: the ball in her hands through the leap, then the shot arc from the release.
+    static constexpr float OrbitalJumpM = 2.f;
+    float OrbitalLift(float At) const;
+    FVector OrbitalBall(float At) const;
+    float HandGap(int J,const FHooper& Q,FVector Before,FVector AfterBall,bool Fade,float& Gap) const;
+    void Decide(int I,const FMatch& View,float Dt);
+    FCommands Steer(int I,float Dt);
+    int UltimateChallenger() const;
+    // Owner also records the passer or shooter during flight. Only a live
+    // carrier has a dribble to protect. Authored motion bypasses this motor.
+    float RunScale(int I) const { return Phase==EPlay::Carry && Owner==I ? OnBallSpeedScale : OffBallSpeedScale; }
+    // Unobstructed ground motion in metres and seconds. Callers select the
+    // attainable speeds for a route. Pressure and contacts are resolved in Motor.
+    double Acceleration(int I,bool Turbo,double SpeedMps=0) const;
+    double PushTime(int I,double From,double To,bool Turbo) const;
+    double PushDistance(int I,double From,double To,bool Turbo) const;
+    double Braking(int I) const;
+    double PlantBrake(int I,double AgainstMps) const;
+    double ReverseTime(int I,double AwayMps) const;
+    double StopTime(int I,double SpeedMps,double EndMps=0) const;
+    double StopDistance(int I,double SpeedMps,double EndMps=0) const;
+    double Speed(int I,bool TurboRun=false) const
+    {
+        const int Pace=Data[I].Pace+(A[I].Buff && Data[I].Id=="defne_aksoy" ? 10 : 0);
+        // Change attainable ground pace without rescaling the push or brake.
+        const double PaceFactor=TeamSize==3 ? 1.10 : 1.;
+        return (T.Speed+T.PaceScale*FMath::Min(Pace,MaxPace))*RunScale(I)*PaceFactor*
+            (A[I].TurboExhausted() ? .85f : TurboRun && CanSprint(I) ? T.Sprint*(TeamSize==3 ? 1.06 : 1.) : 1.f);
+    }
+
+    FCourtRules T;
+    TSpecialEconomy<MaxPlayers> Economy;
+    void ConfigureQuickMatch();
+    bool EarnedSpecials() const { return Economy.Enabled; }
+    const FChargeRules& ChargeRules() const { return T.Specials; }
+    int TeamPower(int Side) const { return Economy.Power[Side]; }
+    int PowerSegmentsFull(int Side) const;
+    bool CanSpendPower(int I) const;
+    int Charge(int I,bool Super) const;
+    int ChargeCost(int I,bool Super) const;
+    // Defense-archetype kit: its Ultimate refills at ChargeRules().DefenseAvailability (19 Dec).
+    bool DefensiveKit(int I) const { return Data[I].Archetype=="Defense"; }
+    int SignatureTurboCost(int I) const { return EarnedSpecials()?0:Data[I].SignatureCost; }
+    int RemainingUses(int I,bool Super) const;
+    int TeamUsesLeft(int I,bool Super) const;
+    bool CanAfford(int I,bool Super) const;
+    void SpendSpecial(int I,bool Super);
+    int ChargeGain(int Category) const;
+    void Earn(int I,int Category);
+    void ChargeTrioPlay();
+    // Ultimate charge the next trio play credit pays I, zero while that credit is closed.
+    int PlayCreditGain(int I) const;
+    void CreditSupport(int I,bool Scored);
+    float BlockReactionS=.30f;
+    float BlockClose[MaxPlayers]{};
+    float BlockGatherAt=-1, BlockReleaseAt=-1;
+    FBlockContact Swat, PendingBlock;
+    void CallShotBlock(float GatherS);
+    bool PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,const FHooper* Preview=nullptr) const;
+    bool ReadBlockJump(int J,bool AtRelease=false,bool Counter=false);
+    bool GuideShotBlock();
+    void RecordBlock(int I);
+    void SecureMiss(int I);
+    int BestContest(int I,V2 At,bool Jumper) const;
+    float SwipeStart = .1f;
+    struct FPassHand
+    {
+        bool Eligible, Jump, Swipe, Active;
+    };
+    FPassHand ReadPassHand(const FHooper& P) const;
+    bool AdvanceSwipe(FHooper& P,float Dt) const;
+    FAthleteRow Data[MaxPlayers];
+    FHooper A[MaxPlayers];
+    // The shooter can still be running after the change of possession.
+    // Keep this separate from the short-lived plans and shot input.
+    struct FRunout
+    {
+        enum EKind : uint8 { None, Finish, Closeout, Return };
+        V2 Travel{};
+        EKind Kind=None;
+        // The inbounder can still be in our path after we cross the line.
+        V2 Inward{}, Shoulder{};
+    } Runout[MaxPlayers];
+    bool OffCourt(int I) const { return A[I].P!=Bound(A[I].P); }
+    void FinishRun(int I,V2 Entry);
+    bool ContinueRun(int I,float Dt);
+    FLayupTiming LayTiming;
+    FRandomStream LayRolls;
+    PowerDunks::FLimits DunkLimits;
+    void SetDunkLimits(bool Enabled);
+    bool DownhillEuro(int I) const;
+    EMidDrive MidRangeDrive(int I,const FCommands& C) const;
+    static FName DriveProfile(EMidDrive Route)
+    {
+        return Route==EMidDrive::Euro ? FName("OB_Euro_Step") : FName("OB_Finger_Roll");
+    }
+    float LeadDistance(EMidDrive Route,float Range) const;
+    float LeadSeconds(int I,EMidDrive Route,float Range,bool* Paid=nullptr) const;
+    bool Driving(int I,const FCommands& C) const;
+    bool LongDunkLane(int I) const;
+    bool PaintDunk(int I,const FCommands& C) const;
+    bool CanPowerDunk(int I,const FCommands& C) const;
+    int SigLongDunk(int I) const;
+    bool Breakaway(int I) const;
+    bool AttackingRim(int I,const FCommands& C) const;
+    bool FinishNow(int I,const FCommands& C) const;
+    int PickLongDunk(int I,FRandomStream& Stream) const;
+    bool PosterRange() const
+    {
+        return !DunkLimits.Enabled || (Phase==EPlay::Carry ? V2::Distance(A[Owner].P,Rim(Team)) : Distance)<=T.DunkRadius;
+    }
+    bool InCatchRange(V2 Point) const;
+    FAlleyOopRules AlleyRules;
+    FAlleyOopPlan Alley, LayFeed;
+    TArray<float> AlleyAttempts[2];
+    FRandomStream CatchRolls;
+    bool AlleyCaught=false, AlleyScreened=false;
+    EAlleyProbe AlleyProbe=EAlleyProbe::Off;
+    // World-space stick after camera conversion. A neutral request prefers a legal roller.
+    int AlleyOopTarget(int I,V2 Aim={}) const;
+    EOopDecision OopDecision(int PasserIndex,int Receiver,FAlleyOopPlan* OutPlan=nullptr,V2 Aim={}) const;
+    float AlleyOopForecast(int I,int Dunker,const FAlleyDefense& Defense={},
+                           FAlleyOopPlan* OutPlan=nullptr,V2 Aim={}) const;
+    bool MissedLob=false, Underthrown=false, LayLob=false;
+    bool CutOutlet(int J) const;
+    void ReleaseCutLob(int I,int J);
+    void LaunchAlleyOop(int I,int J,const FAlleyOopPlan& Plan);
+    void RecoverTurbo(FHooper& P,float Dt) const;
+    FAlleyOopPlan SolveAlleyOop(int I,V2 Aim={},int Requested=-1,bool HumanCut=false) const;
+    float EstimateAlleyOop(int I,V2 Aim={}) const { return SolveAlleyOop(I,Aim).Chance; }
+    float AlleyChance(int I,bool Screened,int Target=-1,float PosterEdge=-1.f) const;
+    bool AlleyLane(int I,int Target=-1,int Ignore=INDEX_NONE,bool SetOnly=false) const;
+    float ForecastAlleyFlight(int I,int Dunker,const FAlleyOopPlan& Plan,const FAlleyDefense& Defense) const;
+    bool AlleyBlock(int J,float At) const;
+    bool StartAlleyOop(int I,V2 Aim,int Requested=-1);
+    bool AdvanceAlleyOop();
+    // One visual history across all finishers. Start resets it with the match.
+    FName LastLayTake;
+    FRandomStream DunkRolls;
+    FFinishHistory FinishHistory;
+    FRandomStream LayVisualRolls;
+    int LastDunk[MaxPlayers]={-1,-1,-1,-1,-1,-1}, DunkIndex=-1, DunkActor=-1;
+    V2 DunkStart{}, DunkDir{};
+    float DunkRunRate=1, DunkEntrySpeed=0;
+    void SetDunkEntry();
+    V2 DunkEntryOffset(double At) const;
+    float DunkProgress(float U) const;
+    const PowerDunks::FTiming* DunkTrack() const { return PowerDunks::Timing(DunkIndex); }
+    FRandomStream Rand, HandleRolls, BiteRolls, ReadRolls;
+    CarryBounce::FBeat DribbleBeat;
+    // A contact stops the feet immediately. Keep the incoming release rate
+    // until the same bounce reaches its receiving hand.
+    struct FShieldBounce
+    {
+        int Carrier=-1;
+        float Speed=0, UntilGrip=0;
+    } ShieldBounce;
+    HandleRhythm::FClock HandleBeat;
+    bool Dribbling=false, GatheringLoose=false;
+    bool CatchDribbleAvailable=false, CatchPumpPlanted=false;
+    FName LooseMove;
+    float LooseVelocityZ=0;
+    struct FBoxLine
+    {
+        int Points=0, Dunks=0, Steals=0, Ultimates=0, Blocks=0, Assists=0, Rebounds=0;
+        int FieldGoals=0, Attempts=0, Threes=0, ThreeAttempts=0;
+        void Shot(bool Made, bool Three)
+        {
+            ++Attempts;
+            FieldGoals+=Made;
+            ThreeAttempts+=Three;
+            Threes+=Three && Made;
+        }
+    };
+    bool ReboundAvailable=false;
+    FBoxLine BoxScore[MaxPlayers]{};
+    int Score[2]{}, Opening = 0, Team = 0, Owner = 0, Selected = 0, Human = 0, Points = 0, Last = 0,
+                    Star = -1, Actor = 0;
+    // Preserve sub-tick precision across 5,400 float steps without changing the HUD API.
+    double RegulationResidual=0, LiveResidual=0;
+    float Time = 0, Clock = 0, Elapsed = 0, Duration = 0, Live = 0, Freeze = 0, Flash = 0, Shake = 0,
+          Notice = 0, Pop = 0, TickCue = 0, Distance = 0;
+    int OT = 0;
+    float OvertimeSeconds = 60.f;
+    bool Made = false, RimHit = false, BlockedAttempt = false, Sky = false, Perfect = false;
+    EPlay Phase = EPlay::Inbound;
+    V2 Ball{}, Origin{}, Goal{};
+    float Z = 0;
+    FString Message, Banner, Reason;
+    int Id = 0, Passer = -1;
+    int PassReceiver=-1, RelayReceiver=-1;
+    // Keep the selected defender until the player asks to switch. On
+    // offense FollowReceiver always follows the teammate securing the ball.
+    bool ManualDefense=false;
+    int TurboAimOwner=-1;
+    bool FirstStepEnabled=false;
+    int PossessionReceiver=INDEX_NONE;
+    int Initiator=INDEX_NONE; // AI preference for this possession, independent of the current owner.
+    double CatchBoundaryUntil=-1;
+    bool ProtectCatch(int I) const
+    {
+        return TeamSize==3 && Phase==EPlay::Carry && I==Owner && I==PossessionReceiver &&
+            Live+LiveResidual<=CatchBoundaryUntil+1.e-6;
+    }
+    // A queued rim attack still uses the dribble motor until the gather.
+    // Keep that approach and the subsequent authored steps on the same inset.
+    bool ProtectCarrier(int I) const
+    {
+        if (TeamSize!=3) return false;
+        if (Phase==EPlay::Tell && IsPlayer(Caller) && UltimateDunks(Data[Caller].UltimatePrimary))
+            return I==Owner || I==RelayReceiver;
+        if (I!=Owner) return false;
+        if (Phase==EPlay::Dunk) return Ultimate;
+        if (Phase!=EPlay::Carry) return false;
+        const auto& P=A[I];
+        return ProtectCatch(I) || P.RimPress>0 || P.Lay>0 || (P.Hold>0 && P.Finish==EFinish::Lay);
+    }
+    int InboundHandler=-1; // First carry after a dead ball. Cleared on the next gain.
+    bool CanReceive(int J) const { return IsPlayer(J) && !A[J].Down && !OffCourt(J); }
+    void FollowReceiver(int J)
+    {
+        if (Human>=0 && TeamOf(J)==Human) Selected=J;
+    }
+    int PassChoice(int I,V2 Aim={},int Requested=-1) const;
+    int CommandReceiver(int I,const FCommands& Input) const;
+    int SwitchChoice(int I,V2 Aim) const;
+    int UltimatePartner(int I,V2 Aim) const;
+    bool UltimateBindsMark(int I) const { return IsPlayer(I) && Data[I].UltimatePrimary=="PivotSpinDunk"; }
+    int NearestOpponent(int I,bool LastTie=false) const;
+    FSlots ActionOrder(bool DefenseFirst) const;
+    // Break ties with the same slot on the opposing team first.
+    FSlots RivalOrder(int I) const
+    {
+        auto Result=Opponents(I);
+        if (!Result.IsEmpty()) Result.Swap(0,I-First(TeamOf(I)));
+        return Result;
+    }
+    TArrayView<FHooper> ActiveAthletes() { return MakeArrayView(A,PlayerCount()); }
+    TConstArrayView<FHooper> ActiveAthletes() const { return MakeArrayView(A,PlayerCount()); }
+    float TeamReach[2]{}, RejectTime = 0, Attempt = 0, After = 0, ShotRating = 0, DeepPenalty = 0;
+    struct FTrapPressure {
+        int Handler=-1, Lead=-1, Helper=-1;
+        float Age=0;
+    } Trap;
+    // Continuous containment outlasts the one-shot helper reach window.
+    struct FContainment {
+        int Handler=-1, First=-1, Second=-1;
+        float Age=0, Next=.65f, GapS=0;
+        bool Includes(int I) const { return I==First || I==Second; }
+    } Containment;
+    void TrackContainment(float Dt);
+    bool TrapPair(int Lead,int Helper) const;
+    bool TrapContact(int I) const;
+    void UpdateTrap(float Dt);
+    void PokeLoose(int I);
+    V2 Ghost{}, ReboundSpot{};
+    bool Floater=false, BounceFlight=false, LobFlight=false, PoweredPass=false;
+    bool Ultimate = false, ManualUltimate = false, Paused = false, Bank = false;
+    enum EAward
+    {
+        Make = 1,
+        Assist = 2,
+        Timing = 4,
+        Stop = 8,
+        Board = 16,
+        ForcedStumble = 32,
+        OffensiveBoard = 64,
+        ContestCredit = 128,
+        ScreenAssist = 256,
+        SupportPlay = 512,
+        FirstTrioCredit = 1024,
+        PlayCredit = 2048
+    };
+    void Award(int I, int Category, int Amount);
+    void Change(int Side, bool Overtime = false);
+    void Beat(int I, bool Super);
+    void Reject(int I, FString Why);
+    bool Facing(const FHooper &P, V2 To) const;
+    bool Sweep(int I, V2 Delta, float Dt, bool Probe = false);
+    bool Rising() const;
+    bool AnswersTell(int I) const;
+    // Negative once the offense has established frontcourt control.
+    static constexpr float AdvanceLimitS=8.f;
+    float BackcourtLeft=-1;
+    bool MadeBackcourt=false;
+    // The possession began with a made-basket inbound. A change of sides or other restart clears it.
+    bool MadePossession=false;
+    // The live shot is Tremor Hook. Shares the padding of the bools above; FMatch must not grow.
+    bool HookFlight=false;
+    // Live time a charged Ultimate started waiting: when it filled or at its team's last live stop. -1 uncharged.
+    float UltimateWaitAt[MaxPlayers]={-1.f,-1.f,-1.f,-1.f,-1.f,-1.f};
+    static constexpr float PickSixFallbackS=60.f;
+    // Pick Six after a long wait with no live stop: a made-basket possession once the inbound gate releases.
+    bool PickSixFallback(int I) const;
+    bool WaitingForInbound(int I) const;
+    bool CanUltimate(int I, V2 Move) const;
+    // Whether a card fires with no press for a person. Since 19 Dec (director) a person's scoring
+    // (offensive) Ultimate always waits for the Ultimate button; defensive AUTO answers stay automatic.
+    static bool AutoForPerson(const FAthleteRow& D) { return D.Trigger=="Auto" && !D.UltimatePoints; }
+    // A person drives this athlete: the selected athlete, or an occupied local seat.
+    bool HumanControlled(int I) const { return (Basics || LocalTeams) ? !Cpu[I] : I==Selected; }
+    // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
+    // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
+    bool AutoUltimate(int I) const { if (DunkOnly(I)) return false; return HumanControlled(I) && TeamSize==3 ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
+    // 20 Dec (director, 3v3): a person's charged scoring Ultimate fires on the press anywhere in its rough range
+    // (UltimateLaunchSpot): frontcourt for dunk drives and passes, or near or behind the
+    // 3pt line for Orbital Three (OrbitalRange). No
+    // pressure, distance band, catch timer, live-stop window, defender, fade-room or lane condition; pass Ultimates
+    // take the best frontcourt teammate (UltimatePartner). CPU athletes and other formats keep the full read.
+    bool PressAnywhere(int I) const { return TeamSize==3 && IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
+    // Latch control at the accepted press. A later switch must neither
+    // expose a manual windup nor protect a CPU teammate's move.
+    bool ProtectedTell() const { return Phase==EPlay::Tell && ManualUltimate && Caller==Owner; }
+    // Starting a dunk drive in the frontcourt still requires a legal plant.
+    static bool HalfCourtUltimate(const FString& Kind) { return Kind=="ApexThree" || UltimateDunks(Kind); }
+    // Scoring Ultimates built on a scripted pass: Return to Sender, Ricochet and Air Mail.
+    static bool PassUltimate(const FString& Kind) { return Kind=="PartnerMonsterDunk" || Kind=="BlindGlassLob" || Kind=="SplitLaser"; }
+    // Activation range is separate from the takeoff limit. Use a radius
+    // so a baseline or corner approach cannot bypass the foul line.
+    // The compact court's line is 4.6 m from baseline, rim inset 1.5 m.
+    static constexpr double DunkPlantM=3.0;
+    static constexpr double DunkGatherM=2.8;
+    bool InsideDunkPlant(V2 At) const { return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM; }
+    float DunkRunDuration=0, DunkRunAge=0;
+    bool RunningToDunk() const { return Phase==EPlay::Tell && DunkRunAge<DunkRunDuration; }
+    // A lob receiver cuts to the same gather circle before release.
+    V2 UltimateCatchSpot(V2 At) const;
+    static constexpr float UltimateCutWaitS=1.25f;
+    // The press gate: an Ultimate press this tick fires. Commit and FCardState::CanFire (the floor icon's
+    // "press now" pulse) both read it, so the icon never pulses for a press that would be refused.
+    bool CanFireUltimate(int I, V2 Move) const { return Time>0 && !LegendaryFrozen() && CanUltimate(I,Move); }
+    // 19 Dec (director, 3v3): a pass into an Ultimate slam is never thrown from the backcourt.
+    bool InFrontcourt(V2 At) const { return TeamSize!=3 || At.X*Rim(Team).X>0; }
+    // Where the carrier must stand to start her scoring Ultimate (3v3): dunkers and Ricochet's thrower strictly
+    // inside the arc (InsideDunkArc), Air Mail's passer in the frontcourt, Orbital Three near or behind the 3pt
+    // line (OrbitalRange). Receivers: UltimatePartner. A person's press (PressAnywhere) uses the rough range
+    // instead: Ricochet and Air Mail in the frontcourt, Orbital Three at OrbitalRange, every other kit (Double
+    // Helix included) inside the arc.
+    bool UltimateLaunchSpot(int I) const;
+    // Near end of a carrier's Ultimate band. In 3v3 the arc caps Ankle Tax at 6.1 m, so it starts wherever a
+    // Lights Out finish fits (about 5.9 m) instead of its shared 6 m minimum.
+    bool UltimateNear(int I, double R) const;
+    // Dead Angle's lane geometry, shared by CanUltimate and the AI's outlet read.
+    bool LaneCutCovers(int I, V2 Start, V2 From, V2 End) const;
+    // A charged rival Dead Angle covers a pass from Thrower to To. Facing and recovery can change in flight.
+    bool LaneCutThreat(int Thrower, V2 To) const;
+    // Short lowercase reason a charged Ultimate cannot fire now. Empty exactly when
+    // CanUltimate(I,Move) is true: it explains that check and never decides legality.
+    FString UltimateBlocker(int I, V2 Move) const;
+    bool Commit(int I, V2 Move);
+    void TracePlay(const TCHAR* Stage,int I) const;
+    void ReleaseUltimate();
+    bool Basics = false, SuperPop = false, Oop = false, OopFinish = false, Put = false, Fading = false, Scoop = false,
+         Contested = false, ScreenHit = false;
+    int Leader = -1, Reserved = -1, NextReceiver = -1;
+    float HoldFrame = 0, ChancePct = 0, Odds = 0, PickU = 0, BlockGap = 0, ScreenWait[2]{}, Draw = -1,
+          Carom = 0, PassRate = 0, LooseZ = 0;
+    FCommands Script[MaxPlayers];
+    bool Cpu[MaxPlayers]{};
+    bool LocalTeams=false; // One input stream per occupied athlete slot.
+    // RB skills and team POWER, retired in 3v3 on 19 Dec (director); Start sets RBSkills=TeamSize!=3.
+    // Off: no skill executes or is paid, POWER never accrues, RB edges are dropped. LT + face Signature
+    // Moves (Turbo fuel) and Ultimates are separate. Tests may set it to replay the retained clips.
+    bool RBSkills=false;
+    void Matchups(int Receiver);
+    bool Open(int I) const;
+    EFinish Choose(int I, const FCommands &C) const;
+    const FStepBackProfile* StepBackProfile(int I,V2 Stick) const;
+    V2 StepBackTarget(int I,const FStepBackProfile& Profile) const;
+    void BeginStepBack(int I,V2 Stick,bool CardHop);
+    void AdvanceStepBack(int I,float Dt,bool CardHop);
+    bool ShotContested(int I,V2 At,bool Jumper) const;
+    FVector ShotSocketOffset{};
+    FName ReleasedSkill; // Presentation only. Retain the RB take across Cancel().
+    FString Preview(int I, const FCommands &C) const;
+    bool Window(int I,float Ahead=0) const;
+    bool Wide(int I,float Ahead=0) const;
+    bool CanPoke(int I,V2 At,float Ahead=0,bool Rush=false) const;
+    float HandleLossPct(int I) const;
+    bool CanChain(int I) const;
+    bool AtChainCancel(int I) const;
+    void ReturnCross(int I);
+    FSpinGesture Gestures[MaxPlayers];
+    void ReadStick(int I,V2 Stick,float Dt,bool Keyboard,FCommands& C);
+    FName SpinClip(int8 Spin,bool Repeat) const;
+    V2 SpinDirection(int I,int8 Spin) const;
+    void SelectSpin(int I,int8 Spin);
+    V2 HandleDelta(const FHooper& P,float From,float To) const;
+    void ActivateSig(int I,SigMoves::EMove Move,float Reserve=0);
+    // Signature Move loadout: an equipped override (future loadout or unlock), else the hero's default.
+    SigMoves::FSlots SigEquip[MaxPlayers];
+    bool SigEquipped[MaxPlayers]{};
+    SigMoves::FSlots SigSlots(int I) const { return SigEquipped[I] ? SigEquip[I] : SigMoves::Defaults(Data[I].Id); }
+    // The authored dribble behind player I's Signature handle, if it can start from the current hand.
+    const SigMoves::FMove* SigDribble(int I) const;
+    void AddSigTimings();
+    void StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly=false,int8 Spin=0,bool TurboHeld=false,SigMoves::ETake Take=SigMoves::ETake::Auto);
+    void StartLay(int I,FName Clip,bool Chained);
+    void BeginHandle(int I,bool Chained);
+    bool RollHandle(int I,float Before,float After);
+    bool TryChain(int I,const FCommands& C,SigMoves::ETake Take=SigMoves::ETake::Auto);
+    bool BufferChain(int I,const FCommands& C,SigMoves::ETake Take);
+    void AdvanceChain(int I,float Dt);
+    void BranchTravel(int I,const FHandleBranch& Branch,float From,float To);
+    void HandleShot(int I, FCommands C, float Dt, bool AtCatch=false);
+    void AdvanceLay(int I,bool Release,float Dt);
+    void CrossMove(int I, float Dt);
+    V2 Lead(const FHooper &Q) const;
+    const TArray<float>& PickWindows(bool Lob,bool Bounce,bool Jump) const;
+    FPostRules PostRules;
+    bool PostUp(int I,const FCommands& C,float Dt);
+    struct FPassFacing
+    {
+        float BlendS=.10f, WrapS=.083333f, WrapDeg=120, ToleranceDeg=15, ChestDeg=45, HipLagDeg=36;
+    } PassFacing;
+    void RefreshScreenPass(int Receiver,bool Setter=false);
+    FPassRelease ReleaseLane;
+    FRandomStream PassRolls;
+    FPassSpill Spill;
+    V2 TipEscapeTarget{};
+    double TipEscapeUntil=-1;
+    bool OverheadLane(int I,V2 Target) const;
+    FPassRelease ReadRelease(int I,V2 Target,bool Overhead=false,bool High=false) const;
+    void SpillPass(int Touch,V2 Normal,bool Tip);
+    bool ScreenFlight=false;
+    void ReportFramePass(int I,const TCHAR* Result,int Defender=INDEX_NONE) const;
+    float DeliverySpeed(int I,V2 Target,bool Lob=false,bool Powered=false,bool Bonus=false) const;
+    float PickReach(int I,int Defender,bool Swipe=false,bool Bonus=false) const;
+    double PlacementError(int I,double Miss,bool Lob) const;
+    bool IsBouncePass(int I,V2 Target) const;
+    void OrientForPass(int I,const FCommands& Input,float Dt);
+    void BeginPass(int I, bool Lob, V2 Aim={}, int Requested=-1, bool PlainLob=false, bool Jump=false, bool Overhead=false);
+    static constexpr float JumpPassReleaseS() { return .10f; }
+    static constexpr float JumpPassClipS() { return .60f; }
+    bool CanJumpPass(int I) const;
+    bool TryJumpPass(int I,const FCommands& C);
+    void AdvanceJumpPass(float& Dt);
+    bool JumpFlight=false, HighOutlet=false;
+    float JumpReleaseLift=0;
+    bool StartCatchFinish(int I,const FCommands* Direct,float Dt);
+    void PassFlight(float U, float Dt, const FCommands* Direct=nullptr);
+    void Glass(float Dt);
+    void ClearGlass();
+    void Secure(int I);
+    float Radius(int I) const;
+    FString UltHint(int I) const;
+    void Spend(int I, float Cost);
+    // Probe runs the same activation checks without starting the move or spending POWER.
+    bool Signature(int I, FCommands C, float Dt, bool Probe = false);
+    void Advance(int I, float Dt);
+    bool Ready(int I) const
+    {
+        return CanAfford(I,false);
+    }
+    FString DunkCue(int I, const FCommands &C) const;
+    bool LivePlay() const
+    {
+        return !Paused && Phase != EPlay::Inbound && Phase != EPlay::Final && Time > 0 && Live > 0;
+    }
+
+    void Load(const FName *Lineup = nullptr);
+    void Start(int Side, int Seed, const FName *Lineup = nullptr, int MatchLength = 0, bool ForceAI = false,
+               const FString& ArenaName = FString(), int SideSize=2, int JoinedSides=0);
+    void ApplyCourt(const FString& ArenaName);
+    float CourtScale = 1.f;
+    // T.Arc remains the authored range for shot penalties and special moves.
+    float ThreeRadiusM = 0.f, CornerThreeM = 0.f;
+    float ThreeLine() const { return ThreeRadiusM > 0 ? ThreeRadiusM : T.Arc * CourtScale; }
+    // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
+    bool DunkOnly(int I) const { return TeamSize==3 && IsPlayer(I) && Data[I].Id=="james"; }
+    bool MayDunk(int I,bool HasContest=false) const
+    {
+        return TeamSize!=3 || Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
+    }
+    bool JamesFinish(int I);
+    bool InsideDunkArc(V2 At) const
+    {
+        if (TeamSize!=3) return true;
+        const V2 Hoop=Rim(Team);
+        return At.X*Hoop.X>0 && V2::Distance(At,Hoop)<ThreeLine()-UE_DOUBLE_SMALL_NUMBER &&
+            (CornerThreeM<=0 || FMath::Abs(At.Y)<CornerThreeM);
+    }
+    // 20 Dec (director, 3v3): Orbital Three starts near or behind the 3pt line in the frontcourt: no more than
+    // OrbitalInsideM inside the arc or the corner line, never from mid-range or the paint. Other formats: anywhere.
+    static constexpr double OrbitalInsideM = 1.0;
+    bool OrbitalRange(V2 At) const
+    {
+        if (TeamSize!=3) return true;
+        const V2 Hoop=Rim(Team);
+        return InFrontcourt(At) && (V2::Distance(At,Hoop)>=ThreeLine()-OrbitalInsideM ||
+            (CornerThreeM>0 && FMath::Abs(At.Y)>=CornerThreeM-OrbitalInsideM));
+    }
+    bool BeyondThree(float Range, float LateralM) const
+    {
+        return Range > ThreeLine() || (CornerThreeM > 0 && FMath::Abs(LateralM) > CornerThreeM);
+    }
+    V2 Rim(int Side) const
+    {
+        return V2((Side ? -1 : 1) * (T.Length / 2 - T.RimInset), 0);
+    }
+    V2 Bound(V2 P) const;
+    V2 OrbitalSpot() const;
+    float CrewTime=0;
+    float Height(int I) const;
+    int Value(float Range, bool Dunk, float LateralM = 0.f) const
+    {
+        return Dunk || !BeyondThree(Range, LateralM) ? T.Inside : T.Outside;
+    }
+    bool CanDunk(int I, const FCommands &C, float Radius, float Cost) const;
+    void Event(FString Msg, int I, bool Impact = false);
+    // Dead-ball motion stays outside the regulation clock.
+    float PickupS=.1f, ResetS=.66f, Restitution=.76f, ResetAge=0, FallSpeed=0, RollSpeed=0;
+    bool Resetting=false,ScoredReset=false,BoundaryReset=false;
+    // A committed finish can clear its runout before the score reaction ends.
+    bool ScoreRunout=false;
+    void SetBoundaryDefense();
+    V2 Formation[MaxPlayers]{};
+    void Restart(int Side, bool Out = false, bool AfterMake = false, bool DeadBall = false);
+    void InboundMotion(float Dt);
+    void Gain(int I);
+    void Break(int I);
+    void Basket();
+    void Horn();
+    void Loose(int Touch, bool Iron);
+    void Steal(int I);
+    float PosterAge=0, PosterMarginPct=5, PosterReachM=1.35f;
+    int PosterDunker=-1, PosterDefender=-1, Posters=0;
+    bool PosterLocked=false, PosterMonster=false;
+    int PosterVariant=-1;
+    V2 PosterDirection{};
+    float PosterElapsed=0, PosterStart=0, PosterRecovery=0, PosterSlamAt=0;
+    float PosterProgress() const
+    {
+        return FMath::Min(FMath::Clamp(PosterElapsed/PosterPair::SlamSpan,0.f,1.f),
+            FMath::Clamp((Elapsed-PosterStart)/FMath::Max(.001f,Duration-PosterStart),0.f,1.f));
+    }
+    bool PosterFuel(float Attack, float Defense) const
+    {
+        return Attack>Defense && Attack-Defense>=T.MaxTurbo*PosterMarginPct*.01f;
+    }
+    bool TryPoster(int Defender,bool HandContact=false);
+    void Launch(int I, bool Special, int Planned=INDEX_NONE, bool CuttingForLob=false);
+    void Shoot();
+    void BeginJump(int I,V2 Direction,float Dt,bool Forced);
+    void AdvanceFinish(float Dt);
+    void UltimateReaches(float Dt);
+    void SeekFinish(int I,float Age);
+    void Act(int I, FCommands C, float Dt);
+    FCommands Bot(int I, float Dt);
+    void Step(float Delta, FCommands Input);
+    void Travel(float Dt, const FCommands* Direct=nullptr);
+};

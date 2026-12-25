@@ -1,0 +1,39 @@
+#include "AIUltimateSpot.h"
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIUltimateSpotTest, "T3.Policy.Three.UltimateSpot",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FAIUltimateSpotTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (const TCHAR *Court : {TEXT(""), TEXT("Court_Scale85_Test")})
+    for (int Side : {0,1})
+    {
+        const FName Draft[] = {"tala_dizon","ishani_menon","val_kovacs",
+                               "amara_okafor","mina_takahashi","soraia_vance"};
+        FName Lineup[6];
+        for (int J=0; J<6; ++J) Lineup[(J+3*Side)%6] = Draft[J];
+        FMatch M;
+        M.Start(-1,119,Lineup,180,true,FString(Court),3);
+        M.ConfigureQuickMatch();
+        const int H = M.First(Side);
+        M.Gain(H);
+        const V2 Hoop = M.Rim(Side);
+        for (const V2 From : {Hoop-Unit(Hoop)*9., Hoop+V2(0,7), Hoop-V2(0,7)})
+        {
+            for (int I=H; I<H+3; ++I)
+            {
+                const V2 At = UltimatePocket(M,I,From);
+                M.A[I].P = At;
+                TestTrue(TEXT("Outside setup becomes a legal launch spot"),
+                    M.UltimateLaunchSpot(I) && M.UltimateNear(I,Gap(At,Hoop)) &&
+                    M.InsideDunkArc(At) && M.Bound(At)==At);
+            }
+        }
+        const V2 Catch = InsideArcTarget(M,Hoop+V2(0,8),M.T.Decision.ArrivalM);
+        TestTrue(TEXT("Lob runner clears the corner line"),M.InsideDunkArc(Catch));
+    }
+    return true;
+}
+#endif

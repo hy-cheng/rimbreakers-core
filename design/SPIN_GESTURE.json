@@ -1,0 +1,11 @@
+{
+  "ArcDeg": 180,
+  "MaxS": 0.25,
+  "FlickBufferS": 0.09,
+  "ArrowGapS": 0.09,
+  "Neutral": 0.25,
+  "StraightDeg": 18,
+  "ReverseToleranceDeg": 10,
+  "MaxStepDeg": 125,
+  "MarkCorrectionDeg": 15
+}

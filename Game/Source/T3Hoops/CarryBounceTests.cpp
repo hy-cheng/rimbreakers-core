@@ -1,0 +1,125 @@
+#include "Match.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryBounceTest,"T3.Stride.DribbleContact",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCarryBounceTest::RunTest(const FString&)
+{
+    using namespace CarryBounce;
+    struct FBand { float Speed, Min, Max; };
+    for (const FBand Band : {FBand{0,1.1f,1.4f},FBand{1.5f,1.15f,1.4f},
+                             FBand{4,1.4f,1.7f},FBand{7,1.75f,2.05f}})
+    {
+        FBeat Beat;
+        bool Left=false;
+        int Floors=0;
+        double Gap=0,MaxStep=0;
+        FVector Previous{};
+        for (int Frame=0;Frame<1200;++Frame)
+        {
+            const float Old=Beat.Phase;
+            Beat.Advance(1.f/60,Band.Speed,!Left,Left);
+            Floors+=Beat.Phase<Old;
+            const double Height=116-23*Beat.Push();
+            const FVector R(-36,36,Height), L(36,36,Height);
+            const FVector Ball=Beat.Center(R,L);
+            if (Frame) MaxStep=FMath::Max(MaxStep,FMath::Abs(Ball.X-Previous.X));
+            Previous=Ball;
+            if (FMath::Abs(Beat.Phase-.5f)<.135f)
+                Gap=FMath::Max(Gap,FMath::Abs(FVector::Distance(Ball,Left?L:R)-RadiusCm));
+        }
+        AddInfo(FString::Printf(TEXT("%.1f m/s %.2f Hz gap %.3f cm"),Band.Speed,Floors/20.,Gap));
+        TestTrue(TEXT("Contact gap <= 3 cm"),Gap<=3);
+        TestTrue(TEXT("Reference band"),Floors/20.>=Band.Min && Floors/20.<=Band.Max);
+        TestTrue(TEXT("Continuous crossover"),MaxStep<7);
+    }
+    TestTrue(TEXT("Protect against right mark"),ChooseLeft(false,2,.6,1,5));
+    TestFalse(TEXT("Travel right in space"),ChooseLeft(true,2,.6,4,5));
+    for (bool Left : {false,true})
+    {
+        TestTrue(TEXT("Player travels left"),TravelLeft(Left,-2,5));
+        TestFalse(TEXT("Player travels right"),TravelLeft(Left,2,5));
+        TestEqual(TEXT("Player travels straight"),TravelLeft(Left,0,5),Left);
+        TestEqual(TEXT("Player at rest"),TravelLeft(Left,0,0),Left);
+        TestEqual(TEXT("Open run holds"),ChooseLeft(Left,.2,0,4,4),Left);
+        TestEqual(TEXT("Turbo holds"),ChooseLeft(Left,0,0,4,7),Left);
+        TestEqual(TEXT("Small correction holds"),ChooseLeft(Left,Left ? .9 : -.9,0,4,7),Left);
+        TestEqual(TEXT("Cut switches"),ChooseLeft(Left,Left ? 2 : -2,0,4,7),!Left);
+        TestEqual(TEXT("Head-on pressure holds"),ChooseLeft(Left,0,0,1,5),Left);
+        TestEqual(TEXT("Backpedal holds"),ChooseLeft(Left,0,0,4,-5),Left);
+        TestEqual(TEXT("Jog holds"),ChooseLeft(Left,0,0,4,2.5),Left);
+    }
+    TestTrue(TEXT("Left carry shields right-side reach"),Shielded(true,.7));
+    TestFalse(TEXT("Ball-side reach stays legal"),Shielded(false,.7));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryTransferTest,"T3.Stride.DribbleTransfer",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCarryTransferTest::RunTest(const FString&)
+{
+    // Track the nearest defender through release.
+    {
+        FMatch M;
+        M.Start(-1,119,nullptr,0,false,FString(),3);
+        M.Gain(0);
+        auto& H=M.A[0];
+        H.P={};
+        H.Face={1,0};
+        H.Left=false;
+        H.Velocity={0,1.5};
+        for (int J:M.RivalOrder(0)) M.A[J].P={4,-1};
+        auto& Mark=M.A[M.PlayerCount()-1];
+        Mark.P={.3,.6};
+        Mark.Face=(-Mark.P).GetSafeNormal();
+        double Largest=0;
+        for (int Frame=0;Frame<46;++Frame)
+        {
+            const V2 Prev=M.Ball;
+            M.Travel(1.f/60);
+            if (Frame) Largest=FMath::Max(Largest,V2::Distance(Prev,M.Ball));
+        }
+        TestTrue(TEXT("Nearest threat beats lateral travel"),M.Dribbling && H.Left && M.Ball.Y<0);
+        TestTrue(TEXT("No one-frame lateral warp"),Largest<.07);
+        TestFalse(TEXT("Shielded flank cannot steal"),M.CanPoke(M.PlayerCount()-1,H.P,0,true));
+        Mark.P={4,1};
+        for (int Frame=0;Frame<60;++Frame) M.Travel(1.f/60);
+        TestTrue(TEXT("Open right lane takes the ball back"),!H.Left && M.Ball.Y>0);
+        H.Velocity={};
+        M.DribbleBeat={.5f,false,false};
+        Mark.P={1.05,-.7};
+        Mark.Velocity={0,2.4};
+        for (int Frame=0;Frame<26;++Frame)
+        {
+            Mark.P+=Mark.Velocity/60.;
+            M.Travel(1.f/60);
+        }
+        TestTrue(TEXT("Crossing mark changes hand on first idle impact"),H.Left && M.Ball.Y<0);
+        H.Sprinting=true;
+        H.Velocity=H.Face*M.Speed(0,true);
+        Mark.P={4,1};
+        Mark.Velocity={};
+        int Impacts=0, Transfers=0;
+        for (int Frame=0;Frame<600;++Frame)
+        {
+            const bool Prior=H.Left;
+            const float Prev=M.DribbleBeat.Phase;
+            M.Travel(1.f/60);
+            if (M.DribbleBeat.Phase<Prev)
+            {
+                // The first release may already be committed under pressure.
+                if (Impacts>0 && Prior!=H.Left) ++Transfers;
+                ++Impacts;
+            }
+            else TestTrue(TEXT("No mid-flight hand flip"),Prior==H.Left);
+        }
+        TestEqual(TEXT("Stay on the same hand in an open sprint"),Transfers,0);
+        TestTrue(TEXT("Full turbo at roster speed"),Impacts>=18 && Impacts<=20);
+    }
+    return true;
+}
+#endif

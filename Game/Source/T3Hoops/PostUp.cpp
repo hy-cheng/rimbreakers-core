@@ -1,0 +1,164 @@
+#include "PostUp.h"
+#include "Match.h"
+#include "Misc/ConfigCacheIni.h"
+
+void FPostRules::Load()
+{
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("RangeM"),RangeM,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("MarkM"),MarkM,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("StopM"),StopM,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("BaseMps"),BaseMps,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("PerPowerMps"),PerPowerMps,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("MinMps"),MinMps,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("MaxMps"),MaxMps,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("BackDot"),BackDot,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("StickMin"),StickMin,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("SpinSide"),SpinSide,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("DriveDeg"),DriveDeg,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("DropM"),DropM,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("DropS"),DropS,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("HookM"),HookM,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("HookS"),HookS,GGameIni);
+    GConfig->GetFloat(TEXT("PostUp"),TEXT("FollowS"),FollowS,GGameIni);
+
+}
+
+bool FMatch::PostUp(int I,const FCommands& C,float Dt)
+{
+    auto& P=A[I];
+    auto& S=P.Post;
+    const auto& R=PostRules;
+    const V2 PostRim=Rim(Team);
+    const V2 In=(PostRim-P.P).GetSafeNormal();
+    const double Range=V2::Distance(PostRim,P.P);
+    if (S.Drop || S.Hook)
+    {
+        S.Age+=Dt;
+        Turn(P,PostRim,Dt);
+        if (S.Drop)
+        {
+            const float Span=FMath::Max(Dt,R.DropS);
+            Sweep(I,P.Stride*(R.DropM*FMath::Min(Dt,Span-S.Age+Dt)/Span),Dt);
+            if (S.Age+UE_KINDA_SMALL_NUMBER>=Span) S={};
+        }
+        else if (S.Age+UE_KINDA_SMALL_NUMBER>=R.HookS)
+        {
+            // Ordinary close attempt. Never set the signature Hook flag.
+            P.Lay=UE_SMALL_NUMBER;
+            const auto Style=S.Style;
+            Shoot();
+            S.Style=Style; // Cancel cleared the gather. Retain only the follow-through choice.
+            P.Pose="Hook_Left";
+            P.PoseTime=R.FollowS;
+        }
+        return true;
+    }
+    if ((!S.Active && (Range>R.RangeM || P.DeadDribble)) || C.Ultimate || C.Special || C.Pass)
+    {
+        S={};
+        return false;
+    }
+    if (C.Shoot)
+    {
+        const bool Turning=TeamSize==3 && S.Backing();
+        S={};
+        // A neutral X under the hoop would commit a layup before a tap
+        // can be released. Sell the existing fake from the post instead.
+        if (C.ContextFamily==SigMoves::EFamily::PumpFake)
+        {
+            PumpFake(I,false);
+            return true;
+        }
+        P.ReadTimer=0;
+        P.PressD=Range;
+        P.Lean=-In;
+        P.MoveClip=NAME_None;
+        P.Planted=false;
+        Attempt=0;
+        if (Range<=R.HookM)
+        {
+            if (JamesFinish(I)) return true;
+            S.Active=S.Hook=true;
+            if (C.ContextFamily==SigMoves::EFamily::ShoulderBump)
+                S.Style=FPostState::EStyle::Bump;
+            else if (C.ContextFamily==SigMoves::EFamily::PowerDribble || C.ContextFamily==SigMoves::EFamily::PowerLay)
+                S.Style=FPostState::EStyle::Power;
+            P.Finish=EFinish::Lay;
+            P.Committed=true;
+        }
+        else
+        {
+            P.Finish=EFinish::Fade;
+            // Reserve the pivot once so the target stays fixed as the player turns.
+            const double Degrees=FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(P.Face^In,P.Face|In)));
+            P.PostTurnS=Turning ? FMath::CeilToInt(Degrees*60./FMath::Max(1.,TurnRate(I)))/60.f : 0.f;
+            P.Hold=UE_SMALL_NUMBER;
+        }
+        return true;
+    }
+    if (!C.Post || Range>R.RangeM || In.IsNearlyZero())
+    {
+        // A reaction can start in Act or on its last sweep. Remember a
+        // genuine backdown release until the next facing decision.
+        const bool Exit=TeamSize==3 && S.Backing() && !C.Post && !C.Jump &&
+            !C.Pick && !C.Spin && C.Flick.Size()<T.InputMin;
+        S={};
+        S.PivotOut=Exit;
+        return false;
+    }
+    S.PivotOut=false;
+    S.Active=true;
+    S.Contact=-1;
+    S.Age+=Dt;
+    // Require a fresh stick push, not the drive that brought us to the block.
+    if (C.Move.Size()<R.StickMin) S.Armed=true;
+    Turn(P,P.P-In,Dt);
+    if ((P.Face|-In)<R.BackDot) return true;
+    if (S.Armed && C.Move.Size()>=R.StickMin)
+    {
+        const double Side=In^C.Move.GetSafeNormal();
+        const int8 Sign=Side==0 ? (P.Left ? -1 : 1) : (Side>0 ? 1 : -1);
+        const V2 Drive=In.GetRotated(Sign*R.DriveDeg);
+        S={};
+        if (T.Spin.Enabled && FMath::Abs(Side)>=R.SpinSide)
+        {
+            // Spin roots are relative to facing. Orient the exit down the lane.
+            P.Face=In;
+            const int8 TurnSign=(SpinDirection(I,1)|Drive)>(SpinDirection(I,-1)|Drive) ? 1 : -1;
+            StartCross(I,Drive,false,false,TurnSign);
+            // Of the two legal exits the shallower approach to the end line
+            // goes middle. Compare the actual signed drive on either basket.
+            if (P.CrossAge)
+                S.Style=FMath::Abs(Drive.X)>FMath::Abs(In.GetRotated(-Sign*R.DriveDeg).X) ?
+                    FPostState::EStyle::Baseline : FPostState::EStyle::Middle;
+        }
+        else
+        {
+            S.Active=S.Drop=true;
+            S.Style=Sign<0 ? FPostState::EStyle::DropL : FPostState::EStyle::DropR;
+            P.Stride=Drive;
+        }
+        return true;
+    }
+    int Mark=ContainingDefender(I);
+    if (Mark<0)
+    {
+        double Best=R.MarkM;
+        for (int J : TeamPlayers(1-Team))
+        {
+            const V2 Gap=A[J].P-P.P;
+            if ((In|Gap)>0 && Gap.Size()<Best && !A[J].Down && !A[J].Air)
+            { Mark=J; Best=Gap.Size(); }
+        }
+    }
+    const float Advantage=Mark<0 ? 0.f : Data[I].Power-Data[Mark].Power;
+    const float Rate=FMath::Clamp(R.BaseMps+R.PerPowerMps*(Advantage+(P.SigMove==SigMoves::EMove::Post ? SigMoves::Edges().PostPower : 0.f)),R.MinMps,R.MaxMps);
+    // Load, drive the hips through contact, then recover before the next bounce.
+    if (Mark>=0 && V2::Distance(A[Mark].P,P.P)<=T.Gap+.18 &&
+        ((A[Mark].P-P.P).GetSafeNormal()|In)>.65) S.Contact=Mark;
+    const double Step=Rate*(.16+2.52*S.Impact());
+    const double AdvanceM=FMath::Clamp(Range-R.StopM,0.,Dt*Step);
+    P.Velocity=In*Step;
+    Sweep(I,In*AdvanceM,Dt);
+    return true;
+}

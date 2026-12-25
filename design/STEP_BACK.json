@@ -1,0 +1,7 @@
+{
+  "StickMinimum": 0.65,
+  "AwayDot": -0.70,
+  "SideDeadZone": 0.12,
+  "StaggeredSpeedMps": 4.5,
+  "LeftHanded": ["camille_laurent", "sina_taufa"]
+}

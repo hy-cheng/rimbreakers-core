@@ -1,0 +1,12 @@
+{
+  "Bands": [
+    {"From": 30, "Through": 50, "StartPct": 24, "EndPct": 14},
+    {"From": 50, "Through": 65, "StartPct": 14, "EndPct": 7},
+    {"From": 65, "Through": 80, "StartPct": 7, "EndPct": 3},
+    {"From": 80, "Through": 99, "StartPct": 3, "EndPct": 1}
+  ],
+  "GravityMps2": 9.81,
+  "FreeFlightS": 0.15,
+  "LegacyHandles": ["Between", "Behind", "Step_Back"],
+  "LegacyExitSource": "Quick"
+}
