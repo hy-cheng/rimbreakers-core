@@ -16,7 +16,7 @@ Give each task one owner, a bounded set of files and a reproducible acceptance c
 
 ## Handoff
 
-1. Check the branch, pending edits and active owners. Use separate branches or isolated checkouts for overlapping work. Share the baseline revision and test inputs.
+1. Coordinate ownership on one shared `staging` per repository. Isolate risky experiments on a temporary branch from `staging` and merge back after verification. Share the baseline revision and test inputs.
 2. Parallelize independent investigations. Give one writer responsibility for each generated output and each shared build. Coordinate changes to common headers before linking.
 3. Ask a reviewer to challenge the result using the exact candidate revision. Record skipped checks and why. Follow the additional art review instructions for visual work.
 4. The integrator reruns affected checks after combining changes. A review assignment grants no permission to publish, change repository visibility or deploy a product.

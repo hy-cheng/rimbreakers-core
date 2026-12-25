@@ -88,6 +88,12 @@ Keep original art, concepts, approved references, final comparisons, reproducibl
 
 ## Local Git repositories
 
+Use one shared `staging` branch in each of Core, Live, 3D, Circuit, Site and Fastbreak for routine work and progress commits. Check the branch and coordinate file ownership before editing. Stage only your changes. Integrate other contributors' commits without force-pushing, resetting their work or changing branches underneath them.
+
+If an experiment could break shared work, use a temporary branch from that repository's `staging` in an isolated checkout. Test it, merge the verified changes back into `staging` and retire the temporary branch once its work is safely integrated. Do not create a separate branch per agent or ordinary task.
+
+Reserve `main` for authorized releases. Pushing or merging to `main` in `Site` or `Web` triggers production deployment of the website or Live respectively. Never use a production push to test changes. Verify the exact revision and its dependencies before promotion. Keep Circuit and Fastbreak out of website deployments.
+
 Use the repository that owns each file. The workspace root is `rimbreakers-core` (native 3v3 game and shared inputs). `Web/` is `rimbreakers-live` (including the WASM bridge). `Web/src/render/` is the pinned `rimbreakers-3d` submodule used by Live and Circuit. Commit and push renderer changes there before updating the pin in Web. `Web/circuit/`, `Site/` and `Duo/` each have an independent history. Check status inside each affected repository and commit changes separately. The root status cannot show edits in the nested repositories. See [the repository guide](REPOSITORIES.md).
 
 Keep studio art, concepts, recordings, generated builds and local state out of Git. Preserve the installed runtime assets, required source data and regression fixtures.
