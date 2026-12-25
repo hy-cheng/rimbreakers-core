@@ -73,6 +73,12 @@ DerivedDataCache/
 !/.gitattributes
 !/*.md
 !/check-repos.py
+!/CMakeLists.txt
+!/.editorconfig
+!/.github/
+!/docs/
+!/tests/
+!/examples/
 !/.agents/
 !/Game/
 !/design/

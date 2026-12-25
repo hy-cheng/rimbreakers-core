@@ -1,0 +1,17 @@
+name: Propose a rule change
+description: Discuss a gameplay or AI decision
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Current decision and proposed outcome
+      description: Describe the possession and how each side should respond.
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: Acceptance checks
+      description: Include one case that should change and one that should stay the same.
+    validations:
+      required: true

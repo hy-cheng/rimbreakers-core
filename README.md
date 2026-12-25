@@ -1,32 +1,36 @@
-# rimbreakers-core
+# RIMBREAKERS Core
 
-Native 3v3 engine, AI and shared configuration for Rim Breakers. See the
-[local repository guide](REPOSITORIES.md) for product boundaries and setup.
+[![Core checks](https://github.com/hy-cheng/rimbreakers-core/actions/workflows/core.yml/badge.svg)](https://github.com/hy-cheng/rimbreakers-core/actions/workflows/core.yml)
 
-**[Play Rim Breakers 3D](http://127.0.0.1:5173/)** · [Renderer and QA entry points](Web/RENDERING.md)
+The C++ basketball simulation behind **Live** and **Circuit**. Six players share a court, read defensive pressure and decide when to drive, screen, pass or finish. Core owns those decisions and their consequences. Each product controls how the game is presented.
 
-The root page is the main game. Toon is an experimental spectator viewer. The 2.5D court renderer is retired.
+[Watch Live](https://rimbreakers.com/live) ? [Architecture](docs/architecture.md) ? [Testing](docs/testing.md) ? [Contributing](CONTRIBUTING.md)
 
-**RIMBREAKERS 3v3** · [Movement transitions](Art/Motion/FlowReview/Capture/Transitions/Index.html) · [Action list](Art/Motion/FlowReview/Capture/Coverage.md) · [Review and refresh](Art/Motion/FlowReview/Capture/Transitions/README.md)
+## Run a rule in isolation
 
-Open **Movement transitions** from the T3 Games project scripts to refresh the local manifest before viewing it.
+How much Turbo should a player spend in the first second of a sprint? The [example](examples/first_step.cpp) uses the same [launch curve](Game/Source/T3Hoops/FirstStep.h) as gameplay. Build it with CMake 3.20+, a C++20 compiler and Python 3.10+.
 
-## Models
-
-Models are Python scripts run by Blender. You don't build them by hand in the GUI.
-
-```
-art/blender/models/<name>.py   the model: a build() function (edit this)
-art/blender/lib/t3kit.py       shared helpers: box(), material(), previews, export
-art/source/<name>.blend        built Blender file (open it to inspect or tweak)
-assets/models/<name>.glb       exported model for the game engine
-art/previews/<name>_*.png      front / side / top / 3-quarter renders
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure --no-tests=error
 ```
 
-Build one with `build-model <name>` from this folder, for example `build-model example_crate`.
-Add `--no-preview` to skip the renders.
+Run `./build/first_step` with a single-configuration generator or `.\build\Release\first_step.exe` with Visual Studio. The boost stays at full strength for 350 ms and fades over the next 350 ms. The first second costs **1.13125 seconds** of steady sprint fuel. Splitting the same second into shorter updates should give the same result.
 
-Conventions: 1 unit = 1 metre, Z up in Blender (the .glb export converts to Y up), -Y is the front,
-and the model sits on the ground at the origin.
+For a data-only check, run `python tests/roster.py`. It uses the standard library.
 
-Edits made by hand in a `.blend` file are overwritten on the next build of that model. Put changes in its script.
+## Explore the simulation
+
+| Question | Start here |
+| --- | --- |
+| How does possession change? | [Match state](Game/Source/T3Hoops/Match.h) and [step loop](Game/Source/T3Hoops/Match.cpp) |
+| How does a ball handler decide? | [Offense](Game/Source/T3Hoops/Offense.cpp) and [AI handle](Game/Source/T3Hoops/AIHandle.cpp) |
+| What happens on contact? | [Contact](Game/Source/T3Hoops/Contact.cpp) and [post play](Game/Source/T3Hoops/PostUp.cpp) |
+| Where do player differences come from? | [Abilities](design/ABILITIES_V2.json), [ratings](design/HIDDEN_RATINGS.json) and [hero style](Game/Source/T3Hoops/HeroStyle.cpp) |
+
+## Build scope
+
+This checkout runs portable rules and roster checks without game assets, a browser or Unreal Engine. The full match runs through a host. The [studio workspace guide](REPOSITORIES.md) covers the WebAssembly bridge, renderer and product builds. Live and Circuit share the 3v3 simulation and on-court animation. Fastbreak has its own 2v2 codebase.
+
+See [agent assignments](docs/agents.md) for parallel work and [security reporting](SECURITY.md) for private concerns. No open-source license has been granted.

@@ -1,4 +1,4 @@
-"""Check the five local repositories without staging or changing the working trees."""
+"""Check the studio repositories without staging or changing the working trees."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -7,7 +7,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-REPOS = ('.', 'Web', 'Web/circuit', 'Site', 'Duo')
+RENDERER = 'Web/src/render'
+REPOS = ('.', 'Web', RENDERER, 'Web/circuit', 'Site', 'Duo')
 
 
 def git(repo, *args):
@@ -36,6 +37,12 @@ def restore():
     with tempfile.TemporaryDirectory(prefix='rimbreakers-restore-') as tmp:
         root = Path(tmp) / 'rimbreakers-core'
         for name in REPOS:
+            if name == RENDERER:
+                # Exercise Live's committed pin, even if the artists have advanced main.
+                git(root / 'Web', '-c', 'protocol.file.allow=always', '-c',
+                    f'submodule.on-court.url={(ROOT / name).as_posix()}',
+                    'submodule', 'update', '--init', '--', 'src/render')
+                continue
             git(ROOT / name, 'clone', '--quiet', '--local', '--no-hardlinks', '.', str(root / name))
         verify(root)
         for name, folder in [('Web', 'public'), ('Web/circuit', 'art')]:
@@ -54,7 +61,7 @@ def restore():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--restore', action='store_true', help='also test a disposable checkout of all five HEADs')
+    parser.add_argument('--restore', action='store_true', help='also test a disposable checkout including the pinned renderer')
     args = parser.parse_args()
     verify(ROOT)
     if args.restore:

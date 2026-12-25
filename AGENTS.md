@@ -1,8 +1,14 @@
+# Working on Core
+
+Start with the [assignment guide](docs/agents.md) and [test matrix](docs/testing.md). For a standalone checkout, run the CMake and CTest commands in the [README](README.md). Scope changes to the requested rule, include a reproducer and report what remains untested. Keep deployment separate from code review.
+
+The following studio instructions apply when the relevant products and art library are available. See [workspace setup](REPOSITORIES.md).
+
 ## Rim Breakers game direction
 
 The main game is **3D**. Play and verify gameplay at [localhost](http://127.0.0.1:5173/) through Web/index.html and Web/src/main.ts. Use the main game for input, camera, movement, animation and player-facing QA. Use Web/live.html for Live broadcast checks. Keep production and development on the same 3D player and ball renderer.
 
-Web/experiments/toon/game.html is an experimental spectator and analysis tool. Label its evidence experimental. It simulates ahead and cannot establish playable input timing or main-game approval. Some shared 3D runtime modules still live under experiments/toon/play. The page itself is not a game entry point.
+Web/experiments/toon/game.html is an experimental spectator and analysis tool. Label its evidence experimental. It simulates ahead and cannot establish playable input timing or main-game approval. Shared 3D runtime modules live in Web/src/render/play. The page itself is not a game entry point.
 
 Keep the retired 2.5D court renderer disconnected, including URL flags, comparisons, replays and fallbacks. Preserve legacy source and assets for reference unless removal is requested. Shared HUD, court graphics, portraits and effects remain in use. See [renderer routing](Web/RENDERING.md).
 
@@ -82,7 +88,7 @@ Keep original art, concepts, approved references, final comparisons, reproducibl
 
 ## Local Git repositories
 
-Use the repository that owns each file. The workspace root is `rimbreakers-core` (native 3v3 game and shared inputs). `Web/` is `rimbreakers-live` (including the shared Web renderer and WASM bridge). `Web/circuit/`, `Site/` and `Duo/` each have an independent history. Check status inside each affected repository and commit changes separately. The root status cannot show edits in the nested repositories. See [the repository guide](REPOSITORIES.md).
+Use the repository that owns each file. The workspace root is `rimbreakers-core` (native 3v3 game and shared inputs). `Web/` is `rimbreakers-live` (including the WASM bridge). `Web/src/render/` is the pinned `rimbreakers-3d` submodule used by Live and Circuit. Commit and push renderer changes there before updating the pin in Web. `Web/circuit/`, `Site/` and `Duo/` each have an independent history. Check status inside each affected repository and commit changes separately. The root status cannot show edits in the nested repositories. See [the repository guide](REPOSITORIES.md).
 
 Keep studio art, concepts, recordings, generated builds and local state out of Git. Preserve the installed runtime assets, required source data and regression fixtures.
 

@@ -1,0 +1,23 @@
+name: Report a defect
+description: Reproduce a simulation, data or build problem
+body:
+  - type: input
+    id: revision
+    attributes:
+      label: Revision and host
+      placeholder: Core commit, build or product version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction
+      description: Include commands or the seed, teams, tick range and input sequence. Remove private data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
