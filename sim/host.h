@@ -18,6 +18,29 @@ namespace RimBridge {
 
 static bool GInitialized = false;
 
+inline constexpr float JumperTargetS = .60f;
+
+inline void ConfigureMatch(FMatch& match, bool fastPullUp) {
+    match.ConfigureQuickMatch();
+    match.ManualDefense = match.TeamSize == 3;
+    match.T.Spin.Enabled = false;
+    match.LegendaryDurationS = 0.f;
+    match.T.Perfect = fastPullUp ? .5f : JumperTargetS;
+}
+
+inline void ConfigureLive(FMatch& match) {
+    // Normal clock speed except for each ultimate's authored CinemaRate.
+    match.T.Dilation = 1.f;
+}
+
+inline float StartingStamina(FMatch& match, int slot, int rating) {
+    if (!match.IsPlayer(slot) || match.Live != 0 || rating < 40 || rating > 99) return 0;
+    auto& player = match.A[slot];
+    player.TurboLimit = rating <= 80 ? rating + 20.f : 2.f * rating - 60.f;
+    player.Fuel = player.TurboLimit;
+    return player.TurboLimit;
+}
+
 static bool ReadJsonFile(const char* RelPath, TSharedPtr<FJsonObject>& Out) {
     FString Text;
     FString Full = FPaths::ProjectDir() / RelPath;

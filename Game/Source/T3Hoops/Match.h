@@ -136,7 +136,7 @@ struct FHooper
     FName Pose, MoveClip;
     SigMoves::EMove SigMove{}, LastSig{};
     FName SigId; // Catalogue move behind SigMove.
-    // Optional right stick. One byte each: ACourtHUD's UPROPERTY offsets after FMatch are uint16.
+    // Optional right stick, one byte per axis.
     int8 StickCross=0;   // The current move came from the stick: 1 crossover, 2 spin, 3 double return.
     int8 DoubleSide=0;   // A buffered flick back (side of the attack line) for the double crossover.
     // Contested layup take, latched at StartLay from ShotOpenness::Read (A21 presentation). One byte.

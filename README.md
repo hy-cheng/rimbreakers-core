@@ -12,16 +12,16 @@ A standalone C++20 engine for seeded 3v3 basketball. Simulate a game with six CP
 
 Clone the `staging` branch of `hy-cheng/rimbreakers-core` and work from its root. Only this repository is required. Use Git, CMake 3.20+, Python 3.10+ with its standard library and a C++20 compiler. No Unreal installation, private artwork, renderer or Python packages are required.
 
-**Linux** with GCC and GNU Make. Use `python3` in place of `python` on systems without the alias.
+**Linux** with GCC and GNU Make. The shell commands below use `python3`.
 
-**Windows** with Visual Studio 2022 or Build Tools. Install **Desktop development with C++**, MSVC v143, the Windows SDK and C++ CMake tools for Windows. Open Developer PowerShell or the x64 Native Tools Command Prompt. Verify `cmake --version` and `python --version` there. If CMake is missing, add the VS installation's `Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin` to the current PATH or install standalone CMake. If needed, use `py -3` for Python.
+**Windows** with Visual Studio 2022 or Build Tools. Install **Desktop development with C++**, MSVC v143, the Windows SDK and C++ CMake tools for Windows. Open Developer PowerShell or the x64 Native Tools Command Prompt. Verify `cmake --version` and `python --version` there. If CMake is missing, add the VS installation's `Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin` to the current PATH or install standalone CMake. Use `python` or `py -3` in place of `python3` below.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel 4
 ctest --test-dir build -C Release --output-on-failure --no-tests=error
-python -m sim run --engine native --home Voltage --away Riptide --seed 119 --trace --out build/game
-python -m sim inspect build/game --html build/court.html
+python3 -m sim run --engine native --home Voltage --away Riptide --seed 119 --trace --out build/game
+python3 -m sim inspect build/game --html build/court.html
 ```
 
 Open `build/court.html` directly. Press Space to play or pause, step with the arrow keys, change speed or scrub to a tick. Click a player to follow their movements. See `build/game/games.csv` for results and `box.csv` for player lines. Use new output paths on subsequent runs.
@@ -30,7 +30,7 @@ Example from Linux with GCC 15, native Release, seed 119. Results can differ by 
 
 ```csv
 game,seed,home,away,home_pts,away_pts,home_poss,away_poss,opening,ot,seconds,ticks
-1,119,Voltage,Riptide,27,19,17,17,Riptide,0,300,18000
+1,119,Voltage,Riptide,19,16,16,17,Riptide,0,300,18051
 ```
 
 ## Change one decision
@@ -38,9 +38,9 @@ game,seed,home,away,home_pts,away_pts,home_poss,away_poss,opening,ot,seconds,tic
 A small difference in pass selection can change every subsequent possession. Reuse the lineup and seed, compare events, then locate the first differing frame. A single game demonstrates the workflow. Use mirrored fixtures across seeds before drawing balance conclusions.
 
 ```sh
-python -m sim run --schedule build/game --set shot.minThreeP=0.60 --trace --out build/trial
-python -m sim inspect build/game --against build/trial
-python -m sim compare build/game build/trial --out build/deltas
+python3 -m sim run --schedule build/game --set shot.minThreeP=0.60 --trace --out build/trial
+python3 -m sim inspect build/game --against build/trial
+python3 -m sim compare build/game build/trial --out build/deltas
 ```
 
 ```mermaid
@@ -61,6 +61,6 @@ flowchart LR
 - Follow [a possession through the engine](docs/architecture.md) or [run a league schedule](docs/simulation.md).
 - Run a focused check with `ctest --test-dir build -C Release -R rules.launch --output-on-failure --no-tests=error`. See [testing](docs/testing.md) for the test-free build and diagnostic cases.
 - `first_step` is a small example using production movement rules. `core_match` runs the full simulation through the Python CLI.
-- Run `python check-repos.py` to verify the checkout. [Workspace setup](REPOSITORIES.md) applies to optional products.
+- Run `python3 check-repos.py` to verify the checkout. [Workspace setup](REPOSITORIES.md) applies to optional products.
 
 This repository is private. No open-source license has been selected. See [third-party records](THIRD_PARTY.md) and [publication review](docs/publication.md).

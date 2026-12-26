@@ -33,7 +33,7 @@ git clone --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk.git 
 "$sdk/emsdk" activate 7.0.5
 ```
 
-Games use the production `FMatch` and CPU players at 60 Hz. Default regulation is 300 seconds, with 60-second overtime periods until a winner. Live league settings apply the normal 0.60 s jumper, realtime cinema rates, starting stamina by player, no first-step boost and no Legendary presentation freeze. The shot clock and possession changes come from the game. The final shot can resolve after time expires.
+Games use the production `FMatch` and CPU players at 60 Hz. Default regulation is 300 seconds, with 60-second overtime periods until a winner. Live league settings apply the normal 0.60 s jumper, authored ultimate slow motion, starting stamina by player, no first-step boost and no Legendary presentation freeze. The shot clock and possession changes come from the game. The final shot can resolve after time expires. Runs predating the saved jersey map use current jersey numbers for display.
 
 ## Backtest a change
 

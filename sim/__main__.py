@@ -45,7 +45,7 @@ def inputs():
 def league():
     by_number = {int(row["JerseyNumber"]): row["Name"] for row in read(DESIGN / "ABILITIES_V2.json")
                  if not row.get("bIsBoss")}
-    teams, ids, stamina = {}, {}, {}
+    teams, ids, stamina, numbers = {}, {}, {}, {}
     for team in read(DESIGN / "LEAGUE_TEAMS.json"):
         names = []
         for p in team["players"]:
@@ -54,12 +54,13 @@ def league():
             if alias in ids or native in ids.values():
                 raise ValueError(f"Duplicate league player {alias}")
             ids[alias] = native
+            numbers[alias] = p["number"]
             stamina[alias] = p.get("stamina", 80)
             names.append(alias)
         if len(names) != 3:
             raise ValueError("Each team needs three players")
         teams[team["name"]] = names
-    return teams, ids, stamina
+    return teams, ids, stamina, numbers
 
 
 def resolve(name, teams, ids):
@@ -209,7 +210,7 @@ def git(*args):
 
 
 def run(args):
-    teams, ids, stamina = league()
+    teams, ids, stamina, numbers = league()
     fixtures = schedule(args, teams, ids)
     for f in fixtures:
         if not (0 <= f["seed"] <= 2147483647 and 1 <= f["seconds"] <= 3600):
@@ -234,7 +235,8 @@ def run(args):
                     changes=git("status", "--porcelain", "--", "sim", "Game/Source/T3Hoops",
                                 "Game/Config", "design", "ArtSource").splitlines(),
                     engine=engine, engine_sha256=sha(binary), inputs_sha256=inputs(), tuning_sha256=sha(config),
-                    hz=60, overtime_seconds=60, first_step=False, realtime=True, lineup_ids=ids, stamina=stamina)
+                    hz=60, overtime_seconds=60, first_step=False, realtime=True, authored_cinema=True,
+                    lineup_ids=ids, stamina=stamina, numbers=numbers)
         print(f"Simulating {len(fixtures)} games on {min(args.jobs, len(fixtures))} workers...",
               file=sys.stderr, flush=True)
         games = []

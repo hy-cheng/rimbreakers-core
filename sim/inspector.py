@@ -39,9 +39,11 @@ def render(directory: Path, game_number: int, output: Path):
     trace = directory / f"trace-{game_number:04}.csv"
     if not trace.is_file():
         raise ValueError(f"Missing {trace.name}. Replay this game with run --trace.")
-    league = Path(__file__).resolve().parents[1] / "design/LEAGUE_TEAMS.json"
-    numbers = {p["id"]: p["number"] for team in json.loads(league.read_text(encoding="utf-8"))
-               for p in team["players"]}
+    numbers = run.get("numbers")
+    if numbers is None:  # Runs predating the saved jersey map.
+        league = Path(__file__).resolve().parents[1] / "design/LEAGUE_TEAMS.json"
+        numbers = {p["id"]: p["number"] for team in json.loads(league.read_text(encoding="utf-8"))
+                   for p in team["players"]}
     meta = dict(teams=game["teams"], lineup=game["lineup"], seed=game["seed"],
                 numbers=[numbers.get(p, f"S{i}") for i, p in enumerate(game["lineup"])],
                 game=game_number, hz=run["hz"], engine=run["engine"],

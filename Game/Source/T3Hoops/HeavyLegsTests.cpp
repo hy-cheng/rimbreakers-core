@@ -113,6 +113,15 @@ bool FBlockBudgetTest::RunTest(const FString&)
     M.Act(2,Y,Dt);
     TestEqual(TEXT("Block spends before contact"),D.Fuel,50.f);
     TestEqual(TEXT("Normal regen delay"),D.Rest,M.T.RegenDelay);
+    auto Recovery = D;
+    Recovery.TurboLimit = 60;
+    M.RecoverTurbo(Recovery, .25f);
+    TestEqual("No early refund during recovery delay", Recovery.Fuel, 50.f);
+    Recovery.Rest = 0;
+    M.RecoverTurbo(Recovery, .25f);
+    TestEqual("A quarter second restores 3.75 fuel", Recovery.Fuel, 53.75f);
+    M.RecoverTurbo(Recovery, 1.f);
+    TestEqual("Recovery stops at the personal limit", Recovery.Fuel, 60.f);
     D.Air=.30f;
     const auto* Track=M.DunkTrack();
     if (Track)

@@ -86,22 +86,14 @@ int main(int argc, char** argv) {
             if (lineup[i] == lineup[j]) fail("Duplicate player");
     }
 
-    // The Live league uses a regular jumper, undilated time and no first-step boost.
+    // The Live league uses a regular jumper, authored ultimate timing and no first-step boost.
     static FMatch m;
     m.Start(-1, seed, lineup, seconds, true, FString(), 3, 0);
-    m.ConfigureQuickMatch();
-    m.ManualDefense = true;
-    m.T.Spin.Enabled = false;
-    m.LegendaryDurationS = 0.f;
-    m.T.Perfect = .60f;
+    RimBridge::ConfigureMatch(m, false);
+    RimBridge::ConfigureLive(m);
     m.FirstStepEnabled = false;
-    m.T.Dilation = 1.f;
-    for (int i : m.Players()) {
-        const int stamina = parse(argv[10+i], 99, 40);
-        m.Data[i].CinemaRate = 1.f;
-        m.A[i].TurboLimit = stamina <= 80 ? stamina + 20.f : 2.f * stamina - 60.f;
-        m.A[i].Fuel = m.A[i].TurboLimit;
-    }
+    for (int i : m.Players())
+        if (!RimBridge::StartingStamina(m, i, parse(argv[10+i], 99, 40))) fail("Invalid starting stamina");
     m.OvertimeSeconds = 60.f;
     if (m.PlayerCount() != 6 || m.Human != -1) fail("Expected CPU 3v3");
 

@@ -42,6 +42,7 @@ class Simulation(unittest.TestCase):
             self.assertEqual(games[0]["lineup"][:3], games[1]["lineup"][3:])
             self.assertEqual(len(rows(a / "box.csv")), 12)
             self.assertEqual(len(rows(a / "players.csv")), 6)
+            pass_frames = 0
             for i, game in enumerate(games, 1):
                 self.assertEqual(game["seed"], 0)
                 self.assertNotEqual(*game["score"])
@@ -54,11 +55,18 @@ class Simulation(unittest.TestCase):
                                  sum(e["event"] == "possession" for e in game["events"]))
                 for prev, cur in zip(trace, trace[1:]):
                     if prev["phase"] == cur["phase"] == "pass" and prev["poss"] == cur["poss"]:
+                        pass_frames += 1
                         distance = math.dist([float(prev["ball_" + k]) for k in "xyz"],
                                              [float(cur["ball_" + k]) for k in "xyz"])
                         self.assertLess(distance, 1.5, cur["tick"])
+            self.assertGreater(pass_frames, 0)
             html = root / "court.html"
+            saved = read(a / "run.json")
+            self.assertEqual(set(saved["numbers"]), set(saved["lineup_ids"]))
+            saved["numbers"]["val"] = 65432
+            (a / "run.json").write_text(json.dumps(saved), encoding="utf-8")
             self.cli("inspect", a, "--html", html)
+            self.assertIn("65432", html.read_text(encoding="utf-8"))
             self.assertIn("val", html.read_text(encoding="utf-8"))
             self.cli("inspect", a, "--html", html, fail=True)
             for team in rows(a / "teams.csv"):

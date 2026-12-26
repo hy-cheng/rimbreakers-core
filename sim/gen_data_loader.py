@@ -60,7 +60,7 @@ for sname in ("FBlockOverride", "FAbilityCopy", "FAthleteRow"):
     out.append("}")
     out.append("")
 
-# Flat section loader for AI_TUNING.json (matches AIImport.inl ReadSection!)
+# Flat section loader for AI_TUNING.json
 section_structs = [
     "FHoopsDecision", "FHoopsDrive", "FHoopsShot", "FHoopsPass",
     "FHoopsPartner", "FHoopsDefense", "FHoopsAbility", "FHoopsVerification",
