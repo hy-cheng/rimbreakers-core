@@ -10,13 +10,13 @@
     "assets": "UE bind skeletons, root locks and Swipe notifies unavailable. No verified asset bake."
   },
   "inputs": {
-    "ArtSource/Animations/OffenseBasics_v2/Guard/clips.json": "3acabfab1ce3ec05db4211699f089c71d482ad2cb2ab3a4cd04499160ec52200",
-    "design/DEFENDER_REACT.json": "69013bd8002a6c04f4c818941f312fdb863ae61b813d81ba24e43e72e329c337",
+    "ArtSource/Animations/OffenseBasics_v2/Guard/clips.json": "4407915760114b1a88c592d04d5182d8fa2279283565d96c2acbb31f1ea8f328",
+    "design/DEFENDER_REACT.json": "72b8464294d6b1237c7f371a992a36e4a10cb234d89c3087b4ad6712b4830c11",
     "design/ROUND3_TUNING.json": "caa989a995302cd63845381319c389290edabe1b5207f1f1ccb80d4c8ff48cbb",
-    "design/HANDLE_RISK.json": "fc0ad91e633fd400cee2056b17dafac6873d05bfa983e464b4884afc06f960c2",
-    "design/STEP_BACK.json": "b12316e76b852579c62d5ea277e121b47ab470ba8733060dca089c9fdc790242",
-    "Game/Source/T3Hoops/JumpShotTracks.inl": "f159e46fc91e3d94e6d6acf392d1e54966bbbc4451f2ca6604fb636e1c3c755f",
-    "Game/Source/T3Hoops/UltimateTracks.inl": "eeeaa4384bd36fef37ad52c118c686e1439e2b87babda52d2348dc22a3997966"
+    "design/HANDLE_RISK.json": "8134d8206be21047b7df83f97890b3edb67f2256710653e0a54e80d8449de556",
+    "design/STEP_BACK.json": "c6cf1898ef33b68baa185a1bb24a75b62b5cf593375870e96b42e92b3f394ac2",
+    "Game/Source/T3Hoops/JumpShotTracks.inl": "0d1d2fc39bd908d1827406140708ce9602c8ea8af29518fef2eb265f0835eabc",
+    "Game/Source/T3Hoops/UltimateTracks.inl": "b7b5803cb68be6c2848fd9588b2787ec7820cedba7243e61c32c9f3244c25bcb"
   },
   "files": {
     "DefenderReact/profiles.json": {

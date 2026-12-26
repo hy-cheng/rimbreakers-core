@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rim Breakers &#183; Court inspector</title>
+<style>
+:root{color-scheme:dark;--rim-yellow:#FDD102;--home:#54dbff;--away:#ff886d;--ink:#090d16;--line:#293649;--muted:#a4b4cb;--panel:#101926;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:#f5f8ff;font:15px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1460px;margin:auto;padding:0 clamp(12px,2.5vw,38px) 20px}
+header,.score,.controls,.row,.meta,.stats,.heading,.transport,.scrub{display:flex;align-items:center}
+header,.heading,.controls,.row{justify-content:space-between}
+header{height:64px;gap:16px}
+h1{margin:0;font-size:16px;font-weight:580}
+strong{font:italic 1000 20px/1 Arial,sans-serif;letter-spacing:-1.2px;color:white}
+strong span,.highlight{color:var(--rim-yellow)}
+h1:before{content:"";border-left:1px solid #43546d;margin:0 18px}
+.meta{gap:16px;color:var(--muted);font:13px var(--mono);white-space:nowrap}
+.meta span:first-child{color:white}
+.spacer{flex:1}
+.content{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,28vw,382px);gap:18px}
+section,aside{min-width:0}
+section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+section{display:flex;flex-direction:column}
+.score{background:var(--ink);justify-content:center;gap:clamp(10px,2vw,30px);padding:12px 20px}
+.team{flex:1;min-width:0;display:flex;align-items:center;gap:14px;font-size:clamp(14px,1.5vw,22px);font-weight:750}
+.home{color:var(--home)}
+.away{color:var(--away)}
+.team:first-child{justify-content:flex-end}
+.team span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team b{font:bold 34px/1 var(--mono)}
+.clocks{display:flex;gap:18px;background:#242d43;border-radius:9px;padding:7px 16px;text-align:center}
+small,.eyebrow{display:block;text-transform:uppercase;letter-spacing:1.45px;font-size:10px;font-weight:730;color:var(--muted)}
+.clocks b{display:block;font:bold 22px/1.1 var(--mono)}
+#court{width:100%;display:block;flex:auto;height:auto;min-height:0;max-height:max(390px,calc(100vh - 288px));background:#101f30}
+aside{display:flex;flex-direction:column;gap:12px}
+.panel{padding:15px 17px}
+.heading{gap:8px;font-weight:700}
+#phase{text-transform:capitalize;font-size:21px}
+#poss{font:13px var(--mono);color:var(--muted)}
+#owner{margin:7px 0 15px;font-size:14px;font-weight:620}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:5px;font:14px var(--mono)}
+.stats i{font-style:normal;color:var(--muted);font-size:12px}
+.stats b{font-weight:500}
+#roster{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:8px 10px}
+.group,.player{display:grid;grid-template-columns:27px 1fr 55px 55px;align-items:center;gap:6px;padding:6px 7px}
+.group{grid-template-columns:1fr 55px 55px;font-size:12px;font-weight:730;letter-spacing:.8px;text-transform:uppercase;margin-top:4px}
+.group span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group small,.player output{text-align:right}
+button,select,input{font:inherit;cursor:pointer}
+button,select{background:#1b283b;border:1px solid #34435a;color:inherit;border-radius:8px;padding:0 11px;min-height:34px;touch-action:manipulation}
+button:hover,select:hover{background:#2a3c54}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--rim-yellow);outline-offset:2px}
+.player{width:100%;border:1px solid transparent;background:transparent;min-height:41px;text-align:left}
+.player[aria-pressed=true]{border-color:#546781;background:#1f3046}
+.player output{font:13px var(--mono)}
+.player b{text-align:center;border-radius:50%;color:var(--ink);font:bold 13px/26px var(--mono)}
+.player .name{font-weight:650;white-space:nowrap;font-size:14px}
+.player .name em{display:block;color:var(--muted);font-style:normal;text-transform:capitalize;font-size:11px;font-weight:480}
+.foot{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;padding:3px 5px}
+.scrub{gap:15px;padding:9px 17px 1px}
+#tick{font:13px var(--mono);white-space:nowrap}
+.track{position:relative;flex:1;height:28px}
+#timeline{width:100%;position:relative;margin:0;height:28px;accent-color:var(--rim-yellow)}
+#markers{position:absolute;left:7px;right:7px;top:0}
+#markers i{position:absolute;height:5px;width:2px;background:var(--muted)}
+.controls{gap:6px;padding:5px 16px 13px}
+.transport{gap:6px}
+.transport button{display:grid;place-items:center;padding:0;width:37px}
+#play{background:var(--rim-yellow);border:none;color:var(--ink);width:48px}
+.controls svg{width:17px;height:17px;fill:currentColor}
+#speed{padding:0 4px;font:14px var(--mono)}
+.hint{margin:11px 0 0;font-size:12px;color:var(--muted);text-align:center}
+kbd{font:12px var(--mono);color:#e6edf9}
+@media(max-width:980px){.content{grid-template-columns:1fr}#court{max-height:none}aside{display:grid;grid-template-columns:minmax(260px,1fr) 1.4fr;align-items:start}.meta span:last-child{display:none}.foot{grid-column:1/-1}.panel{padding:12px}}
+@media(max-width:620px){aside{display:flex;align-items:stretch}header{height:53px;gap:6px}strong{font-size:16px}h1{font-size:13px}h1:before{margin:0 7px}.meta{font-size:11px}.meta span:not(:first-child){display:none}.score{padding:8px 6px;gap:6px}.team{gap:5px;font-size:12px}.team b{font-size:21px}.clocks{padding:4px 6px;gap:8px}.clocks b{font-size:15px}.clocks small{font-size:8px;letter-spacing:.5px}.controls,.scrub{padding-left:8px;padding-right:8px}.controls label,.hint{display:none}.transport{gap:4px}.transport button{width:32px}#play{width:38px}.scrub{gap:7px}#tick{font-size:11px}}
+</style>
+<main>
+<header><strong>RIM<span>BREAKERS</span></strong><h1>Court inspector</h1><div class="spacer"></div><div class="meta"><span id="seed"></span><span id="game"></span><span id="engine"></span></div></header>
+<div class="content">
+<section aria-label="Match replay">
+<div class="score">
+<div class="team home"><span id="team0"></span><b id="score0"></b></div>
+<div class="clocks"><div><small id="period">Game</small><b id="clock"></b></div><div><small>Shot</small><b id="shot" class="highlight"></b></div></div>
+<div class="team away"><b id="score1"></b><span id="team1"></span></div>
+</div>
+<svg id="court" viewBox="0 0 1024 664" role="img" aria-label="Recorded player and ball positions on the 24 by 15 metre court">
+<defs>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#89b7dd" opacity=".105" stroke-width="1.5"/></pattern>
+<g id="end" fill="none" stroke="#94aec4" stroke-width="2">
+<path d="M0 -264H116.605A270 270 0 0 1 116.605 264H0"/>
+<path d="M0 -98H232V98H0" fill="currentColor" fill-opacity=".13"/>
+<path d="M232 -72A72 72 0 0 1 232 72"/>
+<path d="M232 -72A72 72 0 0 0 232 72" stroke-dasharray="9 9" opacity=".5"/>
+<path d="M48 -50H60A50 50 0 0 1 60 50H48"/>
+<path d="M48 -36V36M48 0H51" stroke="#e7eef7" stroke-width="5"/>
+<circle cx="60" r="9" stroke="#ff9065" stroke-width="4"/>
+</g>
+</defs>
+<g transform="translate(512 332)">
+<rect x="-480" y="-300" width="960" height="600" fill="#152b40"/>
+<rect x="-480" y="-300" width="960" height="600" fill="url(#grid)" stroke="#b6c7d9" stroke-width="3"/>
+<path d="M0 -300V300" stroke="#94aec4" stroke-width="2"/>
+<circle r="72" fill="none" stroke="#94aec4" stroke-width="2"/>
+<use href="#end" x="-480" class="home"/><use href="#end" transform="rotate(180) translate(-480)" class="away"/>
+<g id="trails" fill="none" stroke-width="6" opacity=".38" stroke-linecap="round"/>
+<g id="tokens" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="19"/>
+<g id="orb" pointer-events="none"><circle r="11" fill="#ff912e" stroke="#090d16" stroke-width="3"/><path d="M-9 0H9M0 -9V9M-7 -6Q-1 0 -7 6M7 -6Q1 0 7 6" fill="none" stroke="#4d2305" stroke-width="1.55"/></g>
+</g>
+</svg>
+<div class="scrub">
+<div class="track"><div id="markers"></div><input id="timeline" type="range" aria-label="Replay timeline" min="0" value="0" step="1"></div>
+<span id="tick"></span>
+</div>
+<div class="controls">
+<div class="transport">
+<button id="start" aria-label="Go to start" title="Go to start (Home)"><svg viewBox="0 0 20 20"><path d="M2 3h2v14H2zm3 7 12-7v14z"/></svg></button>
+<button id="prev" aria-label="Previous frame" title="Previous frame (Left)"><svg viewBox="0 0 20 20"><path d="M8 3h-3v14h3zm9 0L9 10l8 7z"/></svg></button>
+<button id="play" aria-label="Play" title="Play or pause (Space)"><svg viewBox="0 0 20 20"><path id="glyph"/></svg></button>
+<button id="next" aria-label="Next frame" title="Next frame (Right)"><svg viewBox="0 0 20 20"><path d="M12 3h3v14h-3zm-9 0 8 7-8 7z"/></svg></button>
+<button id="endButton" aria-label="Go to end" title="Go to end (End)"><svg viewBox="0 0 20 20"><path d="M16 3h2v14h-2zM15 10 3 3v14z"/></svg></button>
+</div>
+<div class="transport"><label for="speed">Speed</label><select id="speed" aria-label="Playback speed"><option value=".25">0.25&#215;</option><option value=".5">0.5&#215;</option><option value="1" selected>1&#215;</option><option value="2">2&#215;</option><option value="4">4&#215;</option></select></div>
+</div>
+</section>
+<aside>
+<div class="panel">
+<div class="heading"><span id="phase"></span><span id="poss"></span></div>
+<div id="owner"></div>
+<small>Ball position &#183; m</small>
+<div class="stats" id="ball"><span><i>X </i><b id="bx"></b></span><span><i>Y </i><b id="by"></b></span><span><i>Z </i><b id="bz"></b></span></div>
+</div>
+<div class="panel" id="roster"></div>
+<div class="foot"><span>Origin at center &#183; +X right &#183; +Y down</span><span>1 m grid</span></div>
+</aside>
+</div>
+<p class="hint"><kbd>Space</kbd> play or pause &nbsp; &#183; &nbsp; <kbd>&#8592; &#8594;</kbd> step &nbsp; &#183; &nbsp; <kbd>Home / End</kbd> jump &nbsp; &#183; &nbsp; Timeline marks show scores &nbsp; &#183; &nbsp; Select a player to highlight</p>
+</main>
+<script>
+"use strict";
+const meta = /*META*/, samples = [/*FRAMES*/];
+const $ = id => document.getElementById(id);
+const last = samples.length - 1;
+const names = meta.lineup.map(id => id.charAt(0).toUpperCase() + id.slice(1));
+let tick = 0, selected = -1;
+
+function svg(parent, tag, attrs) {
+  const child = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key,value] of Object.entries(attrs)) child.setAttribute(key,value);
+  parent.append(child);
+  return child;
+}
+
+$("seed").textContent = "Seed " + meta.seed;
+$("game").textContent = "Game " + meta.game;
+$("engine").textContent = meta.engine.toUpperCase() + " / " + meta.hz + " Hz";
+$("timeline").max = last;
+for (const score of meta.scores) {
+  const marker = document.createElement("i");
+  marker.style.left = (100 * score / last) + "%";
+  $("markers").append(marker);
+}
+
+const people = names.map((name,i) => {
+  const team = i < 3 ? 0 : 1, color = team ? "away" : "home";
+  if (i % 3 === 0) {
+    $("team"+team).textContent = meta.teams[team];
+    const group = document.createElement("div");
+    group.className = "group " + color;
+    group.innerHTML = "<span></span><small>X (m)</small><small>Y (m)</small>";
+    group.firstChild.textContent = meta.teams[team];
+    $("roster").append(group);
+  }
+  const row = document.createElement("button");
+  row.className = "player";
+  row.innerHTML = '<b></b><span class="name"><em></em></span><output></output><output></output>';
+  const [jersey,label,x,y] = row.children;
+  jersey.textContent = meta.numbers[i];
+  jersey.style.background = "var(--"+color+")";
+  label.prepend(name);
+  $("roster").append(row);
+
+  const path = svg($("trails"),"polyline",{stroke:"currentColor",class:color});
+  const leader = svg($("tokens"),"line",{stroke:"currentColor",class:color,"stroke-width":3});
+  const anchor = svg($("tokens"),"circle",{fill:"currentColor",class:color,r:5});
+  const token = svg($("tokens"),"g",{class:color,cursor:"pointer"});
+  svg(token,"title",{}).textContent = name;
+  const disk = svg(token,"circle",{r:20,fill:"currentColor","stroke-width":3});
+  svg(token,"text",{y:7,fill:"#090d16"}).textContent = meta.numbers[i];
+  token.onclick = row.onclick = () => {
+    selected = selected === i ? -1 : i;
+    draw(tick);
+  };
+  return {row,x,y,route:label.firstElementChild,path,leader,anchor,token,disk};
+});
+
+// The anchor always stays at the recorded position. Move only jersey tags
+// when necessary to keep the ball visible and separate crowded numbers.
+function drawPlayers(players,bx,by) {
+  const placed = [];
+  const scale = matchMedia("(max-width:620px)").matches ? 1.35 : 1;
+  $("orb").setAttribute("transform","translate("+bx+" "+by+") scale("+scale+")");
+  people.forEach(({row,x,y,route,path,leader,anchor,token,disk},i) => {
+    const [px,py,action,fuel] = players[i];
+    x.textContent = px.toFixed(2);
+    y.textContent = py.toFixed(2);
+    route.textContent = action.replaceAll("_"," ") + " / " + Math.round(fuel) + " fuel";
+    row.setAttribute("aria-pressed",selected === i);
+    disk.setAttribute("stroke",selected === i ? "var(--rim-yellow)" : "#090d16");
+    path.setAttribute("points",samples.slice(Math.max(0,tick-18),tick+1).map(frame => {
+      const [u,v] = frame[12][i];
+      return [40*u,40*v].join(",");
+    }).join(" "));
+    const u = 40*px, v = 40*py;
+    // Move continuously away from the ball as it approaches.
+    const distance = Math.hypot(u-bx,v-by);
+    const angle = Math.atan2(v-by,u-bx);
+    const offset = Math.max(0,35*scale-distance);
+    let a = u + offset*Math.cos(angle), b = v + offset*Math.sin(angle);
+    for (let step=0; step < 120; step++) {
+      if (Math.abs(a)<490 && Math.abs(b)<310 && Math.hypot(a-bx,b-by)>34*scale &&
+          players.every(([x,y],j) => i===j || Math.hypot(a-40*x,b-40*y)>25*scale) &&
+          placed.every(([x,y]) => Math.hypot(a-x,b-y)>43*scale)) break;
+      const radius = 12*scale*(1+Math.floor(step/12));
+      const theta = (step%12)*Math.PI/6;
+      a = u+radius*Math.cos(theta);
+      b = v+radius*Math.sin(theta);
+    }
+    placed.push([a,b]);
+    anchor.setAttribute("cx",u);
+    anchor.setAttribute("cy",v);
+    leader.setAttribute("x1",u);
+    leader.setAttribute("y1",v);
+    leader.setAttribute("x2",a);
+    leader.setAttribute("y2",b);
+    token.setAttribute("transform","translate("+a+" "+b+") scale("+scale+")");
+  });
+}
+
+function draw(index) {
+  tick = Math.max(0,Math.min(last,index));
+  const [ot,clock,shot,poss,side,owner,phase,home,away,bx,by,bz,players] = samples[tick];
+  $("timeline").value = tick;
+  $("tick").textContent = "Tick "+tick+" / "+last;
+  $("period").textContent = ot ? "OT "+ot : "Game";
+  const seconds = Math.ceil(Math.max(0,clock));
+  $("clock").textContent = Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+  $("shot").textContent = Math.max(0,shot).toFixed(1);
+  $("score0").textContent = home;
+  $("score1").textContent = away;
+  $("phase").textContent = phase;
+  $("poss").textContent = "Possession "+poss;
+  $("owner").className = side ? "away" : "home";
+  const airborne = ["pass","shot","loose","final"].includes(phase);
+  $("owner").textContent = meta.teams[side] + (owner < 0 ? "" :
+    (airborne ? " / Last owner " : " / ") + names[owner]);
+  $("bx").textContent = bx.toFixed(2);
+  $("by").textContent = by.toFixed(2);
+  $("bz").textContent = bz.toFixed(2);
+  drawPlayers(players,40*bx,40*by);
+}
+
+let request = 0, position, previous;
+function playback(now) {
+  position += Math.max(0,now-previous)*meta.hz*Number($("speed").value)/1000;
+  previous = now;
+  if (Math.floor(position) !== tick) draw(Math.floor(position));
+  if (tick === last) pause();
+  else request = requestAnimationFrame(playback);
+}
+function pause() {
+  cancelAnimationFrame(request);
+  request = 0;
+  $("glyph").setAttribute("d","M4 2L18 10L4 18Z");
+  $("play").setAttribute("aria-label","Play");
+}
+function toggle() {
+  if (request) return pause();
+  if (tick === last) draw(0);
+  position = tick;
+  previous = performance.now();
+  $("glyph").setAttribute("d","M4 2h4v16H4zm8 0h4v16h-4z");
+  $("play").setAttribute("aria-label","Pause");
+  request = requestAnimationFrame(playback);
+}
+function seek(index) {
+  pause();
+  draw(index);
+}
+$("play").onclick = toggle;
+$("prev").onclick = () => seek(tick-1);
+$("next").onclick = () => seek(tick+1);
+$("start").onclick = () => seek(0);
+$("endButton").onclick = () => seek(last);
+$("timeline").oninput = event => seek(event.target.valueAsNumber);
+document.addEventListener("keydown",event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.target === $("speed")) return;
+  switch (event.key) {
+    case " ": if (!event.repeat) toggle(); break;
+    case "ArrowLeft": seek(tick-1); break;
+    case "ArrowRight": seek(tick+1); break;
+    case "Home": seek(0); break;
+    case "End": seek(last); break;
+    default: return;
+  }
+  event.preventDefault();
+});
+function openTick() {
+  const target = Number(location.hash.slice(1));
+  seek(Number.isSafeInteger(target) ? target : 0);
+}
+window.addEventListener("hashchange",openTick);
+window.addEventListener("resize",() => draw(tick));
+openTick();
+</script>
+</html>

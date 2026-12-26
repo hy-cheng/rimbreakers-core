@@ -144,6 +144,10 @@ def policy(args):
 
 
 def build(engine, jobs):
+    supplied = os.environ.get("RIMBREAKERS_SIM_BINARY")
+    if supplied and engine != "wasm":
+        binary = Path(supplied).resolve(strict=True)
+        return "native", [binary], binary
     env = os.environ.copy()
     if (SDK / "em++").is_file():
         env["PATH"] = str(SDK) + os.pathsep + env.get("PATH", "")
@@ -154,6 +158,17 @@ def build(engine, jobs):
     if engine == "wasm" and not (node and emcc):
         raise ValueError("The wasm engine requires em++ and Node. See docs/simulation.md.")
     print(f"Checking {engine} build...", file=sys.stderr, flush=True)
+    if engine == "native" and shutil.which("cmake"):
+        folder = ROOT / "build"
+        if not (folder / "CMakeCache.txt").exists():
+            subprocess.run(["cmake", "-S", ROOT, "-B", folder, "-DCMAKE_BUILD_TYPE=Release"], check=True)
+        subprocess.run(["cmake", "--build", folder, "--target", "core_match", "--config", "Release",
+                        "--parallel", str(jobs)], check=True)
+        name = "core_match.exe" if os.name == "nt" else "core_match"
+        binary = folder / "Release" / name
+        if not binary.exists():
+            binary = folder / name
+        return engine, [binary], binary
     subprocess.run(["make", "-s", "-f", "sim/Makefile", f"-j{jobs}", f"ENGINE={engine}"],
                    env=env, cwd=ROOT, check=True)
     if engine == "wasm":
@@ -270,6 +285,7 @@ def main():
     detail.add_argument("--game", type=int, default=1)
     detail.add_argument("--poss", type=int, help="filter the event log by possession ID")
     detail.add_argument("--against", type=Path, help="compare the whole game against a second traced run")
+    detail.add_argument("--html", type=Path, help="export a traced game as an offline court inspector")
     diff = subs.add_parser("compare", help="compare two identical schedules, trial minus baseline")
     diff.add_argument("baseline", type=Path)
     diff.add_argument("trial", type=Path)
@@ -282,7 +298,14 @@ def main():
         elif args.action == "run":
             run(args)
         elif args.action == "inspect":
-            inspect(args.directory, args.game, args.poss, args.against)
+            if args.html:
+                if args.against or args.poss is not None:
+                    cli.error("--html exports one complete game")
+                from .inspector import render
+                render(args.directory, args.game, args.html)
+                print(args.html.resolve())
+            else:
+                inspect(args.directory, args.game, args.poss, args.against)
         elif args.action == "report":
             report(read_run(args.directory)["games"])
         else:

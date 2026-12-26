@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(RimBreakersCore LANGUAGES CXX)
 
-# Compile the portable production headers directly. The full match requires a host.
 add_library(court_rules INTERFACE)
 target_compile_features(court_rules INTERFACE cxx_std_20)
 target_include_directories(court_rules INTERFACE Game/Source/T3Hoops)
@@ -10,8 +9,63 @@ add_executable(first_step examples/first_step.cpp)
 target_link_libraries(first_step PRIVATE court_rules)
 
 include(CTest)
-if(BUILD_TESTING)
+option(BUILD_SIMULATION "Build the full 3v3 host" ON)
+if(BUILD_SIMULATION OR BUILD_TESTING)
     find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+endif()
+if(BUILD_SIMULATION)
+    set(manifest "${PROJECT_SOURCE_DIR}/sim/sources.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${manifest}")
+    file(READ "${manifest}" sources)
+    string(JSON count LENGTH "${sources}")
+    math(EXPR last "${count} - 1")
+    foreach(i RANGE ${last})
+        string(JSON unit GET "${sources}" ${i})
+        list(APPEND gameplay "Game/Source/T3Hoops/${unit}")
+    endforeach()
+    add_library(match_engine STATIC ${gameplay})
+    target_link_libraries(match_engine PUBLIC court_rules)
+    target_include_directories(match_engine PUBLIC sim/ue_shim sim "${PROJECT_BINARY_DIR}")
+    target_precompile_headers(match_engine PRIVATE <CoreMinimal.h>)
+    if(MSVC)
+        target_compile_options(match_engine PUBLIC /utf-8 /bigobj /MP4)
+        target_link_options(match_engine INTERFACE /STACK:8388608)
+    else()
+        target_compile_options(match_engine PUBLIC -ffp-contract=off)
+    endif()
+    set(loader "${PROJECT_BINARY_DIR}/generated_data_loader.inl")
+    add_custom_command(OUTPUT "${loader}"
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/sim/gen_data_loader.py" "${loader}"
+        DEPENDS sim/gen_data_loader.py Game/Source/T3Hoops/HoopsData.h VERBATIM)
+    add_executable(core_match sim/runner.cpp "${loader}")
+    target_link_libraries(core_match PRIVATE match_engine)
+    if(BUILD_TESTING)
+        add_executable(gameplay_tests tests/gameplay.cpp "${loader}")
+        add_dependencies(gameplay_tests core_match)
+        foreach(suite IN ITEMS TrioIntegration PassPressure AIHelpDefense AIScreens
+                               SetPlay HeavyLegs)
+            target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
+        endforeach()
+        target_include_directories(gameplay_tests PRIVATE tests)
+        target_compile_definitions(gameplay_tests PRIVATE WITH_DEV_AUTOMATION_TESTS=1)
+        target_link_libraries(gameplay_tests PRIVATE match_engine)
+        add_test(NAME match.gameplay COMMAND gameplay_tests
+            Core.Downcourt T3.Trio.PassPressure.Roll T3.Trio.Integration.Regulation
+            T3.Trio.Integration.ReleaseAndSuddenDeath T3.Trio.Integration.ScoreAndRestart
+            T3.Policy.Help.RotateAndRelease T3.Policy.Help.StayHome T3.Policy.Help.KickRecovery
+            T3.Policy.Help.SharedCoverage T3.Policy.Help.BlindAndCalled T3.Policy.Help.ApproachingPick
+            T3.Policy.Screens.PressBreak T3.Policy.Screens.PressureOutlet
+            T3.Policy.Screens.SwingAfterEscape T3.Policy.Screens.PassWindow
+            T3.Policy.Three.EarlyEntry T3.Policy.Three.QuickSets
+            T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster)
+        set_tests_properties(match.gameplay PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_test(NAME match.seeded COMMAND "${CMAKE_COMMAND}" -E env
+            "RIMBREAKERS_SIM_BINARY=$<TARGET_FILE:core_match>"
+            "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/simulation.py")
+    endif()
+endif()
+
+if(BUILD_TESTING)
     add_executable(rule_tests tests/rules.cpp)
     target_link_libraries(rule_tests PRIVATE court_rules)
     foreach(rule IN ITEMS launch aim height layup)

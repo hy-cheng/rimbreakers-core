@@ -1,6 +1,7 @@
 """Exercise the public Core-only interface, with no sibling repositories."""
 import csv
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -51,6 +52,15 @@ class Simulation(unittest.TestCase):
                 self.assertEqual([int(trace[-1][key]) for key in ("home", "away")], game["score"])
                 self.assertEqual(sum(game["possessions"]),
                                  sum(e["event"] == "possession" for e in game["events"]))
+                for prev, cur in zip(trace, trace[1:]):
+                    if prev["phase"] == cur["phase"] == "pass" and prev["poss"] == cur["poss"]:
+                        distance = math.dist([float(prev["ball_" + k]) for k in "xyz"],
+                                             [float(cur["ball_" + k]) for k in "xyz"])
+                        self.assertLess(distance, 1.5, cur["tick"])
+            html = root / "court.html"
+            self.cli("inspect", a, "--html", html)
+            self.assertIn("val", html.read_text(encoding="utf-8"))
+            self.cli("inspect", a, "--html", html, fail=True)
             for team in rows(a / "teams.csv"):
                 boxes = [x for x in rows(a / "box.csv") if x["team"] == team["team"]]
                 self.assertEqual(int(team["pts"]), sum(int(x["pts"]) for x in boxes))

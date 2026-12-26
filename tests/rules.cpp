@@ -21,6 +21,17 @@ int main(int argc, char** argv)
         CHECK(!FirstStep::Ready(1.20, 2.5 * 2.5));
         CHECK(FirstStep::Shape(0.35) == 1);
         CHECK(FirstStep::Shape(0.70) == 0);
+        CHECK(std::abs(FirstStep::Shape(.525) - .5) < 1e-12);
+        CHECK(std::abs(FirstStep::Area(.525) - .48125) < 1e-12);
+        CHECK(std::abs(FirstStep::Cost(0, .5) - .616964285714286) < 1e-12);
+        // Midpoint integration is exact on each linear millisecond interval.
+        double area = 0;
+        for (int ms = 1; ms <= 750; ++ms)
+        {
+            area += FirstStep::Shape((ms - .5) / 1000.) / 1000.;
+            if (ms % 25 == 0)
+                CHECK(std::abs(FirstStep::Area(ms / 1000.) - area) < 1e-12);
+        }
         // A 350 ms plateau and a 350 ms triangle add 525 ms at 25% premium.
         for (int hz : {30, 60, 120})
         {
