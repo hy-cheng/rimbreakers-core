@@ -11,6 +11,8 @@ Read `AGENTS.md`, `Art/ART_REVIEW.md` and [the playbook](../../../Art/Motion/Flo
 
 ## From idea to recorded play
 
+Across all moves, judge hand and ball timing at normal speed. Small gaps and slight finger overlap are fine. Literal contact is optional. Check the impression of control, release or deflection before asking for a correction.
+
 1. Open the weakest existing play first. Resolve a reported time against the first **movie** frame. Inspect all six players through the next step, including anyone off the ball. Record the version and symptom before changing code.
 2. For a link or local clip run the command below. In PowerShell keep URLs inside single quotes. Inspect the survey and original at full speed. Identify the continuous action and rerun with `--frames FIRST LAST` for that interval. Use `--offline` to require the library.
 
