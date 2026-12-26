@@ -1,4 +1,5 @@
 #include "AIScreens.h"
+#include "SetBook.h"
 #include "AITendencies.h"
 #include "AIAdvantage.h"
 #include "Scouting.h"
@@ -332,6 +333,13 @@ bool PreferNearPick(const FMatch &G, const FMatch &M, int Roller, int Wing)
             WingM <= RollerM + ScreenPreferenceM);
 }
 
+float ScreenArrival(const FMatch &M, int I)
+{
+    const int Guard=PickGuard(M);
+    if (Guard<0) return UE_BIG_NUMBER;
+    return ETA(M,I,Shoulder(M,I,Guard),M.T.Decision.ArrivalM);
+}
+
 bool WantsScreen(const FMatch &G, const FMatch &M, bool Show, float PressureM)
 {
     return M.Phase == EPlay::Carry && StartPick(G, M, PickGuard(M), Show, PressureM);
@@ -348,7 +356,9 @@ bool PlayScreen(FMatch &G, const FPlanRead &R, bool Show, V2 Roll, V2 Pop, float
     auto &N = G.Plans[I];
     auto Exit = [&](bool Slip)
     {
-        const bool Shoot = R.D.ArcShot() > R.D.InsideShot() + PopEdge;
+        const auto& S=G.Audit.Set;
+        const bool Named=S.Trip==G.Id && S.Phase==0 && Book::BallScreen(S.Index) && S.Slots[Book::Post]==I;
+        const bool Shoot=Named ? S.Index==Book::PickPopIndex : R.D.ArcShot()>R.D.InsideShot()+PopEdge;
         RouteTo(G, I, Shoot ? ERoute::Pop : ERoute::Roll, Shoot ? Pop : Roll, B.CutS);
         P.Cool = B.CutCooldownS;
         N.CalledPick = false;
@@ -447,6 +457,15 @@ bool PlayScreen(FMatch &G, const FPlanRead &R, bool Show, V2 Roll, V2 Pop, float
     if (Starting && !N.CalledPick && !StartPick(G, M, Target, Show, PressureM)) return false;
     const int D = Target >= 0 ? Target : PointGuard(M);
     const V2 At = Shoulder(M, I, D, N.PickSide);
+    // In late freelance, only spend time on a reachable pick. A screen
+    // already planted and an explicit human call retain their normal rules.
+    if (Automatic && Deadline(G)<=Book::MinStartS &&
+        (Deadline(G)<=M.T.Shot.BestLookByS+B.SetFeetS ||
+         ETA(M,I,At)>Deadline(G)-M.T.Shot.BestLookByS-B.SetFeetS))
+    {
+        if (!Starting) return ClearLane();
+        return false;
+    }
     // A teammate already at the blind hip can plant on this read.
     if (Starting)
         RouteTo(G, I, ERoute::Approach, At, ApproachBudget(M));

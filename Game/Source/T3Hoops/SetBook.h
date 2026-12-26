@@ -72,6 +72,9 @@ inline constexpr FTask HighWing{Space,{7.6,4.8}}, WingLift{Hold,{9.2,0}};
 inline constexpr float WingLiftS=.55f;
 inline constexpr int BackLeadIndex=0, BackWingIndex=1, AwayIndex=3;
 inline constexpr int ScissorsIndex=2, SplitIndex=5, SplitHandoffIndex=6, WeavePassIndex=7, WeaveIndex=8;
+inline constexpr int PickRollIndex=9, PickPopIndex=10, IsoIndex=11;
+inline constexpr bool BallScreen(int Index) { return Index==PickRollIndex || Index==PickPopIndex; }
+inline constexpr bool Quick(int Index) { return BallScreen(Index) || Index==IsoIndex; }
 inline constexpr FBeat HighCross{Timed,1.15f,1.15f,{{Cut,{5.4,1.15}},{Cut,{3.2,-1.3}},Wait}};
 inline constexpr FBeat HighFeed{Catch,.38f,2.35f,{Right,Left,ToLead},FindCutter};
 inline constexpr FBeat SplitCuts{Timed,1.2f,1.2f,{{Cut,{4.1,-1.1}},{Cut,{4.1,1.1}},Wait}};
@@ -140,6 +143,16 @@ inline constexpr FSet Sets[] = {
         {Contact,.8f,2.8f,{{Pick,{},Wing},{Use,{7,0},Lead},{Cut,{3.4,-3.4}}},Turn},
         {Catch,.45f,2.6f,{Side,{HandOffPass,{},Post},{Cut,{7,-1.2}}},Turn},
         {Contact,.8f,2.8f,{Side,{Pick,{},Post},{Use,{4,-2},Wing}},Turn},
-        {Timed,.2f,.75f,{Side,Top,Go}}},6}
+        {Timed,.2f,.75f,{Side,Top,Go}}},6},
+    // These calls start at the ball. There is no entry pass or setup spot.
+    {TEXT("pick_roll"), {}, 3.5f, {
+        {Contact,.1f,2.25f,{{Use,{},Post},Corner,{Pick,{},Lead}}},
+        {Timed,.1f,1.1f,{Go,Corner,Right}}},2},
+    {TEXT("pick_pop"), {}, 3.5f, {
+        {Contact,.1f,2.25f,{{Use,{},Post},Corner,{Pick,{},Lead}}},
+        {Timed,.1f,1.1f,{Go,Corner,Pop}}},2},
+    {TEXT("isolation"), {}, 3.5f, {
+        {Form,.3f,1.5f,{Side,Weak,Low}},
+        {Timed,.1f,2.5f,{Go,Weak,Low}}},2}
 };
 }

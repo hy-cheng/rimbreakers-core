@@ -1,5 +1,6 @@
 #include "SetPlay.h"
 #include "SetBook.h"
+#include "QuickSets.h"
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
@@ -58,6 +59,23 @@ bool FSetEntryTest::RunTest(const FString &)
         S.Slots[Book::Post]=Lead+2;
         S.Phase=Entry;
         S.Since=M.Live-.08f;
+        // Scissors needs the post. The same safe pass to the wing would
+        // give up the cuts without putting a shooter in scoring range.
+        {
+            FMatch Other=M;
+            auto &Call=Other.Audit.Set;
+            Call.Index=Book::ScissorsIndex;
+            const FPlanRead Read(Other,Lead);
+            const auto Pass=Read.Delivery();
+            TestTrue(TEXT("Wing is available for a safe exchange only"),
+                Pass.Receiver==Wing && Pass.Open && Pass.ExchangeLane && !Pass.Unsafe &&
+                !Pass.Mandatory && !Pass.Cut && !Pass.CreatesUltimate &&
+                !Pass.OpenPoints && Pass.OpenEV<=0 && Pass.KickEV<=0);
+            RunSet(Other,Read);
+            TestTrue(TEXT("Keep the post entry instead of swinging away from it"),
+                Call.Exit==FSetCall::None && Call.Phase==Entry && Call.EarlyReceiver<0 &&
+                !Other.Plans[Lead].Edge.Pass);
+        }
         TestTrue(TEXT("Throw immediately to the planned wing"),
             RunSet(M,FPlanRead(M,Lead)) && M.Plans[Lead].Edge.Pass && M.Plans[Lead].Edge.PassTarget==Wing);
         TestTrue(TEXT("Wait for the catch before starting the screen"),S.Phase==1 && !S.Screens);
@@ -86,4 +104,177 @@ bool FSetEntryTest::RunTest(const FString &)
     }
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuickSetTest, "T3.Policy.Three.QuickSets",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FQuickSetTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    using namespace HoopsAI::Book;
+    for (int Team : {0,1})
+    for (int Side : {-1,1})
+    {
+        FMatch M;
+        M.Start(-1,75,nullptr,300,true,FString(),3);
+        M.ConfigureQuickMatch();
+        const int H=M.First(Team), W=H+1, B=H+2, D=M.First(1-Team);
+        M.Phase=EPlay::Loose;
+        M.Gain(H);
+        M.Clock=11;
+        M.Live=30;
+        const V2 Hoop=M.Rim(Team), Out=-Unit(Hoop);
+        const auto Place=[&](int I,int Mark,double Depth,double Width) {
+            auto& P=M.A[I];
+            P.Cancel();
+            P.Mark=Mark;
+            P.P=P.Prev=Hoop+Out*Depth+V2(0,Width*Side);
+            P.Velocity={};
+            P.Face=M.TeamOf(I)==Team ? -Out : Out;
+            P.Route=ERoute::Space;
+            M.Plans[I]={};
+        };
+        Place(H,D,5.5,4);
+        Place(W,D+1,5,-4);
+        Place(B,D+2,2,-2);
+        Place(D,H,4.5,3.25);
+        Place(D+1,W,4,-3.5);
+        Place(D+2,B,1.2,-2);
+        M.Ball=M.A[H].P;
+        // A better finisher without a handle cannot take the scorer's place.
+        for (int J : {H,W,B,D}) M.Data[J].Id=NAME_None;
+        auto& A=M.Data[H];
+        A.Finish=A.Range=84;
+        A.Pace=A.Handle=90;
+        M.Data[W].Range=M.Data[W].Finish=60;
+        auto& Big=M.Data[B];
+        Big.Finish=Big.Range=92;
+        Big.HeightInches=82;
+        Big.Handle=44;
+        M.Data[D].Pace=38;
+        M.Data[D].Steal=49;
+        TestTrue(TEXT("Best eligible scorer can attack a slower mark"),
+            PrimaryScorer(M,H) && IsolationEdge(M,H) && !PrimaryScorer(M,B));
+        Big.Handle=80;
+        TestTrue(TEXT("Prefer the better scorer if both have handles"), !PrimaryScorer(M,H) && PrimaryScorer(M,B));
+        Big.Handle=44;
+        auto& S=M.Audit.Set;
+        S={};
+        S.Trip=M.Id;
+        S.Index=IsoIndex;
+        S.Slots[Lead]=H;
+        S.Slots[Wing]=W;
+        S.Slots[Post]=B;
+        S.Mirror=Side;
+        S.Phase=0;
+        S.Since=M.Live;
+        for (int J : {H,W,B})
+            TestTrue(TEXT("Commit the three clear-out targets"),RunSet(M,FPlanRead(M,J)));
+        TestTrue(TEXT("Attack one wing with the big on the opposite block"),
+            M.Plans[H].Target.Y*Side>3 && M.Plans[W].Target.Y*Side<-3 &&
+            M.Plans[B].Target.Y*Side<0 && Gap(M.Plans[B].Target,Hoop)<3);
+        TestTrue(TEXT("Both teammates have cleared the isolation"),ClearIsolation(M,S));
+        const auto Before=M.A[W].P;
+        M.A[W].P=(M.A[H].P+Hoop)*.5;
+        TestTrue(TEXT("Do not launch into a cutter"),!ClearIsolation(M,S));
+        M.A[W].P=Before;
+        // A central ball-handler needs the entire middle. The traditional
+        // weak-side block becomes the second corner on this alignment.
+        M.A[H].P=Hoop+Out*(M.ThreeLine()+.25);
+        S.Mirror=IsolationSide(M,H);
+        TestTrue(TEXT("Top of arc has no preference for a side"),S.Mirror==0);
+        for (int J : {H,W,B}) TestTrue(TEXT("Issue top clear-out"),RunSet(M,FPlanRead(M,J)));
+        TestTrue(TEXT("Both corners and a straight lane from the arc"),
+            FMath::Abs(M.Plans[H].Target.Y)<.01 && M.Plans[W].Target.Y>6. &&
+            M.Plans[B].Target.Y<-6. && !ClearIsolation(M,S));
+        M.A[W].P=Hoop+Out*5.+V2(0,3.5);
+        M.A[B].P=Hoop+Out*5.+V2(0,-3.5);
+        TestTrue(TEXT("Drive through a clear middle before the corners finish"),ClearIsolation(M,S));
+        M.A[W].P=M.Plans[W].Target;
+        M.A[B].P=M.Plans[B].Target;
+        TestTrue(TEXT("Top clears when the two corners separate"),ClearIsolation(M,S));
+        M.A[H].P=Hoop+Out*3.8+V2(0,3*Side);
+        M.Passer=W;
+        M.A[H].Caught=.25f;
+        S.Mirror=IsolationSide(M,H);
+        for (int J : {H,W,B}) TestTrue(TEXT("Issue catch clear-out"),RunSet(M,FPlanRead(M,J)));
+        TestTrue(TEXT("Stay at a midrange catch with a clear weak side"),
+            MidrangeCatch(M,H) && S.Mirror==Side && Gap(M.Plans[H].Target,M.A[H].P)<.01 &&
+            M.Plans[W].Target.Y*Side<-3 && M.Plans[B].Target.Y*Side<0 && Gap(M.Plans[B].Target,Hoop)<3);
+        // On a catch after an earlier action, clear the weak side without
+        // replacing the logged play or disturbing another live screen.
+        {
+            FMatch Catch=M;
+            Catch.A[H].P=Hoop+Out*4.5+V2(0,3.5*Side);
+            Catch.A[D].P=Hoop+Out*3.5+V2(0,2.75*Side);
+            Catch.A[W].P=Before;
+            Catch.A[B].P=M.A[B].Prev;
+            Catch.Ball=Catch.A[H].P;
+            Catch.Transition=-1;
+            auto& Call=Catch.Audit.Trio;
+            Call.Id=Catch.Id;
+            Call.Handler=H;
+            Call.Roller=B;
+            Call.Wing=W;
+            Call.Side=-Side;
+            auto& Prior=Catch.Audit.Set;
+            Prior.Index=ScissorsIndex;
+            Prior.Phase=-1;
+            Prior.Exit=FSetCall::Advance;
+            for (int J : {W,B})
+                TestTrue(TEXT("Clear a mismatch catch after the previous set"),RunSet(Catch,FPlanRead(Catch,J)));
+            TestTrue(TEXT("One weak side and no second play"),
+                Catch.Plans[W].Target.Y*Side<-3 && Catch.Plans[B].Target.Y*Side<0 &&
+                Prior.Index==ScissorsIndex && Prior.Phase<0 && Prior.Exit==FSetCall::Advance);
+            for (auto Route : {ERoute::Approach,ERoute::Set})
+            {
+                Catch.A[B].Route=Route;
+                TestTrue(TEXT("Keep an automatic screen on the way or planted"),
+                    !RunSet(Catch,FPlanRead(Catch,B)) && !RunSet(Catch,FPlanRead(Catch,W)) && Catch.A[B].Route==Route);
+            }
+            Catch.A[B].Route=ERoute::Space;
+            Catch.Data[D]=Catch.Data[H];
+            TestTrue(TEXT("An even matchup gets no clear-out"),!RunSet(Catch,FPlanRead(Catch,W)));
+        }
+        M.A[H].P=M.A[H].Prev;
+        M.A[W].P=M.A[W].Prev;
+        M.A[B].P=M.A[B].Prev;
+        M.Passer=-1;
+        Big.HeightInches=72;
+        TestTrue(TEXT("Two wings leave the paint empty"),
+            Gap(WeakSpot(M,S,Post),Hoop)>5 && WeakSpot(M,S,Post).Y*Side<0);
+        M.A[H].CrossAge=.1f;
+        TestTrue(TEXT("A live move does not itself erase the mismatch"),IsolationEdge(M,H,false));
+        M.A[H].CrossAge=0;
+        M.A[D].P=Hoop+Out*2.6;
+        M.A[D+1].P=M.A[H].P-Out;
+        TestTrue(TEXT("Help replacing the mark ends the isolation"),!IsolationEdge(M,H,false));
+        M.A[D+1].P=M.A[D+1].Prev;
+        M.A[D].P=M.A[D].Prev;
+        M.Data[D]=A;
+        M.Data[D].Steal=50;
+        TestTrue(TEXT("Ball security alone is not a mismatch"),!IsolationEdge(M,H));
+        // The natural wing now sets the pick. The passer must price the
+        // actual roller, even when the original big is still on the court.
+        auto& Call=M.Audit.Trio;
+        Call.Id=M.Id;
+        Call.Handler=H;
+        Call.Roller=B;
+        Call.Wing=W;
+        S.Index=PickRollIndex;
+        Swap(S.Slots[Wing],S.Slots[Post]);
+        MatchScreenRoles(M,S);
+        TestTrue(TEXT("Lob read uses the selected roller"),Call.Roller==W && Call.Wing==B);
+        TestTrue(TEXT("Roll targets the lane"),Gap(ScreenExit(M,S),Hoop)<2);
+        S.Index=PickPopIndex;
+        TestTrue(TEXT("Pop leaves the lane"),Gap(ScreenExit(M,S),Hoop)>4.5);
+        M.Clock=M.T.Shot.BestLookByS+M.T.Partner.SwingS;
+        M.Phase=EPlay::Pass;
+        M.PassReceiver=W;
+        UpdateSet(M,M);
+        TestTrue(TEXT("Late clock frees the offense without redirecting a live pass"),
+            S.Phase<0 && S.Exit==FSetCall::ShortClock && M.PassReceiver==W && M.Phase==EPlay::Pass);
+    }
+    return true;
+}
+
 #endif

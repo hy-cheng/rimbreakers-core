@@ -3,6 +3,7 @@
 #include "PostEntry.h"
 #include "AITendencies.h"
 #include "SetBook.h"
+#include "QuickSets.h"
 #include "Scouting.h"
 #include "AIAdvantage.h"
 #include "AIPower.h"
@@ -273,7 +274,7 @@ static constexpr FRoleFit Fits[] = {
     Back1Fit, Back2Fit, ScissorsFit, Away1Fit, Away2Fit,
     Split1Fit, Split2Fit, Weave1Fit, Weave2Fit
 };
-static_assert(UE_ARRAY_COUNT(Fits)==UE_ARRAY_COUNT(Sets));
+static_assert(UE_ARRAY_COUNT(Fits)==PickRollIndex);
 
 static int ChooseSet(const FMatch &M, const FSetCall &S, FRandomStream &Draw, bool &SwapPair)
 {
@@ -282,7 +283,7 @@ static int ChooseSet(const FMatch &M, const FSetCall &S, FRandomStream &Draw, bo
     const bool Tight = Gap(M.A[M.Owner].P, M.A[M.NearestOpponent(M.Owner)].P) <= PressureM;
     float Total = 0;
     int Selected = -1;
-    for (int K = 0; K < UE_ARRAY_COUNT(Sets); ++K)
+    for (int K = 0; K < UE_ARRAY_COUNT(Fits); ++K)
     {
         const auto &Wgt = Sets[K].Fit;
         if (K == S.Previous[M.Team] || Wgt.Base <= 0) continue;
@@ -328,6 +329,29 @@ static int BallRole(const FBeat &Beat)
     for (int J = 0; J < 3; ++J)
         if (Beat.Jobs[J].Move == Feed || Beat.Jobs[J].Move == HandOffPass) return J;
     return -1;
+}
+
+// Leave a real attack window. Count the remaining setup, pass travel and
+// catch reads up to the finishing action, using the current court positions.
+static float TimeToFinish(const FMatch& M,const FSetCall& S,float Age)
+{
+    const auto& Play=Sets[S.Index];
+    float Cost=0;
+    for (int J=S.Phase; J<Play.Count-1; ++J)
+    {
+        const auto& Step=J==S.Phase ? CurrentBeat(S) : Play.Beats[J];
+        const float Read=Step.Trigger==Form ? M.T.Decision.MinHoldS : Step.MinS;
+        Cost+=FMath::Max(0.f,Read-(J==S.Phase ? Age : 0.f));
+        if (Step.Trigger!=Catch) continue;
+        const int From=BallRole(Step);
+        if (From<0 || Step.Jobs[From].Partner==Nobody) continue;
+        const int Sender=S.Slots[From];
+        const int Receiver=J==S.Phase && S.AwayTarget>=0 ? S.AwayTarget : S.Slots[Step.Jobs[From].Partner];
+        const auto Target=M.A[Receiver].P;
+        const float Flight=float(Gap(M.A[Sender].P,Target))/M.DeliverySpeed(Sender,Target);
+        Cost+=M.T.Decision.PerceptionS+FMath::Max(M.T.SharedReference.PassMinFlightS,Flight);
+    }
+    return Cost;
 }
 
 // Publish the selected script, including unvisited beats. Replays can then
@@ -520,6 +544,17 @@ static bool OpenSetShot(const FPlanRead& R,double Range)
     return Shot.Utility>0 && !Shot.Risk && !Shot.Hopeless && Shot.EV>=Shot.Floor;
 }
 
+// A catch can invalidate a delayed sample and postpone the next team read.
+// Release the call on the real shot or period clock even through that gap.
+// An airborne pass and a human-operated screen keep their destinations.
+void ReleaseLateSet(FMatch& G,float NextReadS)
+{
+    auto& S=G.Audit.Set;
+    if (S.Trip==G.Id && S.Phase>=0 && !S.Manual &&
+        Deadline(G)<=G.T.Shot.BestLookByS+G.T.Partner.SwingS+NextReadS)
+        Book::End(G,FSetCall::ShortClock);
+}
+
 void UpdateSet(FMatch &G, const FMatch &M)
 {
     using namespace Book;
@@ -546,22 +581,6 @@ void UpdateSet(FMatch &G, const FMatch &M)
     if (G.LocalTeams)
         for (int J : M.TeamPlayers(M.Team)) Manual |= !G.Cpu[J];
     if (G.Basics) return;
-    if (!Manual && S.Forced<0 && !S.Decided && M.Phase==EPlay::Carry && S.Phase<0)
-    {
-        // Decide once per possession. A break or short clock may still preempt
-        // a set, so correct toward 50% using actual calls, independently per team.
-        // Keep this draw separate from play selection and match randomness.
-        S.Decided=true;
-        int& Balance=S.FreelanceBalance[M.Team];
-        const float Chance=FMath::Clamp(.5f+.25f*Balance,0.f,1.f);
-        FRandomStream Choice(HashCombineFast(uint32(M.Id)*0x9e3779b9u,uint32(G.Audit.Seed)));
-        ++Balance;
-        if (Choice.FRand()>=Chance)
-        {
-            S.Exit=FSetCall::Freelance;
-            return;
-        }
-    }
     if (Manual && M.Phase==EPlay::Carry)
     {
         // A human stays in control of the ball. Pair the two free teammates
@@ -612,6 +631,8 @@ void UpdateSet(FMatch &G, const FMatch &M)
             Advance(G,M);
         }
     }
+    ReleaseLateSet(G,1.f/M.T.Decision.Hz);
+    if (S.Exit==FSetCall::ShortClock) return;
     if (M.Phase == EPlay::Pass) return;
     if (M.Phase != EPlay::Carry)
     {
@@ -625,7 +646,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
         // The radial entry circle reaches into the backcourt. A formation
         // there can stop the handler behind the stripe for an entire beat.
         if ((M.A[I].P | M.Rim(M.Team)) < 0 || Range > EntryM ||
-            Range < M.DunkLimits.RimAttackM || Deadline(M) < MinStartS ||
+            Range < M.DunkLimits.RimAttackM || Deadline(G) < MinStartS ||
             ProtectLead(M) || M.Breakaway(I) || Transition(M)) return;
         if (!Manual)
         {
@@ -647,16 +668,49 @@ void UpdateSet(FMatch &G, const FMatch &M)
         if (!M.IsTeammate(I,S.Slots[Wing]) || !M.IsTeammate(I,S.Slots[Post])) return;
         FRandomStream Draw(HashCombineFast(uint32(G.Audit.Seed), uint32(M.Id)));
         bool Reverse=false;
-        S.Index = S.Forced >= 0 ? S.Forced : ChooseSet(M,S,Draw,Reverse);
-        if (S.Index < 0 || S.Index >= UE_ARRAY_COUNT(Sets)) return;
-        if (S.Forced>=0) Fits[S.Index](M,S,Reverse);
+        int Choice=S.Forced>=0 ? S.Forced : QuickChoice(G,M,S,Reverse);
+        if (Choice<0)
+        {
+            if (Deadline(G)<=M.T.Partner.AttackS)
+            {
+                S.Exit=FSetCall::Freelance;
+                return;
+            }
+            // A teammate already committed to a ball screen has priority.
+            // Do not redirect them to a different off-ball play.
+            for (int J:M.Teammates(I))
+                if (LivePick(G,J))
+                {
+                    S.Exit=FSetCall::Freelance;
+                    return;
+                }
+            Choice=ChooseSet(M,S,Draw,Reverse);
+        }
+        if (Choice<0 || Choice>=UE_ARRAY_COUNT(Sets)) return;
+
+        // Count only real options. No play is owed after a break, open
+        // shot or a clock too short for the nearest screener to get there.
+        if (!Manual && S.Forced<0 && !S.Decided)
+        {
+            S.Decided=true;
+            if (!CallThisTrip(G,S.FreelanceBalance[M.Team]))
+            {
+                S.Exit=FSetCall::Freelance;
+                return;
+            }
+        }
+        S.Index=Choice;
+        if (S.Forced>=0 && !Quick(S.Index)) Fits[S.Index](M,S,Reverse);
         if (!S.Manual && Reverse) Swap(S.Slots[Wing],S.Slots[Post]);
         S.Mirror = M.A[S.Slots[Wing]].P.Y >= 0 ? 1 : -1;
+        if (S.Index==IsoIndex)
+            S.Mirror=IsolationSide(M,I);
+        else if (BallScreen(S.Index))
+            S.Mirror=M.A[S.Slots[Wing]].P.Y<0 ? 1 : -1;
         S.Previous[M.Team] = S.Index;
         S.Since = M.Live;
         S.Planted = -1;
         S.Phase = 0;
-        if (S.Decided) S.FreelanceBalance[M.Team]-=2;
         if (G.Harness)
         {
             COURT_REPORT(TEXT("AI SET id=%d team=%d index=%d live=%.3f handler=%d wing=%d big=%d mirror=%d"),
@@ -667,6 +721,58 @@ void UpdateSet(FMatch &G, const FMatch &M)
     const auto &Play = Sets[S.Index];
     const auto &Beat = CurrentBeat(S);
     if (Deadline(M) <= Play.BailS || ProtectLead(M)) return End(G,FSetCall::ShortClock);
+    if (Quick(S.Index))
+    {
+        const int Setter=S.Slots[Post];
+        if (I!=S.Slots[Lead] || M.A[I].DeadDribble) return End(G,FSetCall::Advance);
+        const float Age=M.Live-S.Since;
+        const auto Edge=Advantage(M,I);
+        const FPlanRead Read(M,I);
+        const bool Attacking=Edge.Beaten || Edge.Continuation || AttackInProgress(G,Read,true);
+        if (Edge.Receiver>=0) return End(G,FSetCall::Advantage);
+        if (Read.Ultimate()) return End(G,FSetCall::Skill);
+        if (Read.Delivery().Mandatory) return End(G,FSetCall::Advance);
+        if (Range<M.T.LayTravel || OpenSetShot(Read,Range)) return End(G,FSetCall::OpenLook);
+        if (S.Index==IsoIndex)
+        {
+            // A live crossover or first step is the payoff. Keep the other
+            // two clear through it, but let the scorer take a new opening.
+            if (Crowded(M,I,M.T.Pass.PressureM) || (!Attacking && !IsolationEdge(M,I,false)))
+                return End(G,FSetCall::Advantage);
+            if (!S.Phase)
+            {
+                if (Attacking || ClearIsolation(M,S)) Advance(G,M);
+                else if (Age>=Beat.LimitS) End(G,FSetCall::Denied);
+            }
+            else if (Age>=Beat.LimitS) End(G,FSetCall::Finish);
+            return;
+        }
+        if (S.Phase)
+        {
+            if (Age>=Beat.LimitS) End(G,FSetCall::Finish);
+            return;
+        }
+        const auto& P=G.A[Setter];
+        const auto& F=G.Audit.Picks[Setter];
+        const bool Used=F.Active(G.Id) && F.Ball==I && F.User==I && F.At>=S.Since &&
+            (F.Passed>=S.Since || F.Result>=0 || F.Switched);
+        if (Used) S.Screens=1;
+        if (P.Route==ERoute::Set && P.Velocity.Size()<=M.T.PlantSpeed && S.Planted<0)
+            S.Planted=M.Live;
+        // The handler can turn the corner immediately. Don't cancel
+        // the setter's release at the instant the pick earns daylight.
+        if (P.Route==ERoute::Roll || P.Route==ERoute::Pop)
+        {
+            S.Break=P.Route==ERoute::Pop ? FSetCall::PopOut : FSetCall::SlipInside;
+            Advance(G,M);
+        }
+        else if (Attacking && P.Route!=ERoute::Set) End(G,FSetCall::Advantage);
+        else if (P.Down || P.Stun || (S.Planted<0 && Age>=Beat.LimitS) ||
+                 (S.Planted>=0 && M.Live-S.Planted>=ScreenUse::MaxHoldS &&
+                  !ScreenUse::Hold(G,M,Setter)))
+            End(G,FSetCall::Denied);
+        return;
+    }
     // A new opening during formation takes priority over the scripted
     // first pass. Later beats retain their intended cuts and handoffs.
     if (!S.Manual && S.Phase==0 && AttackInProgress(G,FPlanRead(M,I),true))
@@ -705,6 +811,11 @@ void UpdateSet(FMatch &G, const FMatch &M)
     if (Range < M.T.LayTravel) return End(G,FSetCall::OpenLook);
     if (!(S.Manual && (G.LocalTeams ? !G.Cpu[I] : G.Selected==I)) && OpenSetShot(R,Range))
         return End(G,FSetCall::OpenLook);
+    if (!S.Manual && S.Phase+1<Play.Count && G.Phase==EPlay::Carry && G.Owner==I &&
+        !G.A[I].Throw.Left && !G.A[I].Feed && !G.A[I].Hold && !G.A[I].Committed &&
+        !G.A[I].Lay && S.Planted<0 && S.AwayTarget<0 &&
+        Deadline(G)<=Play.BailS+TimeToFinish(M,S,Age))
+        return End(G,FSetCall::ShortClock);
     if (Beat.Trigger == Catch)
     {
         // Recheck until the passer commits. Never redirect a throw in flight.
@@ -920,6 +1031,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
     if (S.Trip != M.Id || M.Phase != EPlay::Carry || M.TeamOf(I) != M.Team || !R.P.Free()) return false;
     if (S.Phase < 0)
     {
+        if (!S.Manual && S.Exit!=FSetCall::None && SpaceCatch(G,R)) return true;
         // Recheck from the carrier's live feet before committing a pass.
         const int To = EntryOutlet(G,R);
         if (To < 0) return false;
@@ -960,15 +1072,30 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         End(G,FSetCall::Skill);
         return true;
     }
-    // A receiver can be abandoned beyond immediate shooting range. Let
-    // the existing pass forecast beat a scripted wait on the first read.
+    if (Quick(S.Index))
+    {
+        const bool Acted=RunQuick(G,R,Role);
+        if (Role==Post && BallScreen(S.Index) && !S.Phase &&
+            (!Acted || Body.Route==ERoute::Space)) End(G,FSetCall::Denied);
+        return Acted;
+    }
+    // Space to receive is not necessarily space to score. A planned feed
+    // can start early, but a voluntary detour needs a cut or a scoring read.
     if (Has && !S.Manual && !Body.Hold && !Body.Committed && !Body.Feed &&
         !Body.Post.Active && !ProtectLead(M) && !LastTrip(M) &&
         Gap(R.P.P,R.Hoop) > M.DunkLimits.RimAttackM && !Driving(M) && !M.Open(I))
     {
         const auto Pass = R.Delivery();
         const int To = Pass.Receiver;
-        if (M.IsTeammate(I,To) && M.CanReceive(To) && M.A[To].Free() &&
+        const auto &Entry = Sets[S.Index].Beats[1].Jobs[Lead];
+        const bool EarlyEntry = S.Phase<=1 && Role==Lead && Entry.Move==Feed &&
+            Entry.Partner!=Nobody && To==S.Slots[Entry.Partner];
+        const bool Scripted = Job.Move==Feed && Job.Partner!=Nobody &&
+            (To==(S.AwayTarget>=0 ? S.AwayTarget : S.Slots[Job.Partner]) ||
+             (S.Index==ScissorsIndex && S.Phase==3 && To==S.Slots[Wing]));
+        const bool ScoringPass = Pass.OpenPoints>0 || Pass.OpenEV>0 || Pass.KickEV>0 || Pass.CreatesUltimate;
+        if ((EarlyEntry || Scripted || Pass.Mandatory || Pass.Cut || ScoringPass) &&
+            M.IsTeammate(I,To) && M.CanReceive(To) && M.A[To].Free() &&
             Pass.Open && Pass.ExchangeLane && !Pass.Unsafe && Pass.Value > 0 &&
             Pass.Risk <= M.T.Pass.MaxRisk && !Pass.Lob && M.InFrontcourt(Pass.End) &&
             (M.Passer != To || R.P.Caught >= M.T.Pass.ReturnLockS) &&
@@ -982,22 +1109,12 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             N.EscapeUntil = 0;
             // A lead can spot the planned receiver during formation or
             // while waiting to feed. Only the real catch starts the cut.
-            if (S.Phase<=1 && Role==Lead)
+            if (EarlyEntry)
             {
-                const auto &Entry = Sets[S.Index].Beats[1].Jobs[Lead];
-                if (Entry.Move==Feed && Entry.Partner!=Nobody && To==S.Slots[Entry.Partner])
-                {
-                    S.EarlyReceiver=To;
-                    if (S.Phase==0) Advance(G,M);
-                    return true;
-                }
+                S.EarlyReceiver=To;
+                if (S.Phase==0) Advance(G,M);
             }
-            // Sending the scripted feed early still lets the receiver
-            // complete the play. Scissors accepts either cutter.
-            const bool Scripted = Job.Move == Feed &&
-                (To == (S.AwayTarget >= 0 ? S.AwayTarget : S.Slots[Job.Partner]) ||
-                 (S.Index == ScissorsIndex && S.Phase == 3 && To == S.Slots[Wing]));
-            if (!Scripted) End(G,FSetCall::OpenLook);
+            else if (!Scripted) End(G,FSetCall::OpenLook);
             return true;
         }
     }

@@ -29,6 +29,7 @@ void ScreenOnCatch(FMatch &Game, const FMatch &View);
 bool PreferNearPick(const FMatch &Game, const FMatch &View, int Roller, int Wing);
 bool HasScreenOutlet(const FMatch &View, int Screener);
 bool ScreenInProgress(const FHooper &Player, const FIntent &Plan);
+float ScreenArrival(const FMatch &View, int Screener);
 bool WantsScreen(const FMatch &Game, const FMatch &View, bool Show = false, float PressureM = 0);
 bool PlayScreen(FMatch &Game, const FPlanRead &Read, bool Show, FVector2D Roll, FVector2D Pop,
                 float PressureM = 0, float PopEdge = 0);

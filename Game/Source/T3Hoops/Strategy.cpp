@@ -3,6 +3,7 @@
 #include "DriveRead.h"
 #include "HeightGroups.h"
 #include "SetBook.h"
+#include "QuickSets.h"
 #include "HeroStyle.h"
 #include "ShotOpenness.h"
 #include "Scouting.h"
@@ -388,6 +389,8 @@ void FMatch::ObserveCourt(float Dt)
     using namespace HoopsAI;
     Audit.TrioMotion.Update(*this);
     ScreenUse::Track(*this);
+    if ((Phase==EPlay::Pass || Phase==EPlay::Carry) && Audit.Set.Phase>=0)
+        ReleaseLateSet(*this,Dt);
     if (IsPlayer(Owner) && Audit.EntryId[Owner] != Id &&
         (Phase == EPlay::Tell || Phase == EPlay::Shot || Phase == EPlay::Dunk ||
          (Phase == EPlay::Carry && A[Owner].CrossAge && Gap(A[Owner].P, Rim(Team)) <= T.Arc)))
@@ -712,6 +715,7 @@ void FMatch::ObserveCourt(float Dt)
         View.A[Owner].P = View.Ball;
     HoopsAI::PlanTeam(*this, View);
     HoopsAI::UpdateSet(*this, View);
+    HoopsAI::Book::MatchScreenRoles(View,Audit.Set);
     if (Harness) ReportDriveKick(*this, View);
     for (int I : Players())
     {
