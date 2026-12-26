@@ -25,7 +25,6 @@ void AdvantageCourt(FMatch &M, int Size, int Side)
         P.Cancel();
         P.Mark = (K + Size) % (2 * Size);
         P.Meter = 0;
-        P.Used = M.Id;
         P.Fuel = 65;
         P.Velocity = {};
         P.Face = M.TeamOf(K) == Side ? In : -In;
@@ -654,7 +653,7 @@ bool FAdvantageAfterburnCatchTest::RunTest(const FString &)
             P.Fuel = Pose.Fuel;
             P.Mark = Pose.Mark;
             // This late possession replays empty meters after the first use.
-            M.Economy.Uses[J][true] = 1;
+            M.Economy.Uses[J] = 1;
             P.Meter = 0;
         }
         M.Ball = M.A[I].P;
@@ -727,7 +726,6 @@ bool FAdvantageWideCatchTest::RunTest(const FString &)
         M.Phase = EPlay::Pass;
         M.PassReceiver = I;
         M.Gain(I);
-        M.Economy.Power[Side] = Charged ? 2 * M.ChargeRules().Signature.Cost : 0;
         for (int J : M.Players())
         {
             auto &P = M.A[Slot(J)];
@@ -739,9 +737,8 @@ bool FAdvantageWideCatchTest::RunTest(const FString &)
             P.Sprinting = Pose.Sprinting;
             P.Mark = Slot((J + 3) % 6);
             // Reproduce the recorded charge split without fresh first-use awards.
-            M.Economy.Uses[Slot(J)][true] = 1;
-            P.Meter = Charged && J >= 3 ? M.ChargeCost(Slot(J), true) : 0;
-            P.Used = -1;
+            M.Economy.Uses[Slot(J)] = 1;
+            P.Meter = Charged && J >= 3 ? M.ChargeCost(Slot(J)) : 0;
         }
         const auto &H = M.A[I];
         M.Ball = H.P;
@@ -932,7 +929,7 @@ bool FClearDriveReadTest::RunTest(const FString &)
         const FPlanRead High(M, I);
         auto Preview = M.Audit;
         TestTrue(TEXT("Unavailable finishes and lob"), High.BestShot().Utility < 0 &&
-            High.BestShot(true).Utility < 0 && OopValue(High, Preview, I + 1) < 0);
+            OopValue(High, Preview, I + 1) < 0);
         Attack(M, High);
         TestFalse(TEXT("A low lob preference cannot revive an unavailable lob"), M.Plans[I].Edge.Lob ||
             (M.Plans[I].Edge.Pass && M.Plans[I].Edge.PassTarget == I + 1));

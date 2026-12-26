@@ -100,10 +100,9 @@ inline bool Local(const Array& A, FVector& V, double Scale = .01) {
 
 inline bool Charge(const Object& Root, FChargeRules& C) {
     if (!Root) return false;
-    const auto S = Root->GetObjectField("signature");
     const auto U = Root->GetObjectField("ultimate");
     const auto A = Root->GetObjectField("awards");
-    if (!S || !U || !A) return false;
+    if (!U || !A) return false;
 
     auto Policy = [](const Object& Data, const char* Key, int Expected = 0) {
         double N;
@@ -122,13 +121,6 @@ inline bool Charge(const Object& Root, FChargeRules& C) {
     return Policy(Root, "schema", 1) && Policy(Root, "start") &&
         Fields(Root, {{"assistWindowS", &C.AssistWindowS}}) && C.AssistWindowS > 0 &&
         Positive(Root, "defenseAvailability", C.DefenseAvailability) && C.DefenseAvailability <= 1 &&
-        Positive(Root, "defenseSkillAvailability", C.DefenseSkillAvailability) && C.DefenseSkillAvailability <= 1 &&
-        Integer(S, "cost", C.Signature.Cost) && Integer(S, "segments", C.PowerSegments) &&
-        C.PowerSegments <= MAX_int32 / C.Signature.Cost &&
-        C.Signature.Cost / C.DefenseSkillAvailability + .5 <= MAX_int32 &&
-        Positive(S, "awardScale", C.PowerScale) && C.PowerScale <= 1 &&
-        Policy(S, "maxPerAthletePerGame") && Policy(S, "maxPerTeamPerGame") &&
-        Policy(S, "maxPerAthletePerPossession", 1) && Policy(S, "turboCost") &&
         Integer(U, "cost", C.Ultimate.Cost) && Policy(U, "maxPerAthletePerGame") &&
         Policy(U, "maxPerTeamPerGame") && Positive(U, "trioScale", C.TrioScale) && Integer(U, "screenAssist", C.ScreenAssist) &&
         Integer(U, "support", C.SupportTrio) &&
@@ -594,7 +586,7 @@ inline void Handles(const Object& Reads, FCourtRules& Rules) {
 inline bool Ready(const FCourtRules& Rules) {
     bool Earned = true;
     if (GConfig) GConfig->GetBool("Match", "EarnedSpecials", Earned, GGameIni);
-    return (!Earned || Rules.Specials.PowerSegments > 0) && Rules.Spin.MaxS > 0 &&
+    return (!Earned || Rules.Specials.Ultimate.Cost > 0) && Rules.Spin.MaxS > 0 &&
            Rules.FumbleGravity > 0 && !Rules.HandleBands.IsEmpty() && CheckTiming(Rules).Ready();
 }
 } // namespace RimParity

@@ -4,7 +4,6 @@
 #include "TrioPlay.h"
 #include "PassBoundary.h"
 #include "AIScreens.h"
-#include "AIPower.h"
 #include "AIAdvantage.h"
 #include "AIHandle.h"
 #include "AIShotTiming.h"
@@ -71,7 +70,7 @@ FLane FPlanRead::Lane(int Index, bool FirstStep) const
     bool Break = Transition(M);
     for (int J : Guards)
         Break &= Gap(P.P, M.A[J].P) > T.Pass.OpenM;
-    float Reserve = Break ? 0 : M.Ready(I) ? M.SignatureTurboCost(I) : R.SprintReserve;
+    float Reserve = Break ? 0 : R.SprintReserve;
     const float RimFuel = RimReserve(M, I);
     Reserve = FMath::Max(Reserve, RimBank(M, I));
     if (M.Open(I) && (Dir | (Hoop - P.P)) > 0 && P.Fuel >= T.DunkCost)
@@ -122,13 +121,8 @@ FLane FPlanRead::Lane(int Index, bool FirstStep) const
             break;
     }
     float End = Gap(Self.P, Hoop);
-    bool Enable =
-        M.Ready(I) && ((D.SkillKit() == "Skill_Skywire" && End <= D.SignatureValue && Range > D.SignatureValue) ||
-                       (D.SkillKit() == "Skill_Glass_Comet" && End >= T.CometMin && End <= T.CometMax));
-    if (M.Ready(I) && D.SkillKit() == "Skill_Left_Margin" && End > T.Arc && End < T.Shot.OrdinaryThreeMaxM &&
-        GapMin >= T.Pass.OpenM)
-        Enable = true;
-    if (M.CanAfford(I,true) && D.UltimatePoints && End <= D.UltimateMaxM &&
+    bool Enable = false;
+    if (M.CanAfford(I) && D.UltimatePoints && End <= D.UltimateMaxM &&
         End >= D.UltimateMinM && FMath::Abs(Self.P.Y) >= D.UltimateMinLateralM)
         Enable = true;
     bool Finish = End < T.DunkRadius && P.Fuel >= T.DunkCost && GapMin >= T.OpenGap &&
@@ -156,7 +150,7 @@ FLane FPlanRead::Lane(int Index, bool FirstStep) const
     // approaching a charge. Safe lanes still compete on clearance and EV.
     bool Building = false;
     for (int J : M.TeamPlayers(M.TeamOf(I)))
-        Building |= M.Charge(J,true) >= M.ChargeCost(J,true) * T.Ability.PrimeFraction;
+        Building |= M.Charge(J) >= M.ChargeCost(J) * T.Ability.PrimeFraction;
     const float Burst = M.Live - P.LastCross <= T.ResetGapS ||
                         (Building && Range > T.Shot.OrdinaryThreeMaxM) ? B.MoveProgressWeight : 1.f;
     L.Value = B.ValueBase + (WeakRim ? T.Defense.TiredDriveBonus : 0.f) +
@@ -166,12 +160,12 @@ FLane FPlanRead::Lane(int Index, bool FirstStep) const
     return L;
 }
 
-FDelivery FPlanRead::Delivery(bool Powered, int MinPoints) const
+FDelivery FPlanRead::Delivery(int MinPoints) const
 {
     FDelivery Best;
     for (int J : M.Teammates(I))
     {
-        auto Option = DeliveryTo(J, Powered);
+        auto Option = DeliveryTo(J);
         // Reward a seal only after the normal pass-lane checks.
         if (M.A[J].Route==ERoute::PostSeal && Option.ExchangeLane && !Option.Unsafe &&
             Option.Value>=0 && Gap(Option.End,Hoop)<4.5) Option.Value+=T.Pass.ValueCut+T.Pass.ValueOpen;
@@ -202,15 +196,6 @@ FDelivery FPlanRead::Delivery(bool Powered, int MinPoints) const
             if (Option.OpenPoints >= MinPoints) Best = Option;
             continue;
         }
-        // At capacity, break close calls with a safe scoring signature.
-        // A required outlet or a live Ultimate still has first claim.
-        if (!MinPoints && !Best.Mandatory && !Option.Mandatory &&
-            !Best.CreatesUltimate && !Option.CreatesUltimate && Option.PowerValue != Best.PowerValue &&
-            FMath::Abs(Option.Value - Best.Value) <= T.Pass.ValueOpen)
-        {
-            if (Option.PowerValue > Best.PowerValue) Best = Option;
-            continue;
-        }
         // On two comparable, uncontested perimeter catches, reverse the
         // previous feed. Keep the actual catch price for the shot comparison.
         if (ComparableTrioFeeds(*this, Best, Option))
@@ -228,26 +213,23 @@ FDelivery FPlanRead::Delivery(bool Powered, int MinPoints) const
 
 static bool FirstScoringFeed(const FMatch& M,int Mate)
 {
-    if (!M.EarnedSpecials() || !M.IsPlayer(Mate) || M.Economy.Uses[Mate][true]) return false;
+    if (!M.EarnedSpecials() || !M.IsPlayer(Mate) || M.Economy.Uses[Mate]) return false;
     const auto& Play=M.Data[Mate].UltimatePrimary;
     return Play=="SplitLaser" || Play=="ShammgodDunk" || Play=="PartnerMonsterDunk";
 }
 
-FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, float JumpWindupS, bool HighOutlet) const
+FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS, bool HighOutlet) const
 {
     const auto &B = T.Pass;
     const auto &Q = M.A[Mate];
     FDelivery Best;
     Best.Receiver = Mate;
-    if (!Powered && !Probe && !HighOutlet && JumpWindupS<0 && WaitForSeal(M,I,Mate))
-        return Best;
-    if (Powered && (!M.CanReceive(Mate) || (D.SkillKit() == "Skill_Skyline_Feed" &&
-        (Gap(Q.P, Hoop) > D.SignatureRadiusM || (Q.Velocity | Unit(Hoop - Q.P)) < T.DriveSpeed))))
+    if (!Probe && !HighOutlet && JumpWindupS<0 && WaitForSeal(M,I,Mate))
         return Best;
     // Quote the vacated shooter even when the help hand will veto the
     // pass. Keep that opportunity separate from executable delivery EV.
     const auto &Help = M.Audit.Help;
-    const bool PerimeterOption = !Powered && HasThreeRange(M, Mate);
+    const bool PerimeterOption = HasThreeRange(M, Mate);
     if (PerimeterOption && !Probe && Help.Id == M.Id && Help.Handler == I && Help.Screen < 0 &&
         Help.Vacated == Mate && M.Live < Help.Until && M.IsTeammate(I,Mate) && M.CanReceive(Mate) &&
         Q.Free() && Gap(Q.P,Hoop) <= T.Shot.OrdinaryThreeMaxM && M.BeyondThree(Gap(Q.P,Hoop),Q.P.Y) &&
@@ -261,8 +243,9 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
     const double Yaw = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(P.Face ^ Toward, P.Face | Toward)));
     // A jump throw pays its release animation instead of the ground pivot.
     const bool Standing=Released ? M.ReleaseLane.Standing :
-        !Powered && JumpWindupS<0 && M.OverheadLane(I,To);
-    const float TurnS = JumpWindupS >= 0 ? JumpWindupS : Standing && !Released ? FPassRelease::StandingWindup : Powered || Released || Yaw <= Facing.ToleranceDeg ? 0.f :
+        JumpWindupS<0 && M.OverheadLane(I,To);
+    const float TurnS = JumpWindupS >= 0 ? JumpWindupS : Standing &&
+        !Released ? FPassRelease::StandingWindup : Released || Yaw <= Facing.ToleranceDeg ? 0.f :
         Yaw > Facing.WrapDeg ? Facing.WrapS : Facing.BlendS;
     bool Cut = (Q.Velocity | Unit(Hoop - Q.P)) >= T.DriveSpeed;
     bool Ahead = Gap(Hoop, P.P) >= Advance.Size() + B.AheadM;
@@ -278,24 +261,21 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
     bool Previous = M.Passer == Mate && P.Caught < B.ReturnLockS;
     // A ready catch-and-shoot guard can give up the ball to reset her own catch window.
     bool Relocate = !Previous && !Transition(M) &&
-        ((D.SkillKit() == "Skill_Left_Margin" && M.Ready(I) && Gap(Hoop, P.P) > D.SignatureRadiusM) ||
-         ((D.UltimatePrimary == "VerticalMonsterDunk") && M.CanAfford(I,true) &&
+        (((D.UltimatePrimary == "VerticalMonsterDunk") && M.CanAfford(I) &&
           P.Caught > D.UltimateCatchS));
-    bool SetUp = M.CanAfford(Mate,true) && M.Data[Mate].UltimatePoints &&
+    bool SetUp = M.CanAfford(Mate) && M.Data[Mate].UltimatePoints &&
                  (M.Data[Mate].UltimatePrimary != "SplitLaser" || M.Live - M.Takeaway < M.Data[Mate].UltimateWindowS);
     for (bool Lob : {false, true})
     {
-        if (Powered && Lob != (D.SkillKit() == "Skill_Skyline_Feed"))
-            continue;
         // A trap jump throw uses the high arc without starting an alley-oop.
-        if (!Powered && Lob != HighOutlet)
+        if (Lob != HighOutlet)
             continue;
         // Read the lane from the passer's braking stride. Use only the
         // current velocity and turn budget. The actual throw still sweeps
         // for contact and checks pressure again on the release frame.
         FMatch Catch = M;
         const float Step = 1 / T.Verification.SimulationHz;
-        if (!Released && !Powered && JumpWindupS<0 && PassBoundary::MovingPass(Catch,I,P.Velocity))
+        if (!Released && JumpWindupS<0 && PassBoundary::MovingPass(Catch,I,P.Velocity))
         {
             auto& Sender=Catch.A[I];
             float Left=TurnS;
@@ -306,9 +286,9 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
                 Left-=Step;
             } while (Left>UE_KINDA_SMALL_NUMBER && !Sender.Velocity.IsNearlyZero());
         }
-        const bool Bounce = !Standing && !Powered && !Lob && Catch.IsBouncePass(I,To);
+        const bool Bounce = !Standing && !Lob && Catch.IsBouncePass(I,To);
         const bool ScreenEdge = Released ? M.ScreenFlight : ScreenPassBonus(M,Mate,Lob,TurnS);
-        const float Rate = Catch.DeliverySpeed(I,To,Lob,Powered,ScreenEdge);
+        const float Rate = Catch.DeliverySpeed(I,To,Lob,ScreenEdge);
         const auto ReleaseLane = Released ? M.ReleaseLane : Catch.ReadRelease(I,To,Standing,HighOutlet);
         const V2 HandAt = Released ? M.Origin : ReleaseLane.Hand;
         float Flight = FMath::Max(T.SharedReference.PassMinFlightS, float(Gap(HandAt, To)) / Rate);
@@ -361,7 +341,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         const double Slip = Receiver.Velocity.Size() * Step;
         bool Meet = M.PlacementError(I,Gap(Receiver.P, To)+Slip,Lob) <= B.CatchReachM && Receiver.Free();
         // Record the coasting lane independently of the full recovery price.
-        bool LiveLane = Meet && !Powered && Deadline(M) > TurnS + Flight + Notice + T.Perfect;
+        bool LiveLane = Meet && Deadline(M) > TurnS + Flight + Notice + T.Perfect;
         Receiver.Caught = 0;
         for (int J : M.RivalOrder(I))
         {
@@ -476,7 +456,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         }
         // A smaller mark behind the receiver can contest a shot without
         // having a hand in the entry lane. Price that catch independently.
-        if (!Probe && !Powered && !Previous && Best.ExchangeLane && ForwardSeal(*this, Mate, To, Risk))
+        if (!Probe && !Previous && Best.ExchangeLane && ForwardSeal(*this, Mate, To, Risk))
         {
             Best.Value=B.ValueOpen+B.ValueCut-Risk;
             Best.End=To;
@@ -515,17 +495,17 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         const bool Freed = Quote.SpotEV > 0 && Best.ExchangeLane && !LastTrip(M) &&
             Pocket.Release > 0 && Deadline(Catch) > TurnS + Notice + Pocket.Release + T.Decision.ReleaseMarginS;
         // Set up a first finish only when a safe pass creates the actual trigger.
-        const bool Relay = !Powered && !Risk && FirstScoringFeed(M,Mate) && Catch.CanUltimate(Mate,{});
+        const bool Relay = !Risk && FirstScoringFeed(M,Mate) && Catch.CanUltimate(Mate,{});
         bool Mandatory = Break || (M.Selected == Mate && Open && Cut && !Denied);
         // A running big is not a fast break if the catch still leaves
         // the slowest dribbler bringing the ball through the backcourt.
-        if (!Probe && !Powered && !SetUp && !Relay && !Pressure && !P.DeadDribble &&
+        if (!Probe && !SetUp && !Relay && !Pressure && !P.DeadDribble &&
             !M.InFrontcourt(P.P) && !M.InFrontcourt(To) && !LastTrip(M) &&
             D.Handle>=M.Data[Mate].Handle+15 && M.Data[Mate].Pace<60 && InsideFirst(M,Mate))
             continue;
         // Avoid stranding a post player outside. Keep mandatory outlets,
         // transition runs, double-team escapes and charged finishing plays.
-        if (!Mandatory && !Powered && !SetUp && !Relay && InsideFirst(M,Mate) &&
+        if (!Mandatory && !SetUp && !Relay && InsideFirst(M,Mate) &&
             M.InFrontcourt(P.P) && M.BeyondThree(Advance.Size(),To.Y) &&
             !Crowded(M,I,T.Pass.PressureM) && !P.DeadDribble &&
             !(Cut && Ahead && !Denied && Open) && !(M.Audit.Set.Trip==M.Id && M.Audit.Set.Manual))
@@ -550,10 +530,8 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         if (Best.ExchangeLane) Quote.Reason = TEXT("followUp");
         FPlanRead Read(Catch, Mate);
         auto Shot = ReadyThree ? Pocket : Read.BestShot();
-        auto Skill = Read.BestShot(true);
         bool Charged = Relay || Read.Ultimate();
-        bool Margin = Catch.Data[Mate].SkillKit() == "Skill_Left_Margin" && Skill.Utility > 0 && !Skill.Risk;
-        bool Trigger = Skill.Utility > 0 || Charged;
+        bool Trigger = Charged;
         // A forward pass can still cost the last shot. Compare both
         // runners at the scoring line, including the wrap and catch read.
         // A pressured handler can spend extra time to escape, but the
@@ -563,7 +541,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         const bool LastChance = LastTrip(M) && Need > 0 && Need <= T.Outside &&
             Deadline(M) <= T.Shot.LateGameS;
         float SavedM = 0;
-        if (!Powered && !Mandatory && !Trigger && Gap(P.P, Hoop) > Line && Gap(Receiver.P, Hoop) > Line)
+        if (!Mandatory && !Trigger && Gap(P.P, Hoop) > Line && Gap(Receiver.P, Hoop) > Line)
         {
             // Include the run to the arc when deciding whether this is
             // the last exchange. A deep wrap can cost the entire gather.
@@ -592,8 +570,8 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
                     continue;
             }
         }
-        float Follow = FMath::Max3(Shot.Utility, Skill.Utility, T.Drive.ValueReset);
-        if (Shot.Utility < 0 && Skill.Utility < 0)
+        float Follow = FMath::Max(Shot.Utility, T.Drive.ValueReset);
+        if (Shot.Utility < 0)
             for (int K = 0; K < T.Drive.AnglesDeg.Num(); ++K)
                 Follow = FMath::Max(Follow, Read.Lane(K).Value);
         // Apply the normal turnover cost below, including on the first outlet.
@@ -639,8 +617,6 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         if (Relay) Value += Catch.Data[Mate].UltimatePoints;
         if (Swing && (M.Passer < 0 || (Open && Shot.Utility > 0 && !Shot.Risk)))
             Value += B.ValueOpen;
-        if (Margin && Open && Risk == 0 && !M.EarnedSpecials())
-            Value += B.ValueCreateSkill;
         if (Relocate && D.Ratings().ArcTarget() && Open && Risk == 0)
         {
             // Value a safe give-and-go by the arc attempt it creates, only
@@ -667,11 +643,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
             Deadline(Catch) > TurnS + Notice + Shot.Release + T.Decision.ReleaseMarginS;
         if (Best.ExchangeLane) Quote.Reason = Value < 0 ? TEXT("value") : TEXT("priced");
         Best = {Risk, Flight, Value, Lob, Mandatory, false, Open, Cut, To, Charged, Mate,
-                Timely ? Shot.Points : 0, 0, LiveLane, Best.ExchangeLane, Timely ? Shot.EV : 0.f, ArcCatch, KickEV, Quote};
-        if (!Powered && Open && !Risk && Value >= 0 && PowerAtRisk(M, M.Team) &&
-            Catch.CanSpendPower(Mate) && PowerShot(Skill, Shot) &&
-            Deadline(Catch) > TurnS + Notice + Skill.Release + T.Decision.ReleaseMarginS)
-            Best.PowerValue = Skill.Utility - B.ValueFlightPerS * (Flight + TurnS);
+                Timely ? Shot.Points : 0, LiveLane, Best.ExchangeLane, Timely ? Shot.EV : 0.f, ArcCatch, KickEV, Quote};
     }
     return Best;
 }
@@ -684,9 +656,8 @@ bool FPlanRead::ShortenThree(const FLook &Shot, V2 &Target) const
     const float Step = 1 / T.Decision.Hz;
     const double Range = Gap(P.P, Hoop);
     const double Line = ThreeTargetRange(M);
-    if (Shot.Points != T.Outside || Shot.Utility <= 0 || Shot.Cmd.Special || !Shot.Cmd.Move.IsNearlyZero() ||
-        Range <= Line || P.Exposed || P.DeadDribble || P.ReadTimer ||
-        Deadline(M) <= Step + Shot.Release + T.Shot.LastReleaseBufferS + T.Decision.PerceptionS)
+    if (Shot.Points != T.Outside || Shot.Utility <= 0 || !Shot.Cmd.Move.IsNearlyZero() ||
+        Range <= Line || P.Exposed || P.DeadDribble || Deadline(M) <= Step + Shot.Release + T.Shot.LastReleaseBufferS + T.Decision.PerceptionS)
         return false;
 
     const V2 Dir = Unit(Hoop - P.P);
@@ -724,64 +695,9 @@ bool FPlanRead::ShortenThree(const FLook &Shot, V2 &Target) const
     return true;
 }
 
-// A longer ordinary launch can pre-empt an instant signature. Compare
-// the next legal decision with the time the normal gather would consume.
-// Even the short fallback dunk must not be quicker than the proposed play.
-static bool DriveToSignature(const FPlanRead &R, const FLook &Shot, FIntent &Plan)
-{
-    const auto &M = R.M;
-    const auto &T = R.T;
-    const int I = R.I;
-    if (R.D.SkillKit() != "Skill_Skywire" || !M.Ready(I) || Shot.Cmd.Special || !Shot.Cmd.Turbo ||
-        M.Choose(I, Shot.Cmd) != EFinish::Power || Gap(R.P.P, R.Hoop) <= R.D.SignatureValue)
-        return false;
-    const float Tick = 1 / T.Verification.SimulationHz;
-    const float Beat = 1 / T.Decision.Hz;
-    const float Budget = FMath::Min(Shot.Release, Deadline(M) - T.Decision.ReleaseMarginS);
-    FMatch End = M;
-    auto &H = End.A[I];
-    const V2 Dir = Unit(R.Hoop - H.P);
-    const bool Sprint = H.Hot || H.Fuel >= M.SignatureTurboCost(I) + Budget * T.SprintCost;
-    float Next = Beat;
-    for (float At = Tick; At <= Budget + UE_KINDA_SMALL_NUMBER; At += Tick)
-    {
-        H.Velocity = End.Motor(I, H.Velocity, Dir * End.Speed(I, Sprint), Tick);
-        const V2 To = H.P + H.Velocity * Tick;
-        for (int J : M.RivalOrder(I))
-        {
-            auto &Q = End.A[J];
-            const V2 Before = Q.P;
-            if (Front(End, Q, H.P, To, Tick))
-                return false;
-            Project(End, J, Q, Tick);
-            if (!Q.Air && LineGap({}, H.P - Before, To - Q.P) < T.Gap + T.Drive.PlantBufferM)
-                return false;
-        }
-        H.P = To;
-        if (Sprint && !H.Hot)
-            H.Fuel -= T.SprintCost * Tick;
-        if (At + UE_KINDA_SMALL_NUMBER < Next)
-            continue;
-        Next += Beat;
-        if (!End.CanDunk(I, Shot.Cmd, R.D.SignatureValue, M.SignatureTurboCost(I)))
-            continue;
-        End.Live += At;
-        End.Time -= At;
-        End.Clock -= At;
-        const auto Skill = FPlanRead(End, I).BestShot(true);
-        if (Skill.Utility <= 0 || Skill.Risk || Skill.EV < Shot.EV ||
-            At + R.D.SignatureFlightS > Shot.Release + T.DunkTime)
-            return false;
-        Plan.Target = R.Hoop;
-        Plan.Run = Sprint;
-        return true;
-    }
-    return false;
-}
-
 // Turbo drive rule (design/live/CONTROLS.md, 18 Dec). With no defender between the handler
 // and the rim, attack it and finish with a dunk or a layup. Runs after the normal plan and
-// keeps a verified advance, an ultimate, a rim skill, a dunk or layup press, or a drive.
+// keeps a verified advance, an ultimate, a dunk or layup press, or a drive.
 // The finish and its timing come from the same FMatch rules as a player's press.
 bool AttackBreakaway(FMatch &G, const FPlanRead &R)
 {
@@ -805,7 +721,7 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
     FCommands Paid;
     Paid.Move = Dir;
     Paid.Turbo = true;
-    if (!Plan.Special && !Plan.Pass && R.SignatureDunk(Paid))
+    if (!Plan.Pass && R.SignatureDunk(Paid))
     {
         const auto Take = R.Look(Paid);
         if (Take.Utility > 0 && !Take.Risk)
@@ -820,12 +736,11 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
     // the decision clock, before the Euro step commits the dribble.
     const float Left = Deadline(M);
     const float Floor = Left >= M.T.Shot.DesperationBelowS ? Gate(M, Left) : 0.f;
-    if (Plan.Special || Plan.Shoot)
+    if (Plan.Shoot)
     {
-        // A skill or press is kept only when the shared evaluator says it finishes at the rim.
+        // A press is kept only when the shared evaluator says it finishes at the rim.
         const FLook Planned = R.Look(Plan, N.Hold);
-        if (RimKind(Plan.Special ? Planned.Finish : M.Choose(I, Plan)) && Planned.EV >= Floor &&
-            (!Plan.Special || Planned.Utility > 0))
+        if (RimKind(M.Choose(I, Plan)) && Planned.EV >= Floor)
             return false;
     }
     else if (!Plan.Pass && !Plan.Jump && !Plan.Post && !Plan.Spin && Plan.Flick.IsNearlyZero())
@@ -834,7 +749,7 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
         if (Way.Size() > M.T.Decision.ArrivalM && (Unit(Way) | Dir) >= .6f)
             return false;
     }
-    const TCHAR *Replaced = Plan.Pass ? TEXT("pass") : Plan.Special ? TEXT("skill") : Plan.Shoot ? TEXT("pullUp") : TEXT("hold");
+    const TCHAR *Replaced = Plan.Pass ? TEXT("pass") : Plan.Shoot ? TEXT("pullUp") : TEXT("hold");
     FCommands Go;
     Go.Move = Dir;
     Go.Turbo = P.Fuel > 0;
@@ -1050,16 +965,15 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     const float Reserve = T.Perfect + S.LastReleaseBufferS + T.Decision.PerceptionS;
     const bool ResetPlay = M.BlockedAttempt || N.Escapes >= 2;
     auto Shot = R.BestShot();
-    auto Skill = R.BestShot(true);
-    const int MinPoints = DownTwo && (Shot.Utility > 0 || Skill.Utility > 0) ? T.Outside :
-        Hurry && !Protect && Shot.Utility <= 0 && Skill.Utility <= 0 ? (NeedThree ? T.Outside : T.Inside) : 0;
-    auto Pass = R.Delivery(false, MinPoints);
+    const int MinPoints = DownTwo && (Shot.Utility > 0) ? T.Outside :
+        Hurry && !Protect && Shot.Utility <= 0 ? (NeedThree ? T.Outside : T.Inside) : 0;
+    auto Pass = R.Delivery(MinPoints);
     const bool Sealed = BlockedDrive(R, R.Hoop);
     const bool Contained = M.IsContained(I);
     const bool FreeRim = OpenFinish(M);
     const bool Trap = Crowded(M, I, T.Pass.PressureM);
     const bool Ahead = Gap(Pass.End, R.Hoop) + T.Pass.AheadM < Range;
-    const bool Deep = Range > S.OrdinaryThreeMaxM && Shot.Utility <= 0 && Skill.Utility <= 0;
+    const bool Deep = Range > S.OrdinaryThreeMaxM && Shot.Utility <= 0;
     const bool Probe = Age >= T.Partner.ProbeS;
     const bool Relief = Sealed && (Pick || Moved || Probe || (Range > T.Partner.SetRangeM && Ahead));
     const bool Kick = Pass.Open && (Trap || Relief || (Contained && Probe) || Range < T.Defense.HelpInM);
@@ -1080,8 +994,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     const bool Chase = ChasingMultipleScores(M);
     const bool Shooting = FreeRim || (!Protect &&
         (Chase || CatchLook || Age >= T.Partner.AttackS || Push || Hurry || ResetPlay || Rhythm));
-    const bool Window = Skill.Utility > 0 && !Skill.Risk &&
-        Skill.Utility + T.Ability.SkillLossToleranceEV >= Shot.Utility;
     // Keep the raw pass value, sweep and return lock intact. Only compare
     // preferences after the handler has checked the uncontested release.
     const auto Bias = FPlayerTendency::Read(M,I);
@@ -1090,7 +1002,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     const bool Creative=Bias.Hero && !FreeRim && !Hurry && !Pass.Mandatory && !Pass.Risk &&
         !Pass.Unsafe && Pass.ExchangeLane && Pass.Value>0 && (Pass.OpenPoints || Pass.Cut || Pass.ArcCatch);
     const float Price = Pass.Value * (Creative ? Bias.Hero->Style.Feed : 1.f) +
-        (Kick ? T.Pass.ValuePressure : !Moved && !Window ? T.Pass.ValueOpen : 0.f) +
+        (Kick ? T.Pass.ValuePressure : !Moved ? T.Pass.ValueOpen : 0.f) +
         (Discretion ? Bias.FeedBonus(M,Pass) : 0.f);
     // Move the first clean catch before the shell can close. A planted
     // screen still belongs to the roller, so skip only to a free teammate.
@@ -1107,7 +1019,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     const bool EscapeSwing = (Contact.Attached() || (Pick && Sealed && Stalled)) &&
         Pass.Receiver != Roller && Pass.Receiver != Contact.Screener &&
         Gap(Pass.End, P.P) >= T.Partner.LaneClearM;
-    const bool Reverse = !Push && !Hurry && !Protect && !Window && !CatchLook && !FreeRim &&
+    const bool Reverse = !Push && !Hurry && !Protect && !CatchLook && !FreeRim &&
         Pass.Receiver != M.Passer && Pass.Open && !Pass.Risk &&
         (EscapeSwing || (Moved && !Probe && P.Caught >= T.Partner.SwingS &&
                          (Sealed || Contained || Pressure || Pass.Cut)));
@@ -1122,7 +1034,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     const bool ReturnDeep = !Trap && !Pass.CreatesUltimate &&
         (BackwardRelay || (RetreatM > T.Pass.AheadM && !Pressure));
     const bool HalfCourt = Planned && !Chase && !Push && !ResetPlay && !Transition(M) &&
-        !Trap && !Pass.OpenPoints && !Pass.PowerValue && Range > T.Defense.HelpInM;
+        !Trap && !Pass.OpenPoints && Range > T.Defense.HelpInM;
     // Once the ball has swung, work the new angle instead of immediately
     // recycling it. A cut, pressure, a stalled lane or a scoring feed wins.
     const bool AfterSwing = HalfCourt && Call.Passes > 1 && !Pressure && !Kick && !Pass.CreatesUltimate;
@@ -1137,7 +1049,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         if (G.Harness && G.Outlet)
             COURT_REPORT(TEXT("T3 outlet %.3f from=%d flight=%.3f risk=%.3f"), M.Live, I, Pass.Flight, Pass.Risk);
     };
-    if (!Protect && !NeedThree && !Window && !FreeRim && !Trap && CanPass &&
+    if (!Protect && !NeedThree && !FreeRim && !Trap && CanPass &&
         M.IsPlayer(Pass.Receiver) && M.A[Pass.Receiver].Route==ERoute::PostSeal &&
         Pass.ExchangeLane && !Pass.Unsafe && Pass.Risk<=T.Pass.MaxRisk*.5f && Range>4.5 &&
         !P.Hold && !P.Lay && !P.Committed && !R.Ultimate())
@@ -1148,7 +1060,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // Do not milk a perimeter mismatch until the emergency shot timer.
     // Prefer a clear drive against a small guard or a safe pass to a creator.
     if (InsideFirst(M,I) && M.InFrontcourt(P.P) && Range>4.5 && !Protect && !NeedThree &&
-        !Pass.Mandatory && !Pass.CreatesUltimate && !Window && !Trap && !FreeRim &&
+        !Pass.Mandatory && !Pass.CreatesUltimate && !Trap && !FreeRim &&
         Time>S.DesperationBelowS && !P.Hold && !P.Lay && !P.Committed && !R.Ultimate())
     {
         const auto& Mark=M.Data[ClosestRival(M,I,P.P)];
@@ -1197,7 +1109,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         // Price only a legal lob. Multiplying the rejection value (-1) by
         // a low lob tendency can otherwise beat two unavailable shots.
         const float Lob = To == Roller ? OopValue(R, A, To) : -1.f;
-        if (Lob > 0 && Lob * Bias.LobScale() > FMath::Max(Shot.Utility, Skill.Utility))
+        if (Lob > 0 && Lob * Bias.LobScale() > Shot.Utility)
         {
             N.Edge.Pass = N.Edge.Lob = true;
             N.Edge.PassTarget = To;
@@ -1213,17 +1125,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     }
     if (Pass.Mandatory && !Protect && InTime)
     {
-        if (Pass.Lob && M.Ready(I) && D.SkillKit() == "Skill_Skyline_Feed")
-        {
-            const auto Feed = R.DeliveryTo(Pass.Receiver, true);
-            if (Feed.Mandatory && Feed.Risk <= Pass.Risk && Feed.Flight <= Pass.Flight)
-            {
-                N.Edge.Special = G.Outlet = true;
-                N.Edge.PassTarget = Feed.Receiver;
-                N.Edge.Move = Unit(Feed.End - P.P);
-                return;
-            }
-        }
         Send();
         return;
     }
@@ -1233,32 +1134,29 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         N.Edge.Move = Dir;
         return;
     }
-    if (!FreeRim && Shot.Utility <= 0 && Skill.Utility <= 0 && PassAheadUnderPressure(R, N.Edge))
+    if (!FreeRim && Shot.Utility <= 0 && PassAheadUnderPressure(R, N.Edge))
         return;
     // With the game clock first, take a reachable winner or tie now.
     // If neither is ready, keep looking for an outlet or an inside lane.
     if (DownTwo)
     {
-        const bool PreferSkill = Skill.Utility > 0 && (Shot.Utility <= 0 || Skill.Points > Shot.Points ||
-            (Skill.Points == Shot.Points && Skill.Utility > Shot.Utility));
-        const auto &Look = PreferSkill ? Skill : Shot;
-        if (Pass.OpenPoints > (Look.Utility > 0 ? Look.Points : 0) && Pass.Value >= 0 &&
+        if (Pass.OpenPoints > (Shot.Utility > 0 ? Shot.Points : 0) && Pass.Value >= 0 &&
             Pass.LiveLane && !Pass.Unsafe)
         {
             Send();
             return;
         }
-        if (Look.Utility > 0)
+        if (Shot.Utility > 0)
         {
-            N.Edge = Look.Cmd;
-            N.Hold = Look.Hold;
+            N.Edge = Shot.Cmd;
+            N.Hold = Shot.Hold;
             return;
         }
     }
     // When the shot clock covers regulation, keep the ball in space.
     // Preserve clean finishes and mandatory feeds, but do not initiate a
     // new scoring sequence by sending a safe handler back into traffic.
-    if (Protect && !FreeRim && !Window && !Pressure && !Contained && !Trap)
+    if (Protect && !FreeRim && !Pressure && !Contained && !Trap)
     {
         N.Target = P.P;
         return;
@@ -1266,7 +1164,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // A lateral kick-out can beat the clock even when it gains no ground.
     // DeliveryTo applies the return lock and reserves the catch and release.
     const bool LateKick = MinPoints && !FreeRim && Pass.Value >= 0 && Pass.OpenPoints >= MinPoints;
-    const bool Better = Price > FMath::Max(Shot.Utility, Skill.Utility);
+    const bool Better = Price > Shot.Utility;
     const bool Create = Pass.CreatesUltimate && (!M.EarnedSpecials() || Better);
     // Draw the point guard onto the arriving screen. Keep a live dribble
     // across the top, leaving room to turn the corner when the roller plants.
@@ -1276,15 +1174,15 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // promoted by the defender's strip chance.
     const bool Exposed = PlainRisk > 0 && !Protect && !Hurry && !Push && !FreeRim;
     const bool Pickup = Exposed && CanPass && Pass.Open && Pass.LiveLane && !Pass.Risk &&
-        !Pass.Unsafe && !Window && !CatchLook &&
-        Pass.Value >= FMath::Max(Shot.Utility,Skill.Utility) &&
+        !Pass.Unsafe && !CatchLook &&
+        Pass.Value >= Shot.Utility &&
         Price >= (1-PlainRisk)*B.ValueReset;
     if (Pickup)
     {
         Send();
         return;
     }
-    const bool Build = !Exposed && HalfCourt && !Hurry && !Protect && !FreeRim && !Window && !CatchLook && !Create &&
+    const bool Build = !Exposed && HalfCourt && !Hurry && !Protect && !FreeRim && !CatchLook && !Create &&
         Range <= T.Partner.SetRangeM + T.Partner.SpaceM &&
         Age < T.Partner.AttackS && M.Live > N.AdvantageUntil;
     if (Build && Roll.Route == ERoute::Approach && Roll.RouteTime > 0 && Contact.Guard < 0 &&
@@ -1303,7 +1201,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // pass again. Keep probing unless pressure or a scoring read changes.
     const bool KeepProbing = AfterSwing && !Probe;
     const bool Distribute = !FreeRim && (Set || (Kick && Swing) || (Stalled && Pass.Open && !KeepProbing)) &&
-        ((!Shooting && !Window) || Better);
+        (!Shooting || Better);
     if (LateKick || (CanPass && (Advance || ResetOutlet || Create || Distribute)))
     {
         Send();
@@ -1315,7 +1213,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // Keep the new angle through its hold even after progress resumes.
     if (!Protect && !Hurry && !Push && !Stalled && N.EscapeUntil <= M.Live &&
         !FreeRim && !P.DeadDribble && (P.P | R.Hoop) < 0 &&
-        Shot.Utility <= 0 && Skill.Utility <= 0 && !Transition(M))
+        Shot.Utility <= 0 && !Transition(M))
     {
         if (!Sealed && DriveApproachSpeed(M, N, P.P, Dir, M.Speed(I, false)) >= T.DriveSpeed)
         {
@@ -1328,7 +1226,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // Escape pressure before a final-clock gather. A covered teammate
     // can still catch safely inside scoring range. Keep the swept-hand,
     // return-lock and turn + flight + read + release checks in DeliveryTo.
-    const bool NoLook = Shot.Utility <= 0 && Skill.Utility <= 0;
+    const bool NoLook = Shot.Utility <= 0;
     const bool Outside = M.BeyondThree(Range, P.P.Y);
     const float LastRead = T.ReadTime + S.LastReleaseBufferS + T.Decision.PerceptionS;
     const bool FinalAdvance = LastTrip(M) && Need >= 0 && Need <= T.Outside && Deep && Hurry;
@@ -1383,7 +1281,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // Change the passing angle against a set shell. Keep making progress
     // under a high press while the second outlet moves into space.
     if (!Exposed && !Probe && !Chase && !Push && !Hurry && !ResetPlay && !FreeRim && !Pick && !Transition(M) &&
-        !Window && !CatchLook && !Reverse)
+        !CatchLook && !Reverse)
     {
         const bool Packed = Planned && !Pressure && !Trap && Range > T.Defense.HelpInM &&
             Range <= S.OrdinaryThreeMaxM && (Sealed || Contained || !M.Open(I));
@@ -1460,7 +1358,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         // gather if the alternative is a below-floor retreat. A long Euro
         // that cannot finish still yields to the priced step-back.
         if (M.BlockedAttempt && Range < T.Under && Time < S.DesperationBelowS &&
-            Shot.Finish == EFinish::StepBack && Shot.EV < Shot.Floor && Skill.Utility <= 0)
+            Shot.Finish == EFinish::StepBack && Shot.EV < Shot.Floor)
         {
             FCommands Press;
             Press.Shoot = true;
@@ -1473,20 +1371,16 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
                 return;
             }
         }
-        const bool PreferSkill = Skill.Utility > 0 && (Shot.Utility <= 0 ||
-            (NeedThree && Shot.Points != Skill.Points ? Skill.Points > Shot.Points :
-             Skill.Utility > Shot.Utility));
-        const auto &Look = PreferSkill ? Skill : Shot;
-        if (Look.Utility > 0 && !Look.Hopeless && Look.Release + T.Decision.ReleaseMarginS <= Time)
+        if (Shot.Utility > 0 && !Shot.Hopeless && Shot.Release + T.Decision.ReleaseMarginS <= Time)
         {
-            N.Edge = Look.Cmd;
-            N.Hold = Look.Hold;
+            N.Edge = Shot.Cmd;
+            N.Hold = Shot.Hold;
         }
         else
         {
             // The possession clock also permits a last press beyond the
             // ordinary distance or probability limit for any shooter.
-            if (LastHeave || ((M.Clock < M.Time) && Time <= LastRead))
+            if (LastHeave || (M.Clock < M.Time && Time <= LastRead))
             {
                 FCommands Press;
                 Press.Shoot = true;
@@ -1504,12 +1398,12 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         }
         return;
     }
-    FLane Best, Old, Opening, Escape, Pop, LaunchLane, RimLane, EuroLane;
+    FLane Best, Old, Opening, Escape, Pop, RimLane, EuroLane;
     const float RimFuel = RimReserve(M, I);
     // Vary comparable entries against set pressure, never a transition
     // outlet. Keep the actual EV for the shot and pass comparison.
     const bool Reroute = !Transition(M) && A.EntryId[I] != M.Id && Range <= T.Shot.OrdinaryThreeMaxM &&
-        (Stalled || (Pressure && M.Charge(I,true) >= M.ChargeCost(I,true) * T.Ability.PrimeFraction));
+        (Stalled || (Pressure && M.Charge(I) >= M.ChargeCost(I) * T.Ability.PrimeFraction));
     auto EntryValue = [&](const FLane &Lane) {
         const bool Repeat = Reroute && A.EntrySide[I] * Lane.Target.Y > T.Decision.ArrivalM;
         const bool Flank = !Turn && !Hurry && !Transition(M) && !M.Audit.Help.HelpedDrive &&
@@ -1543,14 +1437,10 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
             EuroLane = L;
         // Evaluate both gathers on the same clock, sprint cost and moving help.
         const double GatherRange = Gap(L.Target, R.Hoop);
-        const bool InBand = (D.SkillKit() == "Skill_Skywire" && GatherRange <= D.SignatureValue) ||
-                            (D.SkillKit() == "Skill_Lantern_Drop" && Range > 5 && GatherRange >= 2.5 && GatherRange <= 5) ||
-                            (D.SkillKit() == "Skill_Fault_Line" && Range > 4.5 && GatherRange <= 4.5);
-        const bool PriceSkill = InBand && M.Ready(I) && Skill.Utility < 0 && L.Value > LaunchLane.Value;
         const bool PriceDunk = GatherRange <= T.DunkRadius &&
             GatherRange + T.Decision.ArrivalM < Range &&
             (Range > T.DunkRadius || (!Shot.Cmd.Turbo && Shot.Utility < T.Inside));
-        if (PriceDunk || PriceSkill)
+        if (PriceDunk)
         {
             FMatch End = M;
             End.A[I].P = L.Target;
@@ -1578,17 +1468,11 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
                     Finish.Utility = -1;
                 if ((Kind == EFinish::Auto || End.A[I].Hot || End.A[I].Fuel >= RimFuel) &&
                     Finish.Utility > 0 && !Finish.Risk &&
-                    Finish.Utility > RimLane.Value && Finish.Utility >= FMath::Max3(Shot.Utility, Skill.Utility, Pass.Value))
+                    Finish.Utility > RimLane.Value && Finish.Utility >= FMath::Max(Shot.Utility, Pass.Value))
                 {
                     RimLane = L;
                     RimLane.Value = Finish.Utility;
                 }
-            }
-            if (PriceSkill)
-            {
-                auto Finish = FPlanRead(End, I).BestShot(true);
-                if (Finish.Utility > 0 && !Finish.Risk && Finish.EV + T.Ability.SkillLossToleranceEV >= Shot.EV)
-                    LaunchLane = L;
             }
         }
         // Escape along a swept lane, away from the defender who stopped progress.
@@ -1618,7 +1502,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         }
         // Check every legal angle for a viable charged approach, including
         // a second-best ordinary lane which avoids a visible strip.
-        if (L.Index >= 0 && L.Value > Opening.Value && M.CanAfford(I,true) && D.UltimatePrimary == "PartnerMonsterDunk" &&
+        if (L.Index >= 0 && L.Value > Opening.Value && M.CanAfford(I) && D.UltimatePrimary == "PartnerMonsterDunk" &&
             Gap(L.Target, R.Hoop) >= D.UltimateMinM && Gap(L.Target, R.Hoop) <= D.UltimateMaxM)
         {
             FMatch End = M;
@@ -1633,43 +1517,19 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         N.Repeats = Gap(N.LastLane, Best.Target) < T.Decision.ArrivalM ? N.Repeats + 1 : 0;
         N.LastLane = Best.Target;
     }
-    // Left Margin is a reposition, not a forced shot. A closing defender
-    // can make the step useful even when the follow-up needs another read.
-    bool ReadStep = false;
-    if (D.SkillKit() == "Skill_Left_Margin" && M.Ready(I) && Range > T.Arc && Range <= D.SignatureRadiusM &&
-        Time > S.DesperationBelowS && !P.Exposed && Shot.Utility < 0 && !P.ReadTimer)
-    {
-        V2 End = P.P - Unit(P.Face + Across(P.Face)) * .8;
-        auto Nearest = [&](V2 At) {
-            return Gap(At, M.A[ClosestRival(M, I, At)].P);
-        };
-        ReadStep = End == M.Bound(End) && Nearest(P.P) <= T.Partner.SpaceM &&
-                   Nearest(End) > Nearest(P.P) + T.Decision.ArrivalM &&
-                   Gap(End, R.Hoop) <= S.OrdinaryThreeMaxM;
-        for (int J : M.RivalOrder(I))
-            ReadStep &= LineGap(M.A[J].P, P.P, End) > T.Gap;
-    }
-    bool Exit = D.SkillKit() == "Skill_False_Exit" && M.Ready(I) && Best.Index >= 0 &&
-                Gap(P.P, M.A[P.Mark].P) < T.TargetRangeM &&
-                FMath::Abs(Unit(Best.Target - P.P) | Across(P.Face)) >= T.InputMin;
-    bool NewWindow = false;
     if (G.Harness)
     {
-        if (NewWindow)
-            A.Skill(I, M.Id);
         if (Pass.Unsafe && A.UnsafeOwner != I)
             ++A.Unsafe;
         A.UnsafeOwner = Pass.Unsafe ? I : -1;
     }
     auto Take = [&](const FLook &L) {
-        if (!ResetPlay && !Stalled && DriveToSignature(R, L, N))
-            return;
         N.Edge = L.Cmd;
         N.Hold = L.Hold;
     };
     // A possession already covers the horn. Keep an uncontested finish
     // but avoid giving the opponent a return trip for a contested jumper.
-    if (Protect && !FreeRim && !Window && !Exit)
+    if (Protect && !FreeRim)
     {
         if (Pressure && Pass.Open && !Pass.Risk && InTime && Pass.Value >= 0)
             Send();
@@ -1677,11 +1537,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
             N.Target = Escape.Target;
         else
             N.Target = P.P;
-        return;
-    }
-    if (Window && !NeedThree && (!Protect || FreeRim))
-    {
-        Take(Skill);
         return;
     }
     // A threatened closeout can be worth selling once per pull-up.
@@ -1746,11 +1601,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     FIntent Move = N;
     float MoveEV = -1;
     const float PassEV = CanPass && Swing && Probe ? Price : -1.f;
-    // A clean signature creates space and meter. Keep its setup value
-    // bounded by the same skill budget as the late-clock planner.
-    const float SkillEV = Skill.Utility > 0 && !Skill.Risk ?
-        Skill.Utility + T.Ability.SkillLossToleranceEV : Skill.Utility;
-    const float KeepEV = FMath::Max3(Shot.Utility, SkillEV, PassEV);
+    const float KeepEV = FMath::Max(Shot.Utility, PassEV);
     // An open shooting lane can be worth keeping through a pull-up.
     // Weight the approach by the ratings that can convert it into points.
     const float DriveFit = (B.FinishWeight * (D.InsideShot() - D.BestJumper()) +
@@ -1767,26 +1618,17 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         if (Dribble(R, Move, Shot, Approach, &MoveEV) && MoveEV > 0)
             MoveEV *= Bias.MoveScale();
     }
-    if (Exit && !NeedThree && (Protect || (!Pass.CreatesUltimate && Shot.Utility < 0)) &&
-        Time > Reserve + T.CrossTime && (Protect || Pressure || Contained || Stalled) &&
-        TrioSkills::ResolveTarget(M, {TrioSkills::EEvent::FalseExit, I, P.Mark, M.Team, M.Id}) == P.Mark)
-    {
-        N.Edge.Special = true;
-        N.Edge.Move = Unit(Best.Target - P.P);
-    }
-    else if (FreeChoice && MoveEV > FMath::Max(KeepEV, LaneEV))
+    if (FreeChoice && MoveEV > FMath::Max(KeepEV, LaneEV))
         N = Move;
     else if (FreeChoice && Shooting && !Stalled && KeepEV >= LaneEV && KeepEV > 0)
     {
-        if (PassEV > FMath::Max(Shot.Utility, SkillEV))
+        if (PassEV > Shot.Utility)
             Send();
-        else if (SkillEV > Shot.Utility)
-            Take(Skill);
         else if (Hurry || !R.ShortenThree(Shot, N.Target))
             Take(Shot);
     }
     else if (EuroLane.Index >= 0 && !Protect && !NeedThree && !Stalled && !N.FollowFake &&
-             !Pass.CreatesUltimate && !Pass.Open && Skill.Utility <= 0 && Shot.Utility <= 0)
+             !Pass.CreatesUltimate && !Pass.Open && Shot.Utility <= 0)
     {
         N.Target = EuroLane.Target;
         N.Run = EuroLane.Sprint;
@@ -1798,44 +1640,21 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         N.Target = RimLane.Target;
         N.Run = RimLane.Sprint;
     }
-    else if (ReadStep && !Pass.CreatesUltimate && Time > Reserve + T.Decision.MinHoldS)
-        N.Edge.Special = true;
     else if (RimFuel > 0 && Range <= T.DunkRadius && Shot.Cmd.Turbo && Shot.Utility > 0 &&
-             !Shot.Risk && !NeedThree && !Pass.CreatesUltimate && Shot.Utility >= Skill.Utility)
+             !Shot.Risk && !NeedThree && !Pass.CreatesUltimate)
         Take(Shot);
-    else if (D.SkillKit()=="Skill_Skywire" && Skill.Utility>0 && Skill.Risk==0 && !NeedThree)
-        Take(Skill);
-    else if (LaunchLane.Index >= 0 && !NeedThree && !Stalled && !Pass.CreatesUltimate &&
-             Time > T.Decision.RolloutS + Reserve && !M.BlockedAttempt)
-    {
-        N.Target = LaunchLane.Target;
-        N.Run = LaunchLane.Sprint;
-    }
     else if (Shooting && Stalled && Shot.Utility > 0 && !Shot.Risk && !NeedThree)
         Take(Shot);
-    else if (M.BlockedAttempt && Pop.Index >= 0 && Shot.Utility < 0 && Skill.Utility < 0)
+    else if (M.BlockedAttempt && Pop.Index >= 0 && Shot.Utility < 0)
     {
         N.Target = Pop.Target;
         N.Run = true;
     }
-    // Use the clear lateral lane before retreating. Gameplay binds the
-    // facing mark on press. Never spend on a fallen or switched-away guard.
-    else if (Exit && !NeedThree && !ResetPlay && !Pass.CreatesUltimate &&
-             Shot.Utility < 0 && Skill.Utility <= 0 && Time > Reserve + T.CrossTime &&
-             TrioSkills::ResolveTarget(M, {TrioSkills::EEvent::FalseExit, I, P.Mark, M.Team, M.Id}) == P.Mark)
-    {
-        N.Edge.Special = true;
-        N.Edge.Move = Unit(Best.Target - P.P);
-    }
+    // Use the clear lateral lane before retreating.
     else if (N.EscapeUntil > M.Live && Time > S.DesperationBelowS &&
              Gap(P.P, N.Escape) > T.Decision.ArrivalM && Shot.Utility < 0 && !Pick && !BlockedDrive(R, N.Escape))
     {
         N.Target = N.Escape;
-        // A lateral escape can skim the pull-up limit. Carry the quick
-        // release inside the arc-distance gate by a steering margin.
-        if (P.ReadTimer && Range > S.OrdinaryThreeMaxM &&
-            Range <= S.OrdinaryThreeMaxM + T.Decision.ArrivalM)
-            N.Target = M.Bound(N.Target + Dir * T.Decision.ArrivalM);
         N.Run = true;
     }
     else if (Stalled && !Pick && !ResetPlay && Time > S.DesperationBelowS + Reserve && Shot.Utility < 0)
@@ -1859,9 +1678,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         N.Target = Opening.Target;
         N.Run = Opening.Sprint;
     }
-    else if (Shooting && Skill.Utility > 0 && Skill.EV + T.Ability.SkillLossToleranceEV >= Shot.EV &&
-             (!NeedThree || Skill.Points == T.Outside || Time < S.DesperationBelowS))
-        Take(Skill);
     else
     {
         bool Tie = LastTrip(M) && Time <= S.LateGameS && !Need && M.Time > Shot.Release + S.LastReleaseBufferS &&
@@ -1986,18 +1802,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
                 }
             }
         }
-    }
-    if (NewWindow && !N.Edge.Special)
-    {
-        const TCHAR *Why = N.Edge.Ultimate          ? TEXT("ultimate")
-                           : Pass.Mandatory         ? TEXT("outlet")
-                           : Protect                ? TEXT("protect")
-                           : !Skill.Cmd.Special     ? TEXT("approach")
-                           : Skill.Risk             ? TEXT("counter")
-                           : Skill.EV < Skill.Floor ? TEXT("gate")
-                                                    : TEXT("betterPlay");
-        A.Event(M, I, TEXT("SKILL"), Why, Skill.EV,
-                FMath::Max(Skill.Floor, Shot.EV - T.Ability.SkillLossToleranceEV));
     }
 }
 } // namespace HoopsAI

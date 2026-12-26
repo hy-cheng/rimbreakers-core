@@ -48,7 +48,7 @@ bool FAIJumperTimingTest::RunTest(const FString &)
             const auto Before = M.Steer(I, Dt);
             P.Hold += Dt;
             const auto After = M.Steer(I, Dt);
-            if (Before.Release || !After.Release || !After.SpecialUp || M.Audit.JumperAim != Aim)
+            if (Before.Release || !After.Release || M.Audit.JumperAim != Aim)
                 return TestTrue(TEXT("One fixed aim until the button crosses the threshold"), false);
         }
         TestTrue(TEXT("Both signs and the live green fraction"), Early > N * .4f && Late > N * .4f &&
@@ -129,7 +129,6 @@ bool FAIJumperControlsTest::RunTest(const FString &)
     for (EFinish K : {EFinish::Jumper, EFinish::Fade, EFinish::StepBack})
     {
         P.Finish = K;
-        P.ReadTimer = K == EFinish::Jumper ? 1.f : 0.f;
         P.Hold = 0;
         M.Steer(0, Dt);
         P.Hold = Dt;
@@ -139,7 +138,7 @@ bool FAIJumperControlsTest::RunTest(const FString &)
         const uint32 Count = M.Audit.JumperAttempts;
         M.Steer(0, Dt);
         const float Aim = M.Audit.JumperAim;
-        TestTrue(TEXT("Use the current target, including Second Sight"), FMath::Abs(Aim - W.TargetS) <= .03501f);
+        TestTrue(TEXT("Use the current target"), FMath::Abs(Aim - W.TargetS) <= .03501f);
         M.Audit.JumperAttempts = Count;
         M.Audit.JumperAim = 0;
         M.Steer(0, Dt * .5f);
@@ -175,13 +174,13 @@ bool FAIJumperValueTest::RunTest(const FString &)
         for (float Latest : {M.T.ReadTime, W.TargetS - .06f, M.ShotLimit(0)})
         {
             const float Aim = FMath::Min(Latest, W.TargetS);
-            const auto EV = ExpectedJumper(M, 0, At, EFinish::Jumper, Open, Aim, Latest, false);
+            const auto EV = ExpectedJumper(M, 0, At, EFinish::Jumper, Open, Aim, Latest);
             double Total = 0;
             for (int K = 0; K < Samples; ++K)
             {
                 const float Error = M.LayTiming.Spread(55) * ((K + .5f) * 2 / Samples - 1);
                 const float Hold = FMath::Clamp(Aim + Error, M.T.ReadTime, Latest);
-                Total += M.Grade(0, At, EFinish::Jumper, Hold, 0, false, false, &Open).Pct;
+                Total += M.Grade(0, At, EFinish::Jumper, Hold, 0, false, &Open).Pct;
             }
             TestTrue(TEXT("Expected percentage matches the actual clamped shot roll"),
                 FMath::Abs(Total / Samples - EV.Pct) < .05);
@@ -189,23 +188,6 @@ bool FAIJumperValueTest::RunTest(const FString &)
     }
     TestTrue(TEXT("Forecast cannot learn or advance release draws"),
         M.Rand.GetCurrentSeed() == Seed && !M.Audit.JumperAttempts && !M.Audit.JumperAim);
-    for (bool Floater : {false, true})
-    {
-        auto &P = M.A[0];
-        P.Cancel();
-        M.Steer(0, 1.f / 60);
-        P.Finish = EFinish::Jumper;
-        P.FloatShot = Floater;
-        P.Comet = !Floater;
-        P.Hold = 1.f / 60;
-        M.Clock = 10;
-        const uint32 Before = M.Audit.JumperAttempts;
-        M.Steer(0, 1.f / 60);
-        P.Hold = M.Audit.JumperAim - 1.f / 60;
-        const auto C = M.Steer(0, 1.f / 60);
-        TestTrue(TEXT("Bank and floater release with the skill button"),
-            C.SpecialUp && C.Release && M.Audit.JumperAttempts == Before + 1);
-    }
     return true;
 }
 
@@ -235,7 +217,7 @@ bool FAIJumperPressureTest::RunTest(const FString &)
         const auto Open = ShotOpenness::Read(M,0,P.P,P.Finish);
         const auto W = ShotOpenness::Windows(M,0,Open);
         M.Plans[0].Hold = W.TargetS;
-        const auto EV = ExpectedJumper(M,0,P.P,P.Finish,Open,W.TargetS,M.ShotLimit(0),false);
+        const auto EV = ExpectedJumper(M,0,P.P,P.Finish,Open,W.TargetS,M.ShotLimit(0));
         double Before = 0, After = 0;
         int Red = 0;
         M.Audit.JumperAttempts = 0;
@@ -246,7 +228,7 @@ bool FAIJumperPressureTest::RunTest(const FString &)
             auto GradeAtTick = [&](float Aim)
             {
                 const float Hold = FMath::CeilToFloat((Aim - .0001f) * 60) / 60;
-                return M.Grade(0,P.P,P.Finish,Hold,0,false,false,&Open);
+                return M.Grade(0,P.P,P.Finish,Hold,0,false,&Open);
             };
             Before += GradeAtTick(M.Audit.JumperBase).Pct;
             const auto G = GradeAtTick(M.Audit.JumperAim);

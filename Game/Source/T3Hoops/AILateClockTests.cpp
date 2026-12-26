@@ -88,7 +88,7 @@ void SpendUltimates(FMatch &M)
     for (int J : M.Players())
     {
         M.A[J].Meter = 0;
-        M.Economy.Uses[J][1] = FMath::Max(M.Economy.Uses[J][1], 1);
+        M.Economy.Uses[J] = FMath::Max(M.Economy.Uses[J], 1);
     }
 }
 
@@ -222,7 +222,7 @@ FLateOutcome Play(FMatch &M, int Side, float Seconds)
             auto Legal = [&](const FLook &L, bool Floor) {
                 return L.EV > 0 && !L.Hopeless && (!Floor || L.Utility > 0) && L.Release + .05f <= Left;
             };
-            LookNow = Legal(Read.BestShot(), true) || Legal(Read.BestShot(true), true);
+            LookNow = Legal(Read.BestShot(), true);
             if (!LookNow && Left < 2.f)
             {
                 FCommands Press;
@@ -411,7 +411,7 @@ static bool LaneCutThreat(const FMatch& M, int Thrower, V2 To)
     const V2 From=M.A[Thrower].P;
     for (int J:M.Players())
         if (M.TeamOf(J)!=M.TeamOf(Thrower) && M.Data[J].UltimatePrimary=="LaneCutOutlet" &&
-            (M.CanAfford(J,true) || (M.EarnedSpecials() && M.A[J].Meter+M.PlayCreditGain(J)>=M.ChargeCost(J,true))) &&
+            (M.CanAfford(J) || (M.EarnedSpecials() && M.A[J].Meter+M.PlayCreditGain(J)>=M.ChargeCost(J))) &&
             M.UltimatePartner(J,{})>=0 && M.LaneCutCovers(J,From,From,To)) return true;
     return false;
 }
@@ -760,7 +760,7 @@ bool FLateClockHornProtectTest::RunTest(const FString &)
         const auto Neutral = R.Look(Press);
         const FString Tag = FString::Printf(TEXT("side %d %s"), Side, K.Name);
         TestTrue(*(Tag + TEXT(": the setup has no legal look")),
-                 Neutral.Hopeless && R.BestShot().Utility <= 0 && R.BestShot(true).Utility <= 0 && M.Time < M.Clock);
+                 Neutral.Hopeless && R.BestShot().Utility <= 0 && M.Time < M.Clock);
         for (int J : M.Teammates(I))
             TestTrue(*(Tag + TEXT(": the setup has no feed")), R.DeliveryTo(J).Value < 0);
         const V2 Before = M.A[I].P;

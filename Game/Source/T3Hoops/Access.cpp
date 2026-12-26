@@ -2,7 +2,6 @@
 #include "AITendencies.h"
 #include "AIScreens.h"
 #include "AIUltimateSpot.h"
-#include "AIPower.h"
 #include "AIDriveKick.h"
 #include "AIAdvantage.h"
 
@@ -27,8 +26,8 @@ bool FMatch::Setup(int I,const FMatch& V)
         A[I].Route=ERoute::Space;
         return true;
     };
-    bool Full=V.CanAfford(I,true);
-    const bool Primed = V.Charge(I,true) >= V.ChargeCost(I,true) * T.Ability.PrimeFraction;
+    bool Full=V.CanAfford(I);
+    const bool Primed = V.Charge(I) >= V.ChargeCost(I) * T.Ability.PrimeFraction;
     if(!P.Free() || (V.Human==V.TeamOf(I) && I!=V.Selected)) return false;
     const auto Rivals = V.Opponents(I);
     const auto Mates = V.Teammates(I);
@@ -65,8 +64,6 @@ bool FMatch::Setup(int I,const FMatch& V)
         const double Y=FMath::Clamp(double(P.P.Y),-Wide,Wide);
         return Run(RimAt-Axis*FMath::Sqrt(Radius*Radius-Y*Y)+V2(0,Y));
     }
-    if (Carrying && UsePowerWindow(*this, R, Delivery))
-        return true;
     if(V.TeamOf(I)!=V.Team)
     {
         // Once the ball threatens the rim, guard it before anticipating an
@@ -140,7 +137,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             return Run(RimAt+Unit(P.P-RimAt)*4.);
         if (!Full)
             for (int J : Mates)
-                if (V.CanAfford(J,true) && V.Data[J].UltimatePrimary == "CageStrip")
+                if (V.CanAfford(J) && V.Data[J].UltimatePrimary == "CageStrip")
                 {
                     // Only the nearest free teammate joins the trap.
                     int Helper = INDEX_NONE;
@@ -156,7 +153,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         {
             if ((K == "GateSwat" || K == "RimCatch") && Gap(P.P, RimAt) > D.UltimateRadiusM)
                 return Run(RimAt + Unit(H.P - RimAt) * T.Defense.HelpDepthM);
-            if (K == "FacingSnatch" && P.Mark == V.Owner && !V.Ready(I))
+            if (K == "FacingSnatch" && P.Mark == V.Owner)
                 return Run(H.P + (RimAt-H.P).GetClampedToMaxSize(T.HandRange-T.Decision.ArrivalM));
             if (K == "LaneCutOutlet" && Gap(H.P, V.A[Receiver].P) >= D.UltimateMinLengthM)
                 return Run(H.P + Unit(V.A[Receiver].P - H.P) * T.Partner.SpaceM);
@@ -228,9 +225,9 @@ bool FMatch::Setup(int I,const FMatch& V)
     };
     auto& Mate=V.A[Partner];
     auto& Other=V.Data[Partner];
-    const bool Feed = V.CanAfford(Partner,true) && Other.UltimatePoints &&
+    const bool Feed = V.CanAfford(Partner) && Other.UltimatePoints &&
         (Other.UltimatePrimary != "SplitLaser" || V.Live - V.Takeaway < Other.UltimateWindowS);
-    const bool Prepare = V.Charge(Partner,true) >= V.ChargeCost(Partner,true) * T.Ability.PrimeFraction;
+    const bool Prepare = V.Charge(Partner) >= V.ChargeCost(Partner) * T.Ability.PrimeFraction;
     // First plan the next legal catch. Delivery sweeps the entire flight,
     // advances the defenders and runs the receiver's real Ultimate test.
     if (Carrying && Feed && Delivery.CreatesUltimate && Delivery.Risk <= T.Pass.MaxRisk)
@@ -267,7 +264,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         // Recheck an existing close at the live press, never rewind a forecast.
         Probe.Audit.SampleAge = 0;
         Probe.Owner = I;
-        Probe.A[I].Meter = V.ChargeCost(I,true);
+        Probe.A[I].Meter = V.ChargeCost(I);
         const double Near = D.UltimateMinM + T.Decision.ArrivalM;
         const double Far = D.UltimateMaxM - T.Decision.ArrivalM;
         double Cost = UE_BIG_NUMBER;
@@ -277,7 +274,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             const V2 At = UltimatePocket(V, I, RimAt + Unit(SpotAt - RimAt) * FMath::Clamp(Gap(SpotAt, RimAt), Near, Far));
             if (V.Bound(At) != At || SpaceAt(At) < T.Gap + T.Drive.PlantBufferM)
                 return;
-            const double Flight = Carrying ? 0. : Gap(At, H.P) / V.DeliverySpeed(V.Owner,At,false,false,ScreenPassBonus(V,I));
+            const double Flight = Carrying ? 0. : Gap(At, H.P) / V.DeliverySpeed(V.Owner,At,false,ScreenPassBonus(V,I));
             const double Travel = Gap(P.P, At) / V.Speed(I);
             const double Clear = Clearance(H.P, At);
             // Leave room for the nearest defender to close during the catch
@@ -345,7 +342,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             if (ReadyCost == UE_BIG_NUMBER && Delivery.Open && Delivery.Risk == 0 &&
                 Mate.Free() && V.Passer != Partner && !HoopsAI::Transition(V) &&
                 Deadline(V) > 2 * Delivery.Flight + T.Pass.ReturnLockS + D.UltimateTellS + Cost &&
-                Delivery.Value > FMath::Max(Look.Utility, R.BestShot(true).Utility) &&
+                Delivery.Value > Look.Utility &&
                 SpaceAt(P.P) <= T.HandRange)
             {
                 // Give and go only for a viable cut. Re-evaluate the
@@ -373,7 +370,7 @@ bool FMatch::Setup(int I,const FMatch& V)
                 const double PassM = Gap(At, H.P);
                 if (PassM <= T.Pass.OpenM || V.Bound(At) != At)
                     continue;
-                const float Arrive = FMath::Max(float(ETA(V, I, At)), float(PassM / V.DeliverySpeed(V.Owner,At,false,false,ScreenPassBonus(V,I)))) + T.Decision.PerceptionS;
+                const float Arrive = FMath::Max(float(ETA(V, I, At)), float(PassM / V.DeliverySpeed(V.Owner,At,false,ScreenPassBonus(V,I)))) + T.Decision.PerceptionS;
                 if (Arrive >= Best || Arrive + D.UltimateTellS >= Deadline(V))
                     continue;
                 FMatch Catch = V;
@@ -382,7 +379,7 @@ bool FMatch::Setup(int I,const FMatch& V)
                 Catch.Time -= Arrive;
                 Catch.Clock -= Arrive;
                 Catch.Owner = I;
-                Catch.A[I].Meter = V.ChargeCost(I,true);
+                Catch.A[I].Meter = V.ChargeCost(I);
                 Catch.A[I].P = At;
                 Catch.A[I].Caught = T.Decision.PerceptionS;
                 Catch.A[I].Velocity = Unit(At - P.P) * V.Speed(I,true);
@@ -431,7 +428,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         // a banked charge must not keep the lob receiver out of the paint.
         if (Feed && Other.UltimatePrimary == "SplitLaser")
             return Run(Spot(V, T.Partner.SpotsMDunker, P.P.Y > 0 ? 1 : -1));
-        if (Other.UltimatePrimary == "BlindGlassLob" && (Prepare || V.Ready(V.Owner)) &&
+        if (Other.UltimatePrimary == "BlindGlassLob" && Prepare &&
             (!Full || (K == "SplitLaser" && V.Live - V.Takeaway > D.UltimateWindowS)))
         {
             // Sprint to the nearest legal edge of the catch circle. Use
@@ -443,7 +440,6 @@ bool FMatch::Setup(int I,const FMatch& V)
             return Run(SpotAt);
         }
         if (!Primed && !Prepare && H.P.X * Axis.X < 0 && !V.BlockedAttempt &&
-            !(K == "ApexThree" && V.Ready(I)) &&
             Gap(H.P, RimAt) > T.Shot.OrdinaryThreeMaxM + T.Partner.SpaceM)
         {
             // A trailer should sprint into a clean assist lane, not cross
@@ -468,8 +464,6 @@ bool FMatch::Setup(int I,const FMatch& V)
         }
         if (Primed && K == "BlindGlassLob")
             return Run(UltimatePocket(V, I, RimAt - Axis * 10. + V2(0, Weak * 3.)));
-        if (Other.UltimatePrimary == "BlindGlassLob" && V.Ready(Partner) && Gap(H.P, RimAt) < 12)
-            return Run(Spot(V, T.Partner.SpotsMDunker, int(Weak)));
         if (Primed && K == "SplitLaser" && V.Live - V.Takeaway < D.UltimateWindowS)
             return Run(Axis * T.Partner.SpaceM + V2(0, Weak * 4.));
         if (Primed && K == "VerticalMonsterDunk")
@@ -484,7 +478,7 @@ bool FMatch::Setup(int I,const FMatch& V)
                     const V2 At = RimAt - Axis * Depth + V2(0, Sign * 3.);
                     const double Lane = Clearance(H.P, At);
                     const double Value = FMath::Min(Lane, double(T.Pass.OpenM)) -
-                                         ETA(V, I, At) - Gap(H.P, At) / V.DeliverySpeed(V.Owner,At,false,false,ScreenPassBonus(V,I));
+                                         ETA(V, I, At) - Gap(H.P, At) / V.DeliverySpeed(V.Owner,At,false,ScreenPassBonus(V,I));
                     if (Gap(H.P, At) > T.Pass.OpenM && Value > Best)
                     {
                         Best = Value;
@@ -521,7 +515,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             const auto Lane = R.Lane(Index);
             if (Lane.Index < 0) continue;
             const double GapM = Clearance(Lane.Target, To);
-            const double Value = FMath::Min(GapM, double(T.Pass.OpenM)) - Gap(Lane.Target, To) / V.DeliverySpeed(V.Owner,To,false,false,ScreenPassBonus(V,Partner));
+            const double Value = FMath::Min(GapM, double(T.Pass.OpenM)) - Gap(Lane.Target, To) / V.DeliverySpeed(V.Owner,To,false,ScreenPassBonus(V,Partner));
             if (Value > Best)
             {
                 Target = Lane.Target;
@@ -549,7 +543,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             !Crowded(V,I,T.Pass.PressureM) && DriveToRim(R,N,T.DriveSpeed))
             return true;
         if (Break || (Advance && Delivery.Value >= Gate(V, Deadline(V)) &&
-            Delivery.Value > R.BestShot().Utility && Delivery.Value > R.BestShot(true).Utility))
+            Delivery.Value > R.BestShot().Utility))
             return PassToPartner();
     }
     if (Feed && Waiting && Delivery.Open &&
@@ -627,12 +621,6 @@ bool FMatch::Setup(int I,const FMatch& V)
         if (Best > -UE_BIG_NUMBER)
             return Run(Target);
     }
-    auto PoweredFeed = [&](const FDelivery &Option) {
-        N.Edge.Special = true;
-        N.Edge.PassTarget = Option.Receiver;
-        N.Edge.Move = Unit(Option.End - P.P);
-        return true;
-    };
     if (!Full || !D.UltimatePoints || V.Grace > 0 || V.Victims)
         return false;
     if ((K == "VerticalMonsterDunk") && P.Caught > D.UltimateCatchS)

@@ -203,7 +203,7 @@ bool Resolve(FMatch& M,int I,FCommands& C,float Dt)
         // The human owns every input, including an edge buffered in flight.
         const bool Action=!C.Move.IsNearlyZero() || !C.Flick.IsNearlyZero() || C.Spin || C.Lob ||
             C.Stance || C.Palm || C.Turbo || C.Pass || C.Shoot || C.Release || C.Reach || C.Jump ||
-            C.Ultimate || C.Special || C.SpecialUp || C.SigHeld || C.Post || C.Pick || C.PlainLob;
+            C.Ultimate || C.SigHeld || C.Post || C.Pick || C.PlainLob;
         const bool Catch=S.Move==EMove::Catch;
         const bool Hold=!Action && (Catch ? H.Velocity.Size()<R.StandingMps : S.Move==EMove::Settle);
         if (ReportCatch(M) && (Catch || !Hold))

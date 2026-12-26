@@ -43,7 +43,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         }
         else if (S.Age+UE_KINDA_SMALL_NUMBER>=R.HookS)
         {
-            // Ordinary close attempt. Never set the signature Hook flag.
+            // Ordinary close attempt.
             P.Lay=UE_SMALL_NUMBER;
             const auto Style=S.Style;
             Shoot();
@@ -53,7 +53,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         }
         return true;
     }
-    if ((!S.Active && (Range>R.RangeM || P.DeadDribble)) || C.Ultimate || C.Special || C.Pass)
+    if ((!S.Active && (Range>R.RangeM || P.DeadDribble)) || C.Ultimate || C.Pass)
     {
         S={};
         return false;
@@ -69,7 +69,6 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
             PumpFake(I,false);
             return true;
         }
-        P.ReadTimer=0;
         P.PressD=Range;
         P.Lean=-In;
         P.MoveClip=NAME_None;

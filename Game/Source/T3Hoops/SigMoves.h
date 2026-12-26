@@ -6,7 +6,6 @@
 // Gameplay 9 (r13). Two offense-only systems, both data in DefaultGame.ini:
 //  * [ContextDribble] picks the B dribble move from speed band and stick direction.
 //  * [SigMoves] is the LT + face button Signature Move catalogue, default loadouts and edges.
-// Not the RB skill, which is FMatch::Signature.
 namespace SigMoves
 {
 enum class EMove : uint8 { Empty, Shot, Dunk, Pass, Handle, Post, Board };

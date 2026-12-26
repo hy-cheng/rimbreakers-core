@@ -367,7 +367,7 @@ bool ClearRimRun(const FPlanRead &R)
 bool TakeOpenPaint(const FPlanRead &R, FCommands &Cmd, float &Hold)
 {
     const auto &M = R.M;
-    if (!R.P.Free() || R.P.Committed || R.P.Feed || !OpenFinish(M))
+    if (!R.P.Free() || R.P.Committed || !OpenFinish(M))
         return false;
 
     FCommands Press;
@@ -392,7 +392,7 @@ bool TurnedGuard(const FMatch& M,int I)
     const auto& P=M.A[I];
     const int D=P.Mark;
     if (M.Phase!=EPlay::Carry || M.Owner!=I || !M.IsPlayer(D) || M.TeamOf(D)==M.Team ||
-        P.Committed || P.Feed || P.Hold || P.Lay || M.CanSeeShooter(M.A[D])) return false;
+        P.Committed || P.Hold || P.Lay || M.CanSeeShooter(M.A[D])) return false;
     const double Range=Gap(P.P,M.Rim(M.Team));
     return Range>M.T.Close && Range<=M.T.Shot.OrdinaryThreeMaxM &&
         Gap(M.A[D].P,P.P)<=ShotOpenness::WideOpenM;
@@ -434,8 +434,8 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
         ShotOpenness::Read(M,R.I,R.P.P,EFinish::Jumper).Band!=ShotOpenness::EBand::Contested;
     const bool PullUp = !FinishNow && !Clear && !RimTrade &&
         (Turned || ArcExit || (R.WideMidrange() && (!Won || PaintProtected(R)))) &&
-        !M.Breakaway(R.I) && !OpenFinish(M) && !LastTrip(M) && !R.P.Committed && !R.P.Feed &&
-        !(M.Audit.Set.Trip == M.Id && M.Audit.Set.Manual);
+        !M.Breakaway(R.I) && !OpenFinish(M) && !LastTrip(M) && !R.P.Committed && !(M.Audit.Set.Trip == M.Id &&
+            M.Audit.Set.Manual);
     if (Ordinary && !ReadHelp && !PullUp)
         return false;
     if (!R.P.Free() || R.P.Post.Active || Deadline(M) <= R.T.Shot.DesperationBelowS ||
@@ -488,7 +488,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     auto CompareRimAndOutlet = [&]() -> bool
     {
         if (FinishNow || Outlet.Mandatory || LastTrip(M) ||
-            Gap(R.P.P, R.Hoop) > R.T.DunkRadius || R.P.Committed || R.P.Feed) return false;
+            Gap(R.P.P, R.Hoop) > R.T.DunkRadius || R.P.Committed) return false;
         FCommands Press;
         Press.Move = Unit(R.Hoop - R.P.P);
         Press.Shoot = true;
@@ -612,13 +612,6 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     }
     if (Best.Utility > 0)
     {
-        const auto Skill = R.BestShot(true);
-        if (Skill.Utility > Best.Utility)
-        {
-            if (!Won) return false;
-            if (Skill.Finish == EFinish::Auto || Skill.Finish == EFinish::Power || Skill.Finish == EFinish::Lay)
-                Best = Skill;
-        }
         N.Edge = Best.Cmd;
         N.Hold = Best.Hold;
         return true;
@@ -664,13 +657,13 @@ void RedirectDrive(FMatch &G, const FPlanRead &R)
 {
     auto &N = G.Plans[R.I];
     const auto &C = N.Edge;
-    if (C.Pass || C.Shoot || C.Special || C.Ultimate || !C.Flick.IsNearlyZero() ||
+    if (C.Pass || C.Shoot || C.Ultimate || !C.Flick.IsNearlyZero() ||
         !R.P.Free())
         return;
     const V2 From = R.P.P;
     // A sideline inset can change a free diagonal into a drive straight
     // at the guard's hip. Read the usable target before waiting again.
-    if (!N.Bait && !R.P.DeadDribble && !R.P.Post.Active && !R.P.Committed && !R.P.Feed &&
+    if (!N.Bait && !R.P.DeadDribble && !R.P.Post.Active && !R.P.Committed &&
         R.P.Stationary >= R.T.Decision.MinHoldS && Gap(From,N.Target) > R.T.Decision.ArrivalM &&
         FMath::Abs(From.Y) >= R.T.Width*.5 - R.T.Drive.FullSpaceM)
     {

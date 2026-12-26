@@ -19,7 +19,7 @@ struct FCourtSample
     float SpillHeight=0;
     bool ScreenFlight=false, LobFlight=false, BounceFlight=false;
     bool PlainDribble = false;
-    bool OutletCall = false, Sky = false, OopFinish = false, PosterLocked = false;
+    bool OutletCall = false, OopFinish = false, PosterLocked = false;
     float BlockAt = -100;
     int OT = 0;
     bool Ultimate = false, Bank = false, Lay = false, Fade = false;
@@ -97,7 +97,7 @@ struct FIntent
     float Hold = 0, Since = 0, JumpAt = -1, ReachAt = -1, Watch = 0, BaitUntil = 0;
     int Id = -1, Owner = -1, Angle = -1, Crosses = 0, Selected = -1;
     EPlay Phase = EPlay::Inbound;
-    bool Urgent = false, Run = false, Stance = false, Palm = false, Bait = false, Roof = false;
+    bool Urgent = false, Run = false, Stance = false, Palm = false, Bait = false;
     FHooper Seen[3];
 };
 struct FCharge
@@ -264,11 +264,10 @@ struct FBehavior
     int PendingBite = -1;
     bool FakeVisible = false;
     int ContestedMakes = 0, ContestedMisses = 0, ContestedBlocks = 0, TotalBlocks = 0;
-    int SkillReads[6][6]{};
     int Seed = 0, Coverage = 0, Attempts = 0, IntoSet = 0, Baits = 0, LatePlants = 0, Shots = 0, Low = 0,
         Late = 0, Hopeless = 0, Automatic = 0;
     int Chances = 0, Made = 0, Missed = 0, Failed = 0, Unsafe = 0, InFlight = -1, LiveSteps = 0, Snaps = 0;
-    int DriveMask = 0, LastCarrier = -1, BreakOwner = -1, UnsafeOwner = -1, SkillId[6]{}, Reachable[6]{},
+    int DriveMask = 0, LastCarrier = -1, BreakOwner = -1, UnsafeOwner = -1,
         Used[6]{}, FG[2][5][2]{};
     double MaxError = 0;
     V2 Expected[6]{};
@@ -303,7 +302,6 @@ struct FBehavior
     void CheckPosition(const FMatch &M, int I);
     void Decision(const FMatch &M, int I, FCommands C, float Hold);
     void Drive(const FMatch &M, int I, FCommands C, float Dt);
-    void Skill(int I, int Id);
     void Fired(int I, float Now);
     void ResolveUltimateWindows(const FMatch &M);
     void FieldGoal(const FMatch &M, bool Goal);

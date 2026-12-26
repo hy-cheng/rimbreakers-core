@@ -45,10 +45,8 @@ bool FDunkArcTest::RunTest(const FString&)
             Drive.Move=In;
             Drive.Turbo=true;
             TestFalse(TEXT("No paid long take"),M.CanPowerDunk(I,Drive));
-            TestFalse(TEXT("No signature exception"),M.CanDunk(I,Drive,30,0));
-            M.Launch(I,false,C);
-            M.Launch(I,true);
-            M.Launch(I,false);
+            M.Launch(I,C);
+            M.Launch(I);
             TestTrue(TEXT("Launch gate holds possession"),M.Phase==EPlay::Carry && M.Owner==I);
             for (const int Outside : {I,J})
             {
@@ -78,7 +76,7 @@ bool FDunkArcTest::RunTest(const FString&)
         TestTrue(TEXT("Stale plant becomes normal pass"),Cached.Phase==EPlay::Pass && !Cached.LobFlight);
         Base.A[I].P=Rim-In*5.85;
         Base.A[I].Finish=EFinish::Power;
-        Base.Launch(I,false,C);
+        Base.Launch(I,C);
         TestTrue(TEXT("Legal C launches"),Base.Phase==EPlay::Dunk && Base.DunkTrack());
     }
     UE_LOG(LogTemp,Display,TEXT("DUNK_ARC 3v3 ends=2 spots=5"));

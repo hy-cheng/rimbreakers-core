@@ -192,7 +192,7 @@ EOopDecision FMatch::OopDecision(int I,int Receiver,FAlleyOopPlan* OutPlan,V2 Ai
 FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) const
 {
     FAlleyOopPlan Plan;
-    if (Phase!=EPlay::Carry || Owner!=I || Ultimate || A[I].Feed) return Plan;
+    if (Phase!=EPlay::Carry || Owner!=I || Ultimate) return Plan;
     const auto& R=AlleyRules;
     const int Target=PassChoice(I,Aim,Requested);
     Plan.HumanCut=HumanCut;
@@ -352,7 +352,7 @@ void FMatch::LaunchAlleyOop(int I,int J,const FAlleyOopPlan& Plan)
     }
     PassReceiver=J;
     Phase=EPlay::Pass;
-    Oop=PoweredPass=BounceFlight=false;
+    Oop=BounceFlight=false;
     LobFlight=true;
     PassBoundary::Throw(*this,I,J,V2(Plan.Release),V2(Plan.Catch),TEXT("alley"));
     JumpFlight=false;
@@ -362,7 +362,7 @@ void FMatch::LaunchAlleyOop(int I,int J,const FAlleyOopPlan& Plan)
     Spend(J,AlleyRules.TurboCost);
     A[J].Finish=EFinish::Power;
     DunkRolls=Plan.Draw;
-    Launch(J,false,Plan.Index,true);
+    Launch(J,Plan.Index,true);
     Points=FMath::RoundToInt(AlleyRules.Points);
     Alley=Plan;
     // Forced replay plans also join the new curve at the authored catch.
@@ -380,7 +380,6 @@ void FMatch::LaunchAlleyOop(int I,int J,const FAlleyOopPlan& Plan)
     P.Pose="Pass_Lob";
     P.PoseTime=T.Recovery;
     P.Face=(A[J].P-P.P).GetSafeNormal();
-    P.ReadTimer=0;
     A[J].Route=ERoute::Space;
     A[J].RouteTime=0;
     ReportFramePass(I,TEXT("throw"));
@@ -499,7 +498,7 @@ float FMatch::ForecastAlleyFlight(int I,int Dunker,const FAlleyOopPlan& Plan,con
                 M.Act(J,{},Dt);
                 continue;
             }
-            for (float* Timer:{&Q.Lock,&Q.Stun,&Q.Down,&Q.Arm,&Q.Whiff})
+            for (float* Timer:{&Q.Lock,&Q.Stun,&Q.Down,&Q.Whiff})
                 *Timer=FMath::Max(0.f,*Timer-Dt);
             auto Read=Defense.Read[Slot];
             if (Read==EAlleyRead::Auto) Read=J==Protector ? EAlleyRead::Rim : EAlleyRead::Apex;

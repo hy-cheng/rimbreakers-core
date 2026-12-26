@@ -92,7 +92,6 @@ bool OopDefense(FMatch &G, const FPlanRead &R)
     const float Left = Lob.ToCatch(M.Elapsed);
     auto &N = G.Plans[I];
     N.JumpAt = -1;
-    N.Roof = false;
     const V2 Catch(Lob.Catch);
     const V2 From = M.A[M.Owner].P;
     const V2 Lane = FMath::ClosestPointOnSegment2D(R.P.P, From, R.Hoop);

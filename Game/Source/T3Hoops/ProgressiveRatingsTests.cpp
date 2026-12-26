@@ -30,14 +30,12 @@ bool FSevenRatingsTest::RunTest(const FString&)
     const V2 End(4,0);
     const float Speed=M.DeliverySpeed(0,End);
     const float Reach=M.PickReach(0,3);
-    const float Powered=M.DeliverySpeed(0,End,false,true);
     for (int Rating:{20,30,60,75,90,100})
     {
         H.Handle=Rating;
         TestTrue(TEXT("Progressive ordinary speed and lane protection"),
             FMath::IsNearlyEqual(M.DeliverySpeed(0,End),Speed*FMath::Clamp(1.f+.003f*(Rating-60),.90f,1.12f),.0001f) &&
-            FMath::IsNearlyEqual(M.PickReach(0,3),Reach-.002f*(Rating-60),.0001f) &&
-            M.DeliverySpeed(0,End,false,true)==Powered);
+            FMath::IsNearlyEqual(M.PickReach(0,3),Reach-.002f*(Rating-60),.0001f));
     }
     H.Finish=80;
     H.Power=80;
@@ -56,7 +54,7 @@ bool FSevenRatingsTest::RunTest(const FString&)
         ShotOpenness::FRead Read;
         Read.WideOpen=Wide;
         Read.Team=Pressure;
-        return M.Grade(0,At,EFinish::Lay,0,2,false,Pressure>=.5f,&Read).Pct;
+        return M.Grade(0,At,EFinish::Lay,0,2,Pressure>=.5f,&Read).Pct;
     };
     const float Low=Lay(36,0,true), Mid=Lay(60,0,true), High=Lay(90,0,true);
     const float Single=Lay(90,1)-Lay(36,1), Traffic=Lay(90,1.5f)-Lay(36,1.5f);
@@ -88,7 +86,7 @@ bool FSevenRatingsTest::RunTest(const FString&)
         const auto Read=ShotOpenness::Read(Live,0,At,EFinish::Lay);
         const auto W=ShotOpenness::Windows(Live,0,Read,2);
         P.LayButton=W.TargetS+(W.GreenS+W.GoodS)*.5f;
-        const float Expected=Live.Grade(0,At,EFinish::Lay,0,2,false,Count>0,&Read).Pct;
+        const float Expected=Live.Grade(0,At,EFinish::Lay,0,2,Count>0,&Read).Pct;
         Live.Shoot();
         TestTrue(TEXT("Live neutral timing matches graded forecast"),Live.Scoop &&
             FMath::IsNearlyEqual(Live.ChancePct,Expected,.001f));

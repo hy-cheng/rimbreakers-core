@@ -248,7 +248,7 @@ V2 FMatch::Motor(int I,V2 Previous,V2 Desired,float Dt,bool Turbo) const
 
 void FMatch::Turn(FHooper &P, V2 Aim, float Dt,int Slot) const
 {
-    if ((P.Hold && P.Finish==EFinish::StepBack) || P.P == Aim || P.Reach || P.Step || P.Air || P.Lock || P.CrossAge)
+    if ((P.Hold && P.Finish==EFinish::StepBack) || P.P == Aim || P.Reach || P.Air || P.Lock || P.CrossAge)
         return;
     double Yaw = FMath::RadiansToDegrees(FMath::Atan2(P.Face.Y, P.Face.X));
     double To = FMath::RadiansToDegrees(FMath::Atan2(Aim.Y - P.P.Y, Aim.X - P.P.X));
@@ -269,12 +269,11 @@ static bool TimedJump(EFinish Finish)
 float FMatch::ShotTarget(int I, float RangeM) const
 {
     const auto& P=A[I];
-    if (P.ReadTimer>0) return LeftMarginTarget();
-    if (P.Hook || P.FloatShot || P.Comet || P.Lay || P.Finish==EFinish::StepBack || Ultimate)
+    if (P.Lay || P.Finish==EFinish::StepBack || Ultimate)
         return T.Perfect;
     // Match the two-handed Push tier in skillForm.ts. Stretch the gather
     // and meter together without widening the timing tolerance.
-    if (P.Finish==EFinish::Jumper && Data[I].Range<50 && !P.Margin)
+    if (P.Finish==EFinish::Jumper && Data[I].Range<50)
         return T.Perfect+.25f;
     const float Target=T.Perfect+P.PostTurnS;
     const auto Release=Data[I].Style.Release;
@@ -305,7 +304,7 @@ bool FMatch::MidrangeFade(int I,V2 From) const
     return Range>T.Close && !BeyondThree(Range,From.Y);
 }
 
-FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press, bool Comet,
+FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press,
                          bool Contest, const ShotOpenness::FRead* Open, bool ProjectedCatch) const
 {
     FShotGrade G;
@@ -339,11 +338,10 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
         G.Band = Timing > 0 ? EBand::Perfect : Timing == 0 ? EBand::Good : Offset < 0 ? EBand::Early : EBand::Late;
     }
     G.Rating = (Lay || Range <= T.Close ? D.Finish : D.Range) + (A[I].Hot ? T.RailBoost : 0);
-    if(A[I].FloatShot) {G.Points=2; G.Rating=D.Finish+(A[I].Hot?T.RailBoost:0);}
-    if (!Comet && !Ultimate)
+    if (!Ultimate)
     {
         const int Zone=ZoneRating(I,ZoneRange,From.Y,Lay);
-        const bool Close=!A[I].FloatShot && (Lay || Range<=T.Close);
+        const bool Close=Lay || Range<=T.Close;
         const bool Catch=Finish==EFinish::Jumper && (ProjectedCatch || HoopsAI::CatchGather(*this,I));
         const float Adjustment=D.Ratings().ShotAdjustment(Close,Catch,
             FMath::Clamp(Read.Team,0.f,1.f),Clock<=3.f);
@@ -352,14 +350,15 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     if(Passives && I==Owner && IsTeammate(I,Passer) && Data[Passer].SkillKit()=="Skill_Skyline_Feed" && A[I].Caught<=1.5) G.Rating+=8;
     if(Passives && D.SkillKit()=="Skill_Glass_Comet" && Live-BoardAt<=2 && !Lay) G.Rating+=10;
     if(Passives && D.SkillKit()=="Skill_Skywire" && Clock<=4 && (Lay || Range<=T.Close)) G.Rating+=12;
-    if((D.SkillKit()=="Skill_Fault_Line" || D.SkillKit()=="Skill_Lantern_Drop") && A[I].Buff && (Lay || Range<=T.Close || A[I].FloatShot)) G.Rating+=10;
+    if((D.SkillKit()=="Skill_Fault_Line" || D.SkillKit()=="Skill_Lantern_Drop") && A[I].Buff && (Lay ||
+        Range<=T.Close)) G.Rating+=10;
     // The scoring stripe determines points and shot zone. Moving it out
     // must not give every shooter another 75 cm of penalty-free range.
     const float DeepStart = FMath::Min(T.Arc, ThreeLine());
-    G.Deep = Comet || Ultimate ? T.Deep * FMath::Max(0.f,Range-T.Arc-(Comet ? D.SignatureValue : 0.f)) :
+    G.Deep = Ultimate ? T.Deep * FMath::Max(0.f,Range-T.Arc) :
         T.Deep * D.Ratings().DeepScale() * FMath::Max(0.f,Range-DeepStart);
     float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Abs(To.GetSafeNormal().X)));
-    G.Bank = Comet || (!Lay && !Fade && D.ReplacesMove == "Jumper:Bank" && Range >= S.ShotBankDistanceM[0] &&
+    G.Bank = (!Lay && !Fade && D.ReplacesMove == "Jumper:Bank" && Range >= S.ShotBankDistanceM[0] &&
                        Range <= S.ShotBankDistanceM[1] && Angle >= S.ShotBankAngleDeg[0] &&
                        Angle <= S.ShotBankAngleDeg[1]);
     const float LayBase=S.ShotLayBasePct;
@@ -369,14 +368,13 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
                              S.ShotLayPerM * FMath::Max(0.f, Press - S.ShotLayDistanceM)
                        : T.BaseMake + T.RatingScale * G.Rating +
                              Timing -
-                             G.Deep - FadeCost + (G.Bank && !Comet ? S.ShotBankPct : 0);
+                             G.Deep - FadeCost + (G.Bank ? S.ShotBankPct : 0);
     // Eclipse, Long Shadow and containment are folded into the graded team contest.
     float Penalty=Read.Penalty();
     // Scale the actual defensive pressure, never the distance or release timing.
     if (Lay)
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
-    if(A[I].Hook || A[I].FloatShot) Penalty=FMath::Max(0.f,Penalty-D.SignatureValue);
     if (Penalty > 0 && ShotOpenness::Assist(*this,I)==ShotOpenness::EAssist::Human) Penalty*=.75f;
     if (Read.WideOpen) Chance+=ShotOpenness::WideOpenPct;
     G.Pct = FMath::Clamp(Chance - Penalty, T.MinMake, Lay ? S.ShotLayMaxPct : T.MaxMake);
@@ -389,7 +387,7 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
         const float Scale = FMath::Lerp(.50f, .22f, Pressure);
         G.Pct = FMath::Max(T.MinMake, G.Pct * Scale);
     }
-    else if (!Lay && !Dunk && Range>T.Close && !Comet && !Ultimate && Read.Team>.5f)
+    else if (!Lay && !Dunk && Range>T.Close && !Ultimate && Read.Team>.5f)
     {
         // A hand in the shooting pocket should force difficult two-point
         // jumpers even when the defender misses the ball.
@@ -464,7 +462,7 @@ float FMatch::ShapeLift(int I, float ReleaseZ, EShotShape Shape) const
 {
     if (Shape == EShotShape::Plain)
         return 0;
-    const float Target = JumperApex(I) + (Shape == EShotShape::Floater ? FloaterAboveJumperM : AboveJumperM);
+    const float Target = JumperApex(I) + (AboveJumperM);
     if (ArcApex(ReleaseZ, 0) >= Target)
         return 0;
     // Keep the upper bound so the peak never lands below the target.
@@ -537,7 +535,7 @@ float FMatch::HandGap(int J, const FHooper &Q, FVector Before, FVector AfterBall
 {
     if (!CanSeeShooter(Q)) { Gap=UE_BIG_NUMBER; return Gap; }
     float Reach = OrdinaryBlock(Q) ? OrdinaryReach(J) :
-        T.Reach + T.BlockScale * Data[J].Block + T.BlockPowerScale * Data[J].Power + (Q.Roof ? Data[J].SignatureValue : Q.Chasing?.4f:0);
+        T.Reach + T.BlockScale * Data[J].Block + T.BlockPowerScale * Data[J].Power;
     if(Q.RearClaw) Reach+=Data[J].MoveReachM;
     if (Q.TurboExhausted()) Reach*=.8f;
     if (Fade)

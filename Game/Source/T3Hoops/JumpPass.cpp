@@ -6,12 +6,12 @@ bool FMatch::CanJumpPass(int I) const
     if (I!=Owner || !IsPlayer(I) || !LivePlay() || Ultimate ||
         LegendaryFrozen() || StopLeft>0 || Clock<=0) return false;
     const auto& P=A[I];
-    if (P.Down || P.Stun || P.Arm || P.Throw.Left>0 || P.JumpPassAge>=0) return false;
+    if (P.Down || P.Stun || P.Throw.Left>0 || P.JumpPassAge>=0) return false;
     // X release grades a layup. The ball stays live in hand until Shoot().
     if (Phase==EPlay::Carry)
-        return !P.Hook && !P.FloatShot && (P.Lay>0 || (P.Hold>0 && P.RimFinish()));
+        return (P.Lay>0 || (P.Hold>0 && P.RimFinish()));
     // An ordinary dunk carries to contact. Paired finishes have already resolved.
-    return Phase==EPlay::Dunk && Elapsed<Duration && !Sky && !OopFinish &&
+    return Phase==EPlay::Dunk && Elapsed<Duration && !OopFinish &&
         !Alley.Valid() && !PosterLocked && P.Finish!=EFinish::Putback;
 }
 

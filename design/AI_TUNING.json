@@ -74,7 +74,7 @@
   },
   "ability": {
     "primeFraction": 0.68,
-    "skillLossToleranceEV": 0.45, "clutchHoldMaxS": 2,
+    "clutchHoldMaxS": 2,
     "meter": {"start": 0, "cost": 100, "bankOverflow": true, "rechargeDelayS": 0,
               "shared": 5, "make": 16, "assist": 12, "perfect": 6,
               "stop": 18, "defensiveBoard": 12, "forcedStumble": 8, "assistWindowS": 3}

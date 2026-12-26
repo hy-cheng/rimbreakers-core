@@ -23,13 +23,6 @@ void FBehavior::Event(const FMatch &M, int I, const TCHAR *Kind, const TCHAR *Wh
     COURT_REPORT(TEXT("AI EVENT seed=%d live=%.3f id=%d actor=%d kind=%s reason=%s actual=%.4f limit=%.4f"), Seed,
            M.Live, M.Id, I, Kind, Why, Actual, Limit);
 }
-void FBehavior::Skill(int I, int Id)
-{
-    if (SkillId[I] == Id)
-        return;
-    SkillId[I] = Id;
-    ++Reachable[I];
-}
 void FBehavior::Legality(FMatch &M, float Dt)
 {
     if (!M.LivePlay() || !M.IsPlayer(M.Owner) || M.LegendaryFrozen())
@@ -82,7 +75,7 @@ void FBehavior::Legality(FMatch &M, float Dt)
         L.SideS += Dt;
         auto &P = M.A[I];
         const int Meter = P.Meter;
-        P.Meter = FMath::Max(Meter, M.ChargeCost(I, true));
+        P.Meter = FMath::Max(Meter, M.ChargeCost(I));
         const V2 Aim = (M.Rim(M.Team) - P.P).GetSafeNormal();
         const bool Legal = M.CanUltimate(I, V2::ZeroVector) || (Attack && M.CanUltimate(I, Aim));
         const FString Why = Legal ? FString() : M.UltimateBlocker(I, V2::ZeroVector);
@@ -178,7 +171,7 @@ void FBehavior::Drive(const FMatch &M, int I, FCommands C, float Dt)
         }
     }
     else for (auto& Probe:PressureProbe) Probe={};
-    if (M.Phase != EPlay::Carry || !P.Free() || C.Pass || C.Special || C.Shoot || C.Ultimate ||
+    if (M.Phase != EPlay::Carry || !P.Free() || C.Pass || C.Shoot || C.Ultimate ||
         C.Move.IsNearlyZero())
     {
         DriveMask = 0;
@@ -230,9 +223,7 @@ void FBehavior::Decision(const FMatch &M, int I, FCommands C, float Hold)
         if (BreakOwner != I)
         {
             ++Chances;
-            const bool Feed = C.Special && Read.D.SkillKit() == "Skill_Skyline_Feed" && Pass.Lob &&
-                              Read.Delivery(true).Mandatory;
-            if ((C.Pass && C.Lob == Pass.Lob) || Feed)
+            if (C.Pass && C.Lob == Pass.Lob)
                 InFlight = Pass.Receiver;
             else
             {
@@ -244,8 +235,7 @@ void FBehavior::Decision(const FMatch &M, int I, FCommands C, float Hold)
     }
     else
         BreakOwner = -1;
-    if (!C.Shoot && !(C.Special && (Read.D.SkillKit() == "Skill_Skywire" ||
-        Read.D.SkillKit() == "Skill_Glass_Comet" || Read.D.SkillKit() == "Skill_Fault_Line" || Read.D.SkillKit() == "Skill_Lantern_Drop")))
+    if (!C.Shoot)
         return;
     if (C.Shoot && Hold > 0 && Hold < M.T.ReadTime)
         return; // Tap, not a field goal attempt.
@@ -267,13 +257,10 @@ void FBehavior::Decision(const FMatch &M, int I, FCommands C, float Hold)
         {
             const int Need = LastTrip(M) && M.Score[1-M.Team]-M.Score[M.Team] == M.T.Outside
                 ? M.T.Outside : M.T.Inside;
-            for (bool Signature : {false,true})
-            {
-                const auto Alt = Read.BestShot(Signature);
-                if (Alt.Utility > 0 && !Alt.Hopeless && Alt.Points >= Need &&
-                    Alt.Release + M.T.Decision.ReleaseMarginS <= Left)
-                    BetterEV = FMath::Max(BetterEV,Alt.EV);
-            }
+            const auto Alt = Read.BestShot();
+            if (Alt.Utility > 0 && !Alt.Hopeless && Alt.Points >= Need &&
+                Alt.Release + M.T.Decision.ReleaseMarginS <= Left)
+                BetterEV = Alt.EV;
             for (int J : M.Teammates(I))
             {
                 if (!M.CanReceive(J) || !M.A[J].Free()) continue;
@@ -369,7 +356,7 @@ void FBehavior::ReportPass(const FMatch &M) const
     const bool Oop = M.Phase == EPlay::Dunk;
     COURT_REPORT(TEXT("TRIO PASS id=%d live=%.3f from=%d to=%d oop=%d jump=%d"), M.Id, M.Live,
                  Oop ? M.Passer : M.Owner, Oop ? M.Owner : M.PassReceiver, int(Oop), int(M.JumpFlight));
-    if (Oop || M.LobFlight || M.PoweredPass || !M.IsTeammate(M.Owner, M.PassReceiver)) return;
+    if (Oop || M.LobFlight || !M.IsTeammate(M.Owner, M.PassReceiver)) return;
     const int To = M.PassReceiver;
     const auto &Plan = M.Plans[To];
     const auto &Step = Plan.ArcStep;
@@ -379,8 +366,8 @@ void FBehavior::ReportPass(const FMatch &M) const
     // same release frame. The counterfactual never enters the simulation.
     const HoopsAI::FPlanRead Driver(M, M.Owner);
     HoopsAI::FOutletProbe Stay{Step.Helper, Step.Start, true}, Actual{Step.Helper, M.Goal, true};
-    Driver.DeliveryTo(To, false, &Stay);
-    Driver.DeliveryTo(To, false, &Actual);
+    Driver.DeliveryTo(To, &Stay);
+    Driver.DeliveryTo(To, &Actual);
     if (FMath::Abs(Stay.HelperM) >= UE_BIG_NUMBER || FMath::Abs(Actual.HelperM) >= UE_BIG_NUMBER) return;
     COURT_REPORT(TEXT("AI KICK_CLEAR id=%d live=%.3f from=%d to=%d helper=%d start=%.3f moveM=%.4f stayM=%.4f actualM=%.4f"),
         M.Id, M.Live, M.Owner, To, Step.Helper, Step.At, V2::Distance(Step.Start, M.A[To].P),

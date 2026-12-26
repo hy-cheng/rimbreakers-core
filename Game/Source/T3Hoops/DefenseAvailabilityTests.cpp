@@ -47,18 +47,12 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
     M.Gain(0);
     for (int I:{0,3})
     {
-        M.Economy.Uses[I][true]=1;
+        M.Economy.Uses[I]=1;
         M.A[I].Meter=0;
         M.A[I].Awards=0;
         M.Earn(I,FMatch::Stop);
         TestEqual(I ? TEXT("Earn refills a defensive kit at 0.7") : TEXT("Earn refills an offensive kit at 1.5"),
             M.A[I].Meter,R.UltimateGain(R.Stop,true,M.DefensiveKit(I)));
     }
-
-    // RB skills and team POWER are retired (19 Dec, director): T3.Specials.SkillsRetired covers a funded bar.
-    M.Economy.Power[1]=R.PowerSegments*R.Signature.Cost;
-    for (int I:M.Players()) M.A[I].Awards=0;
-    M.Earn(3,FMatch::Stop);
-    TestTrue(TEXT("No defensive skill, even on a full bar"),!M.Ready(3) && !M.Ready(5));
     return true;
 }

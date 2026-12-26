@@ -39,7 +39,7 @@ inline FName Cross(const FMatch& M, int I, FName Previous,SigMoves::ETake Reques
     if (!Skilled && Requested==SigMoves::ETake::Between) Requested=SigMoves::ETake::Quick;
     const TCHAR* Take = Requested!=SigMoves::ETake::Auto ? SigMoves::TakeName(Requested) : M.Data[I].SkillKit()=="Skill_False_Exit" ? (Pullback ? TEXT("Hesitation") : TEXT("Quick")) :
         Move=="Crossover:StepBack" ? TEXT("Step_Back") :
-        D.Reach || D.Rush ? (Skilled ? TEXT("Between") : TEXT("Quick")) : D.Stance || D.Plant ? TEXT("Behind") :
+        D.Reach ? (Skilled ? TEXT("Between") : TEXT("Quick")) : D.Stance || D.Plant ? TEXT("Behind") :
         (D.Velocity | P.Face)>1 ? TEXT("Hesitation") : TEXT("Quick");
     // The stick's OB_DoubleCross take has no repeat variant; Repeat still sets its exposure.
     const bool RepeatClip=P.Repeat && Requested!=SigMoves::ETake::DoubleCross;
@@ -138,9 +138,6 @@ inline FName LayClip(const FMatch& M,int I)
 {
     const auto& P=M.A[I];
     const V2 Drive=M.Rim(M.TeamOf(I))-P.P;
-    // Shoot retains the last flight shape across possession changes.
-    // It describes only that shot, never the next gather or chain preview.
-    if (P.FloatShot || (M.Phase==EPlay::Shot && M.Owner==I && M.Floater)) return "OB_Floater";
     if (FMath::Abs(Drive.Y)>.6 && (FMath::Abs(Drive.X)<.9 || FMath::Abs(Drive.Y)>2.75*FMath::Abs(Drive.X))) return "OB_Reverse";
     if (M.DownhillEuro(I))
         for (int J : M.RivalOrder(I))

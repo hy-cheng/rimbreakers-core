@@ -220,7 +220,7 @@ static bool ArcPlant(const FPlanRead &R, int J, FIntent::FArcStep &Step, V2 &Tar
         const double Offset = (R.P.P - Ball) ^ Axis;
         const FPlanRead Driver(M, M.Owner);
         FOutletProbe Stay{J, R.P.P};
-        const auto Current = Driver.DeliveryTo(R.I, false, &Stay);
+        const auto Current = Driver.DeliveryTo(R.I, &Stay);
         if (Stay.HelperM <= -UE_BIG_NUMBER || (BeforeHelp && Current.ExchangeLane)) return false;
         bool Safe = Current.ExchangeLane;
         float Risk = Stay.Risk;
@@ -243,7 +243,7 @@ static bool ArcPlant(const FPlanRead &R, int J, FIntent::FArcStep &Step, V2 &Tar
             if (BeforeHelp && (At.Y * R.P.P.Y < 0 || Gap(At, R.Hoop) > R.T.Shot.OrdinaryThreeMaxM))
                 continue;
             FOutletProbe Probe{J, At};
-            const auto Lane = Driver.DeliveryTo(R.I, false, &Probe);
+            const auto Lane = Driver.DeliveryTo(R.I, &Probe);
             if (BeforeHelp && (!Lane.ExchangeLane || !Lane.Open || Probe.Risk >= Stay.Risk)) continue;
             if ((Safe && !Lane.ExchangeLane) || Probe.HelperM <= Stay.HelperM ||
                 Probe.Risk > Stay.Risk || (Safe == Lane.ExchangeLane &&

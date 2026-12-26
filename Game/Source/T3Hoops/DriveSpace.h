@@ -12,7 +12,7 @@ inline bool DriveNeedsBrake(const FMatch& M,int I,V2 Step)
     const auto& Plan=M.Plans[I];
     const auto& H=M.A[I];
     if (Plan.Id!=M.Id || Plan.Owner!=I || Plan.Phase!=M.Phase || Plan.Selected!=M.Selected ||
-        H.CrossAge || H.Extra || H.Lay || H.Committed || H.Hold || H.Step || H.Post.Active) return false;
+        H.CrossAge || H.Extra || H.Lay || H.Committed || H.Hold || H.Post.Active) return false;
     const double Speed=Step.Size();
     if (Speed<M.BowlRules.MinClosingMps) return false;
     const double Read=1./M.T.Decision.Hz;

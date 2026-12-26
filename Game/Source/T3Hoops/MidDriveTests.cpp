@@ -106,7 +106,7 @@ bool FMidDriveTest::RunTest(const FString&)
     Direct.A[0].Finish=EFinish::Power;
     const int CIndex=PowerDunks::TrackFor("Dunk_C",5.85);
     if (!TestTrue(TEXT("Direct C eligible"),CIndex>=0)) return false;
-    Direct.Launch(0,false,CIndex);
+    Direct.Launch(0,CIndex);
     Direct.SetDunkEntry();
     const auto* Track=Direct.DunkTrack();
     if (!TestNotNull(TEXT("C track"),Track)) return false;

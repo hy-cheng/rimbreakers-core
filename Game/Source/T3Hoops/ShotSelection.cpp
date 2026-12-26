@@ -161,7 +161,7 @@ bool FPlanRead::Ultimate() const
         const auto &Q = M.A[J];
         const float Wait = J == M.Selected ? 0.f : M.TeamReach[M.TeamOf(J)];
         const float Last = End - T.Poke;
-        const bool Pending = Q.Reach > 0 && Q.Victim == I && !Q.Rush;
+        const bool Pending = Q.Reach > 0 && Q.Victim == I;
         if (!Pending && (Wait > Last || P.Shield > End))
             continue;
         // An existing close needs no second reaction delay. Also test a
@@ -223,7 +223,6 @@ bool FPlanRead::Ultimate() const
                 const bool Chase = (Route == 0 && (React || CanTrack)) || (Route == 2 && React) ||
                                    (Route < 0 && Gap(Closing.P, H.P) > T.StealRange);
                 Project(M, J, Closing, Tick, Chase ? &H.P : nullptr);
-                Closing.Arm = FMath::Max(0.f, Closing.Arm - Tick);
                 Closing.Down = FMath::Max(0.f, Closing.Down - Tick);
             }
         }
@@ -270,34 +269,31 @@ static bool HuntsBlock(const FMatch& M,int J)
 }
 
 // Search the same swept ascending hand segment as Travel, including apex, landing and the rim hinge time.
-bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
+bool FPlanRead::Block(int J, float &Start, V2 &Move) const
 {
     if (M.Ultimate || M.PosterLocked || M.Phase == EPlay::Tell)
         return false;
     auto Q = M.A[J];
     bool Carry = M.Phase == EPlay::Carry;
     const auto &H = M.A[M.Owner];
-    if (Carry && !(H.Committed || H.Margin || H.Comet || H.Lay))
+    if (Carry && !(H.Committed || H.Lay))
         return false;
     bool Dunk = Carry ? (H.Finish == EFinish::Power || H.Finish == EFinish::Auto) : M.Phase == EPlay::Dunk;
     bool Lay = Carry ? (H.Lay || H.Finish == EFinish::Lay) : M.Scoop;
     bool Fade = Carry ? H.Finish == EFinish::Fade : M.Fading;
-    bool Bank = Carry ? H.Comet : M.Bank;
+    bool Bank = !Carry && M.Bank;
     const float HoldLeft = H.Lay ? 0.f : FMath::Max(0.f, (Dunk || Lay ? T.Shot.FinishHoldS : M.ShotTarget(M.Owner)) - H.Hold);
-    float Release = Carry ? HoldLeft + H.Step / T.StepSpeed : -M.Elapsed;
+    float Release = Carry ? HoldLeft : -M.Elapsed;
     if (Carry && H.Finish==EFinish::StepBack)
         if (const auto* Hop=T.StepBacks.Find(H.MoveClip)) Release=FMath::Max(0.f,Hop->ShotReleaseS-H.Hold);
     if (Carry && Lay)
         Release += H.LaySpan > 0 ? H.LaySpan - H.LayElapsed
                    : M.LayTiming.Span(M.MoveTiming(H.Lay ? H.MoveClip : GatherClip(M, M.Owner, HoldLeft)).LayTime) - H.Lay;
     const auto Shape = Dunk ? FMatch::EShotShape::Plain : !Carry ? M.LiveShape() :
-        H.FloatShot ? FMatch::EShotShape::Floater : H.Hook ? FMatch::EShotShape::AtLeastJumper :
         Fade ? FMatch::EShotShape::Fade : FMatch::EShotShape::Plain;
-    float Flight = Carry ? (Dunk ? T.DunkTime : M.ShotFlightS(Lay,H.FloatShot,H.Hook)) : M.Duration;
+    float Flight = Carry ? (Dunk ? T.DunkTime : M.ShotFlightS(Lay)) : M.Duration;
     V2 From = Carry ? H.P : M.Origin;
     if (Carry && Lay) From=LayReleaseSpot(M,H,Hoop);
-    if (Carry && H.Margin)
-        From += H.Stride * H.Step;
     if (Carry && Fade)
         From += H.Lean * FMath::Max(0.f, T.FadeTravel * (1 - (H.Hold - T.ReadTime) / T.FadeTime));
     const float Step = 1 / T.Verification.SimulationHz;
@@ -306,14 +302,14 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
         return false;
     // Only jump from the goal side with a clear inside angle. Apply the same
     // policy in CPU shot forecasts, but never assume it of a human defender.
-    const bool Ordinary = !Air && !Roof && (M.LocalTeams ? M.Cpu[J] : M.Selected != J);
-    if (!Air && !Roof)
+    const bool Ordinary = !Air && (M.LocalTeams ? M.Cpu[J] : M.Selected != J);
+    if (!Air)
     {
         Q.NormalJump=true;
         Q.Blocks.Load=Q.Blocks.Next(M.Live,M.Legs);
     }
     const float Delay=M.Windup(Q);
-    const float Open=Roof ? T.BlockStart : M.BlockOpen(Q);
+    const float Open=M.BlockOpen(Q);
     const float Active=Open+Delay;
     const bool Edge = Dunk && PosterThreat(M, J);
     const bool Challenge = Ordinary && Edge;
@@ -364,22 +360,6 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
         else if (LineGap(Q.P, Runner, Hoop) > T.Defense.CushionM+(Protector?.50:0.) || Gap(Q.P, Hoop) > T.Defense.HelpInM+(Protector?.40:0.))
             return false;
     }
-    if (Roof && (!M.Ready(J) || M.Data[J].SkillKit() != "Skill_Roofline" || Gap(Q.P, Hoop) > T.RoofZone))
-        return false;
-    if (Roof && !Air && M.Phase==EPlay::Shot && I==J && Q.Mark==M.Owner && M.Data[J].SignatureBlock.Late)
-    {
-        // Use late burst reach against our own assignment. Help defenders
-        // still use the standard forecast below and stay available to box out.
-        // The real press rechecks this delayed read against the live shot.
-        Q.Air=Step;
-        Q.Roof=true;
-        Q.Stride={};
-        FBlockContact Proposal;
-        if (!M.PlanShotBlock(J,false,false,Proposal,&Q)) return false;
-        Start=0;
-        Move={};
-        return true;
-    }
     // A normal jump is live from BlockStart, not just at its predicted
     // apex. For a last-line challenge stay upright until the first active
     // frame and the defender's feet will both be at the hoop.
@@ -387,7 +367,6 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
     const double Enter = Release + Flight * FMath::Max(0., 1. - Cylinder / FMath::Max(Gap(From, Hoop), .01));
     if (Challenge && Gap(Q.P, Hoop) > Cylinder + T.JumpSpeed * Open)
         return false;
-    Q.Roof |= Roof;
     const FVector Socket=Dunk || Lay ? FVector::ZeroVector :
         Carry ? M.ReleaseOffset(M.Owner,H.Finish) : M.ShotSocketOffset;
     const auto* Track = Dunk && !Carry ? M.DunkTrack() : nullptr;
@@ -397,7 +376,7 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
         if (Track && At - Release < Track->Takeoff)
             continue;
         float U = (At - Release) / Flight;
-        // The same shot flight the match runs (ShotArc), floater and hook lift included.
+        // The same shot flight the match runs (ShotArc), any lift included.
         auto B = Dunk ? M.Arc(From, Hoop, U, true, Lay, Bank) : M.ShotArc(M.Owner, From, Hoop, U, Lay, Bank, Shape, Socket);
         auto A = Dunk ? M.Arc(From, Hoop, U - Step / Flight, true, Lay, Bank)
                       : M.ShotArc(M.Owner, From, Hoop, U - Step / Flight, Lay, Bank, Shape, Socket);
@@ -409,7 +388,7 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
         if (Challenge && (Gap(Aim, Hoop) > M.PosterReachM || !M.Facing(Q, From)))
             continue;
         for (float Age = Air ? Q.Air + At : Active;
-             Age <= (Roof ? T.BlockEnd : M.BlockWindowEnd(Q)) + Delay + .0001f && Age <= At + Q.Air + .0001f; Age += T.Decision.RolloutStepS)
+             Age <= M.BlockWindowEnd(Q) + Delay + .0001f && Age <= At + Q.Air + .0001f; Age += T.Decision.RolloutStepS)
         {
             if (Age<Active || (Hunt && At-Age+.0001f<React) || (Challenge && At - Age + Active < Enter))
                 continue;
@@ -417,9 +396,9 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
             Trial.Air = Age;
             // Aim the leading hand at the flight path, not the defender's feet.
             const V2 Target = Challenge ? Hoop : Protector ? Aim-Q.Face*T.HandOffset : Aim;
-            V2 Dir = Roof ? V2::ZeroVector : Unit(Target - Q.P);
+            V2 Dir = Unit(Target - Q.P);
             Trial.P = M.Bound(
-                Q.P + (Air ? Q.Stride * FMath::Max(0.f,At-FMath::Max(0.f,Delay-Q.Air)) : (Target - Q.P).GetClampedToMaxSize(M.AirSpeed(Q) * (Age-Delay)) * (!Roof)));
+                Q.P + (Air ? Q.Stride * FMath::Max(0.f,At-FMath::Max(0.f,Delay-Q.Air)) : (Target - Q.P).GetClampedToMaxSize(M.AirSpeed(Q) * (Age-Delay))));
             const bool AtRim = Edge && Gap(Aim, Hoop) <= M.PosterReachM &&
                 Gap(Trial.P, Hoop) <= M.PosterReachM && Gap(Aim, Trial.P) <= M.PosterReachM;
             if (Challenge && !AtRim)
@@ -437,24 +416,10 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
                     if (!Hand.FitPalm(M,Trial,B)) continue;
                 }
                 // For the offensive forecast, only a qualifying normal
-                // contact is favorable. Roofline and chase skills still win.
-                if (I == M.Owner && AtRim && !Roof && !Q.Roof && !Q.Chasing && !Q.RearClaw &&
+                // contact is favorable. A chase-down swat still wins.
+                if (I == M.Owner && AtRim && !Q.RearClaw &&
                     (!Air || Q.NormalJump))
                     return false;
-                // Roof is stationary. Aim for the middle of its active
-                // window so a fresh read cannot keep pushing takeoff
-                // to the last legal frame as the ball approaches.
-                if (Roof && !Air)
-                {
-                    const float Center = (Active + T.BlockEnd + Delay) * .5f;
-                    Trial.Air = FMath::Min(At, Center);
-                    if (M.HandGap(J, Trial, A, B, Fade, Miss) <= 0)
-                    {
-                        Start = At - Trial.Air;
-                        Move = V2::ZeroVector;
-                        return true;
-                    }
-                }
                 // An untracked dunk carries the ball above a normal arm until
                 // just before the rim. Put the jump apex there instead of
                 // launching on the first coarse overlap high above the hand.
@@ -505,7 +470,7 @@ static bool RecoveringStop(FMatch &Trial, int J, float Reaction)
             float Start;
             V2 Move;
             const FPlanRead Read(Trial, Trial.Owner);
-            if (Read.Block(J, false, Start, Move) || Read.Block(J, true, Start, Move))
+            if (Read.Block(J, Start, Move))
             {
                 Stop = true;
                 break;
@@ -562,10 +527,10 @@ static float DunkExposure(FMatch &Trial, int J, float Reaction, float BaseRisk, 
     return (BaseRisk * BaseWeight + Trial.T.Shot.BlockRisk * BlockedWeight) / (LongWeight + BaseWeight);
 }
 
-// LT modifies a normal X press. POWER specials use a different input and budget.
+// LT modifies a normal X press.
 bool FPlanRead::SignatureDunk(FCommands &Press) const
 {
-    if (!Press.Turbo || Press.Special || M.Phase != EPlay::Carry || M.Owner != I || !P.Free())
+    if (!Press.Turbo || M.Phase != EPlay::Carry || M.Owner != I || !P.Free())
         return false;
     const auto Slot = M.SigSlots(I);
     if (Slot.X != SigMoves::EMove::Dunk || !SigMoves::CanEquip(Slot.XId, 'X', RatedHandle(D.Handle,D.AppliesHandlePenalty( P.ForwardRig))) ||
@@ -606,47 +571,28 @@ float JumperPlant(const FMatch& M,int I,V2& Drift)
 FLook FPlanRead::Look(FCommands C, float Hold) const
 {
     FLook L;
-    bool Val = C.Special && D.SkillKit() == "Skill_Skywire", Step = C.Special && D.SkillKit() == "Skill_Left_Margin",
-         Comet = C.Special && D.SkillKit() == "Skill_Glass_Comet",
-         Hook = C.Special && D.SkillKit() == "Skill_Fault_Line", Float = C.Special && D.SkillKit() == "Skill_Lantern_Drop";
     float R = Gap(P.P, Hoop), Time = Deadline(M);
-    if (C.Special &&
-        (!M.Ready(I) || !(Val || Step || Comet || Hook || Float) ||
-         (Hook && (R > 4.5 || Gap(P.P, M.A[ClosestRival(M, I, P.P)].P) > 2)) ||
-         (Float && (R < 2.5 || R > 5)) ||
-         (Val && (!M.CanDunk(I, C, D.SignatureValue, M.SignatureTurboCost(I)))) ||
-         (Step && (R <= T.Arc || R > D.SignatureRadiusM)) || (Comet && (R < T.CometMin || R > T.CometMax))))
-        return L;
     // Ordinary post hooks use the close-shot flight from a stationary seal.
-    // Only the signature changes the flight and grants the signature bonus.
-    const bool Seal = C.Post && C.Shoot && !C.Special;
+    const bool Seal = C.Post && C.Shoot;
     if (Seal && (P.DeadDribble || R > M.PostRules.HookM || R > M.PostRules.RangeM ||
         M.PostRules.HookS <= 0 || Time < M.PostRules.HookS + T.Decision.ReleaseMarginS))
         return L;
-    const bool MovingLay = !Hook && !Seal;
-    auto Finish = (Hook || Seal) ? EFinish::Lay : C.Special ? (Val ? EFinish::Power : EFinish::Jumper) : M.Choose(I, C);
+    const bool MovingLay = !Seal;
+    auto Finish = (Seal) ? EFinish::Lay : M.Choose(I, C);
     L.Finish = Finish;
     bool Dunk = Finish == EFinish::Auto || Finish == EFinish::Power, Lay = Finish == EFinish::Lay,
          Fade = Finish == EFinish::Fade;
     const auto Mid=Lay && MovingLay ? M.MidRangeDrive(I,C) : EMidDrive::None;
     const FName Gather = Mid!=EMidDrive::None ? FMatch::DriveProfile(Mid) :
         Lay && MovingLay ? GatherClip(M, I, T.Shot.FinishHoldS) : NAME_None;
-    float Delay = Step ? .2f + 1 / T.Decision.Hz : Lay && MovingLay ? M.LayTiming.Span(M.MoveTiming(Gather).LayTime) : 0;
+    float Delay = Lay && MovingLay ? M.LayTiming.Span(M.MoveTiming(Gather).LayTime) : 0;
     if (Mid!=EMidDrive::None) Delay+=M.LeadSeconds(I,Mid,R);
-    // Left Margin grants a shorter perfect window target on the next jumper.
-    bool Quick = Step || (Finish == EFinish::Jumper && P.ReadTimer > 0);
-    if (Hook && Time < .55f + T.Decision.ReleaseMarginS)
-        return L;
     FMatch Trial = M;
-    Trial.A[I].Step = Step ? .8f : 0;
-    Trial.A[I].Hook = Hook;
-    Trial.A[I].FloatShot = Float;
-    Trial.A[I].ReadTimer = Step ? D.SignatureValue : Quick ? P.ReadTimer : 0;
     Trial.A[I].Finish = Finish;
-    if (!C.Special && !Dunk && !Lay)
+    if (!Dunk && !Lay)
         Trial.PrepareJumper(I);
     V2 Drift{};
-    if (!C.Special && Finish==EFinish::Jumper)
+    if (Finish==EFinish::Jumper)
     {
         Delay+=JumperPlant(M,I,Drift);
         if (M.Bound(P.P+Drift)!=P.P+Drift) return L;
@@ -655,16 +601,15 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     const float Latest = Time - T.Decision.ReleaseMarginS - Delay;
     const float Target = Dunk || Lay ? T.Shot.FinishHoldS :
         ShotOpenness::Windows(Trial,I,{},R,P.P.Y+Drift.Y).TargetS;
-    const bool Jumper = !C.Special && Finish == EFinish::Jumper;
+    const bool Jumper = Finish == EFinish::Jumper;
     const bool Catch = Jumper && CatchGather(M,I);
     const auto &Pick=M.Audit.Trio;
     const bool OffScreen=Jumper && Pick.Id==M.Id && Pick.Cutter==I &&
         M.Live<Pick.CoverUntil && P.Caught<.8f;
     const bool AssignedCloseout = Catch || (Jumper && WideMidrange());
     if (Catch && Latest >= Target) Hold = 0;
-    L.Hold = Seal ? M.PostRules.HookS : Hook ? .55f : Val ? 0 : FMath::Min(Latest, Hold > 0 ? Hold : Target);
-    Trial.A[I].ReadTimer = Quick ? L.Hold : 0;
-    if (!Val && L.Hold+.0001f < T.ReadTime)
+    L.Hold = Seal ? M.PostRules.HookS : FMath::Min(Latest, Hold > 0 ? Hold : Target);
+    if (L.Hold+.0001f < T.ReadTime)
         return L;
     // The button grades at release input, but a step-back stays in the
     // gather until the authored release. Price the whole defensive window.
@@ -678,7 +623,6 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     L.Floor = Gate(M, Time);
     V2 Launch = P.P;
     V2 Change = Hop ? M.StepBackTarget(I, *Profile) - P.P
-                : Step ? Unit(-Across(P.Face)-P.Face)*.8
                 : Finish==EFinish::Jumper ? Drift
                 : Fade
                     ? Unit(C.Move) * T.FadeTravel * FMath::Clamp((L.Hold - T.ReadTime) / T.FadeTime, 0.f, 1.f)
@@ -689,7 +633,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     // A finisher turning a pop into a drive carries her existing velocity
     // through the ordinary power gather. The press probe does not move her.
     // Predict the takeoff for the same block/track pricing as other looks.
-    if (Finish==EFinish::Power && !C.Special && !P.Hold && M.Audit.Set.PopCatch(M.Id,I) &&
+    if (Finish==EFinish::Power && !P.Hold && M.Audit.Set.PopCatch(M.Id,I) &&
         (!M.DunkLimits.Enabled || R<=T.DunkRadius))
     {
         const float Tick = 1.f / T.Verification.SimulationHz;
@@ -729,13 +673,12 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         const float AfterLand = L.Release - Profile->LandS;
         Trial.A[I].StepBonusS = AfterLand >= 0 ? P.CardWindowS - AfterLand : 0;
     }
-    auto Grade = Trial.Grade(I, Launch, Finish, L.Hold, R, Comet, false);
+    auto Grade = Trial.Grade(I, Launch, Finish, L.Hold, R, false);
     Trial.Phase = Dunk ? EPlay::Dunk : EPlay::Shot;
     Trial.DunkIndex = -1;
-    Trial.Sky = Val;
     Trial.OopFinish = false;
     const int PaidTrack = Dunk && C.SigHeld ? M.SigLongDunk(I) : -1;
-    const float BaseCost = Finish == EFinish::Power ? (Val ? M.SignatureTurboCost(I) : T.DunkCost) : 0.f;
+    const float BaseCost = Finish == EFinish::Power ? T.DunkCost : 0.f;
     const float Cost = P.Hot ? 0.f : BaseCost + (Dunk && C.SigHeld ? M.SigSlots(I).Cost : 0.f);
     if (Cost > 0) Trial.A[I].Fuel = FMath::Max(0.f, P.Fuel - Cost);
     Trial.Origin = Launch;
@@ -744,9 +687,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     Trial.Scoop = Lay;
     Trial.Fading = Fade;
     Trial.Bank = Grade.Bank;
-    Trial.Floater = Float;
-    Trial.HookFlight = Hook && Lay;
-    Trial.Duration = Dunk ? T.DunkTime : Trial.ShotFlightS(Lay,Float,Hook);
+    Trial.Duration = Dunk ? T.DunkTime : Trial.ShotFlightS(Lay);
     Trial.Elapsed = 0;
     const double CloseDepth=Jumper ? GatherGap(M,I,Launch) : T.Defense.CloseoutGapM;
     const V2 Close=Launch+(Hoop-Launch).GetClampedToMaxSize(CloseDepth);
@@ -758,7 +699,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
             float Dt = FMath::Min(Left, 1 / T.Verification.SimulationHz);
             // Once the gather is visible, model a legal closeout instead of
             // extrapolating a defender past the release point at full speed.
-            bool React = L.Release - Left >= T.Decision.PerceptionS + (C.Special ? 0 : T.ReadTime) && !Dunk;
+            bool React = L.Release - Left >= T.Decision.PerceptionS + T.ReadTime && !Dunk;
             // Guard uses ClosesOnGather on the dribble too. Keep real
             // momentum, help recovery and every block check for all three.
             // The old chaser can still contest after a switch. Defenders
@@ -798,19 +739,19 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         float Start = 0;
         V2 Dir;
         FPlanRead Test(Trial, I);
-        float Reaction = FMath::Max(0.f, T.Decision.PerceptionS + (C.Special ? 0 : T.ReadTime) - L.Release);
+        float Reaction = FMath::Max(0.f, T.Decision.PerceptionS + T.ReadTime - L.Release);
         if (!Q.Air)
             Trial.Elapsed = Reaction;
-        const bool Stop = Test.Block(J, false, Start, Dir) || Test.Block(J, true, Start, Dir);
+        const bool Stop = Test.Block(J, Start, Dir);
         const float BaseRisk = Stop ? (Q.Air ? 1.f : T.Shot.BlockRisk) : 0.f;
         Trial.Elapsed = 0;
         // Ordinary and Skywire flights already get a swept block test.
         // Extra recovery reads belong to the longer authored gathers.
-        const float Risk = Dunk && !Val && L.Risk < 1.f ?
+        const float Risk = Dunk && L.Risk < 1.f ?
             DunkExposure(Trial, J, Reaction, BaseRisk, PaidTrack) : BaseRisk;
         L.Risk = FMath::Max(L.Risk, Risk);
     }
-    if (Finish==EFinish::Power && !C.Special && M.Audit.Set.Forced>=0 && M.Audit.Set.PopCatch(M.Id,I))
+    if (Finish==EFinish::Power && M.Audit.Set.Forced>=0 && M.Audit.Set.PopCatch(M.Id,I))
     {
         const auto Space = ShotOpenness::Read(Trial,I,Launch,Finish);
         COURT_REPORT(TEXT("AWAY_PROJECT live=%.3f actor=%d at=%.3f,%.3f delay=%.3f defender=%d gap=%.3f team=%.3f handUp=%d earned=%d"),
@@ -823,22 +764,22 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         // defense at release, while containment can still be established.
         Trial.Phase = EPlay::Carry;
         // The helper can recover during the gather after the pass.
-        if (!C.Special && Finish == EFinish::Jumper && M.IsTeammate(I,M.Passer) &&
+        if (Finish == EFinish::Jumper && M.IsTeammate(I,M.Passer) &&
             P.Caught <= T.Pass.ReturnLockS)
             Trial.Live += L.Release;
         const auto Open = ShotOpenness::Read(Trial, I, Launch, Finish);
         WideOpen = Open.WideOpen;
         Contest = Open.Band == ShotOpenness::EBand::Contested;
-        Grade = Lay ? Trial.Grade(I, Launch, Finish, L.Hold, R, Comet, Contest, &Open)
-                    : ExpectedJumper(Trial, I, Launch, Finish, Open, L.Hold, Hop ? L.Release : Latest, Comet);
+        Grade = Lay ? Trial.Grade(I, Launch, Finish, L.Hold, R, Contest, &Open)
+                    : ExpectedJumper(Trial, I, Launch, Finish, Open, L.Hold, Hop ? L.Release : Latest);
     }
     else
     {
         Contest = Trial.ShotContested(I, Launch, !Lay);
         if (Contest)
-            Grade = Trial.Grade(I, Launch, Finish, L.Hold, R, Comet, true);
+            Grade = Trial.Grade(I, Launch, Finish, L.Hold, R, true);
     }
-    if (Dunk && !C.Special && !M.Open(I))
+    if (Dunk && !M.Open(I))
     {
         const float Incoming = HelpRisk(L.Release + Trial.Duration);
         L.Risk = FMath::Max(L.Risk,Incoming);
@@ -859,18 +800,17 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     bool Pocket = false;
     if (L.Points == T.Outside)
     {
-        const bool TooDeep = !C.Special && L.Range > T.Shot.OrdinaryThreeMaxM;
+        const bool TooDeep = L.Range > T.Shot.OrdinaryThreeMaxM;
         const bool LowOdds = L.Probability < (Late ? T.Shot.LateMinThreeP : T.Shot.MinThreeP);
         // Slashers and midrange specialists prefer a step inside with
         // time to attack. Keep emergency and comeback threes available.
         const auto& Style=D.Style;
         // Give slashers a chance to attack before settling for a pull-up
         // three. Keep wide-open catches and special moves available.
-        const bool AttackFirst = !(Catch && WideOpen) && !C.Special &&
-            FPlayerTendency::Read(M,I).Attack()==FPlayerTendency::EAttack::Slasher;
+        const bool AttackFirst = !(Catch && WideOpen) && FPlayerTendency::Read(M,I).Attack()==FPlayerTendency::EAttack::Slasher;
         // Pass-first creators probe before a self-created three. Leave
         // clean catches, designated shooters and late-clock decisions alone.
-        const bool Probe = !Catch && !C.Special && Style.Feed>Style.Arc &&
+        const bool Probe = !Catch && Style.Feed>Style.Arc &&
             Style.Feed>Style.Drive && D.ArcShot()<85;
         // One preference per possession, shared by the catch and later reads.
         // Only waive the midrange preference, never range or shot safety.
@@ -889,7 +829,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         }
         // Only a proven 3v3 shooter can take a clean catch below the
         // time-based EV floor. The probability minimum still applies.
-        L.OpenThree = !C.Special && Finish == EFinish::Jumper && !Contest &&
+        L.OpenThree = Finish == EFinish::Jumper && !Contest &&
             (D.ArcShot() >= T.Defense.ShooterRange || L.EV >= L.Floor);
         Pocket = L.OpenThree && !L.Risk && M.IsTeammate(I,M.Passer) &&
             P.Caught <= T.Pass.ReturnLockS && L.Release + T.Decision.ReleaseMarginS <= Time;
@@ -926,11 +866,10 @@ FLook FPlanRead::CatchJumper() const
     return Look(Press);
 }
 
-FLook FPlanRead::BestShot(bool Signature) const
+FLook FPlanRead::BestShot() const
 {
-    if (Signature) return {};
     FLook Best;
-    if (!Signature && Gap(P.P, Hoop) > T.Shot.OrdinaryThreeMaxM)
+    if (Gap(P.P, Hoop) > T.Shot.OrdinaryThreeMaxM)
         return Best;
     const float Time = Deadline(M);
     const bool TiedHorn = LastTrip(M) && M.Owner == I && Time <= T.Shot.DesperationBelowS &&
@@ -959,14 +898,13 @@ FLook FPlanRead::BestShot(bool Signature) const
         return L;
     };
     V2 Dir = Unit(Hoop - P.P);
-    for (int K = 0; K < (Signature ? 1 : 4); ++K)
+    for (int K = 0; K < 4; ++K)
     {
         FCommands C;
-        C.Move = (Signature && D.SkillKit() == "Skill_Skywire") || K == 1 || K == 2 ? Dir
+        C.Move = K == 1 || K == 2 ? Dir
                  : K == 3 ? -Dir : V2::ZeroVector;
-        C.Turbo = K == 2 || (Signature && D.SkillKit() == "Skill_Skywire");
-        C.Special = Signature;
-        C.Shoot = !Signature;
+        C.Turbo = K == 2;
+        C.Shoot = true;
         auto L = Price(C);
         if (K == 2 && SignatureDunk(C))
         {
@@ -978,7 +916,7 @@ FLook FPlanRead::BestShot(bool Signature) const
         }
         const auto W = L.Risk ? ShotOpenness::Windows(M, I, ShotOpenness::Read(M, I, P.P, L.Finish))
                               : ShotOpenness::FWindows{};
-        if (!Signature && K == 0 && L.Hold >= W.TargetS && (L.Range > M.ThreeLine() || (M.CornerThreeM > 0 && L.Points == T.Outside)) && L.Risk)
+        if (K == 0 && L.Hold >= W.TargetS && (L.Range > M.ThreeLine() || (M.CornerThreeM > 0 && L.Points == T.Outside)) && L.Risk)
         {
             // A quick three can clear the block lane before the first help
             // rotation. Price the timing penalty and contest at that release.
@@ -1019,7 +957,7 @@ FLook FPlanRead::BestShot(bool Signature) const
     }
     // A scorer may lean away from a closeout instead of stepping back
     // behind the arc. The ordinary picker and release forecast decide.
-    if (!Signature && (Bias.Style == FPlayerTendency::Scorer ||
+    if ((Bias.Style == FPlayerTendency::Scorer ||
         (Bias.Hero && Bias.Hero->Style.Release == FHeroStyle::Midrange)) &&
         (Best.Utility <= 0 || Best.Contested) && !P.DeadDribble &&
         Gap(P.P,Hoop) > T.DunkRadius && Gap(P.P,Hoop) < M.ThreeLine() && !M.Breakaway(I))
@@ -1034,7 +972,7 @@ FLook FPlanRead::BestShot(bool Signature) const
     }
     // A strong stationary catch with the mark sealed on the back shoulder
     // can become a hook. Never exchange a clean dunk or an open drive for it.
-    if (!Signature && !P.DeadDribble && Gap(P.P,Hoop) <= M.PostRules.HookM &&
+    if (!P.DeadDribble && Gap(P.P,Hoop) <= M.PostRules.HookM &&
         !M.Open(I) && !M.Breakaway(I) && (P.Post.Active ||
         (M.IsTeammate(I,M.Passer) && P.Caught <= T.Partner.CutS &&
          P.Velocity.Size() <= M.PostRules.MaxMps)))

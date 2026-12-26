@@ -54,7 +54,6 @@
   "AIHandle.cpp",
   "AIHelpDefense.cpp",
   "AIJumpPass.cpp",
-  "AIPower.cpp",
   "AIScreens.cpp",
   "AIScreenUse.cpp",
   "AIShotTiming.cpp",

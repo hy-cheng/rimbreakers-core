@@ -29,7 +29,7 @@ void FOffBallHands::Update(const FMatch& M)
         Free[I]=Play && I!=M.Owner && I!=M.PendingBlock.Player &&
             (M.Phase!=EPlay::Pass || (I!=M.PassReceiver && I!=M.RelayReceiver)) &&
             P.Free() && !P.Call && !P.Palm && !P.Passing && !P.Stun && !P.Whiff && !P.Landing &&
-            !P.PoseTime && !P.Fallen && !P.Slide && !P.Broken && !P.Post.Active &&
+            !P.PoseTime && !P.Fallen && !P.Broken && !P.Post.Active &&
             P.Bite.Clip.IsNone() && P.FinishClip.IsNone() && !P.GuardState.SealLeft &&
             !P.Seal && !P.Sealed && P.Route!=ERoute::Set && !B.ScreenLeft && !B.HardLeft &&
             !B.StumbleSpan && !B.ImpactLeft && B.Touch.Other<0;

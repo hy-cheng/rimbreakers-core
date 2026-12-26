@@ -38,17 +38,12 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     const FVector2D To = At - Q.P;
     const double Gap = To.Size();
     if (Gap > .01 && (Q.Face | To.GetSafeNormal()) < FacingCos) return 0;
-    const bool Hand = Q.Palm > 0 || Q.Arm > 0;
+    const bool Hand = Q.Palm > 0;
     if (HandUp) *HandUp = Hand;
     const bool Paint=Finish==EFinish::Lay || Finish==EFinish::Power || Finish==EFinish::Putback ||
         FVector2D::Distance(At,M.Rim(M.TeamOf(Shooter)))<=M.T.Close;
     float Reach = (Hand ? HandUpM : 0.f)+M.Data[Defender].ContestBonus(Paint), Cap = 1;
-    if (Q.Arm > 0)
-    {
-        Reach += EclipseReachM;
-        Cap = EclipseCap;
-    }
-    else if (Q.Palm > 0 && !Q.Air && Q.Plant >= M.T.PlantTime && M.Data[Defender].MoveRadiusM > M.T.HandRange)
+    if (Q.Palm > 0 && !Q.Air && Q.Plant >= M.T.PlantTime && M.Data[Defender].MoveRadiusM > M.T.HandRange)
     {
         Reach += M.Data[Defender].MoveRadiusM - M.T.HandRange;
         Cap = ShadowCap;
@@ -148,7 +143,7 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
 {
     FWindows W;
     const auto& P = M.A[I];
-    // A running layup only: P.Finish can still read Lay on a later Comet or jumper.
+    // A running layup only: P.Finish can still read Lay on a later jumper.
     const bool Lay = P.Lay > 0;
     const float Range = RangeM >= 0 ? RangeM : float(FVector2D::Distance(P.P, M.Rim(M.TeamOf(I))));
     const float R = M.ZoneRating(I,Range,RangeM<0 ? P.P.Y : LateralM,Lay) + (P.Hot ? M.T.RailBoost : 0.f);
@@ -182,7 +177,7 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
         W.TargetS = Span * M.LayTiming.Peak;
     }
     else
-        W.TargetS = M.ShotTarget(I, Range); // Second Sight keeps its earlier target.
+        W.TargetS = M.ShotTarget(I, Range);
     return W;
 }
 

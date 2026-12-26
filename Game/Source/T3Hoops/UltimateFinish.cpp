@@ -300,7 +300,7 @@ void FMatch::AdvanceFinish(float Dt)
             auto& Q=A[P.TargetMark];
             Q.Cancel();
             Q.Velocity={};
-            Q.Air=Q.Arm=0;
+            Q.Air=0;
             Q.NormalJump=false;
             Q.FinishOrigin=Q.P;
             Q.FinishAxis=-P.FinishAxis;
@@ -390,8 +390,7 @@ void FMatch::UltimateReaches(float Dt)
             continue;
         }
         if (!(ReachMask&(1<<J)) || (UltimateReached&(1<<J)) || !Q.FinishClip.IsNone() || !Q.Bite.Clip.IsNone() ||
-            Q.Air || Q.Down || Q.Stun || Q.Lock || Q.Landing || Q.Wind || Q.Arm ||
-            (PosterLocked && PosterDefender==J) || (Victims&(1<<J))) continue;
+            Q.Air || Q.Down || Q.Stun || Q.Lock || Q.Landing || (PosterLocked && PosterDefender==J) || (Victims&(1<<J))) continue;
         if ((D.UltimatePrimary=="ShammgodDunk" || D.UltimatePrimary=="DoubleSpinFade") && H.TargetMark==J) continue;
         if (D.UltimatePrimary=="UpAndUnder" && H.FinishAge<U.FakePeak &&
             V2::Distance(Q.P,H.P)<=D.UltimateRadiusM) continue;

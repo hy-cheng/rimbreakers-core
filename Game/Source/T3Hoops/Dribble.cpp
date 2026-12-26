@@ -155,7 +155,7 @@ static bool SafeFlick(const FPlanRead &R, FMatch &Preview, V2 Stick, const FMove
                 Project(R.M, J, Closing, Dt, Read ? &Next : nullptr);
             }
             if (At >= Start && At - Dt <= Stop &&
-                (Repeat || R.M.A[J].Reach || R.M.A[J].Rush || At >= T.Decision.PerceptionS + T.Poke))
+                (Repeat || R.M.A[J].Reach || At >= T.Decision.PerceptionS + T.Poke))
             {
                 Preview.A[J] = Q;
                 if (Preview.CanPoke(J, Next, At)) return false;
@@ -180,7 +180,7 @@ bool Dribble(const FPlanRead &R, FIntent &N, const FLook &Shot, const FLane &Lan
     const auto &D = R.D;
     const int I = R.I;
     const bool Chain = M.CanChain(I);
-    if (P.Mark < 0 || (!Chain && (!P.Free() || P.Exposed || P.ReadTimer)))
+    if (P.Mark < 0 || (!Chain && (!P.Free() || P.Exposed)))
         return false;
     const bool Low = D.Handle < B.MoveMinHandle;
     const bool Elite = D.Handle >= B.EliteHandle;

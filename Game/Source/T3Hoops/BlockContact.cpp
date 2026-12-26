@@ -9,7 +9,6 @@ namespace
 {
 constexpr double PalmGap=7.; // ball_socket to centre. The wrist remains outside the ball.
 constexpr double CourtOffset=1.5;
-constexpr double FollowS=.16;
 
 struct FOrdinarySwatRules
 {
@@ -162,82 +161,6 @@ bool FBlockContact::Active(const FMatch& Game) const
     return Player!=INDEX_NONE && Player==Game.Last && Game.Phase==EPlay::Loose && Game.BlockedAttempt;
 }
 
-FBlockPose FBlockPose::Sample(const FMatch& Game,int32 I,const FTransform& Component)
-{
-    FBlockPose Result;
-    const auto& P=Game.A[I];
-    const auto& Hit=Game.Swat;
-    const bool Contact=Hit.Active(Game) && Hit.Player==I;
-    if (Contact && Game.Elapsed<FollowS)
-    {
-        Result.Weight=1-FMath::SmoothStep(.025f,float(FollowS),Game.Elapsed);
-        Result.Left=Hit.Left;
-        Result.Target=Component.InverseTransformPosition((Hit.Point+Hit.Swing*(Game.Elapsed*3.5))*100);
-    }
-    else if (Game.Phase==EPlay::Shot && Game.PendingBlock.Player==I)
-    {
-        const auto& Called=Game.PendingBlock;
-        const float Remaining=FMath::Max(0.f,Called.ContactS-Game.Elapsed);
-        Result.Weight=1-FMath::SmoothStep(.025f,.17f,Remaining);
-        Result.Left=Called.Left;
-        Result.Target=Component.InverseTransformPosition((Called.Point-Called.Swing*(Remaining*3.5))*100);
-    }
-    else if (P.Air && Game.TeamOf(I)!=Game.Team && !Game.PosterLocked && !Game.Ultimate &&
-             (Game.Phase==EPlay::Shot || Game.Phase==EPlay::Dunk) && Game.Rising())
-    {
-        // Track the flight through the active window without putting the
-        // off-target palm through the ball on a losing attempt.
-        Result.Weight=FMath::SmoothStep(.01f,Game.BlockOpen(P),Game.BlockAge(P))*
-            (1-FMath::SmoothStep(Game.BlockWindowEnd(P),Game.AirTime(P),P.Air));
-        Result.Target=Component.InverseTransformPosition(FVector(Game.Ball,Game.Z)*100);
-        Result.Left=Result.Target.X>0;
-        const FVector Approach=Component.InverseTransformVectorNoScale(Strike(Game,I,Result.Left));
-        Result.Target-=Approach*25;
-        Result.Target.X+=Result.Left?10:-10;
-    }
-    // During a normal contest extend the arm overhead even before a shot
-    // is released. The predicted and actual palm poses own contact.
-    if (P.Air && Game.OrdinaryBlock(P) && Game.TeamOf(I)!=Game.Team &&
-        !Contact && Game.PendingBlock.Player!=I && !Game.PosterLocked && !Game.Ultimate &&
-        (Game.Phase==EPlay::Carry || ((Game.Phase==EPlay::Shot || Game.Phase==EPlay::Dunk) && Game.Rising())))
-    {
-        const float Age=Game.BlockAge(P);
-        Result.Weight=FMath::SmoothStep(.01f,Game.BlockOpen(P),Age)*
-            (1-FMath::SmoothStep(Game.T.Jump*.65f,Game.T.Jump,Age));
-        Result.Left=Component.InverseTransformPosition(FVector(Game.Ball,Game.Z)*100).X>0;
-        FBlockContact Reach;
-        Reach.Left=Result.Left;
-        Result.Target=Component.InverseTransformPosition(Reach.Palm(Game,P)*100);
-    }
-    Result.Lean=Incline(Result.Target);
-    return Result;
-}
-
-void FBlockPose::Arm(FTransform& Clavicle,FTransform& Upper,FTransform& Elbow,
-                     FTransform& Wrist,FTransform& Palm) const
-{
-    // Elevate the collarbone, then solve the actual mesh's two arm links.
-    const FVector Anchor=Clavicle.GetLocation();
-    const FVector Start=Upper.GetLocation();
-    const FVector Line=Target-Anchor;
-    const FVector Reach=Line.GetSafeNormal()*(Start-Anchor).Size();
-    const FVector Offset=Line.Size()>=36 ? Reach :
-        (Target-Start).Size()>=19 ? Start-Anchor : -Reach;
-    const FVector Aim=(Line-Offset).GetSafeNormal();
-    const FVector Shift=Anchor+Offset-Start;
-    Clavicle.SetRotation(FQuat::FindBetweenVectors(Start-Anchor,Offset)*Clavicle.GetRotation());
-    Upper.AddToTranslation(Shift);
-    Elbow.AddToTranslation(Shift);
-    Wrist.AddToTranslation(Shift);
-    const FVector Fingers=Palm.GetLocation()+Shift-Wrist.GetLocation();
-    const FVector Goal=Target-Aim*(Fingers.Size()+PalmGap);
-    const FQuat Original=Wrist.GetRotation();
-    CarryBounce::Reach(Upper,Elbow,Wrist,Goal,FVector(Left?.7:-.7,-1,-.45),Fingers);
-    const FQuat Turn=FQuat::FindBetweenVectors(Fingers,Aim);
-    Wrist.SetRotation(Turn*Original);
-    Palm.SetLocation(Wrist.GetLocation()+Turn.RotateVector(Fingers));
-}
-
 // A shot is called at release from the jumps committed during the gather.
 // Only a new jump edge can change that call. Both input sources feed Act.
 void FMatch::CallShotBlock(float GatherS)
@@ -268,8 +191,7 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
     const auto& P=Preview ? *Preview : A[J];
     const FBlockOverride Standard;
     const auto& Kit=Data[J];
-    const auto& Boost=Counter ? Kit.UltimateBlock : P.RearClaw ? Kit.MoveBlock :
-        (P.Roof || P.Chasing) ? Kit.SignatureBlock : Standard;
+    const auto& Boost=Counter ? Kit.UltimateBlock : P.RearClaw ? Kit.MoveBlock : Standard;
     if (Phase!=EPlay::Shot || !CanSeeShooter(P) || Ultimate || TeamOf(J)==Team || (!P.Air && !Counter) ||
         PendingBlock.Counter || (!AtRelease && (!Rising() || (!Boost.Late && Elapsed>=BlockClose[J]))))
         return false;
@@ -445,7 +367,7 @@ bool FMatch::GuideShotBlock()
     BlockGap=Hit.Gap;
     if (Harness && !Hit.Counter)
         COURT_REPORT(TEXT("AI BLOCK_HIT actor=%d live=%.5f ordinary=%d"),Hit.Player,Live,
-            int(Q.NormalJump && !Q.RearClaw && !Q.Roof && !Q.Chasing));
+            int(Q.NormalJump && !Q.RearClaw));
     Hit.Resolve(*this);
     PendingBlock={};
     return true;

@@ -48,12 +48,10 @@ bool FFrameBlockTest::RunTest(const FString&)
     Q.Air=M.T.BlockEnd+.031f;
     TestFalse(TEXT("Same closing edge"),M.BlockActive(Q));
     Q.Air=M.T.BlockStart-.01f;
-    for (int Kind=0;Kind<4;++Kind)
+    for (int Kind=0;Kind<2;++Kind)
     {
         Q.NormalJump=Kind!=0; // Counter trials clear NormalJump.
-        Q.Roof=Kind==1;
-        Q.Chasing=Kind==2 ? .1f : 0.f;
-        Q.RearClaw=Kind==3;
+        Q.RearClaw=Kind==1;
         Q.ForwardRig=false;
         const float Special=Radius();
         Q.ForwardRig=true;

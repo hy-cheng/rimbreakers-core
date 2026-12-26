@@ -318,7 +318,7 @@ bool FTrioStopFlow::RunTest(const FString&)
         M.Selected=D;
         // Counter the held gather in reach before the ball rises.
         M.A[D].Face=-M.A[H].Face;
-        M.A[D].Meter=M.ChargeCost(D,true);
+        M.A[D].Meter=M.ChargeCost(D);
         M.A[D].P=M.A[H].P+M.A[H].Face*1.25;
         const int Before=M.Id;
         int Activations=0, Resolutions=0;
@@ -329,12 +329,10 @@ bool FTrioStopFlow::RunTest(const FString&)
         for (int Frame=0;Frame<180 && M.LegendaryFrozen();++Frame) M.Step(Tick,{});
         for (int Frame=0;Frame<120 && (M.PendingBlock.Counter || M.StopLeft>0);++Frame) M.Step(Tick,{});
         TestTrue(TEXT("One debit and one stop"),Activations==1 && Resolutions==1 &&
-            M.Economy.Uses[D][true]==1 && M.Owner==D && M.Id==Before+1 && !M.Score[Side]);
-        for (int J:M.TeamPlayers(1-Side))
-            TestEqual(TEXT("No shared Ultimate cap"),M.TeamUsesLeft(J,true),MAX_int32);
+            M.Economy.Uses[D]==1 && M.Owner==D && M.Id==Before+1 && !M.Score[Side]);
         M.Time=Tick;
         M.Step(Tick,{});
-        TestTrue(TEXT("No new budget in OT"),M.OT && !M.Charge(D,true));
+        TestTrue(TEXT("No new budget in OT"),M.OT && !M.Charge(D));
     }
     return true;
 }

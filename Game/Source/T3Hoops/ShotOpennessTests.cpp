@@ -32,7 +32,7 @@ void Mark(FMatch& M,int J,double Gap,double Lateral=0)
     Q.P=M.A[0].P+V2(Gap,Lateral);
     Q.Face=(M.A[0].P-Q.P).GetSafeNormal();
     Q.Velocity={};
-    Q.Palm=Q.Arm=0;
+    Q.Palm=0;
     Q.Air=0;
 }
 }
@@ -128,16 +128,16 @@ bool FShotOpennessTest::RunTest(const FString&)
     H.Finish=EFinish::Jumper;
     const float Target=M.ShotTarget(0);
     auto Wide=Read(M,0,At,EFinish::Jumper);
-    const auto Green=M.Grade(0,At,EFinish::Jumper,Target,5,false,false,&Wide);
+    const auto Green=M.Grade(0,At,EFinish::Jumper,Target,5,false,&Wide);
     Mark(M,3,-2.9);
     M.A[3].Face=V2(-1,0);
     auto OpenIsh=Read(M,0,At,EFinish::Jumper);
-    const auto Plain=M.Grade(0,At,EFinish::Jumper,Target,5,false,false,&OpenIsh);
+    const auto Plain=M.Grade(0,At,EFinish::Jumper,Target,5,false,&OpenIsh);
     TestTrue(TEXT("Wide-open bonus +5"),FMath::IsNearlyEqual(Green.Pct-Plain.Pct,WideOpenPct,.01f) ||
         Green.Pct>=M.T.MaxMake);
     const auto Windows0=ShotOpenness::Windows(M,0,OpenIsh);
-    const auto Good=M.Grade(0,At,EFinish::Jumper,Target+(Windows0.GreenS+Windows0.GoodS)*.5f,5,false,false,&OpenIsh);
-    const auto Red=M.Grade(0,At,EFinish::Jumper,Target+Windows0.GoodS+.02f,5,false,false,&OpenIsh);
+    const auto Good=M.Grade(0,At,EFinish::Jumper,Target+(Windows0.GreenS+Windows0.GoodS)*.5f,5,false,&OpenIsh);
+    const auto Red=M.Grade(0,At,EFinish::Jumper,Target+Windows0.GoodS+.02f,5,false,&OpenIsh);
     TestTrue(TEXT("Green +5, good 0, red -20"),Plain.Band==FShotGrade::EBand::Perfect &&
         Good.Band==FShotGrade::EBand::Good && Red.Band==FShotGrade::EBand::Late &&
         FMath::IsNearlyEqual(Plain.Pct-Good.Pct,GreenPct,.01f) && FMath::IsNearlyEqual(Good.Pct-Red.Pct,RedPct,.01f));
@@ -156,7 +156,7 @@ bool FThreePressureTest::RunTest(const FString&)
         Space.Team=Pressure;
         Space.Band=Pressure>=.5f ? EBand::Contested : EBand::OpenIsh;
         return M.Grade(0,M.Rim(0)-V2(Distance,0),EFinish::Jumper,M.ShotTarget(0),
-                       Distance,false,false,&Space);
+                       Distance,false,&Space);
     };
     const float Arc=M.ThreeLine()+.1f;
     const auto Three=GradeAt(Arc,0);

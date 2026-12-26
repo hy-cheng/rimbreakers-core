@@ -49,7 +49,7 @@ static float JumperCenter(const FMatch &M, float Target, float Planned)
 }
 
 FShotGrade ExpectedJumper(const FMatch &M, int I, V2 At, EFinish Finish, const ShotOpenness::FRead &Open,
-                          float Planned, float Latest, bool Comet, bool ProjectedCatch)
+                          float Planned, float Latest, bool ProjectedCatch)
 {
     const float Range = V2::Distance(At, M.Rim(M.TeamOf(I)));
     const auto W = ShotOpenness::Windows(M, I, Open, Range, At.Y);
@@ -59,7 +59,7 @@ FShotGrade ExpectedJumper(const FMatch &M, int I, V2 At, EFinish Finish, const S
     const float First = M.T.ReadTime;
     const float Last = FMath::Clamp(Latest, First, M.ShotLimit(I));
     if (Spread <= UE_SMALL_NUMBER)
-        return M.Grade(I, At, Finish, FMath::Clamp(Aim, First, Last), 0, Comet, false, &Open, ProjectedCatch);
+        return M.Grade(I, At, Finish, FMath::Clamp(Aim, First, Last), 0, false, &Open, ProjectedCatch);
     // Integrate a uniform draw, including the mass that clamps to the
     // earliest legal press or the deadline. Match the grade's float tolerance.
     auto Within = [&](float Half)
@@ -77,7 +77,7 @@ FShotGrade ExpectedJumper(const FMatch &M, int I, V2 At, EFinish Finish, const S
     // the make cap would overvalue a green at the ceiling.
     auto Grade = [&](float Offset)
     {
-        return M.Grade(I, At, Finish, W.TargetS + Offset, 0, Comet, false, &Open, ProjectedCatch);
+        return M.Grade(I, At, Finish, W.TargetS + Offset, 0, false, &Open, ProjectedCatch);
     };
     auto Result = Grade(0);
     Result.Band = FShotGrade::EBand::Untimed;
@@ -92,7 +92,7 @@ FShotGrade ExpectedJumper(const FMatch &M, int I, V2 At, EFinish Finish, const S
 float CatchShotPoints(const FMatch &M, int I, V2 At)
 {
     const auto Open = ShotOpenness::Read(M, I, At, EFinish::Jumper);
-    const auto Grade = ExpectedJumper(M, I, At, EFinish::Jumper, Open, 0, M.ShotLimit(I), false, true);
+    const auto Grade = ExpectedJumper(M, I, At, EFinish::Jumper, Open, 0, M.ShotLimit(I), true);
     return Grade.Points * Grade.Pct / M.T.Decision.RatingScale;
 }
 
@@ -101,7 +101,7 @@ bool ReleaseJumper(FMatch &M, int I, float Dt)
     const auto &P = M.A[I];
     auto &Timing = M.Audit;
     const bool PlayerDefense = AgainstPlayer(M,I);
-    const auto Finish = P.Comet ? EFinish::Jumper : P.Finish;
+    const auto Finish = P.Finish;
     if (!Timing.JumperAim)
     {
         // One draw per actual hold. A new tactical read, changes in the
@@ -115,7 +115,7 @@ bool ReleaseJumper(FMatch &M, int I, float Dt)
         const float Spread = M.LayTiming.Spread(Rating);
         // A stale pull-up plan cannot rush a fresh catch. Keep the
         // ordinary release error and the existing last-press deadline.
-        const bool Natural = P.Finish == EFinish::Jumper && !P.Comet && CatchGather(M,I) &&
+        const bool Natural = P.Finish == EFinish::Jumper && CatchGather(M,I) &&
             Deadline(M) + P.Hold >= W.TargetS + M.T.Decision.ReleaseMarginS;
         const float Aim = (Natural || P.PostTurnS>0) ? W.TargetS : JumperCenter(M, W.TargetS, M.Plans[I].Hold);
         const float Error = Roll.FRandRange(-Spread, Spread);

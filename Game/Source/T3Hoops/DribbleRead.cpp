@@ -238,7 +238,7 @@ void TraceContact(FMatch& M,int I,bool Ok)
     uint8 W=0;
     if (M.Owner!=P.Victim) W|=1;
     if (H.CurtainChain || H.Air || H.Committed || H.Shield) W|=2;
-    if (!P.Rush && !M.Window(M.Owner,0)) W|=4;
+    if (!M.Window(M.Owner,0)) W|=4;
     if ((M.Dribbling || H.CrossAge) && CarryBounce::Shielded(H.Left,H.Face^(P.P-H.P).GetSafeNormal())) W|=8;
     const bool Big=M.Wide(M.Owner,0);
     if (V2::Distance(P.P,H.P)>(Big ? M.T.RepeatPokeRangeM : M.T.StealRange)) W|=16;
@@ -376,7 +376,7 @@ void Guard(FMatch& M,int I,FCommands& C,float Dt)
     {
         // Until the read resolves the plan is the whole command: no jump, special or swipe
         // can sell the fake for it.
-        C.Jump=C.Special=C.SpecialUp=C.Ultimate=C.Palm=false;
+        C.Jump=C.Ultimate=C.Palm=false;
         C.Spin=0;
         // Holding its spot or shading the true side keeps any lockdown turbo it already had.
         if (Age<G.ReactAge) C.Move={};

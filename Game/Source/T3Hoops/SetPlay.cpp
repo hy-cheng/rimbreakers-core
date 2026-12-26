@@ -6,7 +6,6 @@
 #include "QuickSets.h"
 #include "Scouting.h"
 #include "AIAdvantage.h"
-#include "AIPower.h"
 #include "AIScreens.h"
 #include "DriveRead.h"
 #include "CourtReport.h"
@@ -410,7 +409,7 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
         M.IsTeammate(I,To) && M.Data[To].Handle>=R.D.Handle+15 && InsideFirst(M,I) &&
         !M.InFrontcourt(R.P.P) && !LastTrip(M) && !S.Manual && S.Phase<0 &&
         !G.HumanControlled(I) && !M.Basics && !M.Breakaway(I) && !R.Ultimate() &&
-        !R.P.Hold && !R.P.Lay && !R.P.Committed && !R.P.Feed && M.CanReceive(To) &&
+        !R.P.Hold && !R.P.Lay && !R.P.Committed && M.CanReceive(To) &&
         !ScreenInProgress(M.A[To],G.Plans[To]) && Gap(M.A[To].P,R.P.P)<6. &&
         (M.Passer!=To || R.P.Caught>=M.T.Pass.ReturnLockS) && Deadline(M)>Book::MinStartS)
     {
@@ -429,7 +428,7 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
         LastTrip(M) || ProtectLead(M) || Deadline(M) <= Book::MinStartS || Transition(M) ||
         M.Live - M.ControlAt > M.T.Partner.ProbeS || M.Breakaway(I) || OpenFinish(M) ||
         Gap(R.P.P,R.Hoop) <= R.T.Shot.OrdinaryThreeMaxM || !R.P.Free() || R.P.Committed ||
-        R.P.Post.Active || R.P.Feed || G.HumanControlled(I) || !OpenOutlet(M,To) || !M.A[To].Free())
+        R.P.Post.Active || G.HumanControlled(I) || !OpenOutlet(M,To) || !M.A[To].Free())
         return INDEX_NONE;
 
     // Transition can expire while the break is still running. Use the
@@ -454,7 +453,7 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
     const auto Edge = Advantage(M,I);
     if (Edge.Beaten || Edge.Continuation || Edge.Receiver >= 0 || R.Ultimate()) return INDEX_NONE;
     // Compare both receivers first. The normal mandatory outlet, scoring
-    // cut or skill pass always owns the play ahead of a voluntary reset.
+    // cut always owns the play ahead of a voluntary reset.
     const auto Best = R.Delivery();
     if (Best.Mandatory || Best.CreatesUltimate || Best.OpenPoints || Best.Cut) return INDEX_NONE;
     const auto Feed = Best.Receiver == To ? Best : R.DeliveryTo(To);
@@ -816,7 +815,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
     if (!(S.Manual && (G.LocalTeams ? !G.Cpu[I] : G.Selected==I)) && OpenSetShot(R,Range))
         return End(G,FSetCall::OpenLook);
     if (!S.Manual && S.Phase+1<Play.Count && G.Phase==EPlay::Carry && G.Owner==I &&
-        !G.A[I].Throw.Left && !G.A[I].Feed && !G.A[I].Hold && !G.A[I].Committed &&
+        !G.A[I].Throw.Left && !G.A[I].Hold && !G.A[I].Committed &&
         !G.A[I].Lay && S.Planted<0 && S.AwayTarget<0 &&
         Deadline(G)<=Play.BailS+TimeToFinish(M,S,Age))
         return End(G,FSetCall::ShortClock);
@@ -824,8 +823,8 @@ void UpdateSet(FMatch &G, const FMatch &M)
     {
         // Recheck until the passer commits. Never redirect a throw in flight.
         if (!S.Manual && (S.Index==BackLeadIndex || S.Index==BackWingIndex) &&
-            From>=0 && S.Screens>0 && S.AwayTarget!=S.Slots[Post] && !G.A[I].Throw.Left && !G.A[I].Feed &&
-            BackSlip(M,S.Slots[Post],S.Slots[Beat.Jobs[From].Partner]))
+            From>=0 && S.Screens>0 && S.AwayTarget!=S.Slots[Post] && !G.A[I].Throw.Left &&
+                BackSlip(M,S.Slots[Post],S.Slots[Beat.Jobs[From].Partner]))
         {
             S.AwayTarget=S.Slots[Post];
             S.Break=FSetCall::SlipInside;
@@ -835,7 +834,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
         const bool Meet = S.Phase==1 || (From>=0 && Beat.Jobs[From].Move==HandOffPass);
         const float Limit = Beat.LimitS + (Meet ? FlashS : 0.f);
         if (M.ThreatState.Holding() && S.Manual) S.Since=M.Live;
-        else if (Age>=Limit && !M.A[I].Throw.Left && !G.A[I].Throw.Left && !G.A[I].Feed)
+        else if (Age>=Limit && !M.A[I].Throw.Left && !G.A[I].Throw.Left)
             End(G,FSetCall::Denied);
         return;
     }
@@ -955,7 +954,7 @@ bool TakeOpenShooter(FMatch &G, const FPlanRead &R)
     const auto &M = R.M;
     const auto &S = G.Audit.Set;
     if (M.Phase != EPlay::Carry || M.Owner != R.I || !R.P.Free() ||
-        R.P.Post.Active || R.P.Committed || R.P.Feed || (S.Trip == M.Id && S.Manual) ||
+        R.P.Post.Active || R.P.Committed || (S.Trip == M.Id && S.Manual) ||
         LastTrip(M) || Deadline(M) <= R.T.Shot.BestLookByS || Transition(M) ||
         Gap(R.P.P,R.Hoop) <= M.DunkLimits.RimAttackM || M.Breakaway(R.I))
         return false;
@@ -1007,15 +1006,13 @@ bool TakeOpenShooter(FMatch &G, const FPlanRead &R)
         return false;
     }
     const auto Own = R.BestShot();
-    const auto Skill = R.BestShot(true);
-    if (Own.Utility > 0 || Skill.Utility > 0)
+    if (Own.Utility > 0)
     {
         // Compare actual expected points instead of treating any legal
         // contested attempt as an automatic veto on an open catch.
-        const bool Better = BeatsContestedTwo(Feed.KickEV,Own,R.T.Inside) &&
-            BeatsContestedTwo(Feed.KickEV,Skill,R.T.Inside);
+        const bool Better = BeatsContestedTwo(Feed.KickEV,Own,R.T.Inside);
         TraceKick(G,To,TEXT("swing"),Better ? TEXT("pass") : TEXT("preferOwn"),Feed,
-            FMath::Max(Own.Utility > 0 ? Own.EV : 0.f,Skill.Utility > 0 ? Skill.EV : 0.f),Feed.KickEV);
+            FMath::Max(Own.Utility > 0 ? Own.EV : 0.f,0.f),Feed.KickEV);
         if (!Better) return false;
     }
     N.Edge = AimKick(R,To);
@@ -1069,13 +1066,6 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         }
         N.Run=N.Urgent=true;
     };
-    // A set intercepts Setup. Give a funded scoring window the same
-    // opportunity it has in freelance before requesting the next action.
-    if (Has && PowerAtRisk(M,M.Team) && UsePowerWindow(G,R,R.Delivery()))
-    {
-        End(G,FSetCall::Skill);
-        return true;
-    }
     if (Quick(S.Index))
     {
         const bool Acted=RunQuick(G,R,Role);
@@ -1085,8 +1075,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
     }
     // Space to receive is not necessarily space to score. A planned feed
     // can start early, but a voluntary detour needs a cut or a scoring read.
-    if (Has && !S.Manual && !Body.Hold && !Body.Committed && !Body.Feed &&
-        !Body.Post.Active && !ProtectLead(M) && !LastTrip(M) &&
+    if (Has && !S.Manual && !Body.Hold && !Body.Committed && !Body.Post.Active && !ProtectLead(M) && !LastTrip(M) &&
         Gap(R.P.P,R.Hoop) > M.DunkLimits.RimAttackM && !Driving(M) && !M.Open(I))
     {
         const auto Pass = R.Delivery();
@@ -1429,7 +1418,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             M.AlleyOopTarget(I,Unit(M.A[To].P-R.P.P)) == To)
         {
             const float Lob = OopValue(R,G.Audit,To);
-            if (Lob > 0 && Lob > FMath::Max(R.BestShot().Utility,R.BestShot(true).Utility))
+            if (Lob > 0 && Lob > R.BestShot().Utility)
             {
                 N.Edge = AimKick(R,To,true);
                 N.Edge.Pass = true;
@@ -1550,7 +1539,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         // One flash and one perception cycle to see it. If neither the
         // receiver nor the ball is making progress, free the handler for
         // a normal attack on this read. Never cancel a throw or a live cut.
-        if (!S.Manual && !Body.Throw.Left && !Body.Feed && !Body.Committed &&
+        if (!S.Manual && !Body.Throw.Left && !Body.Committed &&
             Body.Stationary >= M.T.Decision.MinHoldS &&
             Age >= Beat.MinS + FlashS + M.T.Decision.PerceptionS &&
             (Route == Space || Route == Seal) &&

@@ -44,12 +44,12 @@ bool FSigMovesTest::RunTest(const FString&)
         M.Data[0].Handle=Mode==1 ? 55 : 90; // Rows follow the Id.
         auto& P=M.A[0];
         P.Fuel=Mode==2 ? 0.f : 80.f;
-        const float Fuel=P.Fuel, Power=M.TeamPower(0);
+        const float Fuel=P.Fuel;
         FCommands C;
         C.SigHeld=C.Pick=true;
         M.Act(0,C,1.f/60);
         TestTrue(TEXT("Normal fallback or equipped move"),P.CrossAge && !P.Call &&
-            P.SigSerial==(Mode==0 ? 1 : 0) && M.TeamPower(0)==Power &&
+            P.SigSerial==(Mode==0 ? 1 : 0) &&
             P.Fuel==Fuel-(Mode==0 ? M.SigSlots(0).Cost : 0.f));
     }
     using S=SigMoves::EMove;
@@ -162,7 +162,6 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
         auto& P=M.A[0];
         P.Left=Mode==1;
         P.Fuel=80;
-        const float Power=M.TeamPower(0);
         FCommands C;
         C.Pick=true;
         C.SigHeld=Mode!=2;
@@ -178,7 +177,7 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
         if (Mode==0) RightSide=Lateral;
         if (Mode==0)
             TestTrue(TEXT("Shammgod plays and ends in the left hand"),Sig && P.SigId=="Shammgod" && P.CrossAge>0 &&
-                P.Left && P.Fuel==80-M.SigSlots(0).Cost && M.TeamPower(0)==Power && P.LastSig==SigMoves::EMove::Handle);
+                P.Left && P.Fuel==80-M.SigSlots(0).Cost && P.LastSig==SigMoves::EMove::Handle);
         else if (Mode==1)
             TestTrue(TEXT("Left hand plays the mirrored Shammgod"),Sig && P.CrossAge>0 && !P.Left && Lateral*RightSide<0 &&
                 P.SigMove==SigMoves::EMove::Handle && P.Fuel==80-M.SigSlots(0).Cost);

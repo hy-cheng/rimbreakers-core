@@ -84,7 +84,7 @@ bool FBlockBudgetTest::RunTest(const FString&)
     M.Live=2;
     M.A[0].P=M.Rim(0)-V2(3,0);
     M.A[0].Finish=EFinish::Power;
-    M.Launch(0,false);
+    M.Launch(0);
     M.A[0].P=M.Rim(0)-V2(.25,0);
     auto& D=M.A[3];
     D.P=M.Rim(0);
@@ -106,9 +106,9 @@ bool FBlockBudgetTest::RunTest(const FString&)
     }
     auto Skill=M;
     Skill.A[3].Blocks={1,3,3};
-    Skill.A[3].Roof=true;
+    Skill.A[3].RearClaw=true;
     Skill.A[3].NormalJump=true;
-    TestTrue(TEXT("Roof ignores fatigue"),Skill.BlockLoad(Skill.A[3])==0 && Skill.AirTime(Skill.A[3])==Skill.SkillAirS);
+    TestTrue(TEXT("Chase-down swat ignores fatigue"),Skill.BlockLoad(Skill.A[3])==0 && Skill.AirTime(Skill.A[3])==Skill.SkillAirS);
     TestFalse(TEXT("No initial fuel edge"),M.PosterFuel(M.A[0].Fuel,D.Fuel));
     M.Act(3,Y,Dt);
     TestEqual(TEXT("Block spends before contact"),D.Fuel,50.f);

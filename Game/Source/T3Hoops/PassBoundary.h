@@ -17,7 +17,7 @@ inline bool MovingPass(const FMatch& M,int I,V2 Velocity)
 {
     const auto& P=M.A[I];
     return !M.Basics && !M.HumanControlled(I) &&
-        !P.Post.Active && !P.Hold && !P.Lay && !P.Air && !P.Feed && P.JumpPassAge<0 &&
+        !P.Post.Active && !P.Hold && !P.Lay && !P.Air && P.JumpPassAge<0 &&
         (P.Throw.Left>0 ? !Velocity.IsNearlyZero() : Velocity.SizeSquared()>FMath::Square(M.T.PlantSpeed));
 }
 

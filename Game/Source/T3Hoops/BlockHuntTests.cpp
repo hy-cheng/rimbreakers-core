@@ -29,7 +29,7 @@ bool FBlockHuntTest::RunTest(const FString&)
     {
         float Start=0;
         V2 Move{};
-        return FPlanRead(M,3).Block(3,false,Start,Move);
+        return FPlanRead(M,3).Block(3, Start,Move);
     };
     for (bool Rim:{true,false})
     {

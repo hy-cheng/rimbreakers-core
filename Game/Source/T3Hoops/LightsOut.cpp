@@ -131,8 +131,8 @@ void Follow(FMatch& M,float Before,float Age)
     {
         auto& Q=M.A[H.TargetMark];
         Q.Cancel();
-        Q.Air=Q.Arm=Q.Stun=Q.Whiff=0;
-        Q.NormalJump=Q.Roof=Q.RearClaw=false;
+        Q.Air=Q.Stun=Q.Whiff=0;
+        Q.NormalJump=Q.RearClaw=false;
         Q.Face=Q.FinishAxis=-H.FinishAxis;
         Q.FinishOrigin=Q.P;
         Q.FinishClip=FollowClip;

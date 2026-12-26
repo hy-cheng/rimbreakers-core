@@ -9,11 +9,7 @@ struct FChargeTrack
 
 struct FChargeRules
 {
-    FChargeTrack Signature;
     FChargeTrack Ultimate;
-    int32 PowerSegments=0;
-    double PowerScale=0;
-    int PowerGain(int Base) const { return int(Base*PowerScale+0.5); }
     float AssistWindowS=0;
     int32 Make=0;
     int32 Assist=0;
@@ -31,12 +27,8 @@ struct FChargeRules
     int32 TrioPlayRefillMin=0;
     double TrioScale=1;
     // Defensive kits come back less often (19 Dec), the same for AI and humans. Defense-archetype Ultimates
-    // refill their meter at DefenseAvailability (x0.7) on top of RefillMultiplier. RB skills spent while
-    // defending cost Signature.Cost / DefenseSkillAvailability POWER (0.62, 81 POWER: -30% defensive skill
-    // activations per defensive possession vs r13, interpolated between r14's 71 and r15's 91).
+    // refill their meter at DefenseAvailability (x0.7) on top of RefillMultiplier.
     double DefenseAvailability=1;
-    double DefenseSkillAvailability=1;
-    int32 DefenseSkillCost() const { return int32(Signature.Cost/DefenseSkillAvailability+0.5); }
 
     int32 UltimateGain(int32 Base,bool Refill=false,bool Defense=false) const
     {
@@ -49,22 +41,20 @@ struct FChargeRules
         if (Refill && Defense) Gain*=DefenseAvailability;
         return int32(FMath::Min(double(Ultimate.Cost),Gain+0.5));
     }
-
-    const FChargeTrack& Track(bool Super) const { return Super ? Ultimate : Signature; }
 };
 
 template<int Count>
 struct TSpecialEconomy
 {
     bool Enabled=false;
-    int Power[2]{}, Uses[Count][2]{};
+    int Uses[Count]{};
     int Blocker=-1, Challenger=-1;
     int RimRunner=-1;
     bool ClearRun=false;
     int Screener=-1;
     float ScreenAt=0;
     float OffBallM[Count]{};
-    bool Any=false, Direct=false, PoweredAssist=false;
+    bool Any=false;
     int LastAward[Count]{};
     float LastAt[Count]{};
 };

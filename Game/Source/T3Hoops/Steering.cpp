@@ -328,7 +328,7 @@ FCommands FMatch::Steer(int I, float Dt)
         if (TeamOf(I) == Team)
         {
             const auto &Kit = Data[I];
-            const bool Anchor = CanAfford(I,true) &&
+            const bool Anchor = CanAfford(I) &&
                 (Kit.UltimatePrimary == "RimCatch" || Kit.UltimatePrimary == "GateSwat");
             Destination = Anchor ? Rim(1 - Team) - V2(Forward * T.Defense.HelpDepthM, 0)
                                  : V2(Forward * T.Defense.HelpInM, Side * T.Pass.OpenM);
@@ -362,11 +362,11 @@ FCommands FMatch::Steer(int I, float Dt)
         // Release a tap on the last safe frame even if a coarse tick
         // would otherwise skip across the commitment boundary.
         if (Plan.FollowFake)
-            C.SpecialUp = C.Release = P.Hold + Dt + Dt >= T.ReadTime || P.Hold + Dt >= Plan.Hold - .0001f;
+            C.Release = P.Hold + Dt + Dt >= T.ReadTime || P.Hold + Dt >= Plan.Hold - .0001f;
         else if (P.ShotCue() == EShotCue::Jumper)
-            C.SpecialUp = C.Release = ReleaseJumper(*this, I, Dt);
+            C.Release = ReleaseJumper(*this, I, Dt);
         else
-            C.SpecialUp = C.Release = P.Hold + Dt >= Plan.Hold - .0001f;
+            C.Release = P.Hold + Dt >= Plan.Hold - .0001f;
         return C;
     }
     if (I==Owner && Phase==EPlay::Carry && Live<TipEscapeUntil && Clock>1.5f &&
@@ -505,7 +505,6 @@ FCommands FMatch::Steer(int I, float Dt)
         }
         return C;
     }
-    Plan.Edge.Special = false;
     // Buffer the return of the same stick take. Contact owns the cancel
     // marker and hand swap, and the return never spends a second move.
     if (I == Owner && P.CrossAge && P.StickCross == 1 && !P.DoubleSide &&
@@ -560,8 +559,6 @@ FCommands FMatch::Steer(int I, float Dt)
     C.GoUnder = Navigate && !Help.Up;
     if (C.Ultimate && !CanUltimate(I, C.Move))
         return {};
-    if (C.Special && !Ready(I))
-        return {};
     if (Holding && C.Reach) C.Turbo = C.Stance = true;
     if (I == Owner && Phase == EPlay::Carry && (C.Post || (Plan.HoldPost && P.Post.Active)))
     {
@@ -572,7 +569,7 @@ FCommands FMatch::Steer(int I, float Dt)
         TeamOf(I)!=Team && !Ultimate;
     // Board can request a jump before the carom. Box out when there
     // isn't room for two takeoffs, or the runner is crossing our path.
-    if (LayFlight && C.Jump && !Rising() && !HookFlight && !Floater)
+    if (LayFlight && C.Jump && !Rising())
     {
         const auto& H=A[Owner];
         const double Space=Gap(P.P,H.P);
@@ -585,7 +582,7 @@ FCommands FMatch::Steer(int I, float Dt)
             return C;
         }
     }
-    if (C.Special || C.Ultimate || C.Pass || C.Shoot || C.Jump || C.Reach || !C.Flick.IsNearlyZero())
+    if (C.Ultimate || C.Pass || C.Shoot || C.Jump || C.Reach || !C.Flick.IsNearlyZero())
         return C;
     if (Returning && Plan.Urgent && Plan.JumpAt<0)
     {
@@ -605,22 +602,21 @@ FCommands FMatch::Steer(int I, float Dt)
     const bool RunningLay = LayGuard && A[Owner].LeadS>0;
     // A planned block can predate a long running gather. Don't spend it
     // when even the last active frame would expire before release.
-    if (RunningLay && Plan.JumpAt>=0 && Live+Dt*.5f>=Plan.JumpAt && !Plan.Roof &&
-        Gap(A[Owner].P,P.P)>T.HandRange && A[Owner].LaySpan-A[Owner].LayElapsed > T.Jump+Windup(P)+Dt)
+    if (RunningLay && Plan.JumpAt>=0 && Live+Dt*.5f>=Plan.JumpAt && Gap(A[Owner].P,P.P)>T.HandRange &&
+        A[Owner].LaySpan-A[Owner].LayElapsed > T.Jump+Windup(P)+Dt)
         Plan.JumpAt=-1;
     // A delayed ordinary block read must still be legal at takeoff.
     // Rebound commands and late signature counters have their own rules.
-    if (LayFlight && Plan.JumpAt>=0 && !Plan.Roof && Data[I].ReplacesMove!="Jump:RearClaw" &&
+    if (LayFlight && Plan.JumpAt>=0 && Data[I].ReplacesMove!="Jump:RearClaw" &&
         (!Rising() || Elapsed>=BlockClose[I]))
         Plan.JumpAt=-1;
     if (Plan.JumpAt >= 0 && Live + Dt * .5f >= Plan.JumpAt && P.Free())
     {
-        C.Special = false;
-        C.Jump = !C.Special;
+        C.Jump = true;
         C.Move = Plan.Arrival;
         // Retreat with a runner who has beaten the outside shoulder.
         // Keep lateral clearance, and never launch through a stationary shot.
-        if (!Plan.Roof && !Ultimate && TeamOf(I)!=Team &&
+        if (!Ultimate && TeamOf(I)!=Team &&
             (RunningLay || (Phase==EPlay::Dunk && !Alley.Valid() && !PosterLocked)))
         {
             const auto& H=A[Owner];
@@ -632,7 +628,7 @@ FCommands FMatch::Steer(int I, float Dt)
                 C.Move=(C.Move+In*FMath::Max(0.,Retreat-(C.Move|In))).GetClampedToMaxSize(1);
             }
         }
-        if (LayGuard && !Plan.Roof && !A[Owner].Hook && !A[Owner].FloatShot)
+        if (LayGuard)
             C.Move=ContestStride(*this,I,C.Move);
         Plan.JumpAt = -1;
         return C;

@@ -300,7 +300,7 @@ bool FTrioEarnedTest::RunTest(const FString &)
     H.Face = V2(1, 0);
     // Stay outside ordinary dunk range but inside the arc. From 6.8 m
     // the uncontested three can be worth more than a guaranteed two.
-    const float Range = (M.T.DunkRadius + FMath::Min(M.T.Arc, M.Data[0].SignatureValue)) * .5f;
+    const float Range = M.T.DunkRadius * .5f;
     H.P = M.Rim(0) - H.Face * Range;
     H.Velocity = H.Face * M.Speed(0, true);
     H.Fuel = M.T.MaxTurbo;
@@ -312,23 +312,20 @@ bool FTrioEarnedTest::RunTest(const FString &)
         }
     PlanTeam(M, M);
     Attack(M, FPlanRead(M, 0));
-    TestFalse(TEXT("Full turbo does not fund a signature"), M.Plans[0].Edge.Special);
     M.Award(0, FMatch::Make, 0);
-    // Teammate awards now fund their own Ultimates only. A stale team
-    // balance must not divert the open handler from ordinary basketball.
+    // Teammate awards fund their own Ultimates only.
     M.Award(2, FMatch::Assist, 0);
     M.Award(1, FMatch::Stop, 0);
     M.Plans[0] = {};
     Attack(M, FPlanRead(M, 0));
-    TestTrue(TEXT("Awards charge Ultimates without team Power"),
-        H.Meter > 0 && M.TeamPower(0) == 0 && !M.Ready(0) && !M.Plans[0].Edge.Special);
-    M.Economy.Power[0] = 150;
+    TestTrue(TEXT("Awards charge the Ultimate"),
+        H.Meter > 0);
     M.Plans[0] = {};
     // Decide applies the breakaway read after Attack, before steering.
     M.Decide(0, M, 1.f / M.T.Decision.Hz);
     const auto &Plan = M.Plans[0];
-    TestTrue(TEXT("Keep attacking the open rim even with a stale balance"),
-        !M.Ready(0) && !Plan.Edge.Special && !Plan.Edge.Pass &&
+    TestTrue(TEXT("Keep attacking the open rim"),
+        !Plan.Edge.Pass &&
         (Plan.Edge.Shoot || ((Plan.Target - H.P) | H.Face) > 0));
     return true;
 }
@@ -416,7 +413,7 @@ bool FLateLobSetupTest::RunTest(const FString &)
     M.Clock = M.T.Possession;
     M.Time = M.T.Shot.BestLookByS;
     M.Live = 180 - M.Time;
-    M.A[0].Meter = M.ChargeCost(0, true);
+    M.A[0].Meter = M.ChargeCost(0);
     M.A[0].Caught = 0;
     for (int J : M.Players())
     {
@@ -426,7 +423,7 @@ bool FLateLobSetupTest::RunTest(const FString &)
     }
     PlanTeam(M, M);
     TestTrue(TEXT("No lob window yet despite full charge"),
-        M.CanAfford(0, true) && M.UltimatePartner(0, {}) < 0);
+        M.CanAfford(0) && M.UltimatePartner(0, {}) < 0);
     for (float Left : {M.T.Shot.BestLookByS, M.T.Shot.LateGameS})
     {
         M.Time = Left;
@@ -481,7 +478,6 @@ bool FLateSwingTest::RunTest(const FString &)
     // The alternative has to be available before the release deadline.
     FMatch Probe = M;
     Probe.A[0].Meter = 0;
-    Probe.A[0].Used = Probe.Id;
     FCommands Press;
     Press.Shoot = true;
     const FPlanRead AuditRead(Probe,0);
@@ -518,7 +514,7 @@ bool FLateSwingTest::RunTest(const FString &)
     TestEqual(TEXT("Late swing still respects the return lock"), Read.DeliveryTo(1).OpenPoints, 0);
     M.A[0].Caught = M.T.Pass.ReturnLockS;
     TestEqual(TEXT("Shooter is available after the defense resets"),
-              Read.Delivery(false, M.T.Outside).OpenPoints, int(M.T.Outside));
+              Read.Delivery(M.T.Outside).OpenPoints, int(M.T.Outside));
     M.Clock = Pass.Flight + M.T.Shot.FinishHoldS;
     TestEqual(TEXT("No follow-up shot if the catch uses the clock"), Read.DeliveryTo(1).OpenPoints, 0);
     return true;

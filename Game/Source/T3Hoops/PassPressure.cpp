@@ -8,8 +8,8 @@ FMatch::FPassHand FMatch::ReadPassHand(const FHooper& P) const
     const bool Jump=BlockActive(P);
     const bool Swipe=P.Swipe>=SwipeStart && P.Swipe<=.2501f;
     // A poke or a winding swipe can still touch the lane with normal reach.
-    const bool Available=(P.Reach || P.Swipe) && !P.Down && !P.Lock && !P.Stun && !P.Air && !P.Arm;
-    return {P.Free() || P.Slide || Jump || Available, Jump, Swipe,
+    const bool Available=(P.Reach || P.Swipe) && !P.Down && !P.Lock && !P.Stun && !P.Air;
+    return {P.Free() || Jump || Available, Jump, Swipe,
         Swipe || Jump || P.Palm>0 || (P.Reach>0 && P.Reach<=T.Poke*.5f)};
 }
 
@@ -25,7 +25,7 @@ bool FMatch::AdvanceSwipe(FHooper& P,float Dt) const
 
 bool FMatch::OverheadLane(int I,V2 Target) const
 {
-    if (Phase!=EPlay::Carry || !IsPlayer(I) || I!=Owner || A[I].Feed || A[I].Air ||
+    if (Phase!=EPlay::Carry || !IsPlayer(I) || I!=Owner || A[I].Air ||
         A[I].Hold || A[I].Lay || A[I].Post.Active || A[I].JumpPassAge>=0 ||
         Clock<=FPassRelease::StandingWindup || (Time<=FPassRelease::StandingWindup)) return false;
     const V2 Lane=Target-A[I].P;

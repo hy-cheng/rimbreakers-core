@@ -201,7 +201,7 @@ bool FMatch::DownhillEuro(int I) const
 
 EMidDrive FMatch::MidRangeDrive(int I,const FCommands& C) const
 {
-    if (!DunkLimits.Enabled || !C.Turbo || A[I].Fuel<=0 || C.Special || C.Post || !Driving(I,C))
+    if (!DunkLimits.Enabled || !C.Turbo || A[I].Fuel<=0 || C.Post || !Driving(I,C))
         return EMidDrive::None;
     const V2 From=A[I].P, To=Rim(TeamOf(I))-From;
     if (To.Size()<=DunkLimits.RimAttackM || To.Size()>DunkLimits.MidDriveM) return EMidDrive::None;

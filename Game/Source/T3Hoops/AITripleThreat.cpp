@@ -3,7 +3,6 @@
 #include "AIScreens.h"
 #include "AIDriveKick.h"
 #include "DriveRead.h"
-#include "AIPower.h"
 #include "Scouting.h"
 #include "SetBook.h"
 #include "ShotOpenness.h"
@@ -248,9 +247,6 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
         FCommands Jumper;
         Jumper.Shoot = true;
         const auto Shot = Read.Look(Jumper);
-        if (Catch && PowerAtRisk(View, View.Team) && View.CanSpendPower(I) &&
-            PowerShot(Read.BestShot(true), Read.BestShot()))
-            return EMove::None;
         if (ReadyShot(Shot))
             return EMove::Shoot;
         // Take the first step on the catch tick, including after a help kick.

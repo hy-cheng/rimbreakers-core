@@ -29,10 +29,6 @@ struct FAthleteRow
     FString UltimatePrimary {};
     FUltimateTiming UltimateTiming;
     float Tier1Gain {};
-    FString SignatureArchetype {};
-    float SignatureFlightS {};
-    float SignatureImpact {};
-    float SignatureReliability {};
     float UltimateMinM {};
     float UltimateMaxM {};
     float UltimateRelayS {};
@@ -43,8 +39,6 @@ struct FAthleteRow
     float BreakResetWallS {};
     float BreakHoldWallS {};
     float BreakGetUpS {};
-    float SignatureRadiusM {};
-    float SignaturePredictS {};
     float UltimateArcM {};
     float UltimateDriftS {};
     float UltimateApexReleaseS {};
@@ -68,7 +62,6 @@ struct FAthleteRow
     float UltimatePartnerRimM {};
     bool UltimatePartnerScores {};
     float MoveDistanceM {};
-    float SignatureWindowS {};
     float UltimateWindowS {};
     float UltimateTakeoffS {};
     float MoveReturnS {};
@@ -91,7 +84,7 @@ struct FAthleteRow
     int ArcShot() const { const auto& R=Ratings(); return R.Zone(R.Long,Range,R.BaseRange); }
     int BestJumper() const { return FMath::Max(MidShot(),ArcShot()); }
     FName SignatureKit {};
-    // Which regular skill and passive the player holds. Dealt like an Ultimate, so None in base play.
+    // Which passive the player holds. Dealt like an Ultimate, so None in base play.
     const FName& SkillKit() const { return SignatureClip; }
     bool MidrangeFade() const { return UltimatePrimary=="DoubleSpinFade" && Ratings().PullUp>=90; }
     FName Archetype {};
@@ -116,7 +109,6 @@ struct FAthleteRow
     {
         return FMath::Clamp(.003f*((Paint ? Block : Steal)-60),-.10f,.10f);
     }
-    int32 SignatureCost {};
     int32 UltimateCost {};
     int32 UltimatePoints {};
     float UltimateRadiusM {};
@@ -131,10 +123,7 @@ struct FAthleteRow
     FString UltimateEffect {};
     FString UltimateCounterplay {};
     FBlockOverride MoveBlock;
-    FBlockOverride SignatureBlock;
     FBlockOverride UltimateBlock;
-    float SignatureValue {};
-    float Tier3SignatureValue {};
     FString ReplacesMove;
     FString DisplayName {};
     FString FullName {}; // Credits and biographies only.
@@ -334,7 +323,6 @@ struct FHoopsDefense
 
 struct FHoopsAbility
 {
-    float SkillLossToleranceEV{};
     float PrimeFraction{};
     float ClutchHoldMaxS{};
     float MeterStart{};
@@ -582,13 +570,7 @@ struct FCourtRules
     float Poke = .12f;
     float Exposure = .30f;
     float Slow = .35f;
-    float RushWarn = .2f;
-    float RushTime = .15f;
     float Fake = .15f;
-    float CrossTime = .30f;
-    float SlideTime = .25f;
-    float CometMin = 7;
-    float CometMax = 9;
     float AssistTime = 3;
     float Crash = 8;
     float Outlet = 5;
@@ -630,7 +612,6 @@ struct FCourtRules
     float DunkTime = 0.9f;
     float LandingBlend = .20f;
     float RoofZone = 3.0f;
-    float RushRange = 2.5f;
     float MaxHold = 0.95f;
     float Perfect = 0.55f;
     float Window = 0.06f;
@@ -728,7 +709,6 @@ struct FCourtRules
     float Notice = 1.15f;
     float Shake = 0.18f;
     float Flash = 0.22f;
-    float StepSpeed = 10.0f;
     float PassHeight = 1.35f;
     float InboundHeight = 1.3f;
     float HandOffset = .25f;

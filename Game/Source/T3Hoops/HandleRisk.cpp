@@ -109,7 +109,7 @@ bool FMatch::TryChain(int I,const FCommands& C,SigMoves::ETake Take)
     if (!CanChain(I)) return false;
     const bool Euro=C.Shoot && !P.Lay && V2::Distance(P.P,Rim(Team))<=T.BigRadius &&
         OffenseView::LayClip(*this,I)=="OB_Euro_Step";
-    if (C.Pass || C.Special || C.Ultimate || (C.Shoot && !Euro))
+    if (C.Pass || C.Ultimate || (C.Shoot && !Euro))
     {
         if (P.CurtainChain) P.Cancel(); // Let Act dispatch the new action normally.
         return false;
@@ -134,7 +134,7 @@ bool FMatch::BufferChain(int I,const FCommands& C,SigMoves::ETake Take)
 {
     auto& P=A[I];
     if (Phase!=EPlay::Carry || Owner!=I || !HumanControlled(I) || !C.Pick || !P.CrossAge || P.Lay ||
-        C.Pass || C.Shoot || C.Jump || C.Special || C.Ultimate || P.Down || P.Stun || P.Lock ||
+        C.Pass || C.Shoot || C.Jump || C.Ultimate || P.Down || P.Stun || P.Lock ||
         P.Link.Queued || !P.Link.Clip.IsNone() || (P.StepBackCard && Take==SigMoves::ETake::Back) ||
         (!C.Spin && C.Flick.Size()<T.InputMin)) return false;
     P.Link.Plain=true;

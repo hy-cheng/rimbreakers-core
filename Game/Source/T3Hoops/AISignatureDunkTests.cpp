@@ -51,7 +51,7 @@ bool FAISignatureGather::RunTest(const FString &)
         const float Before=P.Fuel;
         constexpr float Dt=1.f/60;
         const FCommands C=M.Bot(I,Dt);
-        TestTrue(TEXT("LT+RT+X from the shared planner"),C.Shoot && C.SigHeld && C.Turbo && !C.Special &&
+        TestTrue(TEXT("LT+RT+X from the shared planner"),C.Shoot && C.SigHeld && C.Turbo &&
             !C.Ultimate && M.Choose(I,C)==EFinish::Power && P.Fuel==Before);
         M.Act(I,C,Dt);
         const auto *Track=M.DunkTrack();

@@ -53,8 +53,8 @@ FEarned Earned(const FMatch& M, int Defender);
 constexpr float FullM = .9f, ZeroM = 2.5f, HandUpM = .4f, ClosingMps = 3.f, ClosingAdd = .15f;
 // Team contest (19 Dec, "Multiple defenders"): highest + 0.6 x second + 0.3 x third, capped at 1.8.
 constexpr float SecondShare = .6f, ThirdShare = .3f, TeamCap = 1.8f, ContainedTeam = 1.4f, FacingCos = .5f;
-// Eclipse (arm out, was -29 at 2.40 m) and Long Shadow (planted hand-up radius) fold in as boosts.
-constexpr float EclipseReachM = 1.f, EclipseCap = 1.3f, ShadowCap = 1.1f;
+// Long Shadow (planted hand-up radius) folds in as a boost.
+constexpr float ShadowCap = 1.1f;
 // Make-% terms.
 constexpr float ContestPct = 22.f, WideOpenPct = 5.f;
 constexpr float WideOpenM = 3.f;

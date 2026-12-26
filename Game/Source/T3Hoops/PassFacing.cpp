@@ -13,18 +13,17 @@ void FMatch::ReportFramePass(int I,const TCHAR* Result,int Defender) const
         OopArc ? 0 : ReleaseLane.CloseMask,OopArc ? 0.f : ReleaseLane.ErrorChance,OopArc ? 0. : ReleaseLane.Error.Size());
 }
 
-float FMatch::DeliverySpeed(int I,V2 Target,bool Lob,bool Powered,bool Bonus) const
+float FMatch::DeliverySpeed(int I,V2 Target,bool Lob,bool Bonus) const
 {
     const auto& P=A[I];
     const auto& Kit=Data[I];
     const bool Skip=!Lob && Kit.ReplacesMove=="Chest:Skip" && V2::Distance(P.P,Target)>Kit.MoveDistanceM;
     const bool Spiral=Lob && Kit.ReplacesMove=="Lob:Spiral" && P.P.X*Rim(TeamOf(I)).X<0;
-    float Rate=Powered ? (Lob ? Kit.SignatureValue : 23.f) :
-        Skip || Spiral ? Kit.MoveSpeedMps : Lob ? T.LobSpeed :
+    float Rate=Skip || Spiral ? Kit.MoveSpeedMps : Lob ? T.LobSpeed :
         Kit.ReplacesMove=="Chest:Bounce" ? T.BounceSpeed : T.PassSpeed;
     if (Kit.SkillKit()=="Skill_Cut_Thread" && P.Buff) Rate*=1.35f;
     if (P.SigMove==SigMoves::EMove::Pass) Rate*=SigMoves::Edges().PassRate;
-    if (!Powered) Rate*=Kit.Ratings().PassSpeed();
+    Rate*=Kit.Ratings().PassSpeed();
     return Rate*(Bonus ? FScreenPassWindow::SpeedScale : 1.f);
 }
 
@@ -96,7 +95,7 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
         // Lock the stick choice once. A human request leads the receiver
         // into the gather before testing the actual release geometry.
         TurnState.Cut=HumanControlled(I) && Input.Pass && Input.OopHeld &&
-            Input.Lob && !Input.PlainLob && !P.Feed && InFrontcourt(P.P) && CutOutlet(PassReceiver);
+            Input.Lob && !Input.PlainLob && InFrontcourt(P.P) && CutOutlet(PassReceiver);
         TurnState.Lob=Input.Lob && (TurnState.Cut || Input.PlainLob || Receiver.Down || OopDecision(I,PassReceiver,nullptr,Input.Move)!=EOopDecision::Pass);
         TurnState.PlainLob=Input.PlainLob;
         TurnState.Aim=Input.Move;

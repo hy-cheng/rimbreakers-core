@@ -42,7 +42,6 @@ void FMatch::BufferLegendary(FCommands Input)
         Edge.SigHeld=C.SigHeld;
         Edge.Post=C.Post;
         if (C.Ultimate) Edge.Ultimate=true;
-        else if (C.Special) Edge.Special=true;
         else if (C.Jump) Edge.Jump=true;
         else if (C.Pass)
         {

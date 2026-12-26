@@ -157,7 +157,7 @@ inline bool SpaceCatch(FMatch& G,const FPlanRead& R)
         !M.IsTeammate(H,Call.Roller) || !M.IsTeammate(H,Call.Wing) ||
         Deadline(G)<=M.T.Shot.BestLookByS+M.T.Partner.SwingS ||
         P.Caught>Sets[IsoIndex].Beats[0].LimitS || P.Lay || P.Hold || P.Committed ||
-        P.Feed || P.Post.Active || Transition(M)) return Cancel();
+        P.Post.Active || Transition(M)) return Cancel();
     for (int J:M.Teammates(H))
         if (G.HumanControlled(J) || LivePick(G,J)) return Cancel();
 
@@ -186,8 +186,7 @@ inline int QuickChoice(const FMatch& G,const FMatch& M,const FSetCall& S,bool& R
 {
     const int H=S.Slots[Lead], P=S.Slots[Post], W=S.Slots[Wing];
     const auto& Handler=M.A[H];
-    if (Handler.DeadDribble || !Handler.Free() || Handler.Post.Active || G.A[H].Feed ||
-        G.HumanControlled(H)) return -1;
+    if (Handler.DeadDribble || !Handler.Free() || Handler.Post.Active || G.HumanControlled(H)) return -1;
     FRandomStream Draw(HashCombineFast(uint32(M.Audit.Seed)^0x5049434bu,uint32(M.Id)));
     const bool Room=Deadline(G)>M.T.Partner.AttackS;
     const bool Screening=LivePick(G,P) || LivePick(G,W);

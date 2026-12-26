@@ -2,33 +2,6 @@
 
 namespace TrioSkills
 {
-int ResolveTarget(const FMatch& M,FEvent Event)
-{
-    const int I=Event.Source, J=Event.Target;
-    if (!M.IsPlayer(I) || M.TeamOf(I)!=Event.Team || M.Team!=Event.Team ||
-        M.Id!=Event.Id || M.Owner!=I || M.Phase!=EPlay::Carry) return INDEX_NONE;
-
-    const auto& P=M.A[I];
-    const auto& D=M.Data[I];
-    switch (Event.Type)
-    {
-    case EEvent::FalseExit:
-        if (D.SkillKit()!="Skill_False_Exit") return INDEX_NONE;
-        // Lock the assigned defender on press. Advance samples that same victim
-        // even if help becomes closer or a switch happens during the tell.
-        if (J!=P.Mark || !M.Opponents(I).Contains(J) || M.A[J].Down ||
-            V2::Distance(P.P,M.A[J].P)>D.SignatureRadiusM || !M.Facing(M.A[J],P.P))
-            return INDEX_NONE;
-        return J;
-    case EEvent::OutletRelease:
-        if (D.SkillKit()!="Skill_Riptide_Outlet" || !P.Feed || J!=M.PassReceiver || !M.IsTeammate(I,J))
-            return INDEX_NONE;
-        // Revalidate the bound receiver without selecting a new outlet.
-        return M.CanReceive(J) ? J : INDEX_NONE;
-    default:
-        return INDEX_NONE;
-    }
-}
 
 bool TrailsRunner(const FMatch& M,int Defender)
 {
@@ -84,33 +57,13 @@ void OnBasketballEvent(FMatch& M,FEvent Event)
     {
         // Neither a team pass nor a loose recovery is a continuous dribble.
         // Keep already-earned timed bonuses and once-per-ID flags on recovery.
-        P.PriorSide=P.Near=P.ReadTimer=0;
+        P.PriorSide=P.Near=0;
         if (Overtime)
         {
-            P.Buff=P.Slow=P.Arm=P.Stationary=0;
+            P.Buff=P.Stationary=0;
             P.Planted=false;
         }
     }
-    if (Overtime)
-    {
-        M.HexTeam=INDEX_NONE;
-        M.HexDuration=0;
-    }
 }
 
-FRead LeftMargin(const FMatch& M)
-{
-    FRead Result;
-    const int I=M.Owner;
-    if (!M.IsPlayer(I) || M.Phase!=EPlay::Carry || M.A[I].ReadTimer<=0 ||
-        M.Data[I].SkillKit()!="Skill_Left_Margin") return Result;
-    for (int J:M.Opponents(I))
-    {
-        const auto& Q=M.A[J];
-        if (Q.Down || !M.Facing(Q,M.A[I].P)) continue;
-        Result.Mask|=1<<J;
-        Result.Projected[J]=M.Bound(Q.P+Q.Velocity*M.Data[I].SignaturePredictS);
-    }
-    return Result;
-}
 }

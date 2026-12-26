@@ -316,16 +316,13 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
         Interior[D]=Settled && InteriorRole(Q);
         // A rim counter is best used against the roll. A perimeter
         // counter needs time to square up before the dribble is committed.
-        const bool Ready = CanTrade && M.A[I].Free() && M.CanAfford(I, true);
+        const bool Ready = CanTrade && M.A[I].Free() && M.CanAfford(I);
         const auto &Kind = Q.UltimatePrimary;
         const bool Anchor = (Ready && (Kind == "RimCatch" || Kind == "GateSwat")) ||
             (CanTrade && Kind == "GateSwat" && Range > Q.UltimateThreatM &&
-             M.Charge(I, true) >= M.ChargeCost(I, true) * M.T.Ability.PrimeFraction);
+             M.Charge(I) >= M.ChargeCost(I) * M.T.Ability.PrimeFraction);
         const bool Pressure = (Ready && (Kind == "FacingSnatch" || Kind == "BlackoutPin" ||
-            Kind == "ChasePin" || Kind == "CageStrip")) ||
-            (CanTrade && M.A[I].Free() && Q.SkillKit() == "Skill_Needle_Rush" && M.Ready(I) &&
-             Range > M.T.Shot.OrdinaryThreeMaxM &&
-             ETA(M, I, H.P, M.T.RushRange) < ETA(M, M.Owner, Hoop, M.T.DunkRadius));
+            Kind == "ChasePin" || Kind == "CageStrip"));
         for (int O = 0; O < Off.Num(); ++O)
         {
             const int J = Off[O];

@@ -22,7 +22,7 @@ bool FSharedStopSetup::RunTest(const FString &)
             const auto Axis = HoopsAI::Unit(Hoop);
             auto &P = M.A[Stop];
             P.Cancel();
-            P.Meter = FMath::CeilToInt(M.ChargeCost(Stop,true) * M.T.Ability.PrimeFraction);
+            P.Meter = FMath::CeilToInt(M.ChargeCost(Stop) * M.T.Ability.PrimeFraction);
             P.P = Hoop - Axis * (M.Data[Stop].UltimateRadiusM + 1);
             M.A[Handler].P = Hoop - Axis * 4.;
             M.Bot(Stop, 1 / M.T.Decision.Hz);

@@ -43,7 +43,7 @@ bool FFramePassTest::RunTest(const FString&)
         Read.BeginPass(0,false,{},1);
         TestTrue(TEXT("AI and live outlet flight agree"),FMath::IsNearlyEqual(Outlet.Flight,Read.Duration,.0001f));
         const float Scale=Big ? .9f : 1.f;
-        for (int Kind=0;Kind<6;++Kind)
+        for (int Kind=0;Kind<4;++Kind)
         {
             FMatch M=Base;
             M.A[0].ForwardRig=Big;
@@ -52,18 +52,9 @@ bool FFramePassTest::RunTest(const FString&)
             D.ReplacesMove=Kind==1 ? "Chest:Bounce" : Kind==3 ? "Chest:Skip" : "Chest:Pass";
             D.MoveSpeedMps=20;
             D.MoveDistanceM=3;
-            D.SignatureValue=17;
-            const bool Lob=Kind==2 || Kind==5;
-            M.A[0].Feed=Kind>=4;
-            if (Lob && M.A[0].Feed)
-            {
-                // Keep the six-metre flight and marginal catch, with both
-                // ends of the powered feed inside the arc.
-                M.A[0].P=M.Rim(0)-V2(3,3);
-                M.A[1].P=M.Rim(0)-V2(3,-3);
-            }
-            const float Rates[]={M.T.PassSpeed,M.T.BounceSpeed,M.T.LobSpeed,20,23,17};
-            const float Forecast=M.DeliverySpeed(0,M.A[1].P,Lob,M.A[0].Feed);
+            const bool Lob=Kind==2;
+            const float Rates[]={M.T.PassSpeed,M.T.BounceSpeed,M.T.LobSpeed,20};
+            const float Forecast=M.DeliverySpeed(0,M.A[1].P,Lob);
             M.BeginPass(0,Lob,{},1,true);
             TestTrue(TEXT("Forecast rate matches live kit"),FMath::IsNearlyEqual(Forecast,M.PassRate) &&
                 FMath::IsNearlyEqual(M.PassRate,Rates[Kind]*Scale,.0001f));

@@ -41,7 +41,7 @@ bool FUltimateApproachTest::RunTest(const FString&)
         Base.ConfigureQuickMatch();
         Base.Gain(0);
         Base.Live=Base.ControlAt=Base.Takeaway=2;
-        Base.A[0].Meter=Base.ChargeCost(0,true);
+        Base.A[0].Meter=Base.ChargeCost(0);
         if (!TestEqual(TEXT("3v3 approach fixture"),Base.PlayerCount(),6)) return false;
         const auto& D=Base.Data[0];
         const bool Pivot=D.UltimatePrimary=="PivotSpinDunk";

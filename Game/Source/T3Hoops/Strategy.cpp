@@ -40,15 +40,14 @@ static FHooper PublicPose(const FHooper &P)
     Q.ScreenWindow = P.ScreenWindow;
     Q.SigMove=P.SigMove; Q.Buff=P.Buff;
     Q.PoseTime = P.PoseTime;
-    Q.Down=P.Down; Q.Arm=P.Arm; Q.Wind=P.Wind; Q.Pinch=P.Pinch;
+    Q.Down=P.Down; Q.Pinch=P.Pinch;
     Q.CatchJumper=P.CatchJumper; Q.Planted=P.Planted;
-    Q.Stationary=P.Stationary; Q.Hook=P.Hook; Q.FloatShot=P.FloatShot; Q.ReadTimer=P.ReadTimer;
+    Q.Stationary=P.Stationary;
     Q.Velocity = P.Velocity;
     Q.Face = P.Face;
     Q.Stride = P.Stride;
     Q.Fuel = P.Fuel;
     Q.Hot = P.Hot;
-    Q.Used = P.Used;
     Q.Meter = P.Meter;
     Q.Lock = P.Lock;
     Q.Stun = P.Stun;
@@ -57,11 +56,9 @@ static FHooper PublicPose(const FHooper &P)
     Q.Air = P.Air;
     Q.AlleyLift = P.AlleyLift;
     Q.Landing = P.Landing;
-    Q.Roof = P.Roof;
     Q.NormalJump = P.NormalJump;
     Q.Blocks = P.Blocks;
     Q.RearClaw = P.RearClaw;
-    Q.Chasing = P.Chasing;
     Q.Sealed = P.Sealed;
     Q.Deck = P.Deck;
     Q.Rank = P.Rank;
@@ -74,15 +71,10 @@ static FHooper PublicPose(const FHooper &P)
     Q.Swipe = P.Swipe;
     Q.Shield = P.Shield;
     Q.Call = P.Call;
-    Q.Step = P.Step;
-    Q.Delay = P.Delay;
-    Q.Slide = P.Slide;
     Q.DeadDribble = P.DeadDribble;
     Q.StrongLeft = P.StrongLeft;
     Q.StepBackCard = P.StepBackCard;
     Q.CurtainChain = P.CurtainChain;
-    Q.Cross = P.Cross;
-    Q.Rush = P.Rush;
     Q.CrossAge = P.CrossAge;
     Q.Repeat = P.Repeat;
     Q.TravelM = P.TravelM;
@@ -101,9 +93,7 @@ static FHooper PublicPose(const FHooper &P)
         Q.GroundRate=P.GroundRate; Q.RunIn=P.RunIn;
         Q.LayLeft=P.LayLeft; Q.LeadTurbo=P.LeadTurbo;
     }
-    Q.Comet = P.Comet;
     Q.Hold = P.Hold;
-    Q.Margin = P.Margin;
     Q.Committed = P.Committed;
     Q.Broken = P.Broken;
     if (P.Committed || P.Lay)
@@ -173,21 +163,8 @@ void Project(const FMatch &M, int I, FHooper &P, float Dt, const V2 *Target)
         {
             P.Air = 0;
             P.Lock = M.BlockRecovery(P);
-            P.Roof = P.Chasing = P.RearClaw = P.NormalJump = false;
+            P.RearClaw = P.NormalJump = false;
         }
-    }
-    else if (P.Step)
-    {
-        float Speed = P.Rush    ? M.Data[I].SignatureValue / T.RushTime
-                      : P.Cross ? M.Data[I].SignatureValue / T.CrossTime
-                      : P.Slide ? M.Data[I].SignatureValue / T.SlideTime
-                                : T.StepSpeed;
-        float Travel = FMath::Min(P.Step, Speed * FMath::Max(0.f, Dt - P.Delay));
-        Delta = P.Stride * Travel;
-        P.Step -= Travel;
-        if (!P.Step && P.Slide)
-            P.Lock = T.Recovery;
-        Dec(P.Delay);
     }
     else if (P.CrossAge || P.Extra)
     {
@@ -242,7 +219,7 @@ void Project(const FMatch &M, int I, FHooper &P, float Dt, const V2 *Target)
         const auto &Q = M.A[J];
         const bool PostPin=Q.Route==ERoute::PostSeal && Q.Mark==I && Q.RouteTime>0 &&
             Q.Free() && Q.Velocity.Size()<.6;
-        if (P.Air || Q.Air || (!Q.Sealed && !PostPin && Q.Route != ERoute::Set && !P.Step && I != M.Owner))
+        if (P.Air || Q.Air || (!Q.Sealed && !PostPin && Q.Route != ERoute::Set && I != M.Owner))
             continue;
         V2 N = Unit(P.P - Q.P);
         if (Gap(P.P + Delta, Q.P) < T.Gap && (N | Delta) < 0)
@@ -294,8 +271,7 @@ static void ProtectDrive(const FMatch& M,int I,FIntent& Plan)
     using namespace HoopsAI;
     auto& C=Plan.Edge;
     const auto& H=M.A[I];
-    if (!C.Pass || C.Lob || C.TrapOutlet || C.Special || C.Ultimate || H.Feed ||
-        M.Phase!=EPlay::Carry || I!=M.Owner || M.Ultimate ||
+    if (!C.Pass || C.Lob || C.TrapOutlet || C.Ultimate || M.Phase!=EPlay::Carry || I!=M.Owner || M.Ultimate ||
         M.Clock<3 || (M.Time<3) || !M.InFrontcourt(H.P) ||
         H.DeadDribble || H.Post.Active || H.Committed || !H.Free()) return;
     const int J=M.PassChoice(I,C.Move,C.PassTarget);
@@ -391,7 +367,7 @@ static int SidelineGuard(const HoopsAI::FPlanRead &R)
     const auto &P = R.P;
     const auto &T = R.T;
     if (M.Phase != EPlay::Carry || M.Ultimate || LastTrip(M) ||
-        P.Stun || P.Post.Active || P.Committed || P.Feed || P.Hold || P.Lay || P.Air ||
+        P.Stun || P.Post.Active || P.Committed || P.Hold || P.Lay || P.Air ||
         !M.InFrontcourt(P.P) || FMath::Abs(P.P.X) < FMath::Abs(R.Hoop.X) - M.ThreeLine() ||
         FMath::Abs(P.P.Y) < T.Width * .5 - T.Drive.FullSpaceM ||
         (M.Audit.Set.Trip == M.Id && M.Audit.Set.Manual))
@@ -456,7 +432,7 @@ static void ExitSideline(FMatch &G, const HoopsAI::FPlanRead &R)
     auto &N = G.Plans[R.I];
     const auto &C = N.Edge;
     const float Time = Deadline(M);
-    if (C.Pass || C.Shoot || C.Special || C.Ultimate || !C.Flick.IsNearlyZero() ||
+    if (C.Pass || C.Shoot || C.Ultimate || !C.Flick.IsNearlyZero() ||
         N.Bait || P.DeadDribble || Time <= T.ReadTime + T.Shot.LastReleaseBufferS)
         return;
 
@@ -591,7 +567,6 @@ void FMatch::ObserveCourt(float Dt)
     S.HeldHandler = HeldHandler;
     S.HeldDefender = HeldDefender;
     S.Ultimate = Ultimate;
-    S.Sky = Sky;
     S.OopFinish = OopFinish;
     S.PosterLocked = PosterLocked;
     S.Bank = Bank;
@@ -660,7 +635,6 @@ void FMatch::ObserveCourt(float Dt)
     View.ThreeRadiusM = ThreeRadiusM;
     View.CornerThreeM = CornerThreeM;
     View.MaxPace = MaxPace;
-    View.FloaterFlightS = FloaterFlightS;
     View.OnBallSpeedScale = OnBallSpeedScale;
     View.OffBallSpeedScale = OffBallSpeedScale;
     View.BrakeMps2 = BrakeMps2;
@@ -737,7 +711,6 @@ void FMatch::ObserveCourt(float Dt)
     View.Audit.KickAt = Audit.KickAt;
     View.ThreatState = ThreatState;
     View.Ultimate = Seen.Ultimate;
-    View.Sky = Seen.Sky;
     View.OopFinish = Seen.OopFinish;
     View.PosterLocked = Seen.PosterLocked;
     View.PosterMarginPct = PosterMarginPct;
@@ -838,7 +811,7 @@ void FMatch::ObserveCourt(float Dt)
         View.Ball = V2(Point);
         View.Z = Point.Z;
     }
-    else if (Phase == EPlay::Dunk && !Seen.Ultimate && !Seen.Sky && !Seen.OopFinish)
+    else if (Phase == EPlay::Dunk && !Seen.Ultimate && !Seen.OopFinish)
     {
         // Use the same visible launch curve as Travel. Linear projection
         // leaves the runner behind the actual crossing on a running dunk.
@@ -891,7 +864,7 @@ void FMatch::ObserveCourt(float Dt)
             ProtectDrive(Court,I,Plan);
             const auto& C=Plan.Edge;
             V2 Drift{};
-            Plan.PlantJumper=C.Shoot && !C.Special && !C.Ultimate && !C.Pass && !C.Post &&
+            Plan.PlantJumper=C.Shoot && !C.Ultimate && !C.Pass && !C.Post &&
                 !Plan.FollowFake && Court.Choose(I,C)==EFinish::Jumper && JumperPlant(Court,I,Drift)>0;
             if (Plan.PlantJumper)
             {
@@ -957,7 +930,7 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
         N.Run=N.Urgent=Hurry || Double;
         return true;
     }
-    if (R.P.Feed || R.P.JumpPassAge>=0 || R.P.CrossAge || G.TipEscapeUntil>G.Live) return false;
+    if (R.P.JumpPassAge>=0 || R.P.CrossAge || G.TipEscapeUntil>G.Live) return false;
     // Check a real corridor through the defenders, including the middle
     // of the path. Never steer straight through a defender to split a trap.
     const float Skill=FMath::Clamp((M.SecureHandle(H)-55.f)/35.f,0.f,1.f);
@@ -996,7 +969,7 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
         for (bool Jump:{false,true})
         {
             if (Jump && !Double) break;
-            const auto Pass=R.DeliveryTo(J,false,nullptr,Jump ? G.JumpPassReleaseS() : -1.f,Jump);
+            const auto Pass=R.DeliveryTo(J, nullptr,Jump ? G.JumpPassReleaseS() : -1.f,Jump);
             if (!Pass.Open || !Pass.LiveLane || Pass.Unsafe || Pass.Value<0 ||
                 (!Jump && !Pass.ExchangeLane) || Pass.Risk>M.T.Pass.MaxRisk) continue;
             const double Gain=(Pass.End-Ball.P)|Up;
@@ -1124,7 +1097,7 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
         N.Run=N.Urgent=true;
         return true;
     }
-    if (G.TipEscapeUntil>G.Live || R.P.Feed || R.P.JumpPassAge>=0) return false;
+    if (G.TipEscapeUntil>G.Live || R.P.JumpPassAge>=0) return false;
     // In the frontcourt a good handler can take the open shoulder before
     // throwing over the top. Do not override an open finish or a set shot.
     if (SetTrap && Closed && G.BackcourtLeft<0 && M.SecureHandle(H)>=75 &&
@@ -1149,7 +1122,7 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
         for (int J:M.Teammates(I))
         {
             if (!M.CanReceive(J) || !M.A[J].Free() || Gap(M.A[J].P,Ball.P)<2.) continue;
-            const auto Pass=R.DeliveryTo(J,false,nullptr,High ? G.JumpPassReleaseS() : -1.f,High);
+            const auto Pass=R.DeliveryTo(J, nullptr,High ? G.JumpPassReleaseS() : -1.f,High);
             if (!Pass.Open || !Pass.LiveLane || Pass.Unsafe || Pass.Value<0 ||
                 (!High && !Pass.ExchangeLane) || Pass.Risk>T.Pass.MaxRisk) continue;
             if (Pass.Value>Best) { Best=Pass.Value; Target=J; }
@@ -1229,7 +1202,7 @@ static bool MidrangeCatch(const HoopsAI::FPlanRead& R, FIntent& N)
     const auto& M=R.M;
     const auto& P=R.P;
     if (!M.IsTeammate(R.I,M.Passer) || P.Caught>R.T.Pass.ReturnLockS ||
-        P.DeadDribble || P.Committed || P.Feed || P.Hold || P.Lay || P.Post.Active ||
+        P.DeadDribble || P.Committed || P.Hold || P.Lay || P.Post.Active ||
         R.D.MidShot()<=R.D.ArcShot() || R.D.Style.Release!=FHeroStyle::Midrange ||
         LastTrip(M) || ChasingMultipleScores(M) || ProtectLead(M) || M.Breakaway(R.I) ||
         (M.Audit.Set.Trip==M.Id && M.Audit.Set.Phase>=0)) return false;
@@ -1272,9 +1245,9 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
     const auto &M = R.M;
     const auto &P = R.P;
     if (G.HumanControlled(R.I) || M.Ultimate ||
-        C.Shoot || C.Jump || C.Lob || C.TrapOutlet || C.Special || C.Ultimate ||
+        C.Shoot || C.Jump || C.Lob || C.TrapOutlet || C.Ultimate ||
         P.DeadDribble || P.Post.Active || P.Committed ||
-        P.Feed || P.Hold || P.Lay || !P.Free() || LastTrip(M) ||
+        P.Hold || P.Lay || !P.Free() || LastTrip(M) ||
         (M.Audit.Set.Trip == M.Id && M.Audit.Set.Manual) ||
         Deadline(M) <= R.T.Shot.DesperationBelowS || !Driving(M) ||
         (P.Velocity | Unit(R.Hoop - P.P)) < R.T.Cone * P.Velocity.Size())
@@ -1287,7 +1260,7 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
         if (!M.IsTeammate(R.I, To)) return false;
         const auto Feed = R.DeliveryTo(To);
         if (Feed.Mandatory || Feed.CreatesUltimate || Feed.OpenPoints || Feed.KickEV > 0 ||
-            Feed.PowerValue > 0 || (Feed.Open && Gap(Feed.End, R.Hoop) < R.T.Defense.HelpInM) ||
+            (Feed.Open && Gap(Feed.End, R.Hoop) < R.T.Defense.HelpInM) ||
             (Feed.ExchangeLane && !Feed.Unsafe && Feed.Value >= 0 && ForwardSeal(R, To, Feed.End, Feed.Risk)))
             return false;
     }
@@ -1342,8 +1315,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     // protector, facing the runner means turning away from the launch
     // spot. Do not erase a funded takeoff on that turn. Phase, owner and
     // possession changes reset N above. Steer consumes the jump once.
-    if (Phase==EPlay::Dunk && TeamOf(I)!=Team && N.JumpAt>=0 && !N.Roof &&
-        !View.Ultimate && !View.Sky && !View.OopFinish && !View.Alley.Valid() &&
+    if (Phase==EPlay::Dunk && TeamOf(I)!=Team && N.JumpAt>=0 && !View.Ultimate && !View.OopFinish && !View.Alley.Valid() &&
         !View.DunkTrack() && !View.PosterLocked && P.Free() && CanChallenge(View,I) &&
         (Gap(P.P,Read.Hoop)<=View.PosterReachM ||
          Gap(P.P+N.Arrival*(View.T.JumpSpeed*View.OrdinaryOpen(P)),Read.Hoop)<=View.PosterReachM))
@@ -1410,7 +1382,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     const bool Downhill = Handler && (Edge.Beaten ||
         (!Edge.Continuation && (Live < N.AdvantageUntil || Live < N.RimRunUntil)));
     FCharge *Opportunity = nullptr;
-    if (Harness && View.CanAfford(I, true))
+    if (Harness && View.CanAfford(I))
     {
         const auto &D = Data[I];
         const auto &K = D.UltimatePrimary;
@@ -1478,7 +1450,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     }
     if (!P.Free() && !P.Broken && !P.Whiff)
         return;
-    // A skill setup cannot displace the first run back. Guard still gives
+    // A setup cannot displace the first run back. Guard still gives
     // legal counters priority and handles the pickup with normal footwork.
     if (TeamOf(I) != Team && View.Audit.Trio.Retreating)
     {
@@ -1586,7 +1558,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     const auto &Pick=View.Audit.Trio;
     if (Handler && Pick.Id==Id && Pick.Cutter==I && Live<Pick.CoverUntil &&
         P.Caught<.65f && !P.Hold && !P.DeadDribble && !P.Committed &&
-        N.Edge.Shoot && !N.Edge.Special && !N.Edge.Ultimate && !N.Edge.Pass &&
+        N.Edge.Shoot && !N.Edge.Ultimate && !N.Edge.Pass &&
         Read.D.ArcShot()>=T.Defense.ShooterRange && Deadline(View)>T.Shot.DesperationBelowS &&
         View.Choose(I,N.Edge)==EFinish::Jumper)
     {
@@ -1627,7 +1599,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         N.PickupReadUntil=Live+.25f;
     if (Handler && P.DeadDribble && P.Free() && !P.Hold && !P.Committed &&
         (Live>=N.PickupReadUntil || Deadline(View)<=T.Shot.DesperationBelowS) &&
-        !N.Edge.Pass && !N.Edge.Shoot && !N.Edge.Ultimate && !N.Edge.Special && !ProtectLead(View))
+        !N.Edge.Pass && !N.Edge.Shoot && !N.Edge.Ultimate && !ProtectLead(View))
     {
         auto Shot=Read.BestShot();
         int Outlet=-1;
@@ -1664,7 +1636,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         }
     }
     // An earned bite can take the advantage path ahead of PlayInterior.
-    if (Handler && P.DeadDribble && N.Edge.Shoot && !N.Edge.Special && View.IsPlayer(N.FakeMark) &&
+    if (Handler && P.DeadDribble && N.Edge.Shoot && View.IsPlayer(N.FakeMark) &&
         (View.A[N.FakeMark].Air || !View.A[N.FakeMark].Bite.Clip.IsNone()) &&
         View.Choose(I,N.Edge) == EFinish::Lay)
         N.Edge.ContextFamily = SigMoves::EFamily::UpAndUnder;
@@ -1672,7 +1644,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     if (Harness && Bounce.Risk > 0)
     {
         const TCHAR *Choice = N.Edge.Pass ? TEXT("pass") : N.Edge.Shoot ? TEXT("shoot") :
-            N.Edge.Special || N.Edge.Ultimate ? TEXT("skill") : !N.Edge.Flick.IsNearlyZero() ? TEXT("move") :
+            N.Edge.Ultimate ? TEXT("skill") : !N.Edge.Flick.IsNearlyZero() ? TEXT("move") :
             Gap(N.Target,Read.Hoop)+T.Decision.ArrivalM < Gap(P.P,Read.Hoop) ? TEXT("attack") : TEXT("retain");
         COURT_REPORT(TEXT("AI PLAIN_PRESSURE id=%d actor=%d guard=%d risk=%.3f action=%s live=%.3f"),
             Id,I,Bounce.Guard,Bounce.Risk,Choice,Live);

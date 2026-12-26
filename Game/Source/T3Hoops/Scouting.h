@@ -67,7 +67,7 @@ inline bool Front(const FMatch &M, const FHooper &Q, V2 Start, V2 End, float Tim
            ((End - Start) | (Q.P - Start)) > 0 && LineGap(Q.P, Start, End) < M.T.Gap + M.T.Drive.PlantBufferM;
 }
 // Budget the next jump from visible fatigue and turbo. Preserve the existing
-// free turbo benefit and leave skill decisions to their own readiness checks.
+// free turbo benefit.
 float HuntStrength(const FMatch& M,int J);
 float HuntBite(const FMatch& M,int J,float Base);
 inline bool CanChallenge(const FMatch& M,int J)
@@ -83,7 +83,7 @@ inline bool CanChallenge(const FMatch& M,int J)
 inline bool PosterThreat(const FMatch &M, int J)
 {
     const auto &H = M.A[M.Owner];
-    const bool Dunk = M.Phase == EPlay::Dunk ? !M.Sky && !M.OopFinish :
+    const bool Dunk = M.Phase == EPlay::Dunk ? !M.OopFinish :
         M.Phase == EPlay::Carry && H.Committed && (H.Finish == EFinish::Auto || H.Finish == EFinish::Power);
     const auto& Q=M.A[J];
     const float Fuel=Q.Hot || Q.Air ? Q.Fuel : FMath::Max(0.f,Q.Fuel-M.Legs.TurboCost);
@@ -228,7 +228,6 @@ struct FDelivery
     bool CreatesUltimate = false;
     int Receiver = -1;
     int OpenPoints = 0; // Safe ordinary catch and release before the deadline.
-    float PowerValue = 0; // Safe catch signature, discounted for delivery time.
     bool LiveLane = false; // Reachable catch clear of the observed defensive motion.
     bool ExchangeLane = false; // Also clears the full turn, recovery and interception budget.
     float OpenEV = 0; // Priced ordinary catch and shot, without pass or play bonuses.
@@ -278,15 +277,14 @@ struct FPlanRead
     FLook Look(FCommands C, float Hold = 0) const;
     FLook CatchJumper() const;
     bool WideMidrange() const;
-    FLook BestShot(bool Signature = false) const;
+    FLook BestShot() const;
     bool SignatureDunk(FCommands &Press) const;
     bool ShortenThree(const FLook &Shot, V2 &Target) const;
-    FDelivery Delivery(bool Powered = false, int MinPoints = 0) const;
-    FDelivery DeliveryTo(int Mate, bool Powered = false, FOutletProbe *Probe = nullptr,
+    FDelivery Delivery(int MinPoints = 0) const;
+    FDelivery DeliveryTo(int Mate, FOutletProbe *Probe = nullptr,
                          float JumpWindupS = -1, bool HighOutlet = false) const;
     FLane Lane(int Index, bool FirstStep = false) const;
-    bool Block(int J, bool Roof, float &Start, V2 &Move) const;
-    bool Signature(FCommands &C) const;
+    bool Block(int J, float &Start, V2 &Move) const;
     bool Ultimate() const;
 };
 FName NextCross(const FMatch &M, int I);

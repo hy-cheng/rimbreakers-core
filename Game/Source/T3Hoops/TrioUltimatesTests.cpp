@@ -66,7 +66,7 @@ static void Stage(FMatch& M,int Size,int Caster,const FCase& Case)
         Q.Face=(P.P-Q.P).GetSafeNormal();
     }
     auto& A=M.A[Caster];
-    A.Meter=M.ChargeCost(Caster,true);
+    A.Meter=M.ChargeCost(Caster);
     M.Ball=P.P;
     if (D.UltimatePoints) return;
     M.Origin=P.P;
@@ -151,7 +151,7 @@ bool FK2Kit::CheckKit(int Size, int index)
         const auto Options=M.Teammates(I);
         const int Choice=Options.Last();
         const V2 Aim=(M.A[Choice].P-M.A[I].P).GetSafeNormal();
-        const int Cost=M.ChargeCost(I,true);
+        const int Cost=M.ChargeCost(I);
         TestTrue(Label+TEXT("earned budget"),M.EarnedSpecials());
         M.A[I].Meter=Cost-1;
         TestFalse(Label+TEXT("unfunded"),M.Commit(I,Aim));
@@ -176,7 +176,7 @@ bool FK2Kit::CheckKit(int Size, int index)
             TestFalse(Label+TEXT("no partner"),M.Commit(I,Aim));
             for (int J:Options) M.A[J].Down=0;
         }
-        TestTrue(Label+TEXT("no rejected debit"),M.A[I].Meter==Cost && M.TeamUsesLeft(I,true)==MAX_int32);
+        TestTrue(Label+TEXT("no rejected debit"),M.A[I].Meter==Cost);
         int Starts=0,Stops=0,Splashes=0,Scorer=-1,Passer=-1;
         M.OnUltimateActivated.AddLambda([&](int32 J){ ++Starts; TestEqual(Label+TEXT("caster"),J,I); });
         M.OnUltimateResolved.AddLambda([&](int32 J){
@@ -219,7 +219,7 @@ bool FK2Kit::CheckKit(int Size, int index)
                 const bool Open=At>=D.UltimatePokeStartS && At<=D.UltimatePokeEndS;
                 TestTrue(Label+TEXT("poke window"),Strip.Owner==(Open ? Mark : I) &&
                     Strip.Phase==(Open ? EPlay::Carry : EPlay::Tell) && Strip.Id==Id+int(Open) &&
-                    !Strip.Charge(I,true) && !Strip.Score[Attack]);
+                    !Strip.Charge(I) && !Strip.Score[Attack]);
             }
             if (Partner)
             {
@@ -287,9 +287,9 @@ bool FK2Kit::CheckKit(int Size, int index)
                 M.Owner==(K=="LaneCutOutlet" ? Choice : I) && M.Ball==M.A[M.Owner].P && !M.Score[Attack]);
             TestEqual(Label+TEXT("only shooter falls"),M.Victims,D.UltimateGetUpS>0 ? 1<<H : 0);
         }
-        TestTrue(Label+TEXT("one use"),Starts==1 && Stops==1 && M.Id==Id+1 && M.Economy.Uses[I][true]==1);
+        TestTrue(Label+TEXT("one use"),Starts==1 && Stops==1 && M.Id==Id+1 && M.Economy.Uses[I]==1);
         for (int J:M.TeamPlayers(Side))
-            TestTrue(Label+TEXT("no self funding or second use"),!M.A[J].Meter && !M.TeamPower(M.TeamOf(J)) && !M.CanAfford(J,true));
+            TestTrue(Label+TEXT("no self funding or second use"),!M.A[J].Meter && !M.CanAfford(J));
     }
     return true;
 }
@@ -356,7 +356,7 @@ bool FTrioUltimateWindow::RunTest(const FString&)
     Window.PendingSkip = true;
     M.Step(Frame,{});
     TestTrue(TEXT("A manual trigger without an edge neither fires nor masks the miss"),
-        Window.Fire < 0 && Window.Skips == 1 && !Window.PendingSkip && M.CanAfford(2,true));
+        Window.Fire < 0 && Window.Skips == 1 && !Window.PendingSkip && M.CanAfford(2));
     M.Script[2].Ultimate = true;
     M.Step(Frame,{});
     const auto &Late = M.Audit.Charges[0];
@@ -387,13 +387,13 @@ bool FK2Counter::RunTest(const FString&)
         const int Id=M.Id;
         const V2 Rim=M.Rim(Side), Axis=Rim.GetSafeNormal();
         M.Ball=M.A[H].P=Rim-Axis*3;
-        M.A[H].Meter=M.ChargeCost(H,true);
+        M.A[H].Meter=M.ChargeCost(H);
         for (int J:Guards)
         {
             auto& Q=M.A[J];
             Q.P=M.Ball+Axis*1.5+V2(0,J-Guards[1]);
             Q.Face=(M.Ball-Q.P).GetSafeNormal();
-            Q.Meter=M.ChargeCost(J,true);
+            Q.Meter=M.ChargeCost(J);
             Q.Plant=M.T.PlantTime;
             M.Script[J].Stance=M.Script[J].Ultimate=true;
         }
@@ -412,11 +412,11 @@ bool FK2Counter::RunTest(const FString&)
         TestTrue(TEXT("First remaining legal defender wins once"),Answers==1 && Resolved==1 &&
             M.Stopper==Guards[1] && M.Stopped==H && M.Owner==Guards[1] && M.Id==Id+1 && !M.Score[Side]);
         for (int J:Guards)
-            TestEqual(TEXT("Only the winner spends"),M.A[J].Meter,J==Guards[1] ? 0 : M.ChargeCost(J,true));
+            TestEqual(TEXT("Only the winner spends"),M.A[J].Meter,J==Guards[1] ? 0 : M.ChargeCost(J));
         M.Time=0;
         M.Horn();
-        TestTrue(TEXT("A tie preserves individual balances in overtime"),M.OT && !M.Charge(H,true) &&
-            !M.Charge(Guards[1],true) && M.CanAfford(Guards[2],true));
+        TestTrue(TEXT("A tie preserves individual balances in overtime"),M.OT && !M.Charge(H) &&
+            !M.Charge(Guards[1]) && M.CanAfford(Guards[2]));
     }
     return true;
 }
@@ -440,7 +440,7 @@ bool FK2Binding::RunTest(const FString&)
         for (int J:Helpers) M.A[J].Pinch=0;
         M.A[I].Pinch=M.Data[I].UltimateArmS-Frame;
         TestFalse(TEXT("Caster one frame short cannot arm Six Walls"),M.Commit(I,Aim));
-        TestTrue(TEXT("Rejected trap preserves charge"),M.CanAfford(I,true));
+        TestTrue(TEXT("Rejected trap preserves charge"),M.CanAfford(I));
         M.A[I].Pinch=M.Data[I].UltimateArmS;
         TestTrue(TEXT("Solo trap binds an available outlet"),M.Commit(I,Aim) && M.RelayReceiver==Helpers[0]);
 
@@ -517,7 +517,7 @@ bool FK2Lane::RunTest(const FString&)
         for (int J:M.Teammates(0)) M.A[J].P=M.Rim(0)-V2(1,J==Target ? -3 : 3);
         M.A[Guard].P=M.A[0].P+V2((Out-1.)*5./9.,2);
         M.A[Guard].Face=(M.Ball-M.A[Guard].P).GetSafeNormal();
-        for (int J:{0,Guard}) M.A[J].Meter=M.ChargeCost(J,true);
+        for (int J:{0,Guard}) M.A[J].Meter=M.ChargeCost(J);
         if (!TestTrue(TEXT("Spotlight selects Ji-Yeon"),M.Commit(0,V2(0,1)) && M.RelayReceiver==Target)) return false;
         const int Id=M.Id;
         const V2 Start=M.A[Target].P;
@@ -559,7 +559,7 @@ bool FK2Horn::RunTest(const FString&)
         for (int N=0;N<240 && M.Phase!=EPlay::Final;++N) M.Step(Frame,{});
         TestTrue(TEXT("Committed Circuit Breaker counts before or after the tell ends"),M.Phase==EPlay::Final &&
             M.Score[1]==M.Data[I].UltimatePoints && Payoffs==1 &&
-            M.Id==Id && !M.Charge(I,true));
+            M.Id==Id && !M.Charge(I));
     }
     return true;
 }

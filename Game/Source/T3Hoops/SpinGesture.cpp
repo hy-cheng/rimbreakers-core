@@ -74,7 +74,7 @@ void FMatch::ReadStick(int I,V2 Stick,float Dt,bool Keyboard,FCommands& C)
     C.Spin=0;
     if (I<0 || I>=PlayerCount()) return;
     auto& Gesture=Gestures[I];
-    if (Paused || Phase!=EPlay::Carry || I!=Owner || C.Pass || C.Shoot || C.Special || C.Ultimate ||
+    if (Paused || Phase!=EPlay::Carry || I!=Owner || C.Pass || C.Shoot || C.Ultimate ||
         (LegendaryFrozen() && LegendaryLeft>LegendaryBufferS))
     {
         Gesture={};

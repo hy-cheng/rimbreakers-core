@@ -105,25 +105,4 @@ struct FBeat
         return Ball;
     }
 };
-
-// Solve only the arm chain. The torso and shoulder come from the final
-// locomotion pose. Preserve both bone lengths on short or extended rigs.
-inline void Reach(FTransform& Upper,FTransform& Lower,FTransform& Hand,
-                  const FVector& Target,const FVector& ElbowPole,const FVector& Fingers)
-{
-    const FVector A=Upper.GetLocation(), B=Lower.GetLocation(), C=Hand.GetLocation();
-    const double U=(B-A).Size(), V=(C-B).Size();
-    const FVector Axis=(Target-A).GetSafeNormal();
-    const FVector Pole=FVector::VectorPlaneProject(ElbowPole,Axis).GetSafeNormal();
-    if (U<1 || V<1 || Axis.IsNearlyZero() || Pole.IsNearlyZero()) return;
-    const double D=FMath::Clamp((Target-A).Size(),FMath::Abs(U-V)+.01,U+V-.01);
-    const double Along=(U*U-V*V+D*D)/(2*D);
-    const FVector Joint=A+Axis*Along+Pole*FMath::Sqrt(FMath::Max(0.,U*U-Along*Along));
-    const FVector Wrist=A+Axis*D;
-    Upper.SetRotation(FQuat::FindBetweenVectors(B-A,Joint-A)*Upper.GetRotation());
-    Lower.SetRotation(FQuat::FindBetweenVectors(C-B,Wrist-Joint)*Lower.GetRotation());
-    Lower.SetLocation(Joint);
-    Hand.SetLocation(Wrist);
-    Hand.SetRotation(FQuat::FindBetweenVectors(Fingers,FVector(0,1,-.12))*Hand.GetRotation());
-}
 }

@@ -36,9 +36,9 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
         M.Restart(Side);
         TestEqual(TEXT("Scripted receiver has priority"),M.PassReceiver,Wing);
         Recast(M, Big, "sina_taufa");
-        M.A[Big].Meter=M.ChargeCost(Big,true);
+        M.A[Big].Meter=M.ChargeCost(Big);
         M.Restart(Side);
-        TestTrue(TEXT("Charged Ruby keeps the throw"),M.CanAfford(Big,true) && M.Owner==Big && M.PassReceiver==Guard);
+        TestTrue(TEXT("Charged Ruby keeps the throw"),M.CanAfford(Big) && M.Owner==Big && M.PassReceiver==Guard);
         Recast(M, Big, InitiatorSix[Big]);
 
         M.Data[Wing].StarArchetype="Playmaker";

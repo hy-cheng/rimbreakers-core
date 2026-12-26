@@ -45,7 +45,7 @@ void FMatch::Change(int Side, bool Overtime)
     {
         if (Id && Harness) COURT_REPORT(TEXT("PACE CHANGE id=%d live=%.3f"),Id,Live);
         Economy.Blocker=Economy.Challenger=-1;
-        Economy.Direct=Economy.Any=Economy.PoweredAssist=false;
+        Economy.Any=false;
         Economy.Screener=-1;
         for (int J:Players()) Economy.OffBallM[J]=0;
     }
@@ -67,18 +67,16 @@ void FMatch::Change(int Side, bool Overtime)
     if (Id > 1 || Team != Side)
         Initiator = HoopsAI::PreferredInitiator(*this, Side, Id);
 }
-void FMatch::Beat(int I, bool Super)
+void FMatch::Beat(int I)
 {
-    SuperPop = Super;
     Freeze = T.Freeze;
-    if (!(Super ? Data[I].UltimateBlock.Late : Data[I].SignatureBlock.Late)) Flash = T.Flash;
-    Pop = Super ? 1.17f : T.Notice;
+    if (!Data[I].UltimateBlock.Late) Flash = T.Flash;
+    Pop = 1.17f;
     Star = I;
-    Banner = (Super ? Data[I].UltimateName : Data[I].SignatureName).ToUpper();
+    Banner = Data[I].UltimateName.ToUpper();
     auto &P = A[I];
-    P.Pose = Super ? (Team == TeamOf(I) && Phase != EPlay::Carry ? "Ultimate_Offense" : "Ultimate_Defense")
-                   : "Skill_Activate";
-    P.PoseTime = Super ? T.Notice : T.Recovery;
+    P.Pose = Team == TeamOf(I) && Phase != EPlay::Carry ? "Ultimate_Offense" : "Ultimate_Defense";
+    P.PoseTime = T.Notice;
     Event(Banner, I);
 }
 void FMatch::Reject(int I, FString Why)
@@ -90,26 +88,12 @@ void FMatch::Reject(int I, FString Why)
         RejectTime = T.Denial;
     }
 }
-bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
-{
-    auto &P = A[I];
-    auto &D = Data[I];
-    FName K = D.SkillKit();
-    bool Has = Phase == EPlay::Carry && I == Owner, Def = Team != TeamOf(I);
-    float R = V2::Distance(P.P, Rim(Team));
-    auto Fail = [&](FString Why) {
-        if (!Probe) Reject(I, Why);
-        return false;
-    };
-    // RB skills retired (19 Dec): silent, no "NEED POWER" feedback and nothing spent.
-    return false;
-}
 
 bool FMatch::Rising() const
 {
     if (Phase==EPlay::Shot && !Ultimate)
     {
-        // Read the shared flight, so floater, hook, bank and layup rise exactly as they fly.
+        // Read the shared flight, so jumper, bank and layup rise exactly as they fly.
         const float U=Elapsed/FMath::Max(Duration,.001f);
         return U<1 && ShotPoint(FMath::Min(U+.001f,1.f)).Z>ShotPoint(U).Z;
     }
@@ -194,7 +178,8 @@ bool FMatch::CanUltimate(int I, V2 Move) const
     auto &D = Data[I];
     auto &P = A[I];
     const FString& K=D.UltimatePrimary;
-    if(!LivePlay() || !P.Free() || !CanAfford(I,true) || (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected && D.Trigger!="Auto")) return false;
+    if(!LivePlay() || !P.Free() || !CanAfford(I) || (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected &&
+        D.Trigger!="Auto")) return false;
     if (K==FMatchPlugin::Custom) return !Ultimate;
     V2 Hoop=Rim(Team);
     double R=V2::Distance(P.P,Hoop);
@@ -237,7 +222,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
         return (Tell || Phase==EPlay::Pass) && UltimatePartner(I,Move)>=0 && Facing(P,Tell?Origin:Ball) &&
             LaneCutCovers(I,Origin,Tell?Origin:Ball,End) && PlanStop(I,Plan);
     }
-    if(!Tell && !(Phase==EPlay::Carry && (H.Committed || H.Hold>=T.ReadTime-.0001f || H.Comet || H.Lay)) && !Rising()) return false;
+    if(!Tell && !(Phase==EPlay::Carry && (H.Committed || H.Hold>=T.ReadTime-.0001f || H.Lay)) && !Rising()) return false;
     if (CounterReachBlocker(*this,I) || !PlanStop(I,Plan)) return false;
     V2 From=Phase==EPlay::Carry?H.P:Origin;
     double Gap=V2::Distance(From,P.P), Range=V2::Distance(From,Hoop);
@@ -270,7 +255,7 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     const auto& D=Data[I];
     const auto& P=A[I];
     const FString& K=D.UltimatePrimary;
-    if (!CanAfford(I,true)) return TEXT("not charged");
+    if (!CanAfford(I)) return TEXT("not charged");
     if (WaitingForInbound(I)) return TEXT("after the inbound");
     if (!LivePlay()) return TEXT("dead ball");
     if (P.Down>0) return TEXT("down");
@@ -316,7 +301,7 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
         return P.Pinch<D.UltimateArmS ? TEXT("face handler") :
             !(Tell || (Phase==EPlay::Carry && !H.Hold && !H.Lay)) ? TEXT("too late") : TEXT("no target");
     if (K=="LaneCutOutlet") return Tell || Phase==EPlay::Pass ? TEXT("no lane") : TEXT("wait for pass");
-    if (!Tell && !(Phase==EPlay::Carry && (H.Committed || H.Hold>=T.ReadTime-.0001f || H.Comet || H.Lay)) && !Rising())
+    if (!Tell && !(Phase==EPlay::Carry && (H.Committed || H.Hold>=T.ReadTime-.0001f || H.Lay)) && !Rising())
         return TEXT("wait for move");
     if (const TCHAR* Why=CounterReachBlocker(*this,I)) return Why;
     const V2 From=Phase==EPlay::Carry ? H.P : Origin;
@@ -354,7 +339,7 @@ bool FMatch::Commit(int I, V2 Move)
         bool Fired=false;
         Plugins.Seat(I,[&](FMatchPlugin& Plugin) { Fired=Fired || Plugin.Ultimate(*this,I); });
         if (!Fired) return false;
-        SpendSpecial(I,true);
+        SpendSpecial(I);
         ++BoxScore[I].Ultimates;
         OnUltimateActivated.Broadcast(I);
         return true;
@@ -367,7 +352,7 @@ bool FMatch::Commit(int I, V2 Move)
         COURT_REPORT(TEXT("COUNTER REACH seed=%d live=%.3f actor=%d kit=%s owner=%d gap=%.3f facing=%d ball=%.3f"),
             Audit.Seed,Live,I,*D.UltimatePrimary,Owner,V2::Distance(P.P,A[Owner].P),int(Facing(P,A[Owner].P)),V2::Distance(P.P,Ball));
     TracePlay(TEXT("press"),I);
-    SpendSpecial(I,true);
+    SpendSpecial(I);
     ++BoxScore[I].Ultimates;
     OnUltimateActivated.Broadcast(I);
     if(Harness) Audit.Fired(I,Live);
@@ -670,7 +655,7 @@ void FMatch::SecureStop()
     if(D.UltimateGetUpS>0) Knock(1<<Owner,D.UltimateGetUpS);
     Gain(I);
     TracePlay(TEXT("stop"),I);
-    Beat(I, true);
+    Beat(I);
     if(D.UltimatePrimary=="CageStrip" && A[Stopped].Down) A[Stopped].Pose="React_Seated";
     Freeze=0;
 }
@@ -776,7 +761,6 @@ void FMatch::ReleaseUltimate()
     Ultimate = Made = true;
     UltimateReached=0;
     Bank = false;
-    Sky = false;
     auto& K=D.UltimatePrimary;
     bool Partner=K=="BlindGlassLob" || K=="SplitLaser";
     if(Partner)
@@ -815,7 +799,7 @@ void FMatch::ReleaseUltimate()
         // power finish. No random draw and no forced defender reaction.
         A[Owner].Finish=EFinish::Power;
         A[Owner].FinishClip=NAME_None;
-        Launch(Owner,false,PowerDunks::BreakawaySwing);
+        Launch(Owner,PowerDunks::BreakawaySwing);
     }
     if(K=="ShammgodDunk")
     {
@@ -843,7 +827,7 @@ void FMatch::ReleaseUltimate()
     TracePlay(TEXT("launch"),Caller);
     // Cinematic flights skip ObserveCourt. The receiver is bound now.
     if (Harness) Audit.ReportShot(*this);
-    Beat(Caller, true);
+    Beat(Caller);
     Freeze=0;
     Ghost = Origin;
     After = 0.f;
@@ -853,10 +837,9 @@ FString FMatch::UltHint(int I) const
 {
     auto &P = A[I];
     auto &D = Data[I];
-    if (!RemainingUses(I,true)) return TEXT("ULTIMATE LIMIT");
-    if (Charge(I,true)<ChargeCost(I,true))
-        return FString::Printf(TEXT("NEED %d METER"),ChargeCost(I,true)-Charge(I,true));
-    if (!CanAfford(I,true)) return TEXT("RESERVED");
+    if (Charge(I)<ChargeCost(I))
+        return FString::Printf(TEXT("NEED %d METER"),ChargeCost(I)-Charge(I));
+    if (!CanAfford(I)) return TEXT("RESERVED");
     if (WaitingForInbound(I)) return TEXT("AFTER THE INBOUND");
     if (!P.Free())
         return TEXT("FINISH CURRENT MOVE");

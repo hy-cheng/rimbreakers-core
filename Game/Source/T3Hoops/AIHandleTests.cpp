@@ -26,14 +26,13 @@ void HandleCourt(FMatch &M, int Side, float Range)
         P.Mark = (K + 3) % 6;
         P.Meter = 0;
         P.Fuel = 90;
-        P.Used = M.Id;
         if (M.IsTeammate(I,K)) P.Lock = M.Clock;
     }
     auto &H = M.A[I];
     H.P = M.Rim(Side) - In * Range;
     H.Caught = .3f;
     H.Left = H.StepBackCard = false;
-    H.Exposed = H.Shield = H.ReadTimer = 0;
+    H.Exposed = H.Shield = 0;
     H.LastCross = -100;
     M.Passer = I+1;
     M.A[J].P = H.P + In * 1.4;

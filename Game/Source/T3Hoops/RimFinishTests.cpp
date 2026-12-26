@@ -173,7 +173,7 @@ bool FRimFinishTest::RunTest(const FString&)
         FMatch Trial=M;
         Trial.Phase=EPlay::Dunk;
         Trial.Owner=Trial.Team=0;
-        Trial.Ultimate=Trial.Sky=Trial.OopFinish=false;
+        Trial.Ultimate=Trial.OopFinish=false;
         Trial.Duration=.9f;
         Trial.Distance=2.513f;
         Trial.Origin=Trial.Rim(0)-V2(Trial.Distance,0);
@@ -278,7 +278,7 @@ bool FRimFinishTest::RunTest(const FString&)
         H.Finish=EFinish::Auto;
         H.P=M.Rim(0)-V2(2.153,0);
         H.Velocity=V2(Speed,0);
-        M.Launch(0,false,0);
+        M.Launch(0,0);
         TestNull(TEXT("Tomahawk fallback"),M.DunkTrack());
         for (int Frame=0;Frame<13;++Frame)
         {

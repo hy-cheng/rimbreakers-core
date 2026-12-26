@@ -118,7 +118,7 @@ namespace
 bool GuardReady(const FHooper& P)
 {
     return P.Fuel>0 && !P.Down && !P.Air && !P.Lock && !P.Broken && !P.Stun && !P.Whiff &&
-        !P.Landing && !P.Fallen && !P.Wind && !P.Step && !P.Sealed && P.Bite.Clip.IsNone();
+        !P.Landing && !P.Fallen && !P.Sealed && P.Bite.Clip.IsNone();
 }
 }
 

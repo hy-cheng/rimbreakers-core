@@ -133,7 +133,7 @@ bool FContainmentRulesTest::RunTest(const FString&)
     D.P.X=1;
     M.T.MinMake=-100;
     M.T.MaxMake=200;
-    auto Grade=[&](){return M.Grade(0,H.P,EFinish::Jumper,M.ShotTarget(0),0,false,false).Pct;};
+    auto Grade=[&](){return M.Grade(0,H.P,EFinish::Jumper,M.ShotTarget(0),0,false).Pct;};
     const float Smother=Grade();
     D.Stance=0;
     // Containment folds into the graded curve as a 1.4 team contest (22 x 1.4).

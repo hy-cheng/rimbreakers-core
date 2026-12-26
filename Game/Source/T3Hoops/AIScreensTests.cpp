@@ -1,6 +1,5 @@
 #include "AIScreenUse.h"
 #include "AIScreens.h"
-#include "AIPower.h"
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
@@ -97,9 +96,6 @@ bool FHumanCallTest::RunTest(const FString &)
         Q.Face = -In;
         Q.Mark = H;
         M.A[H].Mark = D;
-        M.Economy.Power[Team] = 150;
-        TestFalse(TEXT("No trio power bids"), PowerAtRisk(M, Team));
-        TestFalse(TEXT("No paid shot"), FPlanRead(M,H).BestShot(true).Cmd.Special);
         M.LocalTeams = true;
         for (int J : M.Players()) M.Cpu[J] = M.IsTeammate(H, J);
         M.Script[H].CallScreen = true;

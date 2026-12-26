@@ -127,7 +127,7 @@ struct FPlayerTendency
     // release forecast. Never promote a blocked shot or a failing grade.
     float ShotScale(const FLook &Shot, const FCourtRules &T) const
     {
-        if (Shot.Utility <= 0 || Shot.Risk || Shot.Contested || Shot.Cmd.Special) return 1.f;
+        if (Shot.Utility <= 0 || Shot.Risk || Shot.Contested) return 1.f;
         if (!Hero) return 1.f;
         if (Shot.Points==T.Outside) return Shot.OpenThree ? Hero->Style.Arc : 1.f;
         if (Shot.Finish==EFinish::Auto || Shot.Finish==EFinish::Power ||

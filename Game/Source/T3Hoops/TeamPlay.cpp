@@ -126,7 +126,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     }
     const auto &Kit = M.Data[M.Owner];
     const bool PrepareTell = Kit.UltimatePoints &&
-        M.Charge(M.Owner, true) >= M.ChargeCost(M.Owner, true) * T.Ability.PrimeFraction;
+        M.Charge(M.Owner) >= M.ChargeCost(M.Owner) * T.Ability.PrimeFraction;
     const bool ShowPick = !Drive && !Transition(M) && ((!Call.Screens && Range <= B.SetRangeM &&
         Range > T.Defense.HelpInM) || (PrepareTell && Gap(M.A[H.Mark].P, H.P) <= T.HandRange));
     // A failed advance still needs a short outlet and another screen.
@@ -327,9 +327,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
         N.Target = Gap(P.P, Home) <= T.Pass.CatchReachM ? P.P : Home;
         return;
     }
-    const bool Float = R.D.SkillKit() == "Skill_Lantern_Drop" && M.Ready(I) && !Transition(M) &&
-                       Gap(H.P, Hoop) < T.Shot.OrdinaryThreeMaxM;
-    if ((Reset || Float) && M.Phase == EPlay::Carry && P.Route != ERoute::Set)
+    if (Reset && M.Phase == EPlay::Carry && P.Route != ERoute::Set)
     {
         // Compare the kick-out with a cut opposite the recovering help.
         // The passer still has to verify the swept lane before delivery.
@@ -344,7 +342,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
                     continue;
                 double Space = FMath::Min(Gap(At, Q.P), Gap(At, M.A[H.Mark].P));
                 double Value = FMath::Min(Space, double(B.SpaceM)) + FMath::Min(Lane(At), double(T.Pass.OpenM))
-                             - ETA(M, I, At) + (At == Elbow && Float ? B.LaneClearM : 0);
+                             - ETA(M, I, At) + 0;
                 if (Value > Best)
                 {
                     Best = Value;
@@ -394,7 +392,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
                     // Score the actual left-handed shooting pocket as well as the catch.
                     V2 Facing = Unit(Hoop - At);
                     V2 Left = At - Unit(Across(Facing) + Facing) * .8;
-                    if (!M.CanAfford(I,true) && M.Bound(Left) == Left &&
+                    if (!M.CanAfford(I) && M.Bound(Left) == Left &&
                         FMath::Min(LineGap(Q.P, At, Left), LineGap(M.A[H.Mark].P, At, Left)) > T.Gap)
                     {
                         const float EV = CatchShotPoints(M, I, Left);
@@ -470,11 +468,10 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             double Best = -UE_BIG_NUMBER;
             bool Found = false;
             auto Consider = [&](V2 At, bool Top = false) {
-                bool Charged = M.CanAfford(I,true);
-                bool Setup = M.Ready(I) || Charged;
-                if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Setup && Top)
-                    At = M.Bound(Hoop + Unit(At - Hoop) * (Charged ? R.D.UltimateMaxM - T.Decision.ArrivalM : T.CometMin));
-                bool ArcCatch = Setup && R.D.UltimatePrimary == "ApexThree" && Lane(At) > T.Gap &&
+                bool Charged = M.CanAfford(I);
+                if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Charged && Top)
+                    At = M.Bound(Hoop + Unit(At - Hoop) * (R.D.UltimateMaxM - T.Decision.ArrivalM));
+                bool ArcCatch = Charged && R.D.UltimatePrimary == "ApexThree" && Lane(At) > T.Gap &&
                     M.InFrontcourt(At);
                 double Separation = Gap(H.P, At);
                 for (int J : Mates)
@@ -559,11 +556,6 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     N.Run |= P.Route != ERoute::Space;
 }
 
-bool FPlanRead::Signature(FCommands &C) const
-{
-    return false;
-}
-
 // When the point defender is beaten, rotate one helper into the lane.
 // Give ground toward the basket and leave the other guard on the kick-out.
 static bool MeetDrive(FMatch& G, const FPlanRead& R)
@@ -638,24 +630,9 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
     float At = 0, Other = 0;
     V2 Move, Partner;
     N.JumpAt = -1;
-    bool Roof = R.Block(I, true, At, Move);
-    FCommands Skill;
-    bool Use = R.Signature(Skill);
-    if (G.Harness && (Use || Roof))
-    {
-        if (G.Audit.SkillId[I] != M.Id && R.Ultimate())
-            G.Audit.Event(M, I, TEXT("SKILL"), TEXT("ultimate"), M.Charge(I,true), M.ChargeCost(I,true));
-        G.Audit.Skill(I, M.Id);
-    }
     if (R.Ultimate())
     {
         N.Edge.Ultimate = true;
-        return true;
-    }
-    if (Use)
-    {
-        N.Edge = Skill;
-        N.Edge.Special = true;
         return true;
     }
     // Show a hand even if a teammate owns the leap or a swat is out of reach.
@@ -667,8 +644,8 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
     // A dunk carries the ball through contact. Read the visible
     // plant and meet it at the impact marker instead of jumping for a
     // rebound after the dunker is already over the rim.
-    if (!Roof && M.Phase==EPlay::Dunk && !M.Ultimate &&
-        !M.Sky && !M.OopFinish && !M.Alley.Valid() && !M.PosterLocked)
+    if (M.Phase==EPlay::Dunk && !M.Ultimate &&
+        !M.OopFinish && !M.Alley.Valid() && !M.PosterLocked)
     {
         const auto* Track=M.DunkTrack();
         const V2 Direction=Unit(R.Hoop-M.Origin);
@@ -712,18 +689,17 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
         N.Arrival=Direction*.45+AcrossLane*Side;
         return true;
     }
-    if (Roof || R.Block(I, false, At, Move))
+    if (R.Block(I, At, Move))
     {
         for (int J : M.Teammates(I))
-            if (!Roof && (R.Block(J, true, Other, Partner) || R.Block(J, false, Other, Partner)) &&
+            if ((R.Block(J, Other, Partner)) &&
                 (Other < At || (Other == At && J < I)))
                 return false;
         N.Palm = true;
-        N.Roof = Roof;
         N.JumpAt = M.Live + At;
         // Close the gap during a committed finish instead of waiting flat-footed.
         const auto& H=M.A[M.Owner];
-        if (!Roof && At>0 && RimProtection::Elite(M,I) &&
+        if (At>0 && RimProtection::Elite(M,I) &&
             (M.Phase==EPlay::Dunk || (M.Phase==EPlay::Carry && (H.Lay || H.Committed))) &&
             Gap(H.P,R.Hoop)<4.)
         {
@@ -760,7 +736,7 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
                 (OtherGap<Distance || (OtherGap==Distance && J<I))) return false;
         }
         float Left=Shooter.Lay ? Shooter.LaySpan-Shooter.LayElapsed :
-            M.ShotTarget(M.Owner)-Shooter.Hold+Shooter.Step/M.T.StepSpeed;
+            M.ShotTarget(M.Owner)-Shooter.Hold;
         if (Shooter.Finish==EFinish::StepBack)
             if (const auto* Hop=M.T.StepBacks.Find(Shooter.MoveClip)) Left=Hop->ShotReleaseS-Shooter.Hold;
         if (Left>=0 && Left<=M.T.Jump*.5f+1/M.T.Decision.Hz)
@@ -820,7 +796,7 @@ static double PullUpThreat(const FPlanRead& R,V2 At)
     const auto& T=R.T;
     ShotOpenness::FRead Open;
     Open.Band=ShotOpenness::EBand::OpenIsh;
-    const auto Shot=ExpectedJumper(M,M.Owner,At,EFinish::Jumper,Open,0,Deadline(M),false);
+    const auto Shot=ExpectedJumper(M,M.Owner,At,EFinish::Jumper,Open,0,Deadline(M));
     const double Make=Shot.Pct/T.Decision.RatingScale;
     const double Quality=FMath::SmoothStep(double(T.Shot.MinThreeP),1.,Make);
     return FMath::Min(1.,Quality*Shot.Points/T.Inside);
@@ -895,10 +871,10 @@ static bool ChaseRelease(FMatch& G,const FPlanRead& R)
     const int J=Pass ? M.PassReceiver : M.Owner;
     if ((!Pass && M.Phase!=EPlay::Carry) || !M.IsPlayer(J) || J!=R.P.Mark ||
         M.Ultimate || M.Alley.Valid() || R.P.Sealed || R.P.Broken || R.P.Stun ||
-        N.Edge.Special || N.Edge.Ultimate || N.Roof || !CanChallenge(M,I))
+        N.Edge.Ultimate || !CanChallenge(M,I))
         return false;
     const auto& H=M.A[J];
-    if (!Pass && ((!H.Committed && !H.Hold) || H.Lay || H.Finish==EFinish::Power || H.Hook || H.FloatShot))
+    if (!Pass && ((!H.Committed && !H.Hold) || H.Lay || H.Finish==EFinish::Power))
         return false;
     const V2 At=Pass ? M.Goal : H.P;
     const double Range=Gap(At,R.Hoop);
@@ -1113,7 +1089,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     double Range = Gap(H.P, R.Hoop), Error = Gap(P.P, R.Hoop);
     V2 Dir = Unit(R.Hoop - H.P);
     bool OnBall = Mark == M.Owner;
-    if (M.CanAfford(I,true) && (M.Human != M.TeamOf(I) || M.Selected == I))
+    if (M.CanAfford(I) && (M.Human != M.TeamOf(I) || M.Selected == I))
     {
         // Build the actual stop geometry while the gather is still developing.
         const double Zone = R.D.UltimateRadiusM - T.Decision.ArrivalM;
@@ -1198,7 +1174,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         {
             const auto &Anchor = M.Data[J];
             if (Anchor.UltimatePrimary == "GateSwat" &&
-                M.Charge(J,true) >= M.ChargeCost(J,true) * T.Ability.PrimeFraction &&
+                M.Charge(J) >= M.ChargeCost(J) * T.Ability.PrimeFraction &&
                 Range > Anchor.UltimateThreatM && Gap(M.A[J].P, R.Hoop) < Anchor.UltimateThreatM)
                 Cushion = FMath::Min(Cushion, GateCoverage(M, J).PressureM);
         }
@@ -1299,10 +1275,9 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         bool Anchor = R.D.Ratings().PaintAnchor();
         // Protect the rim early against an inbound power approach. Stay out
         // with a spaced shooter if the kick-out itself is the larger threat.
-        bool PowerLane = M.Ready(M.Owner) && Shooter.SkillKit() == "Skill_Skywire" &&
-                         Range <= Shooter.SignatureValue + M.Speed(M.Owner) * T.Decision.RolloutS;
-        bool CanHelp = PowerLane && M.Data[Mark].ArcShot() < B.ShooterRange && Gap(Q.P, H.P) > B.HelpInM;
-        if (Anchor && (M.Ready(I) || M.CanAfford(I,true)) &&
+        const bool PowerLane = false;
+        const bool CanHelp = PowerLane && M.Data[Mark].ArcShot() < B.ShooterRange && Gap(Q.P, H.P) > B.HelpInM;
+        if (Anchor && (M.CanAfford(I)) &&
             (Gap(Q.P, R.Hoop) < T.Partner.SpaceM || CanHelp))
             N.Target = R.Hoop + (N.Target - R.Hoop).GetClampedToMaxSize(T.RoofZone - T.Decision.ArrivalM);
         N.Stance = Gap(P.P, N.Target) <= B.RecoveredM;
@@ -1392,7 +1367,7 @@ void Board(FMatch &G, const FPlanRead &R)
     {
         const auto &Kit = M.Data[I];
         const auto &Other = M.Data[Best];
-        const bool Primed = M.Charge(I,true) >= M.ChargeCost(I,true) * T.Ability.PrimeFraction;
+        const bool Primed = M.Charge(I) >= M.ChargeCost(I) * T.Ability.PrimeFraction;
         V2 Next = M.Rim(1 - M.Team);
         if (Attack && Primed && (Kit.UltimatePrimary == "GateSwat" || Kit.UltimatePrimary == "RimCatch"))
         {
@@ -1402,8 +1377,8 @@ void Board(FMatch &G, const FPlanRead &R)
             return;
         }
         if (!Attack && (Kit.Ratings().RunsAhead() || (Primed && (Kit.UltimatePrimary == "DoubleSpinFade" || Kit.UltimatePrimary == "ShammgodDunk")) ||
-            (Other.UltimatePrimary == "BlindGlassLob" && M.Charge(Best,true) >= M.ChargeCost(Best,true) * T.Ability.PrimeFraction) ||
-            (Other.UltimatePrimary == "SplitLaser" && M.Charge(Best,true) >= M.ChargeCost(Best,true) * T.Ability.PrimeFraction)))
+            (Other.UltimatePrimary == "BlindGlassLob" && M.Charge(Best) >= M.ChargeCost(Best) * T.Ability.PrimeFraction) ||
+            (Other.UltimatePrimary == "SplitLaser" && M.Charge(Best) >= M.ChargeCost(Best) * T.Ability.PrimeFraction)))
         {
             P.Route = ERoute::Outlet;
             N.Target = V2(0, P.P.Y < 0 ? -T.Partner.LeakWidthM : T.Partner.LeakWidthM);
@@ -1430,11 +1405,6 @@ void Board(FMatch &G, const FPlanRead &R)
         return;
     }
     float Left = M.Duration - M.Elapsed;
-    if (Attack && R.Signature(N.Edge))
-    {
-        N.Edge.Special = true;
-        return;
-    }
     N.Stance = !N.Urgent;
     if (P.Mark >= 0)
     {

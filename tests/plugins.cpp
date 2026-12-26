@@ -158,7 +158,7 @@ bool PluginUltimates::RunTest(const FString&) {
     for (int i = 0; i < 1800; ++i) { fill(plain); plain.Step(1.f / 60.f, {}); }
     for (int i : plain.Players()) {
         TestEqual("Base basketball has no Ultimates", plain.BoxScore[i].Ultimates, 0);
-        TestFalse("Even with a full meter", plain.CanAfford(i, true));
+        TestFalse("Even with a full meter", plain.CanAfford(i));
     }
 
     FMatch m;
@@ -173,7 +173,7 @@ bool PluginUltimates::RunTest(const FString&) {
     TestEqual("The plugin decides when it fires", flare.asked, 5);
     TestTrue("Declining keeps the charge", declined);
     TestEqual("Firing is counted once", m.BoxScore[2].Ultimates, 1);
-    TestEqual("Firing spends the charge", m.Charge(2, true), 0);
+    TestEqual("Firing spends the charge", m.Charge(2), 0);
     for (int i : m.Players())
         if (i != 2) TestFalse("No other seat gains one", m.HasUltimate(i));
 

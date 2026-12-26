@@ -57,7 +57,7 @@ bool FTrioMotion::Available(int Slot) const
     const auto& P=Match.A[Slot];
     // The impact itself owns this lock. Keep its paired cue available during recovery.
     if (P.Bowl.ScreenLeft>0 && P.Stun && P.Bowl.ScreenResult==EScreenResult::Caught) return true;
-    return P.Free() && !P.Passing && !P.Stun && !P.Whiff && !P.Landing && !P.PoseTime && !P.Slide;
+    return P.Free() && !P.Passing && !P.Stun && !P.Whiff && !P.Landing && !P.PoseTime;
 }
 
 FTrioMotion::FCue FTrioMotion::RequestRoute(int Slot) const

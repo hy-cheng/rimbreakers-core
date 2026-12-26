@@ -35,13 +35,6 @@ struct FBlockContact
 struct FBlockPose
 {
     static constexpr double ToeOff=11.; // flat foot to full extension (cm)
-    FVector Target=FVector::ZeroVector;
-    FQuat Lean=FQuat::Identity;
-    float Weight=0;
-    bool Left=false;
-    static FBlockPose Sample(const FMatch& Game,int32 I,const FTransform& Component);
     static FQuat Incline(FVector ToBall);
     static double Margin(bool Forward,bool Left,FVector LocalCm);
-    void Arm(FTransform& Clavicle,FTransform& Upper,FTransform& Elbow,
-             FTransform& Wrist,FTransform& Palm) const;
 };

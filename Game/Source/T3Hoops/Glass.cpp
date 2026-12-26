@@ -172,7 +172,7 @@ void FMatch::Secure(int I)
             Id,Live,I,int(P.ForwardRig),EligibleMask,ForwardMask,SealedMask,P.Rival);
     }
     // Keep a jumper's current lift and land through Act like any other catch.
-    if (!P.Air) P.NormalJump=P.Roof=false;
+    if (!P.Air) P.NormalJump=false;
     if(TeamOf(I)==Team) BoardAt=Live;
     Gain(I);
     if(Passives && Data[I].SkillKit()=="Skill_Clear_Deck" && !P.Passive)

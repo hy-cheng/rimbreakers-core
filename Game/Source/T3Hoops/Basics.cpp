@@ -250,7 +250,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     // The stick can cross the dead zone just after the shoot button. Read
     // the retreat until the gather commits, without restarting its clock.
     const auto PullingAway = [&] {
-        return HumanControlled(I) && !P.Margin && !P.Comet && !Ultimate &&
+        return HumanControlled(I) && !Ultimate &&
             C.Move.Size()>=.45f && (C.Move.GetSafeNormal() | (Rim(Team)-P.P).GetSafeNormal())<=T.StepAwayDot;
     };
     // A pump after picking up the dribble locks the pivot. A catch fake
@@ -274,7 +274,6 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         P.RunIn=P.Velocity;
         P.SigBuffered=C.SigHeld;
         PrepareJumper(I);
-        if(P.Finish!=EFinish::Jumper) P.ReadTimer=0;
         P.PressD = V2::Distance(P.P, Rim(Team));
         P.Lean = C.Move.GetSafeNormal();
         P.JumperButtonS = 0;
@@ -290,7 +289,6 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             P.Lean=C.Move.GetSafeNormal();
             if (P.Finish==EFinish::StepBack) BeginStepBack(I,C.Move,false);
             P.CatchJumper=false;
-            P.ReadTimer=0;
         }
         P.Hold += Dt;
     }
@@ -331,8 +329,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     // cannot restore the incoming speed on the next gather frame.
     constexpr float PlantS=.15f;
     if (!Pump && Dt>0 && P.Finish==EFinish::Jumper && P.Hold<PlantS && !AtCatch && !P.CatchJumper &&
-        !P.DeadDribble && !P.PostTurnS && !C.Post && !P.Comet && !P.Margin &&
-        !P.SigBuffered && !P.Velocity.IsNearlyZero() && P.RunIn.Size()>1.5 &&
+        !P.DeadDribble && !P.PostTurnS && !C.Post && !P.SigBuffered && !P.Velocity.IsNearlyZero() && P.RunIn.Size()>1.5 &&
         (P.RunIn|(Rim(Team)-P.P).GetSafeNormal())>.65*P.RunIn.Size())
     {
         const float Left=PlantS-P.Hold;
@@ -359,7 +356,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     // commits, keep gathering to this shooter's release key. A change of
     // controller or another press must not erase or re-grade the first edge.
     if (P.Finish==EFinish::Jumper && P.RimPress>=0 &&
-        !P.Comet && !P.Margin && !Ultimate)
+        !Ultimate)
     {
         if (!P.JumperButtonS && C.Release && HumanControlled(I))
             P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
@@ -424,7 +421,7 @@ bool FMatch::LaunchGather(int I)
         P.Cancel();
         P.SigMove=Sig;
         P.SigId=SigId;
-        Launch(I, false,Planned);
+        Launch(I,Planned);
         if (Phase==EPlay::Dunk && Planned>=0) SetDunkEntry();
         return Phase==EPlay::Dunk;
     }
@@ -491,7 +488,7 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
     const float Spread=LayTiming.Spread(ZoneRating(I,0,0,true));
     P.LayElapsed=0;
     P.LaySpan=LayTiming.Span(Profile.LayTime)+P.LeadS;
-    if (P.MidDrive==EMidDrive::None && Clip!="OB_Euro_Step" && !P.Hook && !P.FloatShot)
+    if (P.MidDrive==EMidDrive::None && Clip!="OB_Euro_Step")
         P.TravelM=HoopsAI::LayTravel(*this,I,P.RunIn,Range,P.LaySpan);
     P.LayAim=FMath::Clamp(P.LaySpan*LayTiming.Peak+LayRolls.FRandRange(-Spread,Spread),0.f,P.LaySpan);
     P.GroundRate=FMath::Max(Profile.LayTime/P.LaySpan,float(P.RunIn.Size())*Profile.LayTime/FMath::Max(.01f,P.TravelM));
@@ -649,12 +646,10 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
 {
     LayLob=MissedLob=Underthrown=false;
     JumpFlight=Jump;
-    PassReceiver=JumpFlight ? Requested : Lob && !PlainLob && !A[I].Feed ?
+    PassReceiver=JumpFlight ? Requested : Lob && !PlainLob ?
         (IsTeammate(I,Requested) && CanReceive(Requested) ? Requested : AlleyOopTarget(I,Aim)) : PassChoice(I,Aim,Requested);
-    if (PassReceiver<0) { A[I].Throw={}; A[I].Feed=false; return; }
-    if (A[I].Feed) A[I].Throw={};
-    if (Lob && A[I].Feed && (!InsideDunkArc(A[I].P) || !InsideDunkArc(A[PassReceiver].P))) Lob=false;
-    if (Lob && !PlainLob && !A[I].Feed)
+    if (PassReceiver<0) { A[I].Throw={}; return; }
+    if (Lob && !PlainLob)
     {
         if (StartAlleyOop(I,Aim,PassReceiver)) return;
         Lob=false; // Keep the selected outlet and use the exact A-pass path below.
@@ -663,7 +658,7 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
     auto &Q = A[PassReceiver];
     // The passer may have turned since the read. Cancel the entry if
     // the defender has come around the seal before release.
-    if (!Jump && !Lob && !P.Feed && !Ultimate && HoopsAI::WaitForSeal(*this,I,PassReceiver))
+    if (!Jump && !Lob && !Ultimate && HoopsAI::WaitForSeal(*this,I,PassReceiver))
     {
         P.Throw={};
         PassReceiver=INDEX_NONE;
@@ -677,10 +672,10 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
     // A runner cannot stop on the usual short lead when the throw takes
     // longer than her braking step. Lead only the unavoidable travel and
     // leave the normal release, pressure scatter and lane checks intact.
-    if (HumanControlled(I) && !Lob && !P.Feed && !Ultimate && !Jump)
+    if (HumanControlled(I) && !Lob && !Ultimate && !Jump)
     {
         const double Speed=Q.Velocity.Size();
-        const double Flight=V2::Distance(P.P,Goal)/DeliverySpeed(I,Goal,false,false,false);
+        const double Flight=V2::Distance(P.P,Goal)/DeliverySpeed(I,Goal,false,false);
         const double LeadM=HoopsAI::AdvanceM(*this,PassReceiver,Speed,0.,Flight,false)-.5*T.Pass.CatchReachM;
         if (LeadM>V2::Distance(Q.P,Goal))
             Goal=PassBoundary::Target(*this,Q.P+Q.Velocity.GetSafeNormal()*LeadM);
@@ -692,11 +687,10 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
     Elapsed = 0;
     Last = I;
     Passer = -1;
-    P.ReadTimer=0;
-    LobFlight=Lob; PoweredPass=P.Feed; P.Feed=false;
+    LobFlight=Lob;
     ScreenFlight=ScreenPassBonus(*this,PassReceiver,Lob);
-    PassRate=DeliverySpeed(I,Goal,Lob,PoweredPass,ScreenFlight);
-    BounceFlight=!Overhead && !PoweredPass && !Lob && IsBouncePass(I,Goal);
+    PassRate=DeliverySpeed(I,Goal,Lob,ScreenFlight);
+    BounceFlight=!Overhead && !Lob && IsBouncePass(I,Goal);
     if (ReleaseLane.ErrorChance>0 && PassRolls.FRand()<ReleaseLane.ErrorChance)
     {
         // Keep the same two placement draws and the same AI pressure price.
@@ -755,7 +749,6 @@ bool FMatch::StartCatchFinish(int I,const FCommands* Direct,float Dt)
     else if (I!=Selected || Team!=Human) return false;
     if (!Direct || !Direct->ShootHeld || Direct->Release) return false;
 
-    const bool SkillDown=Direct->SkillHeld;
     FCommands Shot;
     Shot.Shoot=true;
     Shot.Move=Direct->Move;
@@ -768,18 +761,10 @@ bool FMatch::StartCatchFinish(int I,const FCommands* Direct,float Dt)
         Script[I]=Shot;
         Script[I].Shoot=false;
         Script[I].ShootHeld=true;
-        Script[I].SkillHeld=SkillDown;
         Script[Driver]={};
     }
     ThreatState={};
     A[I].RimPress=0;
-    // Lantern Drop remains an explicit paid skill, never an automatic spend.
-    if (SkillDown && Data[I].SkillKit()=="Skill_Lantern_Drop" && Signature(I,Shot,Dt,true) && Signature(I,Shot,Dt))
-    {
-        A[I].CatchFloater=true;
-        A[I].Hold=UE_SMALL_NUMBER;
-        return true;
-    }
     HandleShot(I,Shot,Dt,true);
     return true;
 }
@@ -871,11 +856,6 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
             // A slide only contests the early part of its travel. Keep close tips
             // live and leave the lane open to other defenders on a failed draw.
             const bool IsTip=Swipe || (ReleaseLane.TipOnly(J,At*LengthM));
-            if (Q.Slide && !IsTip)
-            {
-                const double Age=T.SlideTime*(1.-Q.Step/Data[J].SignatureValue);
-                if (!Q.SkillHands || Age>StealSkills::Rules().LaneS) return;
-            }
             if (At < Best || (At == Best && To.Size() < Gap))
             {
                 Best = At;
@@ -909,7 +889,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
         else
         {
             ++A[Owner].Turnovers;
-            if (!EarnedSpecials() || !A[Win].Slide) Award(Win, Stop, T.StopAward);
+            Award(Win, Stop, T.StopAward);
             Gain(Win);
             if(Passives && Data[Win].SkillKit()=="Skill_Cut_Thread") A[Win].Buff=2;
         }
@@ -939,7 +919,6 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
             Event(TEXT("MISSED CATCH"), Owner);
             return;
         }
-        if(PoweredPass && !Lob && !A[J].TurboExhausted()) A[J].Fuel=FMath::Min(TurboCapacity(J),A[J].Fuel+Data[Owner].SignatureValue);
         ReportFramePass(Owner,TEXT("catch"));
         const bool FinishLob=LayLob && J==PassReceiver && InCatchRange(A[J].P) && A[J].Free();
         LayLob=false;
@@ -979,6 +958,5 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
             A[J].PoseTime=T.Recovery;
             A[J].Lock=FMath::Max(A[J].Lock,T.Recovery*.5f);
         }
-        if(PoweredPass && Lob && Open(J) && V2::Distance(A[J].P,Rim(Team))<=2.25 && A[J].Free()) Launch(J,false);
     }
 }

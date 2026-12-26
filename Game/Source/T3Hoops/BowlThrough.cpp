@@ -113,7 +113,7 @@ bool FMatch::ResolveDrive(int I,int J,V2 Dir,float SpeedMps)
     auto& Q=A[J];
     auto& B=Q.Bowl;
     const bool Carry=I==Owner && Phase==EPlay::Carry && !P.Committed && !P.Lay &&
-        !P.Hold && !P.Step && !P.Post.Active && !P.Throw.Left;
+        !P.Hold && !P.Post.Active && !P.Throw.Left;
     if (Carry && B.Resolved) return false;
     // Observe resolved carrier impacts before the collision cancels stance and
     // velocity. Probes, cutters and the launch of a finish are not dribbles.
@@ -168,7 +168,7 @@ void FMatch::BowlThrough(int I,int J,V2 Dir,float SpeedMps)
     // Forced travel owns the body now. Do not keep showing a help run
     // through the stumble while the delayed court still sees the closeout.
     if (Q.Route == ERoute::Help) Q.Route = ERoute::Recover;
-    Q.Stance=Q.Whiff=Q.Arm=Q.PoseTime=0;
+    Q.Stance=Q.Whiff=Q.PoseTime=0;
     Q.Brace=Q.Sealed=Q.Broken=Q.Sprinting=false;
     Q.Pose=NAME_None;
     Q.Velocity={};

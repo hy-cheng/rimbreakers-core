@@ -64,7 +64,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
     const bool Attack=TeamOf(I)==Team && (Phase==EPlay::Carry || Phase==EPlay::Pass) &&
         !P.Air && !P.Sealed && P.Route!=ERoute::Set;
     if (!Probe && Attack) Delta=DefensiveContact::Travel(*this,I,Delta);
-    if (P.Bowl.SlowLeft>0 && (P.CrossAge || P.Lay || P.Step || P.Extra)) Delta*=P.Bowl.Keep;
+    if (P.Bowl.SlowLeft>0 && (P.CrossAge || P.Lay || P.Extra)) Delta*=P.Bowl.Keep;
     V2 Start = P.P;
     int Hit = -1;
     double Len = Delta.Size(), Near = Len;
@@ -75,8 +75,8 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
     // The gather moves on its own track after takeoff. Keep its footprint
     // in the grounded defender's sweep through the rebound setup.
     const bool GuardFinish = TeamOf(I)!=Team && !P.Air && !Ultimate &&
-        ((Phase==EPlay::Carry && A[Owner].Lay && !A[Owner].Hook && !A[Owner].FloatShot) ||
-         (Phase==EPlay::Shot && Scoop && !HookFlight && !Floater));
+        ((Phase==EPlay::Carry && A[Owner].Lay) ||
+         (Phase==EPlay::Shot && Scoop));
     // Only ordinary off-ball motor steps can share a body-width slide.
     const auto Grounded = [&](int K)
     {
@@ -134,7 +134,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
             TeamOf(J)==Team && J!=Owner && A[J].Route==ERoute::PostSeal &&
             A[J].Mark==I && A[J].RouteTime>0 && A[J].Free() && A[J].Velocity.Size()<.6;
         bool Brace = A[J].Sealed || P.Sealed || Pin || PostPin;
-        if (!Drive && !P.Step && !Screen && !Brace && !LandingSpace)
+        if (!Drive && !Screen && !Brace && !LandingSpace)
             continue;
         // Give cutters room to slide past at body width. Only a live
         // ballhandler can drive through a defender.
@@ -229,7 +229,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
         return true;
     }
     V2 Rest = Dir * (Len - Near);
-    V2 Slide=P.Step>0 ? V2::ZeroVector : Rest-N*(Rest|N);
+    V2 Slide=Rest-N*(Rest|N);
     if (Body[Hit] && Len-Near>UE_SMALL_NUMBER)
     {
         // A sweep can stop exactly at contact, before the overlap pass runs.
@@ -463,8 +463,7 @@ void FMatch::Steal(int I)
         }
         return;
     }
-    const bool Ok=Owner==P.Victim && CanPoke(I,Q.P,0,P.Rush) && (!P.Rush || P.SkillHands);
-    bool Rush = P.Rush;
+    const bool Ok=Owner==P.Victim && CanPoke(I,Q.P);
     // Logging only: the victim's frame and lockdown state as AI LOCKFRAME counts it (the
     // handler's mark is locked down), read before the possession changes hands. target is the
     // handler the reach was aimed at; when it differs from victim the ball moved during the reach.
@@ -478,13 +477,13 @@ void FMatch::Steal(int I)
     // short recovery, but not the whiff a mistimed reach earns.
     // Paying to break containment does not turn the next reach into a
     // guaranteed steal. Use the same hands vs handle read through the move.
-    const bool Handle=Ok && !Rush && Phase==EPlay::Carry && Q.CrossAge>0 && !Q.Lay;
+    const bool Handle=Ok && Phase==EPlay::Carry && Q.CrossAge>0 && !Q.Lay;
     const bool Held=Handle && ReadRolls.FRand()>=DribbleRead::StripChance(*this,Owner,I);
     DribbleRead::TraceContact(*this,I,Ok);
     // A locked-down forward's plain dribble: one poke roll per exposed bounce at the plain strip
     // chance. A miss is an ordinary reach (FRAME_BALANCE.md 1).
     bool Strip=true;
-    if (Ok && !Rush && Phase==EPlay::Carry && !Q.CrossAge && !Q.Lay && DribbleRead::PlainOpen(*this,Owner,0))
+    if (Ok && Phase==EPlay::Carry && !Q.CrossAge && !Q.Lay && DribbleRead::PlainOpen(*this,Owner,0))
     {
         const float Bounce=DribbleRead::BounceAt(*this,Owner);
         const float Pct=DribbleRead::PlainStripChance(*this,Owner,I);
@@ -493,8 +492,8 @@ void FMatch::Steal(int I)
         if (Harness) COURT_REPORT(TEXT("PLAIN POKE actor=%d defender=%d live=%.3f pct=%.1f strip=%d"),Owner,I,Live,100*Pct,int(Strip));
     }
     if (Harness)
-        COURT_REPORT(TEXT("FRAME STEAL id=%d live=%.3f victim=%d target=%d phase=%d forward=%d locked=%d reacher=%d reacherLocked=%d rush=%d plain=%d outcome=%s"),
-                     Id,Live,LogVictim,P.Victim,int(Phase),int(LogForward),int(LogLocked),I,int(LogReacherLocked),int(Rush),int(LogPlain),
+        COURT_REPORT(TEXT("FRAME STEAL id=%d live=%.3f victim=%d target=%d phase=%d forward=%d locked=%d reacher=%d reacherLocked=%d plain=%d outcome=%s"),
+                     Id,Live,LogVictim,P.Victim,int(Phase),int(LogForward),int(LogLocked),I,int(LogReacherLocked),int(LogPlain),
                      Held ? TEXT("held") : (Ok && Strip) ? TEXT("steal") : Ok ? TEXT("rolled") : TEXT("missed"));
     P.Cancel();
     if (Handle) DribbleRead::Report(*this,Owner,Held ? TEXT("held") : TEXT("turnover"));
@@ -509,8 +508,8 @@ void FMatch::Steal(int I)
         P.Pose = "Steal_Lunge";
         P.PoseTime = T.Recovery;
         // A poke at a low moving dribble knocks it away. Clean catches,
-        // scripted counters and rush steals still take possession directly.
-        if (!Rush && Phase==EPlay::Carry && (Dribbling || Handle) && Z<.7f)
+        // scripted counters still take possession directly.
+        if (Phase==EPlay::Carry && (Dribbling || Handle) && Z<.7f)
         {
             PokeLoose(I);
             return;
@@ -519,9 +518,9 @@ void FMatch::Steal(int I)
         if(Phase==EPlay::Tell) TracePlay(TEXT("strip"),I);
         Q.Turnovers++;
         Break(Owner);
-        if (!EarnedSpecials() || !Rush) Award(I, Stop, T.StopAward);
+        Award(I, Stop, T.StopAward);
         Gain(I);
-        Event(Rush ? TEXT("RUSH STEAL") : TEXT("STEAL"), I, true);
+        Event(TEXT("STEAL"), I, true);
     }
     else
     {
@@ -532,53 +531,6 @@ void FMatch::Steal(int I)
     }
 }
 
-void FMatch::Advance(int I, float Dt)
-{
-    auto &P = A[I];
-    auto &D = Data[I];
-    if (P.Delay > 0)
-    {
-        float Wait = FMath::Min(P.Delay, Dt);
-        P.Delay -= Wait;
-        Dt -= Wait;
-        if(P.Cross && !P.Delay)
-        {
-            auto& Q=A[P.Victim];
-            if(((Q.P-P.Destination)|P.Stride)>=.2) Q.Slow=D.SignatureValue;
-            P.Step=0; P.Cross=false; return;
-        }
-        if (Dt <= 0)
-            return;
-    }
-    float Speed = P.Margin ? 4.f : D.SkillKit()=="Skill_Afterburn" ? D.SignatureValue/.42f :
-                  D.SkillKit()=="Skill_Eclipse" ? D.SignatureValue/.18f : D.SkillKit()=="Skill_Clear_Deck" ? D.SignatureValue/.25f : P.Rush    ? D.SignatureValue / T.RushTime
-                  : P.Cross ? D.SignatureValue / T.CrossTime
-                  : P.Slide ? D.SignatureValue / T.SlideTime
-                            : T.StepSpeed;
-    float L = FMath::Min(P.Step, Speed * Dt);
-    bool Hit = Sweep(I, P.Stride * L, Dt);
-    if (P.Stun)
-        return;
-    P.Step = Hit && !P.Rush ? 0 : FMath::Max(0.f, P.Step - L);
-    if (P.Step > UE_KINDA_SMALL_NUMBER)
-        return;
-    P.Step = 0;
-    if (P.Rush)
-        Steal(I);
-    else if(P.Margin) {P.Margin=false; P.ReadTimer=D.SignatureValue; P.Pending=false;}
-    else if(D.SkillKit()=="Skill_Eclipse") P.Arm=.55f;
-    else if (P.Slide)
-    {
-        P.Slide = false;
-        P.Lock=P.Whiff=T.Miss;
-        P.Retreat=T.Miss+T.Retreat;
-    }
-    else
-    {
-        P.Cross = false;
-    }
-}
-
 void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced)
 {
     auto& P=A[I];
@@ -586,8 +538,8 @@ void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced)
     if (Forced)
     {
         P.Cancel();
-        P.Arm=P.Stun=P.Whiff=P.Lock=0;
-        P.Roof=P.Sprinting=false;
+        P.Stun=P.Whiff=P.Lock=0;
+        P.Sprinting=false;
         P.Velocity={};
     }
     P.Plant = 0;
@@ -705,7 +657,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     if (P.JumpPassAge>=0 && (P.Throw.Left>0 || P.JumpPassAge<P.JumpPassLandS)) return;
     if (!P.Air) P.JumpBlocked=false;
     if (!P.Air && !P.Lock) P.BoardCarry=false;
-    if (P.Down || P.Arm || !LivePlay() || (Owner == I && (Phase == EPlay::Dunk || Phase == EPlay::Tell)))
+    if (P.Down || !LivePlay() || (Owner == I && (Phase == EPlay::Dunk || Phase == EPlay::Tell)))
         return;
     if (ContinueRun(I,Dt)) return;
     if (AdvanceBite(I,Dt,C)) return;
@@ -732,27 +684,6 @@ void FMatch::Act(int I, FCommands C, float Dt)
         P.Throw={};
         P.PoseTime=0;
     }
-    if(P.Wind)
-    {
-        P.Wind=FMath::Max(0.f,P.Wind-Dt);
-        if(P.Hook && P.Wind<=.2f) P.Committed=true;
-        if(!P.Wind && Has)
-        {
-            if(P.Hook){P.Lay=.01f; Shoot();}
-            else if (TrioSkills::ResolveTarget(*this,
-                {TrioSkills::EEvent::OutletRelease,I,PassReceiver,Team,Id})<0) P.Feed=false;
-            else BeginPass(I,false,{},PassReceiver);
-        }
-        return;
-    }
-    if(P.FloatShot && Has)
-    {
-        P.Hold+=Dt;
-        if(C.SpecialUp || (P.CatchFloater && C.Release) || P.Hold>=T.MaxHold) Shoot();
-        return;
-    }
-    if (C.Special && !P.Free())
-        Reject(I, TEXT("FINISH CURRENT MOVE"));
     if (P.Swipe)
     {
         if (AdvanceSwipe(P,Dt))
@@ -770,11 +701,6 @@ void FMatch::Act(int I, FCommands C, float Dt)
             const double MaxM=PendingBlock.ClosingMps*Dt;
             MoveBy(I,(PendingBlock.Feet-P.P).GetClampedToMaxSize(MaxM),MaxM);
         }
-        else if(P.Chasing)
-        {
-            MoveBy(I,P.Stride*FMath::Min(Dt,P.Chasing),P.Stride.Size()*Dt);
-            P.Chasing=FMath::Max(UE_SMALL_NUMBER,P.Chasing-Dt);
-        }
         else
         {
             const float Fly=FMath::Clamp(P.Air+Dt-Windup(P),0.f,Dt);
@@ -786,16 +712,14 @@ void FMatch::Act(int I, FCommands C, float Dt)
         {
             P.Air = 0;
             P.Lock = !P.Bite.Clip.IsNone() ? BiteRecovery(P) :
-                P.Chasing?.55f:BlockRecovery(P)+(P.RearClaw?D.MoveRecoveryS:0);
+                BlockRecovery(P)+(P.RearClaw?D.MoveRecoveryS:0);
             P.NormalJump=false;
             P.RearClaw=false;
             P.BlockPeakS=0;
-            P.Chasing=0;
             if (Passives && !P.JumpBlocked)
                 for (int J:RivalOrder(I))
                     if (Data[J].SkillKit()=="Skill_Lantern_Drop" && V2::Distance(P.P,A[J].P)<=2) A[J].Buff=1.5f;
             P.JumpBlocked=false;
-            P.Roof = false;
         }
         return;
     }
@@ -823,12 +747,6 @@ void FMatch::Act(int I, FCommands C, float Dt)
             Steal(I);
         return;
     }
-    if (P.Step)
-    {
-        P.Pending |= C.SpecialUp;
-        Advance(I, Dt);
-        return;
-    }
     P.Broken = false;
     if (Has && P.CardHopActive)
     {
@@ -850,7 +768,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         }
         else C.Flick=SpinDirection(I,C.Spin);
     }
-    if (Has && C.Pick && !C.Pass && !C.Shoot && !C.Jump && !C.Special && !C.Ultimate)
+    if (Has && C.Pick && !C.Pass && !C.Shoot && !C.Jump && !C.Ultimate)
     {
         const auto& Mark=A[NearestOpponent(I)];
         const V2 Delta=Mark.P-P.P, Toward=Delta.GetSafeNormal();
@@ -943,7 +861,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
             ReturnCross(I);
         return;
     }
-    if (Has && (P.Lay || (P.Hold && !P.Margin && !P.Comet)))
+    if (Has && (P.Lay || P.Hold))
     {
         if (P.Lay || P.Finish==EFinish::Jumper) P.Velocity=Previous;
         HandleShot(I, C, Dt);
@@ -952,7 +870,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     if (P.Hold && Has)
     {
         P.Hold += Dt;
-        if (((P.Margin || P.Comet) ? (C.SpecialUp || P.Pending) : C.Release) || P.Hold+.0001f >= ShotLimit(I))
+        if (C.Release || P.Hold+.0001f >= ShotLimit(I))
             Shoot();
         return;
     }
@@ -972,11 +890,6 @@ void FMatch::Act(int I, FCommands C, float Dt)
     {
         if (!Commit(I, C.Move))
             Reject(I, TEXT("ULT NOT READY"));
-        return;
-    }
-    if (C.Special)
-    {
-        Signature(I, C, Dt);
         return;
     }
     if (C.Jump)
@@ -1133,7 +1046,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
                 const auto& Marker=A[NearestOpponent(I)];
                 const V2 Toward=(Marker.P-P.P).GetSafeNormal(), Aim=C.Move.GetSafeNormal();
                 const uint8 Study=CarryStudy::Select(Take,Aim|Toward,FMath::Abs(Aim^Toward),
-                    (Previous|Toward)<-.25,Marker.Velocity.Size()<.4,!Marker.Stance && !Marker.Rush,P.Repeat);
+                    (Previous|Toward)<-.25,Marker.Velocity.Size()<.4,!Marker.Stance,P.Repeat);
                 // Respect kit replacements and signature hand ownership.
                 if (Study && P.MoveClip.ToString().StartsWith(FString(TEXT("OB_"))+SigMoves::TakeName(Take)+TEXT("_")))
                     HandleBeat.Study=Study;
@@ -1207,10 +1120,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         Spend(I, PaidSeconds * T.SprintCost * (Passives && D.SkillKit()=="Skill_Afterburn" && TeamOf(I)==Team && Live-ControlAt<=4?.5f:
             Passives && D.SkillKit()=="Skill_Talon_Swoop" && TrioSkills::TrailsRunner(*this,I) && (C.Move|(Rim(Team)-P.P))>0?.7f:1.f));
     // Every ordinary step uses the same acceleration and pace cap, even in stance.
-    V2 Offset=P.P-Hex;
-    bool Trapped=Has && Team==HexTeam && Live>=HexStart && Live<HexStart+HexDuration && FMath::Abs(Offset.Y)<1.429 &&
-        FMath::Abs(Offset.X)+FMath::Abs(Offset.Y)*.57735<=1.65;
-    const double Speed = this->Speed(I,Run) * (Slide && D.MoveSpeedScale>0?D.MoveSpeedScale:1)*(Trapped?.75:1)*(Slide && P.Slow?.65:1);
+    const double Speed = this->Speed(I,Run) * (Slide && D.MoveSpeedScale>0?D.MoveSpeedScale:1);
     // A pad stick's deflection maps to speed through the stick curve; AI, scripts and keys stay linear.
     const V2 Desired = (C.Analog ? FStickCurve::Get().Shape(C.Move) : C.Move.GetClampedToMaxSize(1)) * Speed;
     const bool PaidSlide=Slide && IsLockedDown(I);
@@ -1370,7 +1280,7 @@ void FMatch::StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly,int8 Spin,b
     }
     int J = P.Mark;
     P.TargetMark =
-        J >= 0 && (A[J].Free() || A[J].Reach || A[J].Air || A[J].Step) && Facing(A[J], P.P) && V2::Distance(A[J].P, P.P) <= T.TargetRangeM ? J
+        J >= 0 && (A[J].Free() || A[J].Reach || A[J].Air) && Facing(A[J], P.P) && V2::Distance(A[J].P, P.P) <= T.TargetRangeM ? J
                                                                                                   : -1;
     Odds=BreakChance(I,J,P.Repeat);
     // A clean chain sells harder: break odds rise from EliteHandle to EliteTopHandle.

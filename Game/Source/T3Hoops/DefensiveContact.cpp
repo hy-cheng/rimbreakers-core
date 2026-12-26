@@ -16,7 +16,7 @@ namespace
 bool Ready(const FHooper& P)
 {
     return P.Free() && !P.Palm && !P.Stun && !P.Broken && !P.Whiff && !P.Landing &&
-        !P.Fallen && !P.Sealed && !P.Rush && !P.Delay && !P.Chasing && !P.Bowl.ScreenLeft &&
+        !P.Fallen && !P.Sealed && !P.Bowl.ScreenLeft &&
         !P.Bowl.StumbleSpan && P.Bite.Clip.IsNone() && P.FinishClip.IsNone();
 }
 

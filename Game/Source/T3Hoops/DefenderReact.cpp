@@ -38,7 +38,7 @@ static V2 FakeSide(const FMatch& M,int I,V2 Exit,bool Euro)
 
 static bool Sold(const FHooper& Q)
 {
-    return Q.Reach || Q.Swipe || Q.Air || Q.Rush || Q.Slide || Q.Step;
+    return Q.Reach || Q.Swipe || Q.Air;
 }
 
 void FMatch::BeginRead(int I)
@@ -108,7 +108,7 @@ void FMatch::TrackRead(int I,float Before,float NextAge)
             // Any other reach is a steal try: it strips in the exposure window or misses (REACH
             // MISSED), the handler's advantage.
             const bool Toward=(Q.ReadMove|H.Read.Fake)>=DribbleRead::Rules().CommitStick;
-            const bool Lunge=Q.Swipe || Q.Air || Q.Rush || Q.Slide || Q.Step || (Q.Reach && Toward);
+            const bool Lunge=Q.Swipe || Q.Air || (Q.Reach && Toward);
             if (Toward || Lunge)
             {
                 H.Read.Committed=true;
@@ -186,7 +186,7 @@ bool FMatch::ResolveRead(int I,bool CatchFake)
         I,J,J>=0 ? V2::Distance(H.P,A[J].P) : -1.,Odds,int(H.Read.Committed));
     if (J<0 || H.Read.Fake.IsNearlyZero()) return false;
     const auto& Q=A[J];
-    if (Q.Down || Q.Roof || Q.Stun || Q.Wind || Q.Arm || !Q.Bite.Clip.IsNone() ||
+    if (Q.Down || Q.Stun || !Q.Bite.Clip.IsNone() ||
         (!Q.Free() && !H.Read.Committed) || V2::Distance(H.P,Q.P)>(CatchFake ? T.Pass.OpenM : T.TargetRangeM)) return false;
     const bool Euro=H.Lay>0;
     const bool Skill=!CatchFake && !Euro && !H.GuardState.Burst;
@@ -267,7 +267,7 @@ bool FMatch::AdvanceBite(int I,float Dt,const FCommands& C)
 {
     auto& P=A[I];
     if (P.Bite.Clip.IsNone() || P.Air) return false;
-    if (!P.Lock && (C.Jump || C.Reach || C.Special || C.Palm))
+    if (!P.Lock && (C.Jump || C.Reach || C.Palm))
     {
         P.Bite={};
         return false;

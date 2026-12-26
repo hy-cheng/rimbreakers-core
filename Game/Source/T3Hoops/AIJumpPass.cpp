@@ -61,7 +61,7 @@ float RemainingEV(const FPlanRead &R, bool Lay, float Risk)
     }
     else if (Lay) At += (R.Hoop - At).GetClampedToMaxSize(R.T.LayTravel);
     const auto Open = ShotOpenness::Read(R.M, R.I, At, Kind);
-    const auto Grade = R.M.Grade(R.I, At, Kind, P.Hold, P.PressD, false,
+    const auto Grade = R.M.Grade(R.I, At, Kind, P.Hold, P.PressD,
         Open.Band == ShotOpenness::EBand::Contested, &Open);
     return Grade.Points * Grade.Pct / R.T.Decision.RatingScale * (1 - Risk);
 }
@@ -75,7 +75,7 @@ float FinishRisk(const FPlanRead &R, int Helper, bool Lay, bool &Threat)
     {
         float Start = 0;
         V2 Move{};
-        if (R.Block(J, false, Start, Move) || R.Block(J, true, Start, Move))
+        if (R.Block(J, Start, Move))
             Risk = FMath::Max(Risk, R.M.A[J].Air ? 1.f : R.T.Shot.BlockRisk);
     }
     const auto &Q = R.M.A[Helper];
@@ -179,7 +179,7 @@ void ReadJumpPass(FMatch &G, const FMatch &M, int I)
             TraceKick(G,J,TEXT("jump"),TEXT("notFree"),{},Keep,0);
             continue;
         }
-        const auto Feed = Launch.DeliveryTo(J, false, nullptr, Windup);
+        const auto Feed = Launch.DeliveryTo(J, nullptr, Windup);
         if (!Feed.ExchangeLane || Feed.Unsafe || Feed.Value < 0 || Feed.Risk > R.T.Pass.MaxRisk)
         {
             TraceKick(G,J,TEXT("jump"),Feed.Read.Reason,Feed,Keep,0);

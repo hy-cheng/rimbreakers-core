@@ -64,7 +64,7 @@ bool FAIJumpPassChoiceTest::RunTest(const FString &)
         Help.Helper = M.A[To].Mark;
         Help.Vacated = To;
         Help.Until = M.Live + 1;
-        const auto Feed = FPlanRead(M,I).DeliveryTo(To, false, nullptr, M.JumpPassReleaseS());
+        const auto Feed = FPlanRead(M,I).DeliveryTo(To, nullptr, M.JumpPassReleaseS());
         TestTrue(TEXT("Live graded arc option"), Feed.ExchangeLane && Feed.KickEV > 0);
         TestEqual(TEXT("New help leaves a better scoring wing"), DecideTarget(), To);
         M.Live += .01f;
@@ -77,7 +77,7 @@ bool FAIJumpPassChoiceTest::RunTest(const FString &)
         M.A[To].Down = 0;
         Helper.P = Helper.Prev = (H.P + M.A[To].P) * .5;
         Helper.Face = Unit(H.P - Helper.P);
-        TestFalse(TEXT("Hand denies the flight"), FPlanRead(M,I).DeliveryTo(To,false,nullptr,M.JumpPassReleaseS()).ExchangeLane);
+        TestFalse(TEXT("Hand denies the flight"), FPlanRead(M,I).DeliveryTo(To, nullptr,M.JumpPassReleaseS()).ExchangeLane);
         TestEqual(TEXT("No pass through an occupied lane"), DecideTarget(), INDEX_NONE);
         Helper.P = Helper.Prev = Rim;
         H.Hold = 0;

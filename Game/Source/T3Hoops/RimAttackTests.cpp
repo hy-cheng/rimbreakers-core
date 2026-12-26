@@ -91,7 +91,7 @@ EFinish Press(FMatch& M,const FCommands& Hold,FString& Story)
         if (M.Phase==EPlay::Shot || M.Phase==EPlay::Dunk)
         {
             Launched=true;
-            Left=M.Sky ? EFinish::Power : M.A[I].Finish;
+            Left=M.A[I].Finish;
             LaunchD=V2::Distance(M.A[I].P,M.Rim(0));
             break;
         }
@@ -152,10 +152,10 @@ bool FRimAttackTurboDriveTest::RunTest(const FString&)
         auto Dump=[&](const TCHAR* Path,const FMatch& G)
         {
             const auto& Q=G.A[I];
-            UE_LOG(LogTemp,Display,TEXT("RIMTEST %s owner=%d selected=%d human=%d phase=%d live=%.2f time=%.2f liveplay=%d paused=%d hold=%.3f lay=%.3f lock=%.2f arm=%.2f down=%.2f air=%.2f wind=%.2f swipe=%.2f reach=%.2f step=%.2f cross=%.2f extra=%.2f post=%d throw=%.2f float=%d free=%d"),
+            UE_LOG(LogTemp,Display,TEXT("RIMTEST %s owner=%d selected=%d human=%d phase=%d live=%.2f time=%.2f liveplay=%d paused=%d hold=%.3f lay=%.3f lock=%.2f down=%.2f air=%.2f swipe=%.2f reach=%.2f cross=%.2f extra=%.2f post=%d throw=%.2f free=%d"),
                    Path,G.Owner,G.Selected,G.Human,int(G.Phase),G.Live,G.Time,int(G.LivePlay()),int(G.Paused),Q.Hold,Q.Lay,
-                   float(Q.Lock),float(Q.Arm),float(Q.Down),float(Q.Air),float(Q.Wind),float(Q.Swipe),float(Q.Reach),float(Q.Step),
-                   float(Q.CrossAge),float(Q.Extra),int(Q.Post.Active),float(Q.Throw.Left),int(Q.FloatShot),int(Q.Free()));
+                   float(Q.Lock),float(Q.Down),float(Q.Air),float(Q.Swipe),float(Q.Reach),
+                   float(Q.CrossAge),float(Q.Extra),int(Q.Post.Active),float(Q.Throw.Left),int(Q.Free()));
         };
         Dump(TEXT("probe before"),S);
         FMatch Direct=S;
@@ -247,7 +247,7 @@ bool FRimAttackHumanBreakawayTest::RunTest(const FString&)
                 if (L.Phase==EPlay::Shot || L.Phase==EPlay::Dunk)
                 {
                     Launched=true;
-                    Left=L.Sky ? EFinish::Power : L.A[I].Finish;
+                    Left=L.A[I].Finish;
                     break;
                 }
                 if (L.Phase!=EPlay::Carry || L.Owner!=I) break;
@@ -307,13 +307,13 @@ bool FRimAttackAIBreakawayTest::RunTest(const FString&)
                     if (!Pressed && (M.A[I].Hold>0 || M.A[I].Lay>0))
                     {
                         Pressed=true;
-                        UE_LOG(LogTemp,Display,TEXT("RIMTEST aipress seed=%d %s d=%.0f frame=%d finish=%s pressD=%.2f fuel=%.1f threat=%d special=%d breakaway=%d"),
+                        UE_LOG(LogTemp,Display,TEXT("RIMTEST aipress seed=%d %s d=%.0f frame=%d finish=%s pressD=%.2f fuel=%.1f threat=%d breakaway=%d"),
                                Seed,Way.Name,D,F,RimAttackFix::Name(M.A[I].Finish),M.A[I].PressD,M.A[I].Fuel,
-                               int(M.ThreatState.Move),int(M.Plans[I].Edge.Special),int(M.Breakaway(I)));
+                               int(M.ThreatState.Move),int(M.Breakaway(I)));
                     }
                     Shot=M.Phase==EPlay::Shot || M.Phase==EPlay::Dunk;
                     // A signature sky dunk (Val's SKYWIRE) flies with Sky set and Finish untouched.
-                    if (Shot) { Left=M.Sky ? EFinish::Power : M.A[I].Finish; break; }
+                    if (Shot) { Left=M.A[I].Finish; break; }
                     if (M.Owner!=I || M.Phase!=EPlay::Carry) break;
                     if (!M.A[I].Hold && !M.A[I].Lay && V2::Distance(Before,M.A[I].P)<.25*M.Speed(I,false)*RimAttackFix::Dt)
                         Stalled+=RimAttackFix::Dt;
@@ -366,7 +366,7 @@ bool FRimAttackAICatchBreakawayTest::RunTest(const FString&)
                     M.Step(RimAttackFix::Dt,{});
                     Shot=M.Phase==EPlay::Shot || M.Phase==EPlay::Dunk;
                     // A signature sky dunk (Val's SKYWIRE) flies with Sky set and Finish untouched.
-                    if (Shot) { Left=M.Sky ? EFinish::Power : M.A[I].Finish; break; }
+                    if (Shot) { Left=M.A[I].Finish; break; }
                     if (M.Owner!=I || M.Phase!=EPlay::Carry) break;
                     if (!M.A[I].Hold && !M.A[I].Lay && V2::Distance(Before,M.A[I].P)<.25*M.Speed(I,false)*RimAttackFix::Dt)
                         Stalled+=RimAttackFix::Dt;
@@ -438,7 +438,7 @@ bool FRimAttackLateralChaserCatchTest::RunTest(const FString&)
         const V2 Before=H.P;
         M.Step(RimAttackFix::Dt,{});
         Shot=M.Phase==EPlay::Shot || M.Phase==EPlay::Dunk;
-        if (Shot) { Left=M.Sky ? EFinish::Power : H.Finish; break; }
+        if (Shot) { Left=H.Finish; break; }
         if (M.Owner!=I || M.Phase!=EPlay::Carry) break;
         const double D=V2::Distance(H.P,Rim);
         if (!H.Hold && !H.Lay && V2::Distance(Before,H.P)<.25*M.Speed(I,false)*RimAttackFix::Dt)

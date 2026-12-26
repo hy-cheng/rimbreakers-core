@@ -1,15 +1,6 @@
 {
   "schema": 1,
   "start": 0,
-  "signature": {
-    "cost": 50,
-    "turboCost": 0,
-    "maxPerAthletePerPossession": 1,
-    "segments": 3,
-    "awardScale": 0.7,
-    "maxPerAthletePerGame": 0,
-    "maxPerTeamPerGame": 0
-  },
   "ultimate": {
     "cost": 100,
     "maxPerAthletePerGame": 0,
@@ -26,7 +17,6 @@
   },
   "assistWindowS": 3,
   "defenseAvailability": 0.7,
-  "defenseSkillAvailability": 0.62,
   "awards": {
     "make": 20,
     "assist": 34,
