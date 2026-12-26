@@ -632,6 +632,7 @@ struct FMatch
     FVector OrbitalBall(float At) const;
     float HandGap(int J,const FHooper& Q,FVector Before,FVector AfterBall,bool Fade,float& Gap) const;
     void Decide(int I,const FMatch& View,float Dt);
+    void Decide(int I,const FMatch& View,float Dt,const V2* SidelineSpot);
     FCommands Steer(int I,float Dt);
     int UltimateChallenger() const;
     // Owner also records the passer or shooter during flight. Only a live

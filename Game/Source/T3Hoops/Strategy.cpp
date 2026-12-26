@@ -384,6 +384,148 @@ bool FMatch::ContinueChoice(const FMatch& View,int I) const
     return (N.Target-P.P).Size()>.2 || N.Stance;
 }
 
+// A defender sealing the middle can trap a dribbler against the sideline
+// alone. Use the same observed hip for the handler and the outlet.
+static int SidelineGuard(const HoopsAI::FPlanRead &R)
+{
+    using namespace HoopsAI;
+    const auto &M = R.M;
+    const auto &P = R.P;
+    const auto &T = R.T;
+    if (M.TeamSize != 3 || M.Phase != EPlay::Carry || M.Ultimate || LastTrip(M) ||
+        P.Stun || P.Post.Active || P.Committed || P.Feed || P.Hold || P.Lay || P.Air ||
+        !M.InFrontcourt(P.P) || FMath::Abs(P.P.X) < FMath::Abs(R.Hoop.X) - M.ThreeLine() ||
+        FMath::Abs(P.P.Y) < T.Width * .5 - T.Drive.FullSpaceM ||
+        (M.Audit.Set.Trip == M.Id && M.Audit.Set.Manual))
+        return INDEX_NONE;
+    const V2 In = Unit(R.Hoop - P.P);
+    int Guard = INDEX_NONE;
+    double Near = T.Drive.FullSpaceM;
+    for (int J : M.RivalOrder(R.I))
+    {
+        const auto &Q = M.A[J];
+        if (Q.Stun || Q.Broken || Q.Down || Q.Air || Q.LaidOutByScreen()) continue;
+        const V2 Hip = Q.P - P.P;
+        const double Distance = Hip.Size();
+        if (Distance > Near || Hip.Y * P.P.Y >= 0 || (Hip | In) <= T.Decision.ArrivalM ||
+            FMath::Abs(Hip ^ In) >= T.Partner.LaneClearM) continue;
+        Guard = J;
+        Near = Distance;
+    }
+    return Guard;
+}
+
+// Elect one outlet from the common observation, before each player substitutes
+// their own current position. A called screen, cut or roll keeps its assignment.
+static int SidelineOutlet(const FMatch &G, const FMatch &M, V2 &At)
+{
+    using namespace HoopsAI;
+    const auto &T = M.T;
+    if (M.Phase != EPlay::Carry || !M.IsPlayer(M.Owner) || Deadline(M) <= T.Shot.DesperationBelowS ||
+        SidelineGuard(FPlanRead(M, M.Owner)) == INDEX_NONE)
+        return INDEX_NONE;
+
+    const V2 From = M.A[M.Owner].P, Hoop = M.Rim(M.Team);
+    const V2 Up = -Unit(Hoop);
+    const V2 In(0, From.Y > 0 ? -1. : 1.);
+    const double Range = M.ThreeLine() + T.Decision.ArrivalM;
+    const V2 Wing = From + Up * (T.Partner.SpaceM - T.Pass.AheadM) + In * T.Pass.AheadM;
+    At = Hoop + (Wing - Hoop).GetClampedToMaxSize(Range);
+    if (((At - From) | Up) < T.Pass.OpenM) return INDEX_NONE;
+
+    int Show = INDEX_NONE;
+    double Near = T.Partner.SetRangeM;
+    for (int J : M.Teammates(M.Owner))
+    {
+        const auto &P = M.A[J];
+        const auto &Role = G.A[J];
+        if (G.HumanControlled(J) || !P.Free() || P.Stun || Role.Cut || ScreenInProgress(Role, G.Plans[J]) ||
+            Role.Route == ERoute::Roll || (Role.Route == ERoute::Pop && Role.RouteTime) ||
+            Role.Route == ERoute::PostSeal || Gap(P.P, Hoop) < T.Defense.HelpInM)
+            continue;
+        const double Distance = Gap(P.P, At);
+        if (Distance < Near) { Show = J; Near = Distance; }
+    }
+    return Show;
+}
+
+static void ExitSideline(FMatch &G, const HoopsAI::FPlanRead &R)
+{
+    using namespace HoopsAI;
+    const auto &M = R.M;
+    const auto &T = R.T;
+    const auto &P = R.P;
+    auto &N = G.Plans[R.I];
+    const auto &C = N.Edge;
+    const float Time = Deadline(M);
+    if (C.Pass || C.Shoot || C.Special || C.Ultimate || !C.Flick.IsNearlyZero() ||
+        N.Bait || P.DeadDribble || Time <= T.ReadTime + T.Shot.LastReleaseBufferS)
+        return;
+
+    const int Guard = SidelineGuard(R);
+    if (Guard == INDEX_NONE) return;
+    const V2 From = P.P;
+    const V2 In(0, From.Y > 0 ? -1. : 1.);
+    const V2 Up = -Unit(R.Hoop);
+    const V2 Aim = CourtTarget(M, N.Target) - From;
+    if ((Aim | In) > T.Decision.ArrivalM && !BlockedDrive(R, R.Hoop)) return;
+
+    // A reset pass must move inside and leave time to attack. On a
+    // short clock accept an immediate scoring catch or a feed inside.
+    int To = -1;
+    float Best = 0;
+    for (int J : M.Teammates(R.I))
+    {
+        if (!M.CanReceive(J) || !M.A[J].Free()) continue;
+        const auto Pass = R.DeliveryTo(J);
+        if (!Pass.ExchangeLane || Pass.Unsafe || Pass.Value <= Best || Pass.Risk > T.Pass.MaxRisk * .5f ||
+            (!Pass.Open && Pass.Risk > 0) || !M.InFrontcourt(Pass.End) ||
+            Time <= Pass.Flight + T.Decision.PerceptionS + T.Perfect + T.Decision.ReleaseMarginS)
+            continue;
+        const bool Scoring = Pass.OpenPoints || Pass.KickEV > 0 || (Pass.Open && Gap(Pass.End, R.Hoop) < T.Defense.HelpInM);
+        if (!Scoring && (Time < Pass.Flight + T.Shot.DesperationBelowS ||
+            (Time <= T.Shot.BestLookByS && Gap(Pass.End, R.Hoop) > T.Partner.SpaceM) ||
+            (J == M.Passer && P.Caught < T.Pass.ReturnLockS) || Gap(Pass.End, R.Hoop) > M.ThreeLine() + T.Decision.ArrivalM ||
+            FMath::Abs(Pass.End.Y) > FMath::Abs(From.Y) - T.Pass.AheadM))
+            continue;
+        Best = Pass.Value;
+        To = J;
+    }
+    if (To >= 0)
+    {
+        N.Edge = AimKick(R, To);
+        CommitKick(G, R.I, N.Edge);
+        N.Target = From;
+        N.Run = N.Urgent = false;
+        N.Arrival = {};
+        N.EscapeUntil = 0;
+        return;
+    }
+
+    // Keep an earned path around the defender. Otherwise try the middle
+    // before giving up ground. A tight turn up the hip can start at a walk.
+    if ((Unit(Aim) | In) > .5 && !BlockedDrive(R, N.Target) &&
+        DriveApproachSpeed(M, N, From, Unit(Aim), M.Speed(R.I, N.Run)) >= T.DriveSpeed) return;
+    auto Step = [&](V2 Direction, bool Retreat)
+    {
+        const V2 At = CourtTarget(M, From + Direction * T.Drive.FullSpaceM);
+        const V2 Delta = At - From;
+        if (BlockedDrive(R, At) || (Retreat && (Delta | Up) <= T.Decision.ArrivalM)) return false;
+        const double Speed = DriveApproachSpeed(M, N, From, Retreat ? Unit(Delta) : Direction, M.Speed(R.I, true));
+        if (Retreat ? Speed <= T.PlantSpeed : Speed < T.DriveSpeed)
+            return false;
+        N.Target = N.Escape = At;
+        N.Run = N.Urgent = true;
+        N.Arrival = {};
+        N.EscapeUntil = G.Live + T.Decision.RolloutS;
+        return true;
+    };
+    for (double Bias : {0., -.5, .5, -1., 1., 2., 4., 8.})
+        if (Step(Unit(In + Up * Bias), false)) return;
+    const V2 Tangent = Across(Unit(M.A[Guard].P - From));
+    Step((Tangent | Up) < 0 ? -Tangent : Tangent, true);
+}
+
 void FMatch::ObserveCourt(float Dt)
 {
     using namespace HoopsAI;
@@ -716,6 +858,8 @@ void FMatch::ObserveCourt(float Dt)
     HoopsAI::PlanTeam(*this, View);
     HoopsAI::UpdateSet(*this, View);
     HoopsAI::Book::MatchScreenRoles(View,Audit.Set);
+    V2 OutletSpot{};
+    const int Outlet = SidelineOutlet(*this, View, OutletSpot);
     if (Harness) ReportDriveKick(*this, View);
     for (int I : Players())
     {
@@ -737,7 +881,7 @@ void FMatch::ObserveCourt(float Dt)
         const float Interval=1 / T.Decision.Hz;
         const float ElapsedChoice=Choice.ChosenAt>=0 && Choice.Id==Id && Choice.Owner==Owner &&
             Choice.Phase==Phase ? FMath::Clamp(Live-Choice.ChosenAt,Interval,ChoiceSeconds) : Interval;
-        Decide(I, View, ElapsedChoice);
+        Decide(I, View, ElapsedChoice, I == Outlet ? &OutletSpot : nullptr);
         if (I==Owner)
         {
             auto& Plan=Plans[I];
@@ -1116,6 +1260,13 @@ static bool MidrangeCatch(const HoopsAI::FPlanRead& R, FIntent& N)
 
 void FMatch::Decide(int I, const FMatch &View, float Dt)
 {
+    V2 Spot{};
+    const int Outlet = SidelineOutlet(*this, View, Spot);
+    Decide(I, View, Dt, I == Outlet ? &Spot : nullptr);
+}
+
+void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
+{
     using namespace HoopsAI;
     FPlanRead Read(View, I);
     auto &N = Plans[I];
@@ -1392,6 +1543,12 @@ void FMatch::Decide(int I, const FMatch &View, float Dt)
             Attack(*this, Read, Bounce.Risk);
         else if (Phase == EPlay::Pass && ClearForDrive(View) && I != View.PassReceiver)
             SpaceDrive(*this, Read, {}); // Clear the old driver during flight.
+        else if (SidelineSpot && P.Free() && !P.Stun)
+        {
+            N.Target = *SidelineSpot;
+            N.Run = N.Urgent = true;
+            N.FeedFacing = Unit(View.A[Owner].P - P.P);
+        }
         else if (I != Owner)
             Support(*this, Read, Dt);
     }
@@ -1402,7 +1559,10 @@ void FMatch::Decide(int I, const FMatch &View, float Dt)
     const bool HadPass = N.Edge.Pass;
 #endif
     if (Handler && P.Free() && !OpenPaint && !Broke && !Riding && !N.Edge.Post)
+    {
         RedirectDrive(*this, Read);
+        ExitSideline(*this, Read);
+    }
     // An open catch can disappear during the gather. Keep dribbling to
     // the clearer shoulder if the projected release is already covered.
     const auto &Pick=View.Audit.Trio;

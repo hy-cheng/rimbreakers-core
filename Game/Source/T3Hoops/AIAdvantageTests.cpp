@@ -790,4 +790,113 @@ bool FAdvantageWideCatchTest::RunTest(const FString &)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCornerReadTest, "T3.Policy.Advantage.CornerExit",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCornerReadTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Team : {0, 1})
+    for (double Side : {-1., 1.})
+    {
+        FMatch M;
+        const V2 Out(0, Side);
+        auto Reset = [&]()
+        {
+            AdvantageCourt(M, 3, Team);
+            const int I = M.Owner;
+            auto &H = M.A[I];
+            auto &Q = M.A[H.Mark];
+            const V2 Hoop = M.Rim(Team);
+            H.Prev = H.P = M.Ball = Hoop - Unit(Hoop) * 2.2 + Out * (M.T.Width * .5 - .85);
+            H.Caught = 1.65f;
+            H.Velocity = Unit(Hoop) * 2.5;
+            H.Face = Unit(Hoop - H.P);
+            H.LastCross = M.Live;
+            M.Data[I].Handle = 55;
+            Q.Prev = Q.P = H.P - Out * 1.05;
+            Q.Stance = 1;
+            Q.Face = Unit(H.P - Q.P);
+            M.Clock = 4;
+            for (int K : M.Teammates(I)) M.A[K].Down = 2;
+        };
+        Reset();
+        const int I = M.Owner, J = M.A[I].Mark, Wing = I + 1;
+        const V2 Hoop = M.Rim(Team), Front = Unit(Hoop);
+        auto Read = [&](int Slot)
+        {
+            M.Decide(Slot, M, 1.f / M.T.Decision.Hz);
+            return M.Plans[Slot].Target - M.A[I].P;
+        };
+        const V2 Retreat = Read(I);
+        TestTrue(TEXT("One guard sealing the middle is enough to turn up the wing"),
+            (Retreat | Front) < -1 && (Retreat | Out) < M.T.Decision.ArrivalM && !M.Plans[I].Edge.Shoot);
+
+        Reset();
+        auto &H = M.A[I];
+        auto &Q = M.A[J];
+        Q.Prev = Q.P = H.P - Out * 1.3 + Front * .35;
+        Q.Face = Unit(H.P - Q.P);
+        H.Velocity = {};
+        TestTrue(TEXT("Use the inside diagonal when the hip opens"), (Read(I) | Out) < -1);
+
+        Reset();
+        Q.Prev = Q.P = H.P + Out * .7 - Front;
+        Q.Face = Unit(H.P - Q.P);
+        const V2 Drive = Read(I);
+        TestTrue(TEXT("Keep driving past a trailing guard"), (Drive | Front) > 0 && (Drive | Out) < -1);
+
+        Reset();
+        auto &A = M.A[Wing];
+        A.Down = 0;
+        A.Prev = A.P = Hoop - Front * 5. + Out * 1.5;
+        const V2 Show = Read(Wing);
+        TestTrue(TEXT("A free teammate offers a return pass above the ball"),
+            (Show | Front) < -M.T.Pass.OpenM && (Show | Out) < 0 && M.Plans[Wing].Run);
+
+        Reset();
+        A.Down = 0;
+        A.Prev = A.P = Hoop - Front * 5. + Out * 1.5;
+        M.Audit.Set.Trip = M.Id;
+        M.Audit.Set.Manual = true;
+        const V2 Scripted = Read(Wing);
+        TestTrue(TEXT("A manual call keeps its spacing"), Gap(Scripted, Show) > M.T.Decision.ArrivalM);
+
+        Reset();
+        A.Down = 0;
+        A.Prev = A.P = Hoop - Front * 5. + Out * 4.75;
+        A.Face = Unit(H.P - A.P);
+        Read(I);
+        TestTrue(TEXT("Throw to the safe outlet"), M.Plans[I].Edge.Pass && M.Plans[I].Edge.PassTarget == Wing);
+
+        Reset();
+        auto &Fall = M.A[J + 1];
+        Fall.Prev = Fall.P = H.P + Front * .9;
+        Fall.Down = 2;
+        TestTrue(TEXT("A fallen defender cannot hide the guard sealing the lane"), (Read(I) | Front) < -1);
+
+        Reset();
+        A.Down = 0;
+        A.Prev = A.P = Hoop - Front * 5. + Out * 1.5;
+        auto &Cutter = M.A[I + 2];
+        Cutter.Down = 0;
+        Cutter.Prev = Cutter.P = Hoop - Front * 5. + Out * 4.5;
+        Cutter.Cut = 1;
+        FMatch Seen = M;
+        Seen.A[I + 2].Cut = 0;
+        Seen.A[J].P = H.P - Front * 3.;
+        M.Decide(Wing, Seen, 1.f / M.T.Decision.Hz);
+        TestTrue(TEXT("Do not react to pressure before it is visible"), Gap(M.Plans[Wing].Target - H.P, Show) > M.T.Decision.ArrivalM);
+        Seen.A[J].P = Q.P;
+        M.Decide(Wing, Seen, 1.f / M.T.Decision.Hz);
+        TestTrue(TEXT("The assigned cutter leaves the outlet to the other wing"),
+            Gap(M.Plans[Wing].Target - H.P, Show) < M.T.Decision.ArrivalM);
+
+        Reset();
+        M.Clock = .36f;
+        Read(I);
+        TestTrue(TEXT("Get a shot away at the horn"), M.Plans[I].Edge.Shoot);
+    }
+    return true;
+}
+
 #endif
