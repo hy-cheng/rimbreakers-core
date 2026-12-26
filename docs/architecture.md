@@ -11,6 +11,6 @@
 
 Core plays without gimmicks, Ultimates, skills or passives, and its rules name no players. Products add those through [match plugins](plugins.md). The [example roster](../examples/roster/roster.h) is the one Core tests with.
 
-[Runtime data](../design/README.md) belongs to Core. Live adds input, WASM exports and production presentation. Circuit links those gameplay objects with campaign roster and progression overrides. Each product owns its branding and packaging. Fastbreak is a separate prototype. [Studio setup](../REPOSITORIES.md) is optional.
+[Rule and timing data](../design/README.md) belongs to Core. Each product owns its players in its own `roster/` folder. Live adds input, WASM exports and production presentation. Circuit links those gameplay objects with campaign roster and progression overrides. Each product owns its branding and packaging. Fastbreak is a separate prototype. [Studio setup](../REPOSITORIES.md) is optional.
 
 Replays require matching source, inputs, binary, seed and lineup. A tiny floating-point difference near a pass threshold can lead to an entirely different possession. Native and WASM results can differ. Use the same backend throughout an experiment, compare release and scoring ticks and find the first changed target before interpreting end scores.
