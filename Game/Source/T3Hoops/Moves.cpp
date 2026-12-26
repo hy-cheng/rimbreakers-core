@@ -393,13 +393,13 @@ bool FMatch::CanUltimate(int I, V2 Move) const
         // 3v3 (19 Dec, director): Orbital Three has no catch timer; 20 Dec: it starts near or behind the 3pt
         // line (UltimateLaunchSpot, OrbitalRange).
         if(K=="ApexThree") return TeamSize==3 || P.Caught<=D.UltimateCatchS;
-        if(K=="UpAndUnder" || K=="PivotSpinDunk")
+        if(K=="UpAndUnder" || K=="BreakawaySwing" || K=="PivotSpinDunk")
         {
             if (K=="UpAndUnder" && !LightsOut::DoubleTakeFits(R)) return false;
             int Pressure=0;
             for (int J:Opponents(I))
                 if (V2::Distance(P.P,A[J].P)<=D.UltimateRangeM) ++Pressure;
-            return R>=D.UltimateMinM && R<=D.UltimateMaxM && Pressure>=(K=="UpAndUnder"?1:2);
+            return R>=D.UltimateMinM && R<=D.UltimateMaxM && Pressure>=(K=="PivotSpinDunk"?2:1);
         }
         if(K=="VerticalMonsterDunk") return R>=D.UltimateMinM && R<=D.UltimateMaxM && P.Caught<=D.UltimateCatchS;
         if(K=="BlindGlassLob") return R>=D.UltimateMinM && UltimatePartner(I,Move)>=0;
@@ -476,14 +476,14 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
             return K=="ApexThree" && InFrontcourt(P.P) ? TEXT("too close") : K=="SplitLaser" || K=="ApexThree" || (PressAnywhere(I) && HalfCourtUltimate(K)) ?
                 TEXT("backcourt") : TEXT("beyond the arc");
         if (PressAnywhere(I)) return TEXT("no partner");
-        const bool Banded=K=="PartnerMonsterDunk" || K=="UpAndUnder" || K=="PivotSpinDunk" ||
+        const bool Banded=K=="PartnerMonsterDunk" || K=="BreakawaySwing" || K=="UpAndUnder" || K=="PivotSpinDunk" ||
             K=="VerticalMonsterDunk" || K=="DoubleSpinFade" || K=="ShammgodDunk";
         if ((Banded || K=="BlindGlassLob") && !UltimateNear(I,R)) return TEXT("too close");
         if (Banded && R>D.UltimateMaxM) return TEXT("too far");
         if (((K=="ApexThree" && TeamSize!=3) || K=="VerticalMonsterDunk") && P.Caught>D.UltimateCatchS)
             return TEXT("off catch only");
         if (K=="UpAndUnder" && !LightsOut::DoubleTakeFits(R)) return TEXT("wrong spot");
-        if (K=="UpAndUnder" || K=="PivotSpinDunk") return TEXT("needs pressure");
+        if (K=="UpAndUnder" || K=="BreakawaySwing" || K=="PivotSpinDunk") return TEXT("needs pressure");
         if (K=="SplitLaser" && !AfterLiveStop(D.UltimateWindowS) && !PickSixFallback(I))
             return MadePossession && UltimateWaitAt[I]>=0 ? TEXT("wait for stop") : TEXT("after a live stop");
         if (K=="PartnerMonsterDunk" || K=="BlindGlassLob" || K=="SplitLaser") return TEXT("no partner");
@@ -568,13 +568,38 @@ bool FMatch::Commit(int I, V2 Move)
         if (D.UltimatePrimary=="DoubleSpinFade" || D.UltimatePrimary=="ShammgodDunk")
             P.TargetMark=UltimateTracks::Defender(*this,I,P.P);
         DunkRunAge=DunkRunDuration=0;
+        DunkRunPickup=false;
+        DunkRunBend=V2::ZeroVector;
         const auto& Kind=D.UltimatePrimary;
         if (UltimateDunks(Kind) && Kind!="BlindGlassLob" && Kind!="SplitLaser" && !InsideDunkPlant(P.P))
         {
-            // One complete bounce minimum. Start the authored tell only at the gather.
+            // A running pickup just outside the circle can finish the live
+            // bounce. Requiring a fresh full dribble for the last few
+            // centimetres would brake a sprint to walking pace.
             const double Run=V2::Distance(P.P,Goal)-DunkGatherM;
-            DunkRunDuration=FMath::Max(.34f,float(Run/FMath::Max(1.,double(Speed(I,true)))));
-            DribbleBeat={.5f,P.Left,P.Left};
+            const V2 Forward=(Goal-P.P).GetSafeNormal();
+            const float Closing=float(Entry|Forward),SpeedIn=float(Entry.Size());
+            const float Short=Kind=="PivotSpinDunk" || Kind=="UpAndUnder" ? 0.f :
+                FMath::SmoothStep(.35f,2.4f,Closing)*FMath::SmoothStep(2.5f,5.5f,SpeedIn);
+            const float Approach=float(Run/FMath::Max(1.,double(Speed(I,true))));
+            const float Pace=FMath::Lerp(Closing,SpeedIn,.6f);
+            const float Minimum=FMath::Lerp(.34f,FMath::Min(.34f,float(Run/FMath::Max(1.f,Pace))),Short);
+            DunkRunDuration=FMath::Max(Minimum,Approach);
+            DunkRunPickup=DunkRunDuration<.30f;
+            if (DunkRunPickup)
+            {
+                // Carry the transverse component into the turn. Ease that
+                // step to zero by the plant on the same gather circle.
+                const double Turn=Short*(1-FMath::SmoothStep(.18f,.30f,DunkRunDuration));
+                DunkRunBend=(Entry-Forward*Closing)*(.5*DunkRunDuration*Turn);
+                // Continue the ascent, or take the ball at its current
+                // height if there is no room for another bounce.
+                const float Phase=DribbleBeat.Phase;
+                const bool Bounce=Phase>.64f && 1.5f-Phase<=3.f*DunkRunDuration;
+                const float Start=Bounce ? Phase : FMath::Min(Phase,1.f-Phase);
+                DribbleBeat={Start,P.Left,P.Left,FMath::Min(3.f,((Bounce?1.5f:.5f)-Start)/DunkRunDuration)};
+            }
+            else DribbleBeat={.5f,P.Left,P.Left};
             HandleBeat={};
         }
         if (Kind=="UpAndUnder" && !RunningToDunk()) LightsOut::Launch(*this);
@@ -862,7 +887,7 @@ bool FMatch::UltimateNear(int I, double R) const
 bool FMatch::UltimateDunks(const FString& Kind)
 {
     return Kind=="ShootingStar" || Kind=="Tornado" || Kind=="BlindGlassLob" || Kind=="SplitLaser" || Kind=="UpAndUnder" ||
-        Kind=="ShammgodDunk" || Kind=="PivotSpinDunk" || Kind=="PartnerMonsterDunk" || Kind=="VerticalMonsterDunk";
+        Kind=="BreakawaySwing" || Kind=="ShammgodDunk" || Kind=="PivotSpinDunk" || Kind=="PartnerMonsterDunk" || Kind=="VerticalMonsterDunk";
 }
 // Publish the actual gather clock on the first tell frame. Tracks, passes
 // and stationary pickups retain their authored timing.
@@ -937,6 +962,14 @@ void FMatch::ReleaseUltimate()
         // Shooting Star has already dribbled to its plant. Keep the airborne
         // time and a short gather without changing the player's tuning.
         if (K=="ShootingStar") Duration=D.UltimateTakeoffS+.82f;
+    }
+    if(K=="BreakawaySwing")
+    {
+        // Use the same authored gather, flight and recovery as the paid
+        // power finish. No random draw and no forced defender reaction.
+        A[Owner].Finish=EFinish::Power;
+        A[Owner].FinishClip=NAME_None;
+        Launch(Owner,false,PowerDunks::BreakawaySwing);
     }
     if(K=="ShammgodDunk")
     {

@@ -90,7 +90,7 @@ Each row gives K1's skill and passive test and K2's decisive Ultimate test. Keep
 |---|---|---|
 | Val | Skywire checks her own lane. Live Wire checks her clock. | Circuit Breaker selects one return lobber. Val finishes. |
 | Camille | Left Margin projects all three contests. Set Square tracks her plant. | Orbital Three affects only defenders inside the rim radius. |
-| Dani | Glass Comet credits her attempt. Second Laugh accepts either teammate's offensive board or her own. | Double Take fakes each nearby rival once. |
+| Dani | Glass Comet credits her attempt. Second Laugh accepts either teammate's offensive board or her own. | Breakaway Swing flows from the last dribble into the windmill without forcing a defensive jump. |
 | Ji-Yeon | False Exit locks the original mark. Curtain Call protects her chain. | Vanishing Act binds one pressure defender through the pivot. |
 | Amara | Roofline checks the live attempt. Bedrock improves her seal alone. | No Fly Zone rejects an eligible rim attempt, never an outside jumper. |
 | Mina | Needle Rush keeps the original carrier. Quick Fuse requires her own steal. | Short Circuit resolves one handler or one live release. |

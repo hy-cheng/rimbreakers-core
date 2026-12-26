@@ -473,7 +473,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             auto Consider = [&](V2 At, bool Top = false) {
                 bool Charged = M.CanAfford(I,true);
                 bool Setup = M.Ready(I) || Charged;
-                if (R.D.UltimatePrimary == "UpAndUnder" && Setup && Top)
+                if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Setup && Top)
                     At = M.Bound(Hoop + Unit(At - Hoop) * (Charged ? R.D.UltimateMaxM - T.Decision.ArrivalM : T.CometMin));
                 bool ArcCatch = Setup && R.D.UltimatePrimary == "ApexThree" && Lane(At) > T.Gap &&
                     (M.TeamSize == 3 ? M.InFrontcourt(At) :

@@ -35,7 +35,7 @@
     {"id": "nadege", "stamina": 72, "number": 32, "role": "Highflyer", "copy": "Nadège swoops in to block a shot or dunk."}
   ]},
   {"name": "Frost", "color": "#B4EEFF", "mark": "M14 1H18V12L28 6L30 10L20 16L30 22L28 26L18 20V31H14V20L4 26L2 22L12 16L2 10L4 6L14 12Z", "players": [
-    {"id": "dani", "stamina": 86, "number": 7, "role": "Sharpshooter", "copy": "Dani fakes a shot, spins past the defenders and dunks."},
+    {"id": "dani", "stamina": 86, "number": 7, "role": "Sharpshooter", "copy": "Dani drives to the rim and throws down a one-handed windmill."},
     {"id": "bo", "stamina": 54, "number": 40, "role": "Lockdown", "copy": "Bo traps the dribbler and strips the ball."},
     {"id": "ish", "stamina": 82, "number": 5, "role": "Playmaker", "copy": "Ish throws a no-look lob off the glass for a teammate to dunk."}
   ]},

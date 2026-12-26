@@ -74,7 +74,7 @@ inline FPath Path(const FMatch& M)
     const auto Hoop=M.Rim(M.Team);
     const double End=M.Duration;
     const auto* K=M.Ultimate ? nullptr : M.DunkTrack();
-    if (M.Ultimate && M.IsPlayer(M.Caller))
+    if (M.Ultimate && M.IsPlayer(M.Caller) && !M.SwingUltimate())
     {
         const auto& D=M.Data[M.Caller];
         if (D.UltimatePrimary=="PivotSpinDunk")

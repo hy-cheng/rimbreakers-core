@@ -71,7 +71,7 @@ For new rows keep the [role and budget checks](GDD.md), one situational signatur
 
 **Glass Comet**  Hold Signature at 7 to 9 m from the rim, release to shoot. Shoot a high bank three. Ignore the first 2 m of deep distance penalty. Normal timing, contests and blocks apply.
 
-**Double Take** (Ultimate)  Carry 2.5–7 m from the rim with a rival within 2.5 m. Pump fake so convincing every nearby defender jumps — she spins under for a monster dunk. **Counter**  Poke 0.30–0.55 s into the tell or answer with No Fly Zone, Iron Gate, Raptor Dive, Six Walls or Short Circuit. Stay outside 3 m or be airborne at FakePeak to avoid the jump.
+**Breakaway Swing** (Ultimate)  With the ball in the offensive half, Dani drives to the hoop and throws down a one-handed windmill for two. **Counter**  Answer with a charged defensive Ultimate on her approach.
 
 **Second Laugh** (Passive, tier 2)  Gain 10 Range for a jumper started within 2 s of a team offensive rebound.
 

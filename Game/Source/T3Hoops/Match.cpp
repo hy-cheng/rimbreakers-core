@@ -717,7 +717,9 @@ void FMatch::Basket()
     if (Phase == EPlay::Dunk)
     {
         if (!PosterLocked) HoldFrame = Basics ? T.ImpactHold : 0;
-        const bool Extended=!Basics && !Ultimate && !Sky && !OopFinish && BrokenEnd<0 &&
+        // A broken hoop can start its repair while the Swing is still
+        // descending. Keep the full grip release and landing clock.
+        const bool Extended=!Basics && !Sky && !OopFinish && (SwingUltimate() || (!Ultimate && BrokenEnd<0)) &&
             (PosterLocked || A[Owner].Finish==EFinish::Power || A[Owner].Finish==EFinish::Auto);
         const auto* Track=Ultimate ? nullptr : DunkTrack();
         A[Owner].Landing=A[Owner].LandingSpan=Track ? float(Track->Land-Track->Contact) : Extended ? .68f : T.LandingBlend;
@@ -939,7 +941,7 @@ bool FMatch::TryPoster(int Defender,bool HandContact)
 void FMatch::Launch(int I, bool Special, int Planned, bool CuttingForLob)
 {
     if (CuttingForLob ? !InsideDunkArc(A[I].P) : !InsideDunkPlant(A[I].P)) return;
-    if (!Special && !MayDunk(I))
+    if (!Special && !SwingUltimate() && !MayDunk(I))
     {
         if (Phase==EPlay::Carry && Owner==I)
         {
@@ -1167,13 +1169,27 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             DunkRunAge=DunkRunDuration;
         const float U=DunkRunAge/DunkRunDuration;
         P.Face=(Goal-Origin).GetSafeNormal();
-        const V2 Target=FMath::Lerp(Origin,Goal-P.Face*DunkGatherM,double(U));
+        V2 Target=FMath::Lerp(Origin,Goal-P.Face*DunkGatherM,double(U));
+        if (DunkRunPickup)
+        {
+            const double Radius=V2::Distance(Target,Goal);
+            P.Face=(Goal-Origin-DunkRunBend*(U*(2.-U))).GetSafeNormal();
+            Target=Goal-P.Face*Radius;
+        }
         const V2 Delta=Target-P.P;
         P.Velocity=Delta/Dt;
         MoveBy(Owner,Delta,Delta.Size());
-        const int Beats=FMath::Max(1,FMath::RoundToInt(DunkRunDuration*3));
-        DribbleBeat.Hz=Beats/DunkRunDuration;
-        DribbleBeat.Phase=FMath::Frac(.5f+U*Beats);
+        if (DunkRunPickup)
+        {
+            const float Phase=DribbleBeat.Phase+Dt*DribbleBeat.Hz;
+            DribbleBeat.Phase=FMath::Frac(Phase);
+        }
+        else
+        {
+            const int Beats=FMath::Max(1,FMath::RoundToInt(DunkRunDuration*3));
+            DribbleBeat.Hz=Beats/DunkRunDuration;
+            DribbleBeat.Phase=FMath::Frac(.5f+U*Beats);
+        }
         const double Hand=116-23*DribbleBeat.Push();
         const FVector Local=DribbleBeat.Center({36,36,Hand},{-36,36,Hand});
         Ball=Bound(P.P+(P.Face*Local.Y+V2(-P.Face.Y,P.Face.X)*Local.X)*.01);
@@ -1181,6 +1197,13 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         if (!RunningToDunk())
         {
             Origin=P.P;
+            // The final dribble has already supplied the Swing's gather.
+            // Carry its velocity into the power take instead of braking twice.
+            if (Kind=="BreakawaySwing")
+            {
+                ReleaseUltimate();
+                return;
+            }
             if (Kind=="UpAndUnder") LightsOut::Launch(*this);
             if (Kind=="PivotSpinDunk" || Kind=="UpAndUnder" || !P.FinishClip.IsNone())
                 P.Velocity={};
@@ -1221,8 +1244,16 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             const float Plant=AutoDrive ? Duration : FMath::Min(Duration,Drive ? .38f : Pass ? .28f : .18f);
             const double Left=FMath::Max(0.f,Plant-Elapsed);
             const double Ratio=Left/(Left+Dt);
-            const V2 Next=Carrier.Velocity*(AutoDrive ? Ratio*Ratio : Ratio);
-            const V2 Step=AutoDrive ? Carrier.Velocity*(Dt*(1.+Ratio+Ratio*Ratio)/3.) :
+            // The windmill already includes a planted stride. On a direct
+            // press, blend to its entry speed instead of stopping at the
+            // end of the short gather and accelerating again at launch.
+            const bool Swing=K=="BreakawaySwing";
+            const V2 RimAxis=(Goal-Carrier.P).GetSafeNormal();
+            const double Closing=FMath::Max(0.,Carrier.Velocity|RimAxis);
+            const double Pace=FMath::Min(Closing,V2::Distance(Carrier.P,Goal)/T.DunkTime);
+            const V2 Next=Swing ? FMath::Lerp(RimAxis*Pace,Carrier.Velocity,Ratio) :
+                Carrier.Velocity*(AutoDrive ? Ratio*Ratio : Ratio);
+            const V2 Step=AutoDrive && !Swing ? Carrier.Velocity*(Dt*(1.+Ratio+Ratio*Ratio)/3.) :
                 (Carrier.Velocity+Next)*(.5*Dt);
             const V2 At=Carrier.P+Step;
             if ((Drive && InsideDunkPlant(At) && V2::Distance(At,Goal)>=.55) ||
@@ -1519,7 +1550,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             // position must survive the score and dead-ball reset.
             if(D.UltimatePrimary=="DoubleSpinFade" || D.UltimatePrimary=="PivotSpinDunk" ||
                ((D.UltimatePrimary=="ShammgodDunk" || D.UltimatePrimary=="UpAndUnder") && !A[Owner].FinishClip.IsNone())) AdvanceFinish(Dt);
-            else if(Dunk)
+            else if(Dunk && !SwingUltimate())
             {
                 const V2 StartPos=Owner==Caller?Origin:FeedSpot;
                 const V2 TargetPos=FMath::Lerp(StartPos,Goal,FMath::SmoothStep(0.f,1.f,U));
@@ -1618,7 +1649,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             const V2 TravelDelta=Target-A[Owner].P;
             MoveBy(Owner,TravelDelta,TravelDelta.Size());
         }
-        else if(Dunk && !Ultimate)
+        else if(Dunk && (!Ultimate || SwingUltimate()))
         {
             const float AdvanceU=DunkProgress(U)-DunkProgress(FMath::Clamp((Elapsed-Dt)/Duration,0.f,1.f));
             const V2 Delta=(Goal-Origin)*AdvanceU;

@@ -20,7 +20,7 @@ Each row needs new VFX, camera and audio. Use the [timed shot lists](ABILITIES_V
 | Caller | UltimatePrimary | Result | Fall | Animator and new VFX |
 |---|---|---|---|---|
 | Camille | ApexThree | 3 | — | New apex jumper, heel trail, tracer, igniting net and standing recoil |
-| Dani | UpAndUnder | 2 | — | FakePeak forces normal block jumps before the step-through layup |
+| Dani | BreakawaySwing | 2 | — | Carry the last dribble into the one-arm Power_Breakaway_Swing windmill. A direct press inside the gather circle has a 0.15 s pickup. |
 | Ji-Yeon | PivotSpinDunk | 2 | — | Authored spin and hoop break at RimContact |
 | Soraia | LaneCutOutlet | Pick to partner | — | Split-step snatch, blind wrist pass, receiver catch and stitched seam |
 | Freya | GateSwat | Block to self | Shooter | Rooted swat, return catch, pressure ring and fractured streaks |
@@ -77,7 +77,7 @@ Inventory checked against 22 placeholder takes (studio reference `../ArtSource/P
 | Partner only down, one receiver down, both receivers down, all clear | Validate down mask at impact, no input until upright, one protected inbound and the documented residual time. Test both ends and overtime. |
 | Amara at 3 m, Mina at 2.5 m facing or turned, defender airborne | Exact gates apply. No trigger on fake, late descent or released showcase. Frozen cameras never reset meter flags. |
 | All 63 scoring/stop pairings, facing and range edges, plus a poke at the same instant | Match the answer grid. Poke loses to a legal answer. At exactly +0.75 neither the tell nor a specialist block is legal. One score or stop, never both. |
-| Double Take with one rival at 2.5 m | Sample the 3 m area again at FakePeak, then score two before landing |
+| Breakaway Swing on the drive and in the lane | Spend the meter once, use the windmill on both entries, score two and finish the landing even during hoop repair. Nearby defenders keep their own jump decisions. |
 | Ish and Nour with any partner, defended, in recovery or moving out after press | Locked partner scores two and caller assists once. No teammate input required. Test Soraia on the fixed tell line, a real short pass, an expired pass and the Val relay. |
 | Camille at 0, 5.99, 6 and 9 m, near a baseline, launch just before horn | Inside only, drift to a legal arc point. Score three in every case if the tell survives. No late answer, real fall, hoop damage or extra charge. Test Defne at 3.99 and 4 m caller depth. |
 | Sina on a catch at both range edges and +1.50 s | Match every original Corner Pocket beat, two points, break, fall mask and crew wait. Test the friendly passer inside and outside the ring. |
