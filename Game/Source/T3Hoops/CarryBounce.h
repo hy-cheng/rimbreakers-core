@@ -45,16 +45,35 @@ inline float TravelRate(float Speed)
     return FMath::Lerp(Rate(Speed),WalkHz,TravelBands::Get().Walk(Speed));
 }
 
+// A brace has a low every ~35 ticks at 60 Hz. A committed first
+// step or a tight moving handle takes ~25-29. Blend by actual range,
+// preserving a clear walk and the separate authored handle clock.
+inline float DriveRate(float Speed,float Range,float Launch)
+{
+    const float Close=1.f-FMath::SmoothStep(1.25f,float(PressureRangeM),Range);
+    const float Run=FMath::SmoothStep(TravelBands::Get().WalkEnd,4.5f,Speed);
+    const float Open=FMath::Lerp(TravelRate(Speed),1.9f+.15f*TravelBands::Get().Sprint(Speed),Run);
+    const float Tight=FMath::Lerp(60.f/35,2.35f,FMath::SmoothStep(.3f,3.8f,Speed));
+    const float Travel=FMath::Lerp(Open,Tight,Close);
+    return FMath::Lerp(Travel,FMath::Max(Travel,2.25f),Launch);
+}
+
 // Floor at zero. Both arms have time to meet in front on a transfer.
 // From and To stay latched from one palm contact to the next.
 struct FBeat
 {
     float Phase=.5f;
     bool From=false, To=false;
+    float Hz=0;
     void Advance(float Dt,float Speed,bool DesiredLeft,bool& Left)
     {
+        AdvanceAtRate(Dt,TravelRate(Speed),DesiredLeft,Left);
+    }
+    void AdvanceAtRate(float Dt,float RateHz,bool DesiredLeft,bool& Left)
+    {
+        Hz=RateHz;
         const float Old=Phase;
-        Phase=FMath::Frac(Phase+Dt*TravelRate(Speed));
+        Phase=FMath::Frac(Phase+Dt*Hz);
         if (Old<.5f && Phase>=.5f)
         {
             From=Left;

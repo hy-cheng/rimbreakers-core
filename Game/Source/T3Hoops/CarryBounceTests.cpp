@@ -36,6 +36,33 @@ bool FCarryBounceTest::RunTest(const FString&)
         TestTrue(TEXT("Reference band"),Floors/20.>=Band.Min && Floors/20.<=Band.Max);
         TestTrue(TEXT("Continuous crossover"),MaxStep<7);
     }
+    for (float Speed : {0.f,.8f,1.5f,1.8f})
+        TestEqual(TEXT("Keep relaxed walking in space"),DriveRate(Speed,3,0),TravelRate(Speed));
+    TestTrue(TEXT("First push uses the launch beat"),DriveRate(1,3,1)>=2.24f);
+    TestTrue(TEXT("Protect low-to-low in 35 frames"),FMath::IsNearlyEqual(DriveRate(0,1,0),60.f/35,.001f));
+    TestTrue(TEXT("Fast pressure stays quicker than an open run"),
+        DriveRate(4,1,0)>DriveRate(7,3,0) && DriveRate(4,1,1)<=2.35f);
+    for (bool InitialLeft : {false,true})
+    {
+        FBeat Beat{.70f,InitialLeft,!InitialLeft};
+        bool Left=InitialLeft;
+        int Floors=0,Last=-1;
+        for (int Frame=0;Frame<116;++Frame)
+        {
+            const float Old=Beat.Phase;
+            const float Hz=DriveRate(0,1,0);
+            Beat.AdvanceAtRate(1.f/60,Hz,!InitialLeft,Left);
+            TestEqual(TEXT("Read the same rate as the moving ball"),Beat.Hz,Hz);
+            if (Beat.Phase<Old)
+            {
+                if (Last>=0) TestEqual(TEXT("Brace preserves the next floor"),Frame-Last,35);
+                ++Floors;
+                Last=Frame;
+            }
+            TestEqual(TEXT("Switch hands only on the floor"),Left,Floors ? !InitialLeft : InitialLeft);
+        }
+        TestTrue(TEXT("Repeated lows under one brace"),Floors>=3);
+    }
     TestTrue(TEXT("Protect against right mark"),ChooseLeft(false,2,.6,1,5));
     TestFalse(TEXT("Travel right in space"),ChooseLeft(true,2,.6,4,5));
     for (bool Left : {false,true})
@@ -118,7 +145,7 @@ bool FCarryTransferTest::RunTest(const FString&)
             else TestTrue(TEXT("No mid-flight hand flip"),Prior==H.Left);
         }
         TestEqual(TEXT("Stay on the same hand in an open sprint"),Transfers,0);
-        TestTrue(TEXT("Full turbo at roster speed"),Impacts>=18 && Impacts<=20);
+        TestTrue(TEXT("Full turbo at roster speed"),Impacts>=20 && Impacts<=21);
     }
     return true;
 }

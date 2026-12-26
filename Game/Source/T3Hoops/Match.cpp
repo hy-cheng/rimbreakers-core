@@ -1,5 +1,6 @@
 #include "Match.h"
 #include "HeightGroups.h"
+#include "FirstStep.h"
 #include "LooseRace.h"
 #include "AICourt.h"
 #include "PassBoundary.h"
@@ -1324,6 +1325,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         if (Move || Recover || Link)
         {
             if (!WasDribbling) DribbleBeat={.5f,P.Left,P.Left};
+            DribbleBeat.Hz=0;
             const float Rate=CarryBounce::Rate(BeatSpeed);
             if (Link)
             {
@@ -1383,6 +1385,11 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             {
                 const bool Controlled=TeamSize==3 && HumanControlled(Owner);
                 const float ReleasePhase=WasDribbling ? DribbleBeat.Phase : .5f;
+                const auto& Defender=A[NearestOpponent(Owner)];
+                const V2 Mark=Defender.P-P.P;
+                const float Launch=FirstStepEnabled && P.Sprinting ? float(FirstStep::Shape(Live-P.LaunchAt)) : 0.f;
+                const float Hz=TeamSize==3 ? CarryBounce::DriveRate(BeatSpeed,float(Mark.Size()),Launch)
+                    : CarryBounce::TravelRate(BeatSpeed);
                 bool Desired,Pressure=false;
                 if (Controlled)
                 {
@@ -1392,9 +1399,11 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                 }
                 else
                 {
-                    const auto& Defender=A[NearestOpponent(Owner)];
-                    const V2 Mark=Defender.P-P.P;
-                    const float Ahead=FMath::Min(.36f,(1-ReleasePhase)/CarryBounce::TravelRate(BeatSpeed));
+                    // During a quick pressure bounce the mark can cross the
+                    // handler just as the ball hits the floor. Read the side
+                    // the ball will rise on as it comes out of the transfer.
+                    const float Rise=TeamSize==3 ? .14f : 0.f;
+                    const float Ahead=FMath::Min(.36f,(1+Rise-ReleasePhase)/Hz);
                     const V2 Predicted=Mark+Defender.Velocity.GetClampedToMaxSize(3.)*Ahead;
                     Pressure=Mark.Size()<CarryBounce::PressureRangeM;
                     Desired=CarryBounce::ChooseLeft(P.Left,P.Velocity|Lateral,Predicted|Lateral,Mark.Size(),P.Velocity|P.Face);
@@ -1405,7 +1414,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                 if (ReleasePhase>=.5f && (Controlled ? ReleasePhase<=.64f : ReleasePhase<.69f))
                     DribbleBeat.To=Desired;
                 ShieldBounce.Speed=BeatSpeed;
-                DribbleBeat.Advance(Dt,BeatSpeed,Desired,P.Left);
+                DribbleBeat.AdvanceAtRate(Dt,Hz,Desired,P.Left);
                 // A stationary V is a natural pressure transfer, never a
                 // forced switch into the defender. Follow the live hand clock.
                 if (Pace<.25f && Pressure && DribbleBeat.From!=DribbleBeat.To)

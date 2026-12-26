@@ -144,6 +144,7 @@ int PlainGuard(const FMatch& M,int H)
 
 static float BounceRate(const FMatch& M,int H)
 {
+    if (M.TeamSize==3 && M.Dribbling && M.DribbleBeat.Hz>0) return M.DribbleBeat.Hz;
     return CarryBounce::TravelRate(float(M.A[H].Velocity.Size()));
 }
 

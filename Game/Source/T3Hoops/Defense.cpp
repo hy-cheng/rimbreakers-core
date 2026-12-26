@@ -818,13 +818,18 @@ bool FMatch::ReactionBall(int H,float Dt)
         // Only the receiving hand can bring the next push to the new pace.
         const float Grip=FMath::SmoothStep(0.f,.28f,-ShieldBounce.UntilGrip);
         const float Pace=FMath::Lerp(ShieldBounce.Speed,float(P.Velocity.Size()),Grip);
-        ShieldBounce.UntilGrip-=Dt*CarryBounce::TravelRate(Pace);
+        // Preserve the incoming live clock until the hand can redirect
+        // the ball. Slowing into body contact is still an active dribble.
+        const float Hz=TeamSize==3 && DribbleBeat.Hz>0
+            ? FMath::Lerp(DribbleBeat.Hz,CarryBounce::DriveRate(Pace,0,0),Grip)
+            : CarryBounce::TravelRate(Pace);
+        ShieldBounce.UntilGrip-=Dt*Hz;
         // Contact can brace the body without overriding a player's cut.
         // Finish an airborne transfer before steering the next release.
         const bool Desired=TeamSize==3 && HumanControlled(H) ?
             CarryBounce::TravelLeft(P.Left,Team ? -P.Velocity.Y : P.Velocity.Y,P.Velocity.X) : ProtectLeft;
         if (Beat>=.5f && Beat<=.64f) DribbleBeat.To=Desired;
-        DribbleBeat.Advance(Dt,Pace,Desired,P.Left);
+        DribbleBeat.AdvanceAtRate(Dt,Hz,Desired,P.Left);
         const double Hand=116-23*DribbleBeat.Push();
         const FVector Local=DribbleBeat.Center({36,36,Hand},{-36,36,Hand});
         Ball=P.P+HandlerMotion::World(P.Face,V2(Local.X,Local.Y))*.01;
