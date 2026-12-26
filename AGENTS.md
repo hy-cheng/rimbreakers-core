@@ -68,7 +68,9 @@ For every animation change, inspect hips, knees, ankles and shoes together throu
 
 For every basketball animation, judge the hand and ball together at normal gameplay speed. The hand can pass close to the ball without touching it. Accept small gaps and slight finger overlap when control, timing and direction read clearly. Use slow motion and distances to diagnose visible misses. Do not require exact contact or a retake for a fingertip gap alone. For a shot block or tip, allow roughly a foot of ball correction at the hit. Show a quick deflection unless the defender actually gains possession.
 
-A bouncing ball may pass through any player's feet or shoes. Accept this in animation reviews. Do not block approval, reroute the bounce, move a planted foot or request a retake solely for that overlap. Preserve natural bounce timing, hand motion and footwork. Floor slides, missed handoffs and other body intersections remain separate checks.
+On close dribbles, let the ball pass through other players' feet and shins. Preserve the natural bounce and stride. Skip clearance checks, corrections and retakes for those overlaps unless the user flags an egregious case.
+
+Keep checking the ballhandler's own legs. On a between-the-legs dribble, allow up to one third of the ball diameter to overlap the handler's leg. Check that the ball passes through the stance and rises to the receiving hand without hooking behind the back. Incidental shoe overlap on a bounce remains acceptable. Check planted support, hand changes and other body contacts separately.
 
 For straight forward dribbles and pushes viewed from behind in Action Cam, keep the ball-side elbow close to the shoulder-to-wrist line. The triceps hides much of the forearm as it rises and falls in depth. Keep the wrist and ball in rhythm through the full bounce. Check both hands. Let the elbow open naturally during turns, crossovers, cuts and lateral reaches. Do not apply a global elbow clamp.
 
