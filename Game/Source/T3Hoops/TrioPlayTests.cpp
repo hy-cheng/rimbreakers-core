@@ -461,7 +461,7 @@ CORE_TEST(FTrioCheckBackTest, "T3.Policy.Three.CheckBack")
 bool FTrioCheckBackTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
         for (int Team : {0, 1})
         {
             FMatch M;
@@ -512,7 +512,7 @@ CORE_TEST(FTrioTempoTest, "T3.Policy.Three.AdvanceTempo")
 bool FTrioTempoTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     {
         FMatch M;
         M.Start(-1, 119, nullptr, 180, true, FString(), Size);

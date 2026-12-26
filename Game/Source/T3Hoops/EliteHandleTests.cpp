@@ -8,9 +8,9 @@
 namespace EliteHandleTest
 {
 // Handler 0 with the ball, his marker (the given Steal) set and square 1 m in front. Guard frame on both, equal Pace.
-static int Set(FMatch& M,int Handle,int Guard,int Size=3)
+static int Set(FMatch& M,int Handle,int Guard)
 {
-    M.Start(0,119,nullptr,180,false,FString(),Size);
+    M.Start(0,119,nullptr,180,false,FString(),3);
     M.Gain(0);
     M.Live=3;
     const int J=M.Opponents(0)[0];
@@ -151,22 +151,6 @@ bool FEliteHandleSecurityTest::RunTest(const FString&)
         TestTrue(TEXT("Locked down"),M.IsLockedDown(J));
         TestTrue(TEXT("Lockdown mismatch keeps the full strip chance"),FMath::IsNearlyEqual(DribbleRead::SecureKeep(M,0,J),1.f));
     }
-    return true;
-}
-
-// Legacy coverage (not a 3v3 gate): other formats keep the repeat rule and the unscaled strip chance.
-CORE_TEST(FEliteHandleOtherFormatsTest, "T3.Legacy.EliteHandleOtherFormats")
-bool FEliteHandleOtherFormatsTest::RunTest(const FString&)
-{
-    using namespace EliteHandleTest;
-    FMatch M;
-    const int J=Set(M,92,70,2);
-    TestTrue(TEXT("2v2 strip chance unscaled, no clean chains"),FMath::IsNearlyEqual(DribbleRead::SecureKeep(M,0,J),1.f) &&
-        DribbleRead::CleanChainChance(M,0)==0.f);
-    Chain(M,[]{});
-    const auto& P=M.A[0];
-    TestTrue(TEXT("2v2 keeps the repeat penalty"),P.Repeat && !P.CleanChain &&
-        FMath::IsNearlyEqual(M.Odds,M.BreakChance(0,J,true),.001f));
     return true;
 }
 

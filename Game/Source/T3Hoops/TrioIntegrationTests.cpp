@@ -97,6 +97,9 @@ bool FTrioTurnoverFlow::RunTest(const FString&)
         M.A[Wing].Face={1,0};
         M.A[Wing].P=M.A[H].P-M.A[Wing].Face*(M.T.StealRange*.8);
         M.A[Wing].Victim=H;
+        // Present the exposed pocket on the reaching side.
+        M.A[H].Face={-1,0};
+        M.Ball=M.A[H].P+M.A[H].Face*.45;
         M.Steal(Wing);
         if (!TestTrue(TEXT("Third defender strips once"),M.Owner==Wing && M.Id==Trip+1 &&
             M.A[H].Turnovers==1 && M.Clock==M.T.Possession && M.Selected==Wing)) continue;
@@ -131,7 +134,7 @@ CORE_TEST(FTrioContactFlow, "T3.Trio.Integration.ContactKeepsPossession")
 bool FTrioContactFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     for (int Side:{0,1})
     for (bool Cut:{false,true})
     {
@@ -174,7 +177,10 @@ bool FTrioContactFlow::RunTest(const FString&)
         const FString Mode=FString::Printf(TEXT("119 size %d side %d cut %d"),Size,Side,int(Cut));
         TestTrue(Mode+TEXT(" uninterrupted possession and clock"),Legal && M.Clock<Clock &&
             FMath::IsNearlyEqual(Clock-M.Clock,1.f,.002f));
-        TestTrue(Mode+TEXT(" defender displaced sideways and runner through"),
+        if (Cut)
+            TestTrue(Mode+TEXT(" off-ball cutter cannot bowl over a planted guard"),
+                Q.P == Start && ((P.P-Start)|Dir)<0);
+        else TestTrue(Mode+TEXT(" defender displaced sideways and runner through"),
             FMath::Abs((Q.P-Start)|V2(-Dir.Y,Dir.X))>.01 && ((P.P-Start)|Dir)>0);
     }
     return true;
@@ -198,9 +204,12 @@ bool FTrioGlassFlow::RunTest(const FString&)
         const int Trip=M.Id;
         M.Made=false;
         M.A[Winner].P=M.ReboundSpot;
+        for (int I:M.Players()) if (I!=Winner && I!=Shooter) M.A[I].P={0.,double(I)};
         for (int Frame=0;Frame<180 && M.Phase==EPlay::Shot;++Frame) M.Step(Tick,{});
         TestTrue(TEXT("Iron protects the live board past zero"),
             M.RimHit && M.Clock==0 && M.Phase==EPlay::Loose && M.Leader==Winner && M.Reserved<0);
+        // The rim collision computes a new carom. Stage the uncontested catch there.
+        M.A[Winner].P=M.A[Winner].Prev=M.ReboundSpot;
         for (int Frame=0;Frame<120 && M.Phase==EPlay::Loose;++Frame) M.Step(Tick,{});
         TestTrue(TEXT("Positioned third athlete secures the live rebound"),M.Owner==Winner && M.Phase==EPlay::Carry &&
             M.Reserved==-1 && !M.RimHit && !M.Score[0] && !M.Score[1]);
@@ -304,17 +313,18 @@ bool FTrioStopFlow::RunTest(const FString&)
         HoldJumper(M,H,2.5f);
         M.Live=2;
         M.Selected=D;
-        M.A[D].P=M.Rim(Side);
+        // Counter the held gather in reach before the ball rises.
+        M.A[D].Face=-M.A[H].Face;
         M.A[D].Meter=M.ChargeCost(D,true);
+        M.A[D].P=M.A[H].P+M.A[H].Face*1.25;
         const int Before=M.Id;
         int Activations=0, Resolutions=0;
         M.OnUltimateActivated.AddLambda([&](int32 I){ if (I==D) ++Activations; });
         M.OnUltimateResolved.AddLambda([&](int32 I){ if (I==D) ++Resolutions; });
-        M.Shoot();
         if (!TestTrue(TEXT("Rim counter triggered"),M.Commit(D,{}))) continue;
         TestFalse(TEXT("Repeated input rejected"),M.Commit(D,{}));
         for (int Frame=0;Frame<180 && M.LegendaryFrozen();++Frame) M.Step(Tick,{});
-        for (int Frame=0;Frame<20 && M.PendingBlock.Counter;++Frame) M.Step(Tick,{});
+        for (int Frame=0;Frame<120 && (M.PendingBlock.Counter || M.StopLeft>0);++Frame) M.Step(Tick,{});
         TestTrue(TEXT("One debit and one stop"),Activations==1 && Resolutions==1 &&
             M.Economy.Uses[D][true]==1 && M.Owner==D && M.Id==Before+1 && !M.Score[Side]);
         for (int J:M.TeamPlayers(1-Side))
@@ -330,7 +340,7 @@ CORE_TEST(FTrioScoringFlow, "T3.Trio.Integration.ScoreAndRestart")
 bool FTrioScoringFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     for (int Side:{0,1})
     for (int Points:{2,3})
     {

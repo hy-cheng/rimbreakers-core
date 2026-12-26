@@ -5,7 +5,7 @@ CORE_TEST(FScreenContactTest, "T3.Defense.ScreenContact")
 bool FScreenContactTest::RunTest(const FString&)
 {
     FMatch M;
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     for (auto Expected:{EScreenResult::Over,EScreenResult::Under,EScreenResult::Caught,EScreenResult::LaidOut})
     {
         M.Start(-1,119,nullptr,0,false,FString(),Size);
@@ -67,7 +67,7 @@ bool FBlindScreenTest::RunTest(const FString&)
 {
     FMatch M;
     int Clips=0,Blind=0;
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     for (int Angle:{0,60,61,90,180})
     for (int Call=0;Call<=3;++Call)
     {
@@ -143,7 +143,7 @@ CORE_TEST(FScreenImpactTest, "T3.Defense.ScreenImpactPairs")
 bool FScreenImpactTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119);
+    M.Start(-1,119,nullptr,180,false,FString(),3);
     M.Gain(0);
     const FTrioMotion Motion(M,M.T.Trio);
     TSet<FName> Seen;
@@ -151,18 +151,18 @@ bool FScreenImpactTest::RunTest(const FString&)
     for (int K=0;K<96;++K)
     {
         const bool Flat=K%2==0,Left=(K/2)%2==0;
-        auto& P=M.A[2];
+        auto& P=M.A[3];
         auto& S=M.A[1];
         P.P={0,0};
         S.P={1,0};
         P.Face={1,0};
         S.Face=Left ? V2(0,-1) : V2(0,1);
         P.Lock=P.Stun=0;
-        M.Data[2].Power=M.Data[2].Steal=Flat ? 30 : 45;
+        M.Data[3].Power=M.Data[3].Steal=Flat ? 30 : 45;
         M.Data[1].Power=Flat ? 99 : 55;
         ++M.Id;
-        M.ResolveScreen(1,2);
-        const auto A=Motion.ScreenImpact(2),B=Motion.ScreenImpact(1);
+        M.ResolveScreen(1,3);
+        const auto A=Motion.ScreenImpact(3),B=Motion.ScreenImpact(1);
         const auto* Row=M.T.Trio.Find(A.Clip);
         const auto* Partner=M.T.Trio.Find(B.Clip);
         if (!TestTrue(TEXT("Both actors have baked takes"),Row && Partner)) return false;
@@ -177,13 +177,13 @@ bool FScreenImpactTest::RunTest(const FString&)
         const float Span=P.Bowl.ScreenSpan;
         if (Flat) TestTrue(TEXT("Bounded knockdown"),Span>=1.2f && Span<=1.6f);
         const float Release=(Row->ReleaseS-Row->ContactS)/(Row->RecoverS()-Row->ContactS);
-        M.UpdateScreen(2,Span*Release);
+        M.UpdateScreen(3,Span*Release);
         M.UpdateScreen(1,Span*Release);
-        const auto Pose=Motion.ScreenImpact(2);
+        const auto Pose=Motion.ScreenImpact(3);
         TestTrue(TEXT("Release and root applied once"),FMath::IsNearlyEqual(Pose.NormalizedTime*Row->RecoverS(),Row->ReleaseS,.0001f) &&
             P.P.Equals(Pose.RootM,.0001) && Pose.PlantMask==Row->PlantMaskAt(Row->ReleaseS,Pose.Mirror));
         M.UpdateScreen(1,Span);
-        M.UpdateScreen(2,Span);
+        M.UpdateScreen(3,Span);
         TestTrue(TEXT("Both released"),!P.Bowl.ImpactLeft && !S.Bowl.ImpactLeft);
     }
     TestEqual(TEXT("All defender takes including authored mirror"),Seen.Num(),6);

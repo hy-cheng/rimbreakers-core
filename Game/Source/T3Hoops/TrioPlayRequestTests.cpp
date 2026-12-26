@@ -1,3 +1,4 @@
+#include "AIScreenUse.h"
 #include "AIScreens.h"
 #include "TrioPlay.h"
 #include "DriveRead.h"
@@ -52,6 +53,7 @@ bool FTrioRequestTest::RunTest(const FString &)
     // This fixture verifies a paired bump, so force the close matchup after role selection.
     M.Data[GuardSlot].Steal=M.Data[GuardSlot].Power=M.Data[1].Power;
     M.A[1].RouteTime = M.T.Partner.ScreenHoldS;
+    M.A[1].Stationary = HoopsAI::ScreenUse::PlantS;
     M.Sweep(GuardSlot, {0, -.05}, 1.f / 60, true);
     TestFalse(TEXT("Probing the same lane cannot play a bump"), M.ScreenHit || Nav.Cue.Action == EAction::Impact);
     TestTrue(TEXT("Real sweep confirms contact"), M.Sweep(GuardSlot, {0, -.05}, 1.f / 60) && M.ScreenHit);
@@ -329,7 +331,7 @@ CORE_TEST(FTrioFinalTest, "T3.Policy.Three.FinalStride")
 bool FTrioFinalTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
         for (int Side : {0, 1})
         {
             FMatch M;

@@ -11,13 +11,17 @@ Start with the [Release build](../README.md). The Windows and Linux jobs run CMa
 | data.roster, data.ratings, data.timing | Duplicate slots, invalid fields, changed table values, stale timing dependencies |
 | repository | Broken local documentation paths, trailing spaces and incorrect source endings |
 
-For a single C++ case, run `build/gameplay_tests Core.Downcourt` from the repository root. On Visual Studio builds use `build\Release\gameplay_tests.exe Core.Downcourt`. Passing no names runs all compiled diagnostic cases. The CI selection is explicit in [CMake](../CMakeLists.txt) and a missing name fails.
+## Standard gameplay tests
 
-To compile the larger historical gameplay collection, configure with `-DEXTENDED_FIXTURES=ON` and rebuild. Invoke individual case names from the corresponding `*Tests.cpp`. These are diagnostic scenarios outside the default CI selection. Reconfigure with `-DEXTENDED_FIXTURES=OFF` to return to the small build.
+Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. With the default configuration, all 32 cases run under `match.gameplay`. The list in [CMake](../CMakeLists.txt) rejects missing names.
 
-## Known diagnostic differences
+For a new fixture, set the six slots, both current and previous positions, and who controls the ball. A manual receiver can collect a pass during flight. An automatic catch uses a different placement check. Stage a planted screen with enough stationary time, and measure defensive reaction from the read that starts it. A late closeout alone does not establish a slow decision.
 
-The broader diagnostic run reports historical expectations that fail against the current host. These cover help possessions and visible runs, screen pressure, contacts and human calls, pass tips and errors, strip, block, collision and rebound scenarios. Reproduce with `build/gameplay_tests` and inspect each failing label. Resolve whether the fixture, host or gameplay is wrong before promoting those expectations. No gameplay changes were made to force them green.
+## Optional diagnostics
+
+Configure with `-DEXTENDED_FIXTURES=ON` and rebuild to investigate additional 3v3 scenarios. The same executable now includes the extra cases. Running without names reports all failures and returns nonzero if any fail. CTest keeps the standard selection. Configure with `-DEXTENDED_FIXTURES=OFF` and rebuild to return to the smaller binary.
+
+The optional collection still contains unresolved expectations about AI decisions, roster composition, motion data and Ultimate timing. Reproduce a case by name and verify its setup against the active rule before treating a failure as a gameplay bug. Retired four-player setups and shared POWER spending scenarios are available in Git history at `f12be0f`.
 
 ## Evidence for a change
 

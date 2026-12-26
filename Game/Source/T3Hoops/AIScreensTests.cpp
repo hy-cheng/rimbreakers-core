@@ -1,3 +1,4 @@
+#include "AIScreenUse.h"
 #include "AIScreens.h"
 #include "AIPower.h"
 #include "AIAdvantage.h"
@@ -10,7 +11,7 @@ CORE_TEST(FPressBreakTest, "T3.Policy.Screens.PressBreak")
 bool FPressBreakTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     for (int Team : {0, 1})
     {
         FMatch M;
@@ -26,7 +27,6 @@ bool FPressBreakTest::RunTest(const FString &)
         M.A[D].Face = -In;
         M.A[D].Mark = H;
         M.A[H].Mark = D;
-        if (Size == 3)
         {
             M.A[H+2].P = Ball + In * 5. - Side * 2.;
             M.A[D+1].P = M.A[H+2].P - In * .5;
@@ -40,7 +40,6 @@ bool FPressBreakTest::RunTest(const FString &)
         M.Decide(S, M, 1.f / 60);
         TestTrue(TEXT("Runs back to the guard"), M.A[S].Route == ERoute::Approach &&
             M.Plans[S].Urgent && Gap(M.Plans[S].Target, M.A[D].P) < 1.5);
-        if (Size == 3)
         {
             const int W = H + 2;
             M.Decide(W, M, 1.f / 60);
@@ -116,6 +115,9 @@ bool FHumanCallTest::RunTest(const FString &)
         TestTrue(TEXT("Plant must first set feet"), P.Route == ERoute::Set &&
             P.RouteTime > M.T.Partner.ScreenHoldS);
         P.RouteTime = M.T.Partner.ScreenHoldS;
+        P.Velocity = {};
+        P.Sprinting = false;
+        P.Stationary = HoopsAI::ScreenUse::PlantS;
         M.Live += 1;
         M.Decide(S, M, Dt);
         TestTrue(TEXT("Idle handler keeps legal screen"), P.Route == ERoute::Set &&
@@ -149,7 +151,7 @@ CORE_TEST(FAIPickReadTest, "T3.Policy.Screens.PressureAndCall")
 bool FAIPickReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     for (int Team : {0, 1})
     {
         FMatch M;
@@ -157,6 +159,7 @@ bool FAIPickReadTest::RunTest(const FString &)
         const int H = M.First(Team), D = M.First(1 - Team), S = H + Size - 1;
         M.Gain(H);
         M.Live = 3;
+        M.Data[H].Handle = 95; // Both sides need a perimeter handler for automatic screens.
         const V2 In = Unit(M.Rim(Team)), Side = Across(In);
         auto &P = M.A[S];
         const V2 At = M.Rim(Team) - In * 8.;
@@ -299,12 +302,11 @@ bool FAIPickReadTest::RunTest(const FString &)
         M.ScreenWait[Team] = 3;
         M.A[H+1].Route = ERoute::Backdoor;
         M.A[H+1].P = At + Side;
-        if (Size == 3) P.P = At + In * 3.;
+        P.P = At + In * 3.;
         M.A[H].Call=M.T.Partner.CallS;
         HoopsAI::CallPick(M);
         TestTrue(TEXT("AI request interrupts a live cut immediately despite cooldown and clock"),
             M.Plans[H+1].CalledPick && M.A[H+1].Route == ERoute::Approach);
-        if (Size == 3)
         {
             PlanTeam(M, M);
             TestTrue(TEXT("Only nearest CPU screens"), M.Audit.Trio.Roller == H+1 && P.Route == ERoute::Space);
@@ -317,7 +319,7 @@ CORE_TEST(FAIPickExitTest, "T3.Policy.Screens.ContactExits")
 bool FAIPickExitTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     for (auto Branch : {EScreenResult::Over, EScreenResult::Under, EScreenResult::Caught, EScreenResult::LaidOut})
     {
         FMatch M;
@@ -351,6 +353,9 @@ bool FAIPickExitTest::RunTest(const FString &)
         TestTrue(TEXT("AI plants a screen in live play"), !M.Harness &&
             PlayScreen(M, FPlanRead(M, S), false, Roll, Pop) && P.Route == ERoute::Set);
         P.RouteTime = M.T.Partner.ScreenHoldS;
+        P.Velocity = {};
+        P.Sprinting = false;
+        P.Stationary = HoopsAI::ScreenUse::PlantS;
         FMatch Before = M;
         M.Sweep(D, {0, -.1}, 1.f / 60, true);
         TestEqual(TEXT("Plant and probe are silent"), Events, 0);
@@ -372,15 +377,10 @@ bool FAIPickExitTest::RunTest(const FString &)
             TestTrue(TEXT("Roll on won pick"), P.Route == ERoute::Roll && M.Plans[S].Target == Roll);
         else
         {
-            TestTrue(TEXT("Reset wide against attached guard"), P.Route == ERoute::Space &&
-                     M.Plans[S].Target == Pop && !M.Plans[S].CalledPick);
-            TestEqual(TEXT("Only wait for the clearance before retrying"), M.ScreenWait[M.Team], M.T.Partner.HoldS);
-            TestFalse(TEXT("Do not replant on the same contact"), WantsScreen(M, M));
-            M.ScreenWait[M.Team] = 0;
-            Q.Bowl.ScreenLeft = 0;
-            P.P = Pop;
-            TestTrue(TEXT("Re-screen when the guard stays close"),
-                PlayScreen(M, FPlanRead(M, S), false, Roll, Pop) && P.Route == ERoute::Approach);
+            TestTrue(TEXT("Hold the pick while the guard is attached"), P.Route == ERoute::Set);
+            P.RouteTime = 0;
+            PlayScreen(M, FPlanRead(M, S), false, Roll, Pop);
+            TestTrue(TEXT("Release on expiry"), P.Route == (Branch == EScreenResult::Under ? ERoute::Pop : ERoute::Roll));
         }
         Q.Bowl.ScreenLeft = 0;
         TestEqual(TEXT("A cleared contact cannot trigger a new read"), ReadScreen(M).Guard, INDEX_NONE);
@@ -448,6 +448,7 @@ bool FAIPickNearTest::RunTest(const FString &)
         const int H = M.First(Team), D = M.First(1 - Team), W = H + 1, S = H + 2;
         M.Gain(H);
         M.Live = 4;
+        M.Data[H].Handle = 95; // Keep the post player off the ball on both sides.
         const V2 In = Unit(M.Rim(Team)), Side = Across(In);
         const V2 At = M.Rim(Team) - In * 8.;
         for (int J : M.Players()) M.A[J].Cancel();

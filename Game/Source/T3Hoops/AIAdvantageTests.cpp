@@ -289,7 +289,7 @@ CORE_TEST(FAdvantageReadTest, "T3.Policy.Advantage.Beaten")
 bool FAdvantageReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     for (int Side : {0, 1})
     {
         FMatch M;
@@ -357,7 +357,7 @@ CORE_TEST(FAdvantageHelpTest, "T3.Policy.Advantage.Rotation")
 bool FAdvantageHelpTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     for (int Slot = 1; Slot < Size; ++Slot)
     for (int Side : {0, 1})
     {
@@ -380,7 +380,6 @@ bool FAdvantageHelpTest::RunTest(const FString &)
         M.A[To].P = M.Rim(Side) - M.A[I].Face.GetRotated(30.) * 7;
         M.A[I].Velocity = {};
         M.T.Pass.OopAppetite = 0;
-        if (Size == 3)
         {
             // Exercise the cut with non-shooters. A shooter can hold the arc.
             for (int Mate : M.Teammates(I)) M.Data[Mate].Range = 35;
@@ -410,7 +409,6 @@ bool FAdvantageHelpTest::RunTest(const FString &)
         TestTrue(TEXT("Immediate kick"), PlayAdvantage(M, FPlanRead(M, I), Edge) &&
                  M.Plans[I].Edge.Pass && M.Plans[I].Edge.PassTarget == To && !M.Plans[I].Edge.Lob);
         M.Owner = To;
-        if (Size == 3)
         {
             M.Ball = M.A[To].P;
             M.Plans[To] = {};
@@ -423,7 +421,6 @@ bool FAdvantageHelpTest::RunTest(const FString &)
         const FPlanRead Catch(M, To);
         TestFalse(TEXT("No compulsory return outlet"), Catch.Delivery().Mandatory);
         TestTrue(TEXT("Receive and drive"), PlayAdvantage(M, Catch, Edge) && M.Plans[To].Urgent);
-        if (Size == 3)
         {
             Help.Handler = To;
             Help.Vacated = I + 3 - Slot;
@@ -444,46 +441,11 @@ bool FAdvantageHelpTest::RunTest(const FString &)
     return true;
 }
 
-CORE_TEST(FAdvantageFinishTest, "T3.Policy.Advantage.Finish")
-bool FAdvantageFinishTest::RunTest(const FString &)
-{
-    using namespace HoopsAI;
-    FMatch M;
-    const FName Lineup[] = {"ishani_menon", "sina_taufa", "luana_ferraz", "soraia_vance"};
-    M.Start(-1, 119, Lineup, 180);
-    M.Gain(0);
-    M.Live = M.Clock = 8;
-    for (auto &P : M.A)
-    {
-        P.Cancel();
-        P.Fuel = M.T.MaxTurbo;
-        P.Velocity = {};
-        P.Meter = 0;
-        P.Used = M.Id;
-    }
-    M.A[0].P = M.Rim(0) - V2(8, 3);
-    M.A[1].P = M.Rim(0) - V2(4.2, 0);
-    M.A[2].P = M.Rim(1) + V2(1, 4);
-    M.A[3].P = M.Rim(1) + V2(1, -4);
-    ObserveOops(M);
-    const FPlanRead R(M, 0);
-    TestTrue(TEXT("G2 open alley"), PlayAdvantage(M, R, {true, false, 2, 1}) &&
-        M.Plans[0].Edge.Lob && M.Plans[0].Edge.PassTarget == 1);
-    M.Plans[0] = {};
-    M.A[0].P = R.Hoop - V2(1.5, 0);
-    M.A[0].Face = {1, 0};
-    M.A[0].Velocity = M.A[0].Face * M.Speed(0, true);
-    M.A[1].Lock = 5;
-    TestTrue(TEXT("Finish inside"), PlayAdvantage(M, R, {true, false, 2, -1}) &&
-        M.Plans[0].Edge.Shoot && M.Plans[0].Hold >= M.T.ReadTime);
-    return true;
-}
-
 CORE_TEST(FProbeBrakeTest, "T3.Policy.Advantage.ProbeBrake")
 bool FProbeBrakeTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     for (int Side : {0, 1})
     {
         FMatch M;
@@ -511,7 +473,6 @@ bool FProbeBrakeTest::RunTest(const FString &)
         TestTrue(TEXT("Brake into the turn"), M.Steer(I, Dt).Move.IsNearlyZero());
         auto CheckStride = [&](const TCHAR *Label, bool Attack) {
             const V2 Blocked = Guard.P;
-            if (Size == 3)
             {
                 // The early stride can use daylight, but cannot run through a body.
                 TestTrue(TEXT("Brake if the stopping path still crosses a defender"),
@@ -548,7 +509,7 @@ CORE_TEST(FAdvantageContactTest, "T3.Policy.Advantage.Contact")
 bool FAdvantageContactTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    for (int Size : {2, 3})
+    constexpr int Size = 3;
     {
         FMatch M;
         AdvantageCourt(M, Size, 0);

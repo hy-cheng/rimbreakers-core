@@ -4,7 +4,7 @@
 CORE_TEST(FDefensiveTouchTest, "T3.Defense.PhysicalContact")
 bool FDefensiveTouchTest::RunTest(const FString&)
 {
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     {
         FMatch M;
         M.Start(-1,119,nullptr,0,false,FString(),Size);

@@ -51,8 +51,7 @@ static void Stage(FMatch& M,int Size,int Caster,const FCase& Case)
     const V2 Hoop=M.Rim(M.Team), Forward=Hoop.GetSafeNormal();
     auto& P=M.A[H];
     // 3v3 arc cap (19 Dec): scoring Ultimates start inside the arc; Air Mail throws from the frontcourt.
-    // Ankle Tax keeps its shared 6 m minimum outside 3v3.
-    const double Out=Size!=3 && K=="ShammgodDunk" ? 8. : Case.Distance;
+    const double Out=Case.Distance;
     P.P=K=="SplitLaser" ? Hoop*.25 : Hoop-Forward*Out;
     P.Face=Forward;
     const auto Outlets=M.Teammates(H), Defense=M.Opponents(H);
@@ -187,7 +186,7 @@ bool FK2Kit::CheckKit(int Size, int index)
             Passer=M.Passer;
         });
         M.OnLegendaryUltimate.AddLambda([&](int32 J){ ++Splashes; TestEqual(Label+TEXT("splash hero"),J,I); });
-        const bool Legendary=Size==3 ? D.UltimatePoints>0 : M.CanLegendaryFreeze(I);
+        const bool Legendary=D.UltimatePoints>0;
         if (!TestTrue(Label+TEXT("legal press"),M.Commit(I,Aim))) continue;
         TestEqual(Label+TEXT("splash count"),Splashes,int(Legendary));
         TestEqual(Label+TEXT("relay binding"),M.RelayReceiver,Relay ? Choice : INDEX_NONE);
@@ -226,7 +225,7 @@ bool FK2Kit::CheckKit(int Size, int index)
             if (Partner)
             {
                 M.A[Choice].P+=V2(0,-.75);
-                if (Size==3) M.A[Options[0]].P=M.A[Choice].P+V2(0,1);
+                M.A[Options[0]].P=M.A[Choice].P+V2(0,1);
             }
             const V2 Feet=M.A[Choice].P;
             if (Partner)
@@ -428,7 +427,7 @@ bool FK2Counter::RunTest(const FString&)
 CORE_TEST(FK2Binding, "T3.TrioUltimates.Binding")
 bool FK2Binding::RunTest(const FString&)
 {
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     for (int I:{Size-1,2*Size-1})
     {
         FMatch M;
@@ -503,7 +502,7 @@ bool FK2Binding::RunTest(const FString&)
 CORE_TEST(FK2Lane, "T3.TrioUltimates.MovingRelay")
 bool FK2Lane::RunTest(const FString&)
 {
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     {
         const int Target=Size-1, Guard=2*Size-1;
         FName Names[FMatch::MaxPlayers]={"ishani_menon","amara_okafor","mina_takahashi","dani_reyes","val_kovacs"};
@@ -515,13 +514,13 @@ bool FK2Lane::RunTest(const FString&)
         M.Gain(0);
         M.Live=2;
         // 3v3 arc cap: Spotlight is thrown from inside the arc; the guard keeps the same spot on the lane.
-        const double Out=Size==3 ? 5.5 : 10.;
+        const double Out=5.5;
         M.A[0].P=M.Ball=M.Rim(0)-V2(Out,0);
         for (int J:M.Teammates(0)) M.A[J].P=M.Rim(0)-V2(1,J==Target ? -3 : 3);
         M.A[Guard].P=M.A[0].P+V2((Out-1.)*5./9.,2);
         M.A[Guard].Face=(M.Ball-M.A[Guard].P).GetSafeNormal();
         for (int J:{0,Guard}) M.A[J].Meter=M.ChargeCost(J,true);
-        if (!TestTrue(TEXT("Spotlight selects Ji-Yeon"),M.Commit(0,V2(0,1)) && M.RelayReceiver==Target)) continue;
+        if (!TestTrue(TEXT("Spotlight selects Ji-Yeon"),M.Commit(0,V2(0,1)) && M.RelayReceiver==Target)) return false;
         const int Id=M.Id;
         const V2 Start=M.A[Target].P;
         TestTrue(TEXT("Initial tell is interceptable"),M.CanUltimate(Guard,{}));

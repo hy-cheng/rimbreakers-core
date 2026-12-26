@@ -10,10 +10,10 @@ namespace LockdownFixture
 // First(1)+1 behind the play. Size 3 casts the default athletes in those roles
 // (Val handles, Mina off the ball, Camille guards, Amara behind) and parks
 // the extra trio players, Ishani and Sina, out of the play. Returns the guard.
-int Set(FMatch& M,int Size=2)
+int Set(FMatch& M)
 {
     static const FName Trio[]={"val_kovacs","mina_takahashi","ishani_menon","camille_laurent","amara_okafor","sina_taufa"};
-    M.Start(-1,119,Size==3 ? Trio : nullptr,0,false,FString(),Size);
+    M.Start(-1,119,Trio,0,false,FString(),3);
     const int Guard=M.First(1);
     M.Gain(0);
     M.Live=2;
@@ -24,11 +24,8 @@ int Set(FMatch& M,int Size=2)
     M.A[Guard].Face={-1,0};
     M.A[Guard].Stance=M.T.PlantTime;
     M.A[Guard+1].P={-4,0};
-    if (Size==3)
-    {
-        M.A[2].P={-9,-5};
-        M.A[Guard+2].P={-9,5};
-    }
+    M.A[2].P={-9,-5};
+    M.A[Guard+2].P={-9,5};
     return Guard;
 }
 }
@@ -36,10 +33,9 @@ int Set(FMatch& M,int Size=2)
 CORE_TEST(FTrapReachTest, "T3.Defense.TrapReach")
 bool FTrapReachTest::RunTest(const FString&)
 {
-    for (int Size:{2,3})
     {
         FMatch M;
-        const int Lead=LockdownFixture::Set(M,Size), Helper=Lead+1;
+        const int Lead=LockdownFixture::Set(M), Helper=Lead+1;
         auto& H=M.A[0];
         auto& D=M.A[Helper];
         H.Cancel();
@@ -61,7 +57,7 @@ bool FTrapReachTest::RunTest(const FString&)
         M.UpdateTrap(.11f);
         TestFalse(TEXT("Still staggered late"),M.TrapContact(Helper));
         M.UpdateTrap(.02f);
-        TestEqual(TEXT("Earlier AI helper only in late 3v3"),M.TrapContact(Helper),Size==3);
+        TestTrue(TEXT("Earlier AI helper in late 3v3"),M.TrapContact(Helper));
         M.Time=31;
         TestFalse(TEXT("Normal delay before the final 30"),M.TrapContact(Helper));
         M.UpdateTrap(.12f);
@@ -87,8 +83,8 @@ bool FContainmentRulesTest::RunTest(const FString&)
     FMatch M;
     LockdownFixture::Set(M);
     auto& H=M.A[0];
-    auto& D=M.A[2];
-    TestEqual(TEXT("Set mark"),M.ContainingDefender(0),2);
+    auto& D=M.A[3];
+    TestEqual(TEXT("Set mark"),M.ContainingDefender(0),3);
     TestFalse(TEXT("Other handler"),M.IsContained(1));
     D.Stance=0;
     TestFalse(TEXT("No stance"),M.IsContained(0));
@@ -157,7 +153,7 @@ bool FDefenseMoveTest::RunTest(const FString&)
     {
         auto Trial=M;
         auto& P=Trial.A[0];
-        Trial.A[2].Fuel=Fuel;
+        Trial.A[3].Fuel=Fuel;
         FCommands C;
         C.Turbo=true;
         C.Flick={0,1};
@@ -227,7 +223,7 @@ bool FLockdownControlTest::RunTest(const FString&)
     M.OnContainmentEnded.AddLambda([&](int,int){++Ends;});
     M.OnLockdownStarted.AddLambda([&](int,int){++Locks;});
     M.OnLockdownEnded.AddLambda([&](int,int){++Unlocks;});
-    auto& D=M.A[2];
+    auto& D=M.A[3];
     D.Fuel=30;
     auto Input=[&](V2 Stick,bool Turbo=true)
     {
@@ -235,15 +231,15 @@ bool FLockdownControlTest::RunTest(const FString&)
         C.Move=Stick;
         C.Turbo=Turbo;
         C.Jump=C.Reach=true;
-        M.AssistLockdown(2,C,true);
+        M.AssistLockdown(3,C,true);
         D.Stance=C.Stance ? .1f : 0;
         return C;
     };
     D.P.X=2.51;
-    TestTrue(TEXT("Out of range sprint"),Input({-1,0}).Turbo && !M.IsLockedDown(2));
+    TestTrue(TEXT("Out of range sprint"),Input({-1,0}).Turbo && !M.IsLockedDown(3));
     D.P.X=2.5;
     auto C=Input({});
-    TestTrue(TEXT("Lock at range boundary on first frame and keep actions"),M.IsLockedDown(2) && C.Stance && C.Move.X<0 &&
+    TestTrue(TEXT("Lock at range boundary on first frame and keep actions"),M.IsLockedDown(3) && C.Stance && C.Move.X<0 &&
         C.Reach && C.Jump && D.Face.X<0);
     Input({});
     TestEqual(TEXT("Closeout once"),D.Fuel,24.f);
@@ -251,20 +247,20 @@ bool FLockdownControlTest::RunTest(const FString&)
     TestTrue(TEXT("Shade"),Input({0,1}).Move.Y>Input({0,-1}).Move.Y);
     TestTrue(TEXT("Drop off"),Input({.6,0}).Move.X>0);
     Input({1,0});
-    TestFalse(TEXT("Hard away"),M.IsLockedDown(2));
+    TestFalse(TEXT("Hard away"),M.IsLockedDown(3));
     Input({});
     Input({},false);
-    TestFalse(TEXT("Button up"),M.IsLockedDown(2));
+    TestFalse(TEXT("Button up"),M.IsLockedDown(3));
     Input({});
     M.RefreshDefense(.5f);
     TestEqual(TEXT("8 per second"),D.Fuel,20.f);
     auto Copy=M;
-    Copy.A[2].Broken=true;
+    Copy.A[3].Broken=true;
     Copy.RefreshDefense(0);
-    TestFalse(TEXT("Beat releases lock"),Copy.IsLockedDown(2));
+    TestFalse(TEXT("Beat releases lock"),Copy.IsLockedDown(3));
     D.Fuel=1;
     M.RefreshDefense(.25f);
-    TestTrue(TEXT("Empty release"),!D.Fuel && !M.IsContained(0) && !M.IsLockedDown(2));
+    TestTrue(TEXT("Empty release"),!D.Fuel && !M.IsContained(0) && !M.IsLockedDown(3));
     TestTrue(TEXT("Cushion"),Input({}).Move.X>0);
     TestTrue(TEXT("Once per edge, forecasts silent"),Starts==1 && Ends==1 && Locks==3 && Unlocks==3);
     for (double Sign : {-1.,1.})
@@ -277,14 +273,14 @@ bool FLockdownControlTest::RunTest(const FString&)
     LockdownFixture::Set(M);
     FCommands AI;
     AI.Stance=AI.Turbo=true;
-    M.AssistLockdown(2,AI,false);
-    TestTrue(TEXT("Shared assist and redirection"),M.IsLockedDown(2) && M.AngleDrive(0,{4,0}).Y>0);
-    TestEqual(TEXT("Stance take"),M.DefenseClip(2),M.DefenseRules.Def_Stance_Idle);
+    M.AssistLockdown(3,AI,false);
+    TestTrue(TEXT("Shared assist and redirection"),M.IsLockedDown(3) && M.AngleDrive(0,{4,0}).Y>0);
+    TestEqual(TEXT("Stance take"),M.DefenseClip(3),M.DefenseRules.Def_Stance_Idle);
     D.GuardState.Shade=1;
     D.Velocity=D.Face;
-    TestTrue(TEXT("Follow retreat without holding both feet"),M.DefenseClip(2).IsNone());
+    TestTrue(TEXT("Follow retreat without holding both feet"),M.DefenseClip(3).IsNone());
     D.Velocity={};
-    TestEqual(TEXT("Show after settling"),M.DefenseClip(2),M.DefenseRules.Def_AngleShow_R);
+    TestEqual(TEXT("Show after settling"),M.DefenseClip(3),M.DefenseRules.Def_AngleShow_R);
     M.A[0].Velocity={4,0};
     D.P.X=2.9;
     M.HandlerReaction(0,{1,0},M.A[0].Velocity,1.f/60);
@@ -295,7 +291,7 @@ CORE_TEST(FHandlerMotionTest, "T3.Defense.HandlerMotion")
 bool FHandlerMotionTest::RunTest(const FString&)
 {
     FMatch M;
-    const int Guard=LockdownFixture::Set(M,3);
+    const int Guard=LockdownFixture::Set(M);
     auto& P=M.A[0];
     auto& D=M.A[Guard];
     const auto& R=M.DefenseRules;
@@ -313,7 +309,7 @@ bool FHandlerMotionTest::RunTest(const FString&)
     TestTrue(TEXT("Single root integral"),P.P.Equals(V2(2.11,-.13),.002) && P.Left);
     TestFalse(TEXT("Latched stop"),M.HandlerReaction(0,{1,0},{4,0},.01f));
 
-    LockdownFixture::Set(M,3);
+    LockdownFixture::Set(M);
     D.P={1.5,0};
     TestTrue(TEXT("Retreat at boundary"),M.HandlerReaction(0,{-1,0},{},.1f));
     TestEqual(TEXT("Right hand retreat"),M.DefenseClip(0),R.RetreatDribble);
@@ -322,7 +318,7 @@ bool FHandlerMotionTest::RunTest(const FString&)
     for (bool Left : {true,false})
     for (bool Probe : {true,false})
     {
-        LockdownFixture::Set(M,3);
+        LockdownFixture::Set(M);
         P.Left=Left;
         D.P.X=1.78;
         const double Sign=Left==Probe ? -1 : 1;
@@ -333,7 +329,7 @@ bool FHandlerMotionTest::RunTest(const FString&)
         M.HandlerReaction(0,Stick,{},2);
         TestTrue(TEXT("Authored redirect"),P.P.Equals(V2(Probe ? -.11 : .85,Sign*(Probe ? .64 : 2.25)),.002));
     }
-    LockdownFixture::Set(M,3);
+    LockdownFixture::Set(M);
     D.P.X=1.78;
     TestFalse(TEXT("Small shade is not a redirect"),M.HandlerReaction(0,{0,.4},{},.1f));
     TestTrue(TEXT("First redirect enters"),M.HandlerReaction(0,{0,1},{},.1f));
@@ -350,7 +346,7 @@ bool FHandlerMotionTest::RunTest(const FString&)
     D.P=P.P+In*3;
     M.HandlerReaction(0,{},{},.1f);
     TestFalse(TEXT("Separation re-arms exit"),P.GuardState.ExitHeld);
-    LockdownFixture::Set(M,3);
+    LockdownFixture::Set(M);
     M.A[Guard+1].P={0,1};
     TestFalse(TEXT("Occupied exit"),M.HandlerReaction(0,{0,1},{},.1f));
     M.Sweep(0,{.4,0},.1f,true);
@@ -372,7 +368,7 @@ CORE_TEST(FGuardStrideTest, "T3.Defense.Stride")
 bool FGuardStrideTest::RunTest(const FString&)
 {
     FMatch M;
-    const int Guard=LockdownFixture::Set(M,3);
+    const int Guard=LockdownFixture::Set(M);
     auto& D=M.A[Guard];
     auto& G=D.GuardState;
     const auto& R=M.DefenseRules;
@@ -425,7 +421,7 @@ bool FTurnRunTest::RunTest(const FString&)
 {
     FMatch M;
     LockdownFixture::Set(M);
-    auto& D=M.A[2];
+    auto& D=M.A[3];
     auto& H=M.A[0];
     auto& G=D.GuardState;
     constexpr float Dt=1.f/60;
@@ -434,13 +430,13 @@ bool FTurnRunTest::RunTest(const FString&)
         FCommands C;
         C.Turbo=true;
         C.Stance=true;
-        M.AssistLockdown(2,C,false);
+        M.AssistLockdown(3,C,false);
         D.Stance=C.Stance ? D.Stance+Dt : 0;
         return C;
     };
     Input();
     M.RefreshDefense(0);
-    TestTrue(TEXT("Start attached"),M.IsLockedDown(2) && M.IsContained(0));
+    TestTrue(TEXT("Start attached"),M.IsLockedDown(3) && M.IsContained(0));
     H.Fuel=30;
     D.Fuel=40;
     M.StartCross(0,{0,1},false,false,0,true);
@@ -454,15 +450,15 @@ bool FTurnRunTest::RunTest(const FString&)
     H.P.Y+=1.3;
     auto Run=Input();
     TestTrue(TEXT("Excess lag opens real window"),G.RunTarget==0 && !Run.Stance &&
-        !D.Stance && !M.IsLockedDown(2) && !M.IsContained(0));
+        !D.Stance && !M.IsLockedDown(3) && !M.IsContained(0));
     H.Cancel();
     D.P=H.P+V2(-.25,0);
     TestFalse(TEXT("Behind cannot re-stance even at low speed"),Input().Stance);
-    D.P=M.LockdownSpot(2);
+    D.P=M.LockdownSpot(3);
     D.Velocity={0,4};
     TestFalse(TEXT("Brake before re-stance"),Input().Stance);
     D.Velocity={};
-    TestTrue(TEXT("No timer once back in front"),Input().Stance && M.IsLockedDown(2) && M.IsContained(0));
+    TestTrue(TEXT("No timer once back in front"),Input().Stance && M.IsLockedDown(3) && M.IsContained(0));
     D.P=H.P+V2(-.5,1);
     bool Ran=false;
     for (int K=0;K<120;++K)
@@ -472,12 +468,12 @@ bool FTurnRunTest::RunTest(const FString&)
         if (G.RunTarget==0 && !D.Velocity.IsNearlyZero()) M.Turn(D,D.P+D.Velocity,Dt);
         const auto C=Input();
         if (C.Stance) break;
-        TestFalse(TEXT("Pursuit never contains"),M.IsContained(0) || M.IsLockedDown(2));
-        M.Act(2,C,Dt);
+        TestFalse(TEXT("Pursuit never contains"),M.IsContained(0) || M.IsLockedDown(3));
+        M.Act(3,C,Dt);
         Ran|=D.Sprinting && D.Velocity.Size()>M.DefenseRules.ShuffleCapMps;
         M.RefreshDefense(Dt);
     }
-    TestTrue(TEXT("Run locomotion catches and re-sets"),Ran && G.RunTarget<0 && M.IsLockedDown(2));
+    TestTrue(TEXT("Run locomotion catches and re-sets"),Ran && G.RunTarget<0 && M.IsLockedDown(3));
     return true;
 }
 CORE_TEST(FShadeTest, "T3.Defense.Shade")
@@ -486,7 +482,7 @@ bool FShadeTest::RunTest(const FString&)
     FMatch M;
     LockdownFixture::Set(M);
     auto& H=M.A[0];
-    auto& D=M.A[2];
+    auto& D=M.A[3];
     H.P.Y=D.P.Y=2.;
     D.P=H.P+(M.Rim(0)-H.P).GetSafeNormal();
     const V2 Out=M.AngleDirection(0);
@@ -496,12 +492,12 @@ bool FShadeTest::RunTest(const FString&)
         FCommands C;
         C.Move=Stick;
         C.Turbo=Turbo;
-        M.AssistLockdown(2,C,Human);
+        M.AssistLockdown(3,C,Human);
         return C.Move;
     };
-    M.Data[2].Pace=M.Data[2].Steal=55;
+    M.Data[3].Pace=M.Data[3].Steal=55;
     const double Weak=Assist({}).Size();
-    M.Data[2].Pace=M.Data[2].Steal=90;
+    M.Data[3].Pace=M.Data[3].Steal=90;
     const V2 Strong=Assist({});
     TestTrue(TEXT("Middle help scales and caps"),Weak>0 && Strong.Size()>Weak &&
         Strong.Size()<=M.DefenseRules.StickCap+.001 && (Strong|Out)<0);
@@ -513,12 +509,12 @@ bool FShadeTest::RunTest(const FString&)
     TestTrue(TEXT("Baseline is softer"),Assist({}).Size()<Strong.Size());
     D.Bowl.ScreenId=M.Id;
     D.Bowl.ScreenLeft=.1f;
-    TestTrue(TEXT("Pick breaks follow"),Assist({},true).IsNearlyZero() && !M.IsLockedDown(2));
+    TestTrue(TEXT("Pick breaks follow"),Assist({},true).IsNearlyZero() && !M.IsLockedDown(3));
     D.Bowl.ScreenLeft=0;
     D.Broken=true;
     TestTrue(TEXT("No recenter while beaten"),Assist({}).IsNearlyZero());
     D.Broken=false;
-    H.TargetMark=2;
+    H.TargetMark=3;
     H.CrossAge=.1f;
     H.GuardState.Burst=true;
     M.Data[0].Handle=99;

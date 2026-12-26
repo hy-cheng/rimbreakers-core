@@ -32,7 +32,7 @@ bool FSigMovesTest::RunTest(const FString&)
         SigMoves::KitReplaces(TEXT("Crossover:LongStride"),E::Between) && SigMoves::KitReplaces(TEXT("Crossover:DropStep"),E::Auto) &&
         !SigMoves::KitReplaces(TEXT("Crossover:StepBack"),E::Spin) && !SigMoves::KitReplaces(TEXT("Crossover:StepBack"),E::Behind) &&
         !SigMoves::KitReplaces(TEXT("Handle:CurtainCall"),E::Quick));
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     for (int Mode:{0,1,2})
     {
         FMatch M;

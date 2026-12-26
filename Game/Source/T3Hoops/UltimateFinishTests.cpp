@@ -7,25 +7,6 @@ namespace
 FMatch FinishCourt(FName Id)
 {
     FMatch M;
-    const FName Names[]={Id,"freya_lindqvist","mina_takahashi","amara_okafor"};
-    M.Start(-1,119,Names);
-    M.Gain(0);
-    M.Live=2;
-    M.Human=1;
-    M.Selected=2;
-    M.A[0].P=M.Rim(0)-V2(3,0);
-    M.A[0].Meter=100;
-    M.A[2].P=M.A[0].P+V2(0,2.5);
-    M.A[3].P=M.A[0].P-V2(0,3);
-    M.A[2].Fuel=M.A[3].Fuel=100;
-    return M;
-}
-
-// 3v3 (studio 3v3-only ruling): shooter slot 0, defenders 3 and 4 placed as FinishCourt's 2 and 3,
-// teammates 1-2 and defender 5 parked far from the play.
-FMatch FinishCourt3(FName Id)
-{
-    FMatch M;
     const FName Names[]={Id,"freya_lindqvist","camille_laurent","mina_takahashi","amara_okafor","dani_reyes"};
     M.Start(-1,119,Names,0,false,FString(),3);
     M.Gain(0);
@@ -42,99 +23,6 @@ FMatch FinishCourt3(FName Id)
     M.A[3].Fuel=M.A[4].Fuel=100;
     return M;
 }
-}
-
-CORE_TEST(FDoubleTakeTest, "T3.Ultimate.DoubleTakeHuman")
-bool FDoubleTakeTest::RunTest(const FString&)
-{
-    auto M=FinishCourt("dani_reyes");
-    auto& Human=M.A[2];
-    auto& U=M.Data[0].UltimateTiming;
-    Human.P.Y=M.Data[0].UltimateRangeM+.01;
-    M.A[3].P.Y=-Human.P.Y;
-    TestFalse(TEXT("Requires one close defender"),M.CanUltimate(0,{}));
-    Human.P.Y-=.01;
-    TestTrue(TEXT("Close defender at trigger boundary"),M.Commit(0,{}));
-    M.Travel(.74f);
-    TestTrue(TEXT("Still interruptible"),M.Phase==EPlay::Tell && !Human.Air);
-    M.Travel(.011f);
-    M.Travel(U.FakePeak-M.Data[0].UltimateTellS-.01f);
-    TestTrue(TEXT("No early jump"),!Human.Air && !M.A[3].Air);
-    // Measure the radius around the moving ball carrier at the peak.
-    auto Probe=M;
-    Probe.SeekFinish(0,U.FakePeak);
-    Human.P=Probe.A[0].P+V2(0,2.5);
-    M.A[3].P=Probe.A[0].P-V2(0,3);
-    auto Escape=M;
-    Escape.A[2].P=Probe.A[0].P+V2(0,M.Data[0].UltimateRadiusM+.01);
-    Escape.A[3].Air=.12f;
-    Escape.Travel(.02f);
-    TestTrue(TEXT("Peak samples distance and existing flight"),!Escape.A[2].Air && Escape.A[3].Air==.12f);
-    int Events=0;
-    M.OnBlockJump.AddLambda([&](int,int,float){ ++Events; });
-    for (int N=0;N<3;++N) Human.Blocks.Jump(M.Live,M.Legs);
-    Human.Lock=Human.Reach=.2f;
-    M.Travel(.02f);
-    TestTrue(TEXT("Selected human forced through fatigue and reach"),Human.NormalJump && Human.Air>0 &&
-        !Human.Reach && M.BlockLoad(Human)>0 && Human.Fuel==100-M.Legs.TurboCost);
-    TestTrue(TEXT("Second defender jumps too"),M.A[3].NormalJump && M.A[3].Air>0 && Events==2);
-    auto Idle=M;
-    FCommands Input;
-    Input.Move=V2(1,0);
-    Input.Reach=true;
-    Input.Jump=true;
-    const float Start=Human.Air;
-    M.Step(1.f/60,Input);
-    Idle.Step(1.f/60,{});
-    TestTrue(TEXT("Input cannot move or restart block"),Human.P==Idle.A[2].P && Human.Air>Start && !Human.Reach);
-    M.Travel(U.FakePeak+U.ReactionLand-M.Data[0].UltimateTellS-M.Elapsed);
-    TestTrue(TEXT("Lands on the reaction clock"),!Human.Air && !Human.NormalJump && !M.A[3].Air && !M.A[3].NormalJump);
-    TestEqual(TEXT("One jump per forced defender"),Events,2);
-    M.Travel(M.Duration-M.Elapsed-.01f);
-    TestTrue(TEXT("No early basket"),!M.Score[0] && M.Phase==EPlay::Dunk);
-    Human.Air=.1f;
-    Human.NormalJump=true;
-    Human.P=M.Rim(0);
-    M.Travel(.01f);
-    TestTrue(TEXT("Guaranteed two and hoop break without a poster"),M.Score[0]==2 &&
-        M.BrokenEnd==0 && M.Repair>0 && !M.PosterLocked && !M.Victims && !Human.Down);
-    auto Base=FinishCourt("dani_reyes");
-    int Used=0;
-    for (double Range : {2.49,2.5,3.,4.5,4.55,5.12,5.13,5.85,6.,7.,7.01})
-    {
-        for (int Draw=0;Draw<16;++Draw)
-        {
-            auto Play=Base;
-            Play.DunkRolls=Base.DunkRolls;
-            Play.A[0].P=Play.Rim(0)-V2(Range,0);
-            Play.A[2].P=Play.A[0].P+V2(1,0);
-            const bool Legal=Range>=Base.Data[0].UltimateMinM && Range<=Base.Data[0].UltimateMaxM;
-            if (!TestEqual(TEXT("Bridge range and shooting cap"),Play.Commit(0,{}),Legal) || !Legal) break;
-            Base.DunkRolls=Play.DunkRolls;
-            const int Index=Play.LastDunk[0];
-            if (!TestTrue(TEXT("Only eligible bridges"),LightsOut::Eligible(Index,Range,true))) return false;
-            const int Variant=Index-PowerDunks::Count;
-            if (Range==5.85) Used|=1<<Variant;
-            TestTrue(TEXT("Only B can absorb a short approach"),Range>4.5 || Variant==1);
-            TestTrue(TEXT("C preserves the backward gather"),Range>5.12 || Variant!=2);
-            Play.Travel(Play.Duration);
-            TestTrue(TEXT("Tell counted once"),FMath::IsNearlyEqual(Play.Duration+Play.Data[0].UltimateTellS,LightsOut::Contact(Index,true)));
-            Play.Travel(Play.Data[0].UltimateTiming.StepThrough-Play.Data[0].UltimateTellS);
-            const auto& Handler=Play.A[0];
-            const V2 Local=Handler.P-Handler.FinishOrigin;
-            const V2 Right(Handler.FinishAxis.Y,-Handler.FinishAxis.X);
-            TestTrue(TEXT("Unscaled captured step-through"),FMath::Abs((Local|Right)-.168939)<.0001 &&
-                FMath::Abs((Local|Handler.FinishAxis)-.65)<.0001);
-            const auto& Track=*PowerDunks::Timing(Index);
-            Play.Travel(Play.Duration-Play.Elapsed-Track.Contact);
-            const double Gather=V2::Distance(Handler.P,Play.Rim(0));
-            TestTrue(TEXT("Bridge delivers a legal dunk origin"),Gather>=Track.NearM-.001 && Gather<=Track.FarM+.001);
-            Play.Travel(Play.Duration-Play.Elapsed);
-            TestTrue(TEXT("All routes score and break hoop"),Play.Score[0]==2 && Play.BrokenEnd==0);
-        }
-    }
-    TestEqual(TEXT("Random choice reaches A, B and C in shared band"),Used,7);
-    return true;
 }
 
 CORE_TEST(FUltimateApproachTest, "T3.Ultimate.ApproachSide")
@@ -202,108 +90,10 @@ bool FUltimateApproachTest::RunTest(const FString&)
     return true;
 }
 
-CORE_TEST(FPivotFinishTest, "T3.Ultimate.PivotSpinDunk")
-bool FPivotFinishTest::RunTest(const FString&)
-{
-    auto M=FinishCourt("ji_yeon_park");
-    const auto& U=M.Data[0].UltimateTiming;
-    for (double Distance : {2.49,2.5,3.1,4.5,6.,8.,8.01})
-    {
-        auto Try=M;
-        Try.A[0].P=Try.Rim(0)-V2(Distance,0);
-        const bool In=Distance>=2.5 && Distance<=8.;
-        if (!TestEqual(TEXT("Drive band"),Try.Commit(0,{}),In) || !In) continue;
-        Try.Travel(.75f);
-        TestTrue(TEXT("Correction complete at clip start"),
-            FMath::Abs(V2::Distance(Try.A[0].P,Try.Rim(0))-U.StartDistanceM)<.001);
-        Try.Travel(U.RimContact);
-        TestTrue(TEXT("No extra lead-in time"),Try.Score[0]==2 && Try.BrokenEnd==0);
-    }
-    int Breaks=0;
-    M.UI_AnkleBreaker.AddLambda([&](int,int){ ++Breaks; });
-    M.A[2].P=M.A[0].P+V2(.9,-.6);
-    M.A[3].P=M.A[0].P+V2(.9,.6);
-    TestTrue(TEXT("Pivot call"),M.Commit(0,{}));
-    const int Mark=M.RivalOrder(0)[0];
-    TestEqual(TEXT("Equal pressure follows rival order"),M.A[0].TargetMark,Mark);
-    M.Travel(.75f);
-    auto Outside=M;
-    Outside.A[2].P+=V2(0,-4);
-    Outside.A[3].Down=1;
-    const float MidSpin=(U.SpinStart+U.SpinEnd)*.5f;
-    Outside.Travel(MidSpin);
-    TestEqual(TEXT("No reach at distance or during a fall"),int(Outside.UltimateReached),0);
-    for (int SpinTick=0;SpinTick<30;++SpinTick) M.Travel(MidSpin/30);
-    for (int J : {2,3})
-    {
-        const auto& Q=M.A[J];
-        const bool Reached=Q.FinishClip=="DefReach_Miss_L" || Q.FinishClip=="DefReach_Miss_R";
-        TestEqual(TEXT("Only the marked defender reaches past the ball"),Reached,J==Mark);
-        TestTrue(TEXT("Both defenders stay upright"),!Q.Down && !Q.Broken && Q.Bite.Clip.IsNone());
-    }
-    TestEqual(TEXT("Reach never fires ANKLES"),Breaks,0);
-    M.Travel(U.RimContact-M.Elapsed-.01f);
-    TestTrue(TEXT("Dunk in progress"),M.Phase==EPlay::Dunk && !M.Score[0] && !M.Scoop && !M.Victims);
-    M.Travel(.01f);
-    TestEqual(TEXT("No ankle-breaker through contact"),Breaks,0);
-    TestTrue(TEXT("Rim contact scores and breaks hoop"),M.Score[0]==2 && M.BrokenEnd==0 &&
-        FMath::IsNearlyEqual(M.A[0].Landing,U.Land-U.RimContact));
-    return true;
-}
-
-CORE_TEST(FFinishStopsTest, "T3.Ultimate.FinishStops")
-bool FFinishStopsTest::RunTest(const FString&)
-{
-    for (FName Id : {FName("dani_reyes"),FName("ji_yeon_park")})
-    {
-        auto M=FinishCourt(Id);
-        auto& Q=M.A[2];
-        Q.P=M.A[0].P+V2(.8,0);
-        Q.Face=V2(-1,0);
-        Q.Victim=0;
-        TestTrue(TEXT("Start tell"),M.Commit(0,{}));
-        M.Travel(.29f);
-        TestFalse(TEXT("Early poke"),M.CanPoke(2,M.A[0].P));
-        M.Travel(.01f);
-        TestTrue(TEXT("Window opens"),M.CanPoke(2,M.A[0].P));
-        auto Late=M;
-        Late.Travel(.26f);
-        TestFalse(TEXT("Window closes before release"),Late.CanPoke(2,Late.A[0].P));
-        M.Steal(2);
-        TestTrue(TEXT("Timed strip cancels motion"),M.Owner==2 && M.Phase==EPlay::Carry &&
-            M.A[0].FinishClip.IsNone() && !M.Score[0] && !Q.Air);
-
-        for (const TCHAR* Stop : {TEXT("amara_okafor"),TEXT("mina_takahashi"),TEXT("freya_lindqvist"),
-            TEXT("nadege_pierre_louis"),TEXT("saran_batbayar"),TEXT("defne_aksoy"),TEXT("soraia_vance")})
-        {
-            auto Counter=FinishCourt(Id);
-            const auto* Table=RimBridge::GRosterTable.get();
-            Counter.Data[2]=*Table->FindRow(FName(Stop));
-            auto& Guard=Counter.A[2];
-            Guard.Meter=100;
-            Guard.Plant=Guard.Pinch=1;
-            Counter.A[3].Pinch=Counter.Data[2].UltimateArmS;
-            const double Side=Counter.Data[2].UltimatePrimary=="ChasePin" ? -1. : 1.;
-            Guard.P=Counter.A[0].P+V2(Side,0);
-            if (Counter.Data[2].UltimatePrimary=="RimCatch" || Counter.Data[2].UltimatePrimary=="GateSwat")
-                Guard.P=Counter.Rim(0)-V2(2,0);
-            Guard.Face=V2(-Side,0);
-            Counter.A[3].P=Counter.A[0].P+V2(0,1);
-            Counter.A[3].Face=V2(0,-1);
-            TestTrue(TEXT("Valid pressure"),Counter.Commit(0,{}));
-            Counter.Travel(.5f);
-            const auto& Primary=Counter.Data[2].UltimatePrimary;
-            TestEqual(Counter.Data[2].UltimateName,Counter.CanUltimate(2,{}),
-                Primary!="BlackoutPin" && Primary!="LaneCutOutlet");
-        }
-    }
-    return true;
-}
-
 CORE_TEST(FFadeFinishTest, "T3.Ultimate.DoubleExposure")
 bool FFadeFinishTest::RunTest(const FString&)
 {
-    auto M=FinishCourt3("luana_ferraz");
+    auto M=FinishCourt("luana_ferraz");
     const auto& D=M.Data[0];
     const auto& U=D.UltimateTiming;
     auto& H=M.A[0];
@@ -362,24 +152,6 @@ bool FFadeFinishTest::RunTest(const FString&)
     return true;
 }
 
-CORE_TEST(FSharedReachTest, "T3.Ultimate.SharedReach")
-bool FSharedReachTest::RunTest(const FString&)
-{
-    auto M=FinishCourt("luana_ferraz");
-    const V2 Start=M.A[0].P;
-    M.A[2].P=Start+V2(.58,0);
-    M.A[3].P=Start+V2(-1.1,1.15);
-    TestTrue(TEXT("Paired fade under pressure"),M.Commit(0,{}));
-    M.Travel(M.Data[0].UltimateTellS);
-    for (int N=0;N<36;++N) M.Travel(1.f/60);
-    TestTrue(TEXT("The paired defender keeps the authored spin reaction"),
-        M.A[2].FinishClip==M.Data[0].UltimateTiming.Reaction && !(M.UltimateReached&(1<<2)));
-    TestTrue(TEXT("Amara independently reaches for the passing ball"),
-        (M.UltimateReached&(1<<3)) && !M.A[3].Broken && !M.A[3].Down);
-    for (int N=0;N<60;++N) M.Travel(1.f/60);
-    TestTrue(TEXT("The miss ends without a second swipe"),M.A[3].FinishClip.IsNone());
-    return true;
-}
 CORE_TEST(FUltimateReboundTest, "T3.Ultimate.ReboundRelease")
 bool FUltimateReboundTest::RunTest(const FString&)
 {
@@ -432,43 +204,6 @@ bool FUltimateReboundTest::RunTest(const FString&)
             M.SeekFinish(3,U.RimHangEnd);
             TestTrue(TEXT("Hang stays at cylinder"),V2::Distance(H.P,M.Rim(1))<1 && H.FinishLift>1);
         }
-    }
-    return true;
-}
-
-CORE_TEST(FUltimatePokeTest, "T3.Ultimate.PokeVersusReach")
-bool FUltimatePokeTest::RunTest(const FString&)
-{
-    for (FName Id : {FName("dani_reyes"),FName("tala_dizon")})
-    {
-        auto Base=FinishCourt(Id);
-        auto& D=Base.Data[0];
-        Base.A[0].P=Base.Rim(0)-V2(D.UltimateMaxM-.25,0);
-        Base.A[2].P=Base.A[0].P+V2(.8,0);
-        Base.A[3].P=Base.A[0].P+V2(0,D.UltimateRadiusM+4);
-        if (!TestTrue(TEXT("Pressure at activation"),Base.Commit(0,{}))) continue;
-        for (float Age : {D.UltimatePokeStartS-.01f,D.UltimatePokeStartS,.433f,.533f,D.UltimatePokeEndS,D.UltimatePokeEndS+.01f})
-        {
-            auto Trial=Base;
-            Trial.Travel(Age);
-            Trial.A[2].P=Trial.A[0].P+V2(.8,0);
-            Trial.A[2].Face=V2(-1,0);
-            Trial.A[2].Victim=0;
-            Trial.Steal(2);
-            TestEqual(TEXT("Only legal tell contact steals"),Trial.Owner==2,Age>=D.UltimatePokeStartS && Age<=D.UltimatePokeEndS);
-        }
-        Base.Travel(D.UltimateTellS);
-        const bool Fake=D.UltimatePrimary=="UpAndUnder";
-        if (Fake) Base.Travel(D.UltimateTiming.FakePeak-D.UltimateTellS+.01f);
-        auto& Help=Base.A[3];
-        Help.P=Base.Ball+V2(0,.5);
-        Help.Face=V2(0,-1);
-        Base.Z=Base.T.Hand;
-        Base.UltimateReaches(1.f/60);
-        TestTrue(TEXT("Unpaired help plays a miss"),Help.FinishClip=="DefReach_Miss_L" || Help.FinishClip=="DefReach_Miss_R");
-        TestTrue(TEXT("Cosmetic reach has no steal window"),!Help.Reach && !Base.CanPoke(3,Base.A[0].P) && Base.Owner==0);
-        Base.Travel(Base.Duration-Base.Elapsed);
-        TestTrue(TEXT("Cosmetic reach preserves the dunk"),Base.Score[0]==2 && Base.Repair>0);
     }
     return true;
 }

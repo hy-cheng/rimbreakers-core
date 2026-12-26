@@ -7,8 +7,7 @@ CORE_TEST(FActiveRosterTest, "T3.Roster.ActiveSlots")
 bool FActiveRosterTest::RunTest(const FString&)
 {
     FMatch M;
-    TestEqual(TEXT("Pairs by default"),M.TeamSize,2);
-    for (int Size:{2,3})
+    constexpr int Size = 3;
     {
         M.Start(0,119,nullptr,0,false,FString(),Size);
         TestEqual(TEXT("Active roster"),M.Players().Num(),2*Size);
@@ -38,7 +37,6 @@ bool FActiveRosterTest::RunTest(const FString&)
             TestTrue(TEXT("Separate inbounder"),M.IsTeammate(I,M.Owner));
             TestEqual(TEXT("Requested inbound target"),M.PassReceiver,I);
             if (M.TeamOf(I)==M.Human) TestEqual(TEXT("Follow inbound receiver"),M.Selected,I);
-            if (Size==3)
             {
                 const auto Outlets=M.Teammates(M.Owner);
                 TestTrue(TEXT("Two receiving lanes"),V2::Distance(M.A[Outlets[0]].P,M.A[Outlets[1]].P)>M.T.Gap);
@@ -55,7 +53,7 @@ bool FActiveRosterTest::RunTest(const FString&)
 CORE_TEST(FReceiverRulesTest, "T3.Roster.ReceiverRules")
 bool FReceiverRulesTest::RunTest(const FString&)
 {
-    for (int Size:{2,3})
+    constexpr int Size = 3;
         for (int Side:{0,1})
         {
             FMatch M;

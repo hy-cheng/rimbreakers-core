@@ -18,9 +18,9 @@ static void SetUp(FMatch& M)
         P.Velocity={};
         P.Face={-1,0};
     }
-    M.A[0].P=M.Ball={};
+    M.A[0].P=M.A[0].Prev=M.Ball={};
     M.A[0].Face={1,0};
-    M.A[1].P={6,0};
+    M.A[1].P=M.A[1].Prev={6,0};
     M.Data[0].ReplacesMove="Chest:Pass";
     M.Data[4].Steal=95;
     M.A[4].P=M.A[4].Prev={1,0};
@@ -131,6 +131,8 @@ bool FPassPressureErrors::RunTest(const FString&)
     {
         FMatch Trial=M;
         Trial.PassRolls.Initialize(N);
+        // CPU placement errors resolve at the target. Manual catches sweep the lane.
+        Trial.Selected=-1;
         Trial.BeginPass(0,false,{},1);
         if (Trial.ReleaseLane.Error.IsNearlyZero()) continue;
         Trial.Travel(Trial.Duration);
@@ -174,7 +176,7 @@ bool FPassPressureSideline::RunTest(const FString&)
         // With nobody collecting it, the bobble should stop short of the line.
         FMatch Drop=M;
         Drop.A[1].Velocity={};
-        Drop.A[1].P=Line-Dir*3.;
+        Drop.A[1].P=Drop.A[1].Prev=Line-Dir*3.;
         Drop.A[3].P=Drop.A[3].Prev=Drop.A[1].P+V2(-Dir.Y,Dir.X)*.75;
         Drop.A[3].Lock=1;
         Drop.A[5].P=Drop.A[5].Prev=-Line;
@@ -182,6 +184,7 @@ bool FPassPressureSideline::RunTest(const FString&)
         Drop.A[4].Lock=1;
         Drop.A[0].P=Drop.Ball=Line-Dir*6.;
         Drop.A[4].P=Drop.A[4].Prev=Drop.Ball+V2(0,1);
+        Drop.Selected=-1; // Isolate the CPU bobble from manual catches en route.
         Drop.BeginPass(0,false,{},1);
         TestTrue(TEXT("Passer is pressured"),Drop.ReleaseLane.ErrorChance>0);
         Drop.Goal=Line-Dir*2.;

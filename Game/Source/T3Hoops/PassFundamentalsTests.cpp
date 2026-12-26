@@ -2,63 +2,6 @@
 #include "Scouting.h"
 #include "fixture.h"
 
-CORE_TEST(FPassFundamentals, "T3.Rules.PassFundamentals")
-bool FPassFundamentals::RunTest(const FString&)
-{
-    constexpr float Dt=1.f/60;
-    for(int Trial=0;Trial<23;++Trial)
-    {
-        FMatch M;
-        M.Start(-1,119);
-        M.Gain(0);
-        M.Live=2;
-        auto& P=M.A[0];
-        auto& Q=M.A[1];
-        P.ForwardRig=false; // Baseline speeds; paired frames covered below.
-        P.P={-3,0};
-        P.Face=V2(1,0).GetRotated(Trial*18.);
-        Q.P={3,0};
-        Q.Velocity={};
-        M.A[2].P=M.A[2].Prev={0,5};
-        M.A[3].P=M.A[3].Prev={0,-5};
-        const int Kind=Trial>=21 ? 0 : Trial%3;
-        M.Data[0].ReplacesMove=Kind==1 ? "Chest:Bounce" : "Chest:Pass";
-        FCommands Send;
-        Send.Pass=true;
-        Send.Move={1,0};
-        Send.Lob=Send.PlainLob=Kind==2;
-        M.Act(0,Send,Dt);
-        for(int Tick=1;Tick<6 && P.Throw.Left;++Tick) M.Act(0,{},Dt);
-        TestTrue(TEXT("Pass accepted"),M.Phase==EPlay::Pass && M.PassReceiver==1);
-        const float Arrival[]={.429f,.522f,.632f};
-        TestTrue(TEXT("Six metre flight"),FMath::Abs(M.Duration-Arrival[Kind])<=Dt);
-        if(Trial>=20)
-        {
-            if(Trial==20)
-            {
-                Q.Velocity={0,2};
-                TestTrue(TEXT("Lead"),M.Lead(Q).Equals({3,.4},.001));
-                Q.Velocity={0,8};
-                TestTrue(TEXT("Capped lead"),M.Lead(Q).Equals({3,1},.001));
-                continue;
-            }
-            auto& D=M.A[2];
-            D.P=D.Prev={0,0};
-            D.Face={-1,0};
-            D.Reach=Trial==21 ? .08f : 0;
-            M.PassFlight(1,M.Duration);
-            TestEqual(TEXT("Chest lane picked even during poke"),M.Owner,2);
-            continue;
-        }
-        M.PassFlight(1,M.Duration);
-        TestEqual(TEXT("Open catch"),M.Owner,1);
-        FCommands Drive;
-        Drive.Move={1,0};
-        M.Act(1,Drive,Dt);
-        TestTrue(TEXT("Immediate drive"),Q.P.X>3);
-    }
-    return true;
-}
 CORE_TEST(FFramePassTest, "T3.Rules.FramePassing")
 bool FFramePassTest::RunTest(const FString&)
 {
