@@ -1894,10 +1894,11 @@ void FMatch::CommitSprint(int I,FCommands& C,float Dt)
         C.Move.IsNearlyZero() || C.Stance || C.Jump || C.Reach || C.Post || C.Pick ||
         C.Pass || C.Shoot || C.Release || C.Ultimate || C.Spin || !C.Flick.IsNearlyZero();
     // Ending the run starts cooldown, but the final step can still pay
-    // for a crossover or power finish. The action charges its own cost.
+    // for a crossover or rim finish. The action charges its own cost. Without
+    // Turbo a planned running layup would be picked again as a pull-up jumper.
     const bool PaidEdge=Age>0 && C.Turbo && I==Owner &&
         ((!C.Flick.IsNearlyZero() && CanBlowBy(I)) ||
-         (C.Shoot && Phase==EPlay::Carry && P.Free() && CanPowerDunk(I,C)));
+         (C.Shoot && Phase==EPlay::Carry && P.Free() && (CanPowerDunk(I,C) || AttackingRim(I,C))));
     if (Age>0 && (Interrupted || (Age>=Minimum && !C.Turbo))) Age=-Cooldown;
     if (Age<0)
     {

@@ -13,7 +13,7 @@ Start with the [Release build](../README.md). The Windows and Linux jobs run CMa
 
 ## Standard gameplay tests
 
-Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. With the default configuration, all 36 cases run under `match.gameplay`. The list in [CMake](../CMakeLists.txt) rejects missing names.
+Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. With the default configuration, all 37 cases run under `match.gameplay`. The list in [CMake](../CMakeLists.txt) rejects missing names.
 
 For a new fixture, set the six slots, both current and previous positions, and who controls the ball. A manual receiver can collect a pass during flight. An automatic catch uses a different placement check. Stage a planted screen with enough stationary time, and measure defensive reaction from the read that starts it. A late closeout alone does not establish a slow decision.
 

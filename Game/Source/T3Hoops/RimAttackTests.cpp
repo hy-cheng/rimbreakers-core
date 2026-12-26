@@ -345,3 +345,59 @@ bool FRimAttackLateralChaserCatchTest::RunTest(const FString&)
     RIM_CHECK(TEXT("The open catch keeps driving: no retreat"),Back<.3);
     return true;
 }
+
+CORE_TEST(FRimAttackAIBreakawayTest, "T3.Rules.RimAttack.AIBreakaway")
+bool FRimAttackAIBreakawayTest::RunTest(const FString&)
+{
+    int Finished=0, Cases=0;
+    for (int Seed:{119,13,404,73})
+        for (const auto& Way:RimAttackFix::Approaches)
+            for (double D:{9.,6.,3.})
+            {
+                FMatch M=RimAttackFix::Court(-1,Seed);
+                const int I=M.Owner;
+                // Keep the baseline start inside the sideline.
+                const double Start=FMath::Min(D,(M.T.Width*.5-.75)/FMath::Max(.01,FMath::Abs(Way.From.Y)));
+                RimAttackFix::Place(M,Way.From,Start,false,M.Speed(I,false));
+                // Seed 13 runs on an empty tank. Seed 73 has the critic's r12 game-73 trip-13 fuel (3.95),
+                // too little for a power dunk, so it must keep driving to a layup.
+                M.A[I].Fuel=Seed==13 ? 0.f : Seed==73 ? 3.95f : M.T.MaxTurbo;
+                // Chasers trail the handler up the floor, behind the ball and inside the sideline.
+                int K=0;
+                for (int J:M.TeamPlayers(1))
+                    M.A[J].P=M.A[I].P+V2(-1,0)*(2.5+1.5*K++);
+                ++Cases;
+                M.Harness=true;  // Log the AI's own decisions and RIMATTACK events for this case.
+                double Stalled=0, Closest=Start;
+                bool Pressed=false;
+                EFinish Left=EFinish::Jumper;
+                bool Shot=false;
+                for (int F=0; F<int(5/RimAttackFix::Dt) && !Shot; ++F)
+                {
+                    const V2 Before=M.A[I].P;
+                    M.Step(RimAttackFix::Dt,{});
+                    if (!Pressed && (M.A[I].Hold>0 || M.A[I].Lay>0))
+                    {
+                        Pressed=true;
+                        UE_LOG(LogTemp,Display,TEXT("RIMTEST aipress seed=%d %s d=%.0f frame=%d finish=%s pressD=%.2f fuel=%.1f threat=%d breakaway=%d"),
+                               Seed,Way.Name,D,F,RimAttackFix::Name(M.A[I].Finish),M.A[I].PressD,M.A[I].Fuel,
+                               int(M.ThreatState.Move),int(M.Breakaway(I)));
+                    }
+                    Shot=M.Phase==EPlay::Shot || M.Phase==EPlay::Dunk;
+                    // A signature sky dunk (Val's SKYWIRE) flies with Sky set and Finish untouched.
+                    if (Shot) { Left=M.A[I].Finish; break; }
+                    if (M.Owner!=I || M.Phase!=EPlay::Carry) break;
+                    if (!M.A[I].Hold && !M.A[I].Lay && V2::Distance(Before,M.A[I].P)<.25*M.Speed(I,false)*RimAttackFix::Dt)
+                        Stalled+=RimAttackFix::Dt;
+                    Closest=FMath::Min(Closest,V2::Distance(M.A[I].P,M.Rim(0)));
+                }
+                UE_LOG(LogTemp,Display,TEXT("RIMTEST breakaway ai seed=%d %s d=%.0f shot=%d finish=%s stalled=%.2f closest=%.2f"),
+                       Seed,Way.Name,D,Shot,RimAttackFix::Name(Left),Stalled,Closest);
+                const FString Case=FString::Printf(TEXT("seed %d %s %.0f m"),Seed,Way.Name,D);
+                RIM_CHECK(TEXT("AI breakaway finishes at the rim: ")+Case,Shot && RimAttackFix::AtRim(Left));
+                RIM_CHECK(TEXT("AI breakaway never stops to dribble: ")+Case,Stalled<.25);
+                Finished+=Shot && RimAttackFix::AtRim(Left);
+            }
+    UE_LOG(LogTemp,Display,TEXT("RIMTEST ai breakaways at the rim %d/%d"),Finished,Cases);
+    return true;
+}
