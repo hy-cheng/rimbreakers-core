@@ -411,7 +411,7 @@ FVector FMatch::Arc(V2 From, V2 To, float U, bool Dunk, bool Lay, bool GlassBank
         }
         return Point;
     }
-    const float TravelU=Dunk && Phase==EPlay::Dunk && !Ultimate ? DunkProgress(U) : U;
+    const float TravelU=Dunk && Phase==EPlay::Dunk && (!Ultimate || SwingUltimate()) ? DunkProgress(U) : U;
     V2 Point = FMath::Lerp(From, To, TravelU);
     if (Dunk)
     {

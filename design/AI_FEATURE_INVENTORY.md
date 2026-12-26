@@ -84,7 +84,7 @@ The bridge loads [ABILITIES_V2.json](ABILITIES_V2.json) and resolves counter nam
 |---|---|---|---|
 | Val | Both | Skywire | Return to Sender, eligible partner and launch band |
 | Mina | Both | Pickpocket | Hijack, legal facing counter |
-| Dani | 3v3 | Glass Comet | Double Take, interior pressure and room for the move |
+| Dani | 3v3 | Glass Comet | Breakaway Swing, one nearby defender and room for the drive |
 | Camille | Both | Second Sight | Orbital Three, fresh catch in pairs or frontcourt arc positioning in trios |
 | Amara | Both | Roofline | No Fly Zone, rim coverage against close attacks |
 | Soraia | 3v3 | Lane Raider | The Heist, facing a covered pass or relay lane with an outlet |

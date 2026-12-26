@@ -38,6 +38,7 @@ inline constexpr FTake Takes[] = {
     {TEXT("Power_Drop_Step"), -33, 25, 2.2, 7.4, 1, 2.5, 5.2, 2, 15, 25, 39},
 };
 inline constexpr int Count = UE_ARRAY_COUNT(Takes);
+inline constexpr int BreakawaySwing = 3; // Power_Breakaway_Swing in Takes
 
 struct FBind
 {

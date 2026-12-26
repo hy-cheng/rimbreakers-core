@@ -1465,7 +1465,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
                       : K == "ChasePin" ? TEXT("trailingFinish")
                       : K == "CageStrip" ? TEXT("pinch")
                       : K == "PivotSpinDunk" ? TEXT("bothRivals")
-                      : K == "UpAndUnder" ? TEXT("oneRival")
+                      : K == "UpAndUnder" || K == "BreakawaySwing" ? TEXT("oneRival")
                       : K == "BlindGlassLob" ? TEXT("roller")
                       : K == "SplitLaser" ? TEXT("takeawayLead")
                       : TEXT("range");
@@ -1487,7 +1487,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         const bool Geometry =
             K == "PartnerMonsterDunk" ? Carry && Range <= Read.D.SignatureValue :
             K == "ApexThree" ? Carry && Range > T.Arc && Range <= Read.D.SignatureRadiusM :
-            K == "UpAndUnder" || K == "PivotSpinDunk" ? Carry && Range >= Read.D.UltimateMinM && Range <= Read.D.UltimateMaxM :
+            K == "UpAndUnder" || K == "BreakawaySwing" || K == "PivotSpinDunk" ? Carry && Range >= Read.D.UltimateMinM && Range <= Read.D.UltimateMaxM :
             K == "VerticalMonsterDunk" ? Carry && Range <= 4.5 &&
                 Gap(P.P, View.A[ClosestRival(View, I, P.P)].P) <= 2 :
             K == "BlindGlassLob" ? Carry && View.Teammates(I).ContainsByPredicate(

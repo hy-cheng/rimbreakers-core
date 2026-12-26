@@ -84,13 +84,13 @@ Timed bank three. Discount 2 m of deep penalty. Glass at 0.75 of normal flight. 
 
 **Read** Widen to glass, high bent wrist draws a comet tail from the gather. **Answer** Contest her wrist or jump early into the rising arc. Long misses expose transition.
 
-### LB · Double Take — Finish · 62
+### LB · Breakaway Swing — Finish · 62
 
-Carry 2.5–7 m from the rim with a rival within 2.5 m. **AI** Draw a rival into fake range and leave room for the tell.
+Activate with the ball in the offensive half. **AI** Attack with a rival within 4.5 m and 2.5–7 m left to the hoop.
 
-Pump fake so convincing every nearby defender jumps — she spins under for a monster dunk.
+Dani takes her last dribble into a one-handed windmill for two.
 
-**Read** Sell the fake, spin under the jumping defenders and break the hoop. **Answer** Poke 0.30–0.55 s into the tell or answer with No Fly Zone, Iron Gate, Raptor Dive, Six Walls or Short Circuit. Stay outside 3 m or be airborne at FakePeak to avoid the jump.
+**Read** She raises the ball on the plant, drops it past her hip as she rises, then swings it over her shoulder and through the rim. **Answer** Use a charged defensive counter on the approach.
 
 ### Move · Bank — Finish · 5 (9, 0.9, 1, 1, 1, 2)
 
@@ -236,7 +236,7 @@ Drop the shoulder and sweep toward S up to 1.2 m over 0.25 s. Release seal on pr
 
 ### LB · Iron Gate — Counter · 61 (100, 0.85, 1, 1, 12, 12)
 
-Planted within 3 m of own rim, facing a blockable committed attempt from d ≤ 5 m or a Vanishing Act or Lights Out tell from d ≤ 5 m. Double Take qualifies throughout its dunk band. **AI** Set the inside foot early. Take the first eligible finish or close tell before leaving stance to jump.
+Planted within 3 m of own rim, facing a blockable committed attempt from d ≤ 5 m or a Vanishing Act or Lights Out tell from d ≤ 5 m. Breakaway Swing can be answered on the approach. **AI** Set the inside foot early. Take the first eligible finish or close tell before leaving stance to jump.
 
 Guaranteed block. Swat the ball into the seats and floor the shooter with the pressure wave. Freya resumes with the replacement ball on her spot.
 
@@ -412,7 +412,7 @@ Standard jump sweeping up to 3 m along locked rimward line over 0.45 s. +0.4 m b
 
 ### LB · Raptor Dive — Mobility · 62 (100, 0.85, 1, 1, 11, 12)
 
-Trail the attacker by a positive distance along her rimward axis, within 12 m of her launch spot, on a committed blockable dunk or layup or a Double Take, Vanishing Act or Lights Out tell. **AI** Stay behind the break on the inside shoulder. Fire on the first eligible gather, dunk flight or sprint tell. Skip pull-ups.
+Trail the attacker by a positive distance along her rimward axis, within 12 m of her launch spot, on a committed blockable dunk or layup or a Breakaway Swing, Vanishing Act or Lights Out tell. **AI** Stay behind the break on the inside shoulder. Fire on the first eligible gather, dunk flight or sprint tell. Skip pull-ups.
 
 Guaranteed chase-down block. Soar over the runner, clamp ball and dunk hand against the glass, peel the ball free and resume carrying at her own spot.
 
@@ -442,7 +442,7 @@ Outline fixed regular hex at handler, circumradius 1.65 m. After 0.4 s for 1.25 
 
 ### LB · Six Walls — Zone · 61 (100, 0.85, 1, 1, 12, 12)
 
-Both defenders grounded, actionable, facing and within 2.5 m of the same ordinary dribbler for 0.25 s. The same timer runs through a Double Take, Vanishing Act or Lights Out tell. **AI** Herd toward a sideline. Close on the first lit sixth panel before the pass. Avoid sending help off an open outlet unless the pinch can arm first.
+Both defenders grounded, actionable, facing and within 2.5 m of the same ordinary dribbler for 0.25 s. The same timer runs through a Breakaway Swing, Vanishing Act or Lights Out tell. **AI** Herd toward a sideline. Close on the first lit sixth panel before the pass. Avoid sending help off an open outlet unless the pinch can arm first.
 
 Guaranteed steal at Saran’s feet. Slam the six walls shut, rake the ball out and put the handler on the floor.
 
@@ -538,10 +538,10 @@ Each entry names the **new VFX**. Only Val and Sina use the breakable basket. **
 * **Jump.** Count the following live times from takeoff. Tilt straight up beside a white pencil line. Reach 7.5 m root lift at +0.52, stay directly above the takeoff spot through +1.05. The knees tuck square. Set the ball above the left eyebrow, guide hand opening. At +0.78 run 0.18× for 0.35 wall s, cut level with her shooting eye and kill the crowd. At +0.82 snap the left wrist through a chalk crosshair. Hold the gooseneck against the tiny floor below. Track a burning white streak down from the apex. She lands on both feet at the launch spot as the ball arrives at +1.55.
 * **New VFX · intact hoop.** Cut behind the glass for a clean swish. Light the cords from top to bottom, ring the rim like a bell and send one white pressure wave over the paint with a bass kick. Sample only rival floor centres within 2.5 m at score. During a 0.32 wall s scoring insert they rock back with arms windmilling and recover on their feet. Return wide on her raised three fingers. No real displacement, knockdown, get-up, guard, damage or repair. The net cools before the normal inbound.
 
-### Dani · Double Take
+### Dani · Breakaway Swing
 
-* **Tell.** Keep Dani and the nearby defenders in frame for 0.75 s.
-* **Flight.** Raise the ball at FakeStart. At FakePeak every grounded rival within 3 m takes a full block jump, including humans and tired defenders. Charge normal turbo and Heavy Legs. Turn through HalfSpinStart and HalfSpinEnd, planting at PivotPlant and stepping through at StepThrough. Choose an eligible A/B/C bridge at activation. Scale only the selected bridge’s forward displacement from StepThrough to BridgeEnd. B can step back at short range. Preserve the opening and power dunk. Score two and break the hoop at RimContact. Airborne defenders cannot trigger a poster.
+* **Gather.** A running approach ends with a live bounce straight into the power stride. A close activation has a short 0.15 s pickup.
+* **Flight.** Play the Breakaway Swing power take with its regular plant, early crest, single grip and two-foot recovery. Keep the Ultimate meter, score, hoop break and actual defender challenges. Defenders decide when to jump.
 
 ### Shared reach and miss
 

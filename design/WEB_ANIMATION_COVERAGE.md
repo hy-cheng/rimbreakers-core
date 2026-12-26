@@ -81,7 +81,7 @@ The [roster](ABILITIES_V2.json) supplies the descriptions below. Six quick-match
 |---|---|---|---|
 | Val | Skywire - Launch off the drive for a dunk. | Return to Sender - Sling it to a teammate, catch the lob and windmill a monster dunk. | Pose hooks |
 | Camille | Second Sight - Step back left and see every contest coming before your next jumper. | Orbital Three - Soar high and drain a deep three; nearby defenders reel. | Pose hooks |
-| Dani | Glass Comet - Hold and release a fast bank-shot three off the glass. | Double Take - A pump fake every nearby defender bites on, then a spin-under monster dunk. | Pose hooks |
+| Dani | Glass Comet - Hold and release a fast bank-shot three off the glass. | Breakaway Swing - Throw down a one-handed windmill off the drive. | Power_Breakaway_Swing |
 | Ji-Yeon | False Exit - Fake a move; if your defender bites, they're slowed side to side. | Vanishing Act - Spin past the defense and throw it down. | Outside web lineup |
 | Amara | Roofline - Jump extra high to block near your rim. | No Fly Zone - Reject a dunk or close two near your rim. | Pose hooks |
 | Mina | Pickpocket - Dart at the dribbler for one try at stripping the ball. | Hijack - Rip the ball away from a shooter or a special move. | Pose hooks |

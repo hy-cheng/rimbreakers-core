@@ -57,7 +57,7 @@ Each cell tests a rival scoring call against a defensive LB at **press during th
 |---|---|---|---|---|---|---|---|
 | Val | Yes | Yes | — | — | — | — | — |
 | Camille | — | Yes | — | — | d ≥4 m | — | — |
-| Dani · Double Take | Yes | Yes | — | Yes | — | Yes | Yes |
+| Dani · Breakaway Swing | Yes | Yes | — | Yes | — | Yes | Yes |
 | Ji-Yeon | Yes | Yes | — | ≤5 m | — | Yes | Yes |
 | Sina | Yes | Yes | — | — | — | — | — |
 | Ish | Yes | Yes | Yes | — | — | — | — |
@@ -73,7 +73,7 @@ Each cell tests a rival scoring call against a defensive LB at **press during th
 | Freya | Plant within 3 m of own hoop, face shooter from an attempt with d ≤5 m | Committed blockable shot. Pull up outside 5 m. Dani can call from the extra metre. |
 | Defne | Face shooter within 6 m, shot from d ≥4 m | Blockable jumper, fade, bank or floater. Test Camille at the original catch spot. Turn the corner or hook. |
 | Nadège | Strictly behind the caller within 12 m | Blockable dunk or layup. Stop short and pull up before the chase. |
-| Saran | Both defenders grounded, actionable and facing within 2.5 m each for 0.25 s | Ordinary dribble. Pass before closure. The timer also runs during Double Take, Vanishing Act and Lights Out. |
+| Saran | Both defenders grounded, actionable and facing within 2.5 m each for 0.25 s | Ordinary dribble. Pass before closure. The timer also runs during Breakaway Swing, Vanishing Act and Lights Out. |
 
 Double Exposure counts as a jumper. Dead Angle requires a pass, Raptor Dive requires a rim finish and Six Walls does not answer the fade. Lights Out counts as a drive and dunk. Its 6 m minimum start sits beyond Iron Gate’s 5 m limit.
 
@@ -108,7 +108,7 @@ Double Exposure counts as a jumper. Dead Angle requires a pass, Raptor Dive requ
 ## Recovery timing checks
 
 * On a Saran strip or Freya block at live t = 0, the cut spends no live time. The victim can act at 0.60 s. Both teams may start a scoring tell at 1.60 s, with earliest launch at 2.35 s. A second defensive stop at 0.90 s still wins the ball but cannot put anyone down.
-* Vanishing Act scores at rim contact and starts hoop repair. Double Take forces block jumps, then scores at the selected dunk’s rim contact and breaks the hoop without a poster.
+* Vanishing Act scores at rim contact and starts hoop repair. Breakaway Swing uses the power windmill’s strike and landing. Defenders can challenge the approach.
 * On a Val or Sina break with only the scorer’s partner down, the original 0.30 live s remainder precedes grace. A clear blast mask starts no guard.
 
 ## Failure cases and tuning checks

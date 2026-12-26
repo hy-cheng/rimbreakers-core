@@ -257,7 +257,7 @@ bool FMatch::Setup(int I,const FMatch& V)
     {
         return PassToPartner();
     }
-    const bool BandPlay = K == "UpAndUnder" || K == "PivotSpinDunk" ||
+    const bool BandPlay = K == "BreakawaySwing" || K == "UpAndUnder" || K == "PivotSpinDunk" ||
                           K == "DoubleSpinFade" || K == "ShammgodDunk";
     // If the clock permits only one action or the same defender has
     // contained the setup for a full hold, compare a release, dribble and

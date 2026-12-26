@@ -774,6 +774,9 @@ struct FMatch
     void SetDunkEntry();
     V2 DunkEntryOffset(double At) const;
     float DunkProgress(float U) const;
+    // A scoring Ultimate can use the ordinary power timing and travel.
+    // Keep the Ultimate bit for the meter, counters, hit and score.
+    bool SwingUltimate() const { return Ultimate && IsPlayer(Caller) && Data[Caller].UltimatePrimary=="BreakawaySwing"; }
     const PowerDunks::FTiming* DunkTrack() const { return PowerDunks::Timing(DunkIndex); }
     FRandomStream Rand, HandleRolls, BiteRolls, ReadRolls;
     CarryBounce::FBeat DribbleBeat;
@@ -951,6 +954,9 @@ struct FMatch
     static constexpr double DunkGatherM=2.8;
     bool InsideDunkPlant(V2 At) const { return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM; }
     float DunkRunDuration=0, DunkRunAge=0;
+    // Short, oblique pickups carry the live bounce and the outside step.
+    bool DunkRunPickup=false;
+    V2 DunkRunBend=V2::ZeroVector;
     void SetRunningTell();
     bool RunningToDunk() const { return Phase==EPlay::Tell && DunkRunAge<DunkRunDuration; }
     // A lob receiver cuts to the same gather circle before release.
