@@ -12,13 +12,15 @@ inline bool Uses(FName Clip)
     return Clip==L || Clip==R || Clip==LR || Clip==RR;
 }
 
-// Only ordinary hand changes feed the running motor. Spins, step-backs,
-// hesitation holds and signature paths keep their own exits.
+// Keep the velocity of a moving transfer, including a push cross or
+// in-and-out. Stationary fakes and step-backs retain their own brakes.
 inline bool CarriesSpeed(FName Clip)
 {
     static const FName Transfers[]={
         "OB_Between_L","OB_Between_R","OB_Between_L_Repeat","OB_Between_R_Repeat",
-        "OB_Behind_L","OB_Behind_R","OB_Behind_L_Repeat","OB_Behind_R_Repeat"
+        "OB_Behind_L","OB_Behind_R","OB_Behind_L_Repeat","OB_Behind_R_Repeat",
+        "OB_PushCross_L","OB_PushCross_R","OB_PushCross_L_Repeat","OB_PushCross_R_Repeat",
+        "OB_InAndOut_L","OB_InAndOut_R","OB_InAndOut_L_Repeat","OB_InAndOut_R_Repeat"
     };
     if (Uses(Clip) || SigMoves::StickTake(Clip)) return true;
     for (FName Take : Transfers) if (Clip==Take) return true;

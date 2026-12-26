@@ -1,5 +1,6 @@
 #include "Match.h"
 #include "FirstStep.h"
+#include "AIAdvantage.h"
 #include "RimProtection.h"
 #include "HeroStyle.h"
 #include "DunkFlight.h"
@@ -34,7 +35,7 @@ namespace
             if (M.FirstStepEnabled && Turbo && P.CanSprint() && !P.TurboExhausted())
             {
                 Age=M.Live-P.LaunchAt;
-                if (Forecast && !P.Sprinting && FirstStep::Ready(Age,P.Velocity.SizeSquared())) Age=0;
+                if (Forecast && M.FirstStepReady(I,P.Velocity.SizeSquared(),P.Sprinting)) Age=0;
                 if (Age>=0 && Age<FirstStep::End)
                     Bonus=FMath::Clamp(.83+.35*(Burst-1.)+.05*Pace-(P.ForwardRig?.05:0.),.60,1.05);
             }
@@ -125,6 +126,19 @@ namespace
         return V>=Decel*SettleS ? V*V/(2.*Decel)+Decel*SettleS*SettleS/6. :
             V*RemainingTime(V,Decel)/3.;
     }
+}
+
+bool FMatch::FirstStepReady(int I,double SpeedSquared,bool WasRunning) const
+{
+    const auto& P=A[I];
+    if (!WasRunning && FirstStep::Ready(Live-P.LaunchAt,SpeedSquared)) return true;
+    // A transfer can end above the standing-start threshold, or inside
+    // the previous sprint's cooldown. Give that last plant one drive.
+    // A won read must play its bonus stride before free steering resumes.
+    constexpr float PushWindow=.12f;
+    return Phase==EPlay::Carry && I==Owner && P.Free() && !P.Post.Active && !P.DeadDribble &&
+        P.LaunchAt<P.CrossExitAt &&
+        HoopsAI::RecentCrossExit(*this,I,PushWindow+(P.Read.Won ? T.BonusStepS : 0.f));
 }
 
 double FMatch::Acceleration(int I,bool Turbo,double SpeedMps) const

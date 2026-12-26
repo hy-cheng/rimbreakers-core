@@ -939,7 +939,16 @@ void FMatch::Act(int I, FCommands C, float Dt)
         Live-P.LastCross>=T.CooldownS-.0001f) P.Extra=0;
     if (Has && (P.CrossAge || P.Extra))
     {
+        const bool Bonus=P.Extra>0 && P.DrivingCross;
         CrossMove(I, Dt);
+        // Winning the read pays for one forced stride. If the stick has
+        // cut back by the plant, don't carry that stride backwards into
+        // free steering. Leave a running exit and a neutral coast alone.
+        if (Bonus && !P.Extra && Phase==EPlay::Carry && Owner==I && C.Move.SizeSquared()>.04)
+        {
+            const double Against=-(C.Move.GetSafeNormal()|P.Velocity.GetSafeNormal());
+            P.Velocity*=1.-FMath::SmoothStep(.10,.65,Against);
+        }
         // The return: buffered, it commits at the take's chain-cancel marker; later, on the
         // flick's frame. Same clip, clock, read and exposure; it restores the starting hand.
         if (P.DoubleSide && P.CrossAge && P.StickCross==1 && Phase==EPlay::Carry && Owner==I && AtChainCancel(I))
@@ -1202,7 +1211,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     float PaidSeconds=Dt;
     if (FirstStepEnabled && Run)
     {
-        if (!WasRunning && C.Move.SizeSquared()>=.64 && FirstStep::Ready(Live-P.LaunchAt,Previous.SizeSquared()))
+        if (C.Move.SizeSquared()>=.64 && FirstStepReady(I,Previous.SizeSquared(),WasRunning))
             P.LaunchAt=Live;
         PaidSeconds=float(FirstStep::Cost(Live-P.LaunchAt,Dt));
     }
