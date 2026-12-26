@@ -1172,13 +1172,14 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         // Keep the original press point until the last bounce. Advance the
         // carrier and the ball together, never teleport to the gather.
         auto& P=A[Owner];
-        // Spread a manual approach across whole simulation steps so the
-        // last fractional step cannot erase the speed going into the plant.
-        const bool Manual=HumanControlled(Owner);
-        if (Manual && !DunkRunAge)
+        // Spread the approach across whole steps so the final fractional
+        // step cannot erase speed just before the plant.
+        const auto& Kind=Data[Owner].UltimatePrimary;
+        const bool Align=ProtectedTell() || (Kind!="PivotSpinDunk" && Kind!="UpAndUnder");
+        if (Align && !DunkRunAge)
             DunkRunDuration=FMath::CeilToInt(DunkRunDuration/Dt)*Dt;
         DunkRunAge=FMath::Min(DunkRunDuration,DunkRunAge+Dt);
-        if (Manual && DunkRunDuration-DunkRunAge<UE_KINDA_SMALL_NUMBER)
+        if (Align && DunkRunDuration-DunkRunAge<UE_KINDA_SMALL_NUMBER)
             DunkRunAge=DunkRunDuration;
         const float U=DunkRunAge/DunkRunDuration;
         P.Face=(Goal-Origin).GetSafeNormal();
@@ -1187,6 +1188,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         P.Velocity=Delta/Dt;
         MoveBy(Owner,Delta,Delta.Size());
         const int Beats=FMath::Max(1,FMath::RoundToInt(DunkRunDuration*3));
+        DribbleBeat.Hz=Beats/DunkRunDuration;
         DribbleBeat.Phase=FMath::Frac(.5f+U*Beats);
         const double Hand=116-23*DribbleBeat.Push();
         const FVector Local=DribbleBeat.Center({36,36,Hand},{-36,36,Hand});
@@ -1195,10 +1197,10 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         if (!RunningToDunk())
         {
             Origin=P.P;
-            const auto& Kind=Data[Owner].UltimatePrimary;
             if (Kind=="UpAndUnder") LightsOut::Launch(*this);
-            if (!Manual || Kind=="PivotSpinDunk" || !P.FinishClip.IsNone())
+            if (Kind=="PivotSpinDunk" || Kind=="UpAndUnder" || !P.FinishClip.IsNone())
                 P.Velocity={};
+            else SetRunningTell();
         }
         return;
     }
@@ -1225,16 +1227,19 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         const auto& K=Data[Owner].UltimatePrimary;
         auto& Carrier=A[Owner];
         const bool Pass=K=="BlindGlassLob" || K=="SplitLaser";
-        if (HumanControlled(Owner) && Carrier.FinishClip.IsNone() && K!="PivotSpinDunk" &&
-            K!="DoubleSpinFade" && !Carrier.Velocity.IsNearlyZero() && Dt>0)
+        const bool Drive=!Pass && UltimateDunks(K);
+        const bool AutoDrive=Drive && !ProtectedTell() && K!="UpAndUnder";
+        if ((HumanControlled(Owner) || AutoDrive) && Carrier.FinishClip.IsNone() && K!="PivotSpinDunk" &&
+            K!="DoubleSpinFade" && !Carrier.Velocity.IsNearlyZero())
         {
-            // Brake through the pickup, keeping the release point and ball
-            // together. Never carry a legal press outside its launch area.
-            const bool Drive=!Pass && UltimateDunks(K);
-            const float Plant=FMath::Min(Duration,Drive ? .38f : Pass ? .28f : .18f);
-            const float Left=FMath::Max(0.f,Plant-Elapsed);
-            const V2 Next=Carrier.Velocity*(Left/(Left+Dt));
-            const V2 Step=(Carrier.Velocity+Next)*(.5*Dt);
+            // Integrate the last stride through the plant. A CPU run-up
+            // enters at sprint speed and loads more firmly than a stick pickup.
+            const float Plant=AutoDrive ? Duration : FMath::Min(Duration,Drive ? .38f : Pass ? .28f : .18f);
+            const double Left=FMath::Max(0.f,Plant-Elapsed);
+            const double Ratio=Left/(Left+Dt);
+            const V2 Next=Carrier.Velocity*(AutoDrive ? Ratio*Ratio : Ratio);
+            const V2 Step=AutoDrive ? Carrier.Velocity*(Dt*(1.+Ratio+Ratio*Ratio)/3.) :
+                (Carrier.Velocity+Next)*(.5*Dt);
             const V2 At=Carrier.P+Step;
             if ((Drive && InsideDunkPlant(At) && V2::Distance(At,Goal)>=.55) ||
                 (Pass && InFrontcourt(At)) || (K=="ApexThree" && OrbitalRange(At)))

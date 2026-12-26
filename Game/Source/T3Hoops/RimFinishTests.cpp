@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "DunkFlight.h"
 #include "FrameMods.h"
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
@@ -111,6 +112,102 @@ bool FRimFinishTest::RunTest(const FString&)
             ++Count;
         }
         TestTrue(TEXT("Euro reaches takeoff"),Count>2 && Count<120 && H.Lay>0);
+    }
+    // Fast, extended gathers lift earlier. Short and stationary pickups
+    // keep the original plant, and all three hit the same release frame.
+    {
+        FMatch Trial=M;
+        Trial.Phase=EPlay::Dunk;
+        Trial.Ultimate=Trial.OopFinish=false;
+        Trial.DunkIndex=-1;
+        Trial.Duration=.9f;
+        for (float Range:{1.87f,2.34f})
+        for (float Speed:{0.f,3.5f,6.57f})
+        {
+            Trial.Distance=Range;
+            Trial.Origin=Trial.Rim(0)-V2(Range,0);
+            Trial.DunkRunRate=FMath::Max(1.f,Speed*Trial.Duration/Range);
+            const auto Path=DunkFlight::Path(Trial);
+            const bool Early=Range>2 && Speed>6;
+            TestTrue(TEXT("Only running long gathers advance"),
+                FMath::Abs(Path.Takeoff-(Early?.099:.9*6/26))<.001);
+            TestTrue(TEXT("Keep strike and one airborne crest"),
+                Path.Contact==Trial.Duration && Path.Lift(Path.Takeoff)==0 &&
+                Path.Lift(Path.Takeoff+.05)>0 && Trial.DunkProgress(1)==1);
+        }
+    }
+    // Measure the first published tell, including the transition out of a
+    // running dribble. A close defender gets the original poke interval.
+    for (bool Guarded:{false,true})
+    {
+        FMatch Trial=M;
+        Trial.Phase=EPlay::Tell;
+        Trial.Owner=Trial.Caller=0;
+        Trial.ManualUltimate=false;
+        Trial.Data[0].UltimatePrimary="VerticalMonsterDunk";
+        Trial.Goal=Trial.Rim(0);
+        for (int J:Trial.Opponents(0)) Trial.A[J].P=V2(0,6);
+        auto& Runner=Trial.A[0];
+        Runner.Cancel();
+        Runner.FinishClip=NAME_None;
+        Runner.P=Trial.Origin=Trial.Goal-V2(2.8,0);
+        if (Guarded) Trial.A[3].P=Runner.P+V2(.9,0);
+        for (float Speed:{0.f,4.3f,6.6f})
+        {
+            Trial.Duration=.75f;
+            Trial.DunkRunDuration=Speed>0 ? .5f : 0.f;
+            Trial.DunkRunAge=Trial.DunkRunDuration;
+            Runner.Velocity=V2(Speed,0);
+            Trial.SetRunningTell();
+            TestTrue(TEXT("Carry the final step or brace at contact"),
+                FMath::Abs(Runner.Velocity.X-(Guarded?0.f:Speed))<.001);
+            if (!Speed) TestEqual(TEXT("Stationary tell"),Trial.Duration,.75f);
+            if (Speed>6)
+                TestTrue(TEXT("Sprint tell duration"),FMath::Abs(Trial.Duration-(Guarded?.57f:.24f))<.001);
+        }
+        for (bool Fake:{false,true})
+        {
+            Trial.Data[0].UltimatePrimary=Fake ? TEXT("ShootingStar") : TEXT("Tornado");
+            const float Windup=Fake ? .40f : .23f;
+            Trial.Duration=Windup;
+            Runner.Velocity=V2(6.6,0);
+            Trial.SetRunningTell();
+            TestEqual(TEXT("Keep the signature preparation"),Trial.Duration,Windup);
+        }
+    }
+    // A layup can convert to a dunk partway through a tick. Count the
+    // distance before and after that switch against the same stride.
+    for (int Hz:{30,60,120})
+    {
+        FMatch Trial=M;
+        Trial.Gain(0);
+        Trial.Selected=0;
+        Trial.Live=2;
+        Trial.LocalTeams=Trial.Basics=false;
+        Trial.Data[0].Finish=90;
+        for (int J:Trial.Players()) Trial.A[J].P=Trial.Rim(1)+V2(1,J-3);
+        auto& Runner=Trial.A[0];
+        Runner.Cancel();
+        Runner.Fuel=Trial.T.MaxTurbo;
+        Runner.Face=V2(1,0);
+        const double Speed=Trial.Speed(0,true);
+        Runner.Velocity=Runner.Face*Speed;
+        Runner.P=Runner.Prev=Trial.Ball=Trial.Rim(0)-V2(5.3,0);
+        FCommands Press;
+        Press.Move=Runner.Face;
+        Press.Shoot=Press.Turbo=true;
+        const float Tick=1.f/Hz;
+        Trial.Act(0,Press,Tick);
+        V2 Before=Runner.P;
+        for (int N=0;N<Hz && Trial.Phase==EPlay::Carry;++N)
+        {
+            Before=Runner.P;
+            Trial.Act(0,Press,Tick);
+        }
+        TestTrue(TEXT("Running gather converts to a dunk"),Trial.Phase==EPlay::Dunk);
+        Trial.Travel(Tick);
+        TestTrue(TEXT("No second stride on the conversion frame"),
+            FMath::Abs(V2::Distance(Before,Runner.P)/Tick-Speed)<.05);
     }
     // Replay the linear fallback from GatherProof 154/164 past the original
     // Tomahawk takeoff. Entering EPlay::Dunk is not the end of the gather.

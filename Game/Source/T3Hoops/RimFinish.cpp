@@ -1,5 +1,6 @@
 #include "Match.h"
 #include "AITravel.h"
+#include "DunkFlight.h"
 
 void FLayupTiming::Load()
 {
@@ -35,13 +36,23 @@ float FLayupTiming::Chance(float Base,float Age,float Span,float Floor) const
     return FMath::Max(Floor,Base-(Age<0 ? Average : Penalty*(1-Quality(Age,Span))));
 }
 
+float DunkFlight::RunningPlant(const FMatch& M)
+{
+    constexpr float Base=6.f/26;
+    if (M.DunkIndex>=0 || M.DunkRunRate<=1 || M.Duration<=0) return Base;
+    const float Speed=M.DunkRunRate*M.Distance/M.Duration;
+    // A crowded finish inside one body length keeps the compact gather.
+    const float Run=FMath::SmoothStep(3.5f,6.5f,Speed)*FMath::SmoothStep(2.f,2.3f,float(M.Distance));
+    return FMath::Lerp(Base,.11f,Run);
+}
+
 float FMatch::DunkProgress(float U) const
 {
     // Carry the run through launch (6 of 26 frames). On very short starts
     // reserve the last fifth of the distance for the airborne hand-off.
     const float Rate=DunkRunRate;
     if (Rate<=1) return U;
-    const float Lift=FMath::Min(.25f,.8f/Rate);
+    const float Lift=FMath::Min(.25f*(DunkFlight::RunningPlant(*this)/(6.f/26)),.8f/Rate);
     if (U<=Lift) return Rate*U;
     // A rational ease matches the incoming speed at lift and reaches the
     // rim at the original contact time without overshooting or reversing.
@@ -208,7 +219,7 @@ void FMatch::AdvanceLay(int I,bool Release,float Dt)
             {
                 // Travel advances the new dunk later in this same tick.
                 // This much of the tick was already swept on the approach.
-                if (!HumanControlled(I) && !Basics) Elapsed=-ApproachDt;
+                Elapsed=-ApproachDt;
                 return;
             }
         }

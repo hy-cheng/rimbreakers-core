@@ -951,6 +951,7 @@ struct FMatch
     static constexpr double DunkGatherM=2.8;
     bool InsideDunkPlant(V2 At) const { return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM; }
     float DunkRunDuration=0, DunkRunAge=0;
+    void SetRunningTell();
     bool RunningToDunk() const { return Phase==EPlay::Tell && DunkRunAge<DunkRunDuration; }
     // A lob receiver cuts to the same gather circle before release.
     V2 UltimateCatchSpot(V2 At) const;

@@ -65,6 +65,9 @@ struct FPath
 
 double PivotDistance(float Takeoff);
 double UltimateGather(const FMatch& M);
+// Advance only the generic running plant. Keep the authored finish clock.
+float RunningPlant(const FMatch& M);
+
 inline FPath Path(const FMatch& M)
 {
     const auto& P=M.A[M.Owner];
@@ -106,7 +109,7 @@ inline FPath Path(const FMatch& M)
             !M.Ultimate && M.Alley.RimFeed()};
     }
     // Legacy hosts play gather through release over the game clock.
-    float Plant=M.OopFinish ? 0.f : 6.f/26;
+    float Plant=M.OopFinish ? 0.f : RunningPlant(M);
     double Marker=0;
     if (M.DunkIndex>=0 && M.DunkIndex<PowerDunks::Count)
     {

@@ -584,6 +584,12 @@ bool FMatch::Commit(int I, V2 Move)
         if (HumanControlled(I) && !RunningToDunk() && P.FinishClip.IsNone() &&
             Kind!="PivotSpinDunk" && Kind!="DoubleSpinFade")
             P.Velocity=Entry;
+        if (!RunningToDunk())
+        {
+            if (!ProtectedTell() && UltimateDunks(Kind) && !PassUltimate(Kind) &&
+                Kind!="PivotSpinDunk" && Kind!="UpAndUnder") P.Velocity=Entry;
+            SetRunningTell();
+        }
         TracePlay(TEXT("tell"),I);
         Event(TEXT("ULTIMATE"), I);
     }
@@ -858,6 +864,40 @@ bool FMatch::UltimateDunks(const FString& Kind)
     return Kind=="ShootingStar" || Kind=="Tornado" || Kind=="BlindGlassLob" || Kind=="SplitLaser" || Kind=="UpAndUnder" ||
         Kind=="ShammgodDunk" || Kind=="PivotSpinDunk" || Kind=="PartnerMonsterDunk" || Kind=="VerticalMonsterDunk";
 }
+// Publish the actual gather clock on the first tell frame. Tracks, passes
+// and stationary pickups retain their authored timing.
+void FMatch::SetRunningTell()
+{
+    const auto& K=Data[Owner].UltimatePrimary;
+    auto& P=A[Owner];
+    if (!UltimateDunks(K) || K=="BlindGlassLob" || K=="SplitLaser" ||
+        K=="PivotSpinDunk" || K=="UpAndUnder" || !P.FinishClip.IsNone()) return;
+    const V2 Dir=(Goal-P.P).GetSafeNormal();
+    const float Closing=float(P.Velocity|Dir);
+    const float Run=FMath::SmoothStep(3.5f,6.f,Closing);
+    float Plant=.24f;
+    if (!ProtectedTell())
+    {
+        // A defender in the path turns the last stride into a brace.
+        // The approach has already paid for this speed. Only blend a
+        // direct pickup from a slow walk into a stationary load.
+        P.Velocity=Dir*(DunkRunDuration>0 ? Closing : Closing*Run);
+        for (int J:Opponents(Owner))
+        {
+            const V2 Gap=A[J].P-P.P;
+            if ((Gap|Dir)>0 && Gap.Size()<1.5 && FMath::Abs(Gap^Dir)<.85)
+            {
+                P.Velocity={};
+                Plant=.57f;
+                break;
+            }
+        }
+    }
+    // Keep the upward fake and spin windup synchronized to their clips.
+    if (K!="ShootingStar" && K!="Tornado")
+        Duration=FMath::Lerp(Duration,FMath::Min(Duration,Plant),Run);
+}
+
 void FMatch::ReleaseUltimate()
 {
     auto &D = Data[Owner];
