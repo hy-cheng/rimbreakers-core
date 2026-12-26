@@ -28,3 +28,13 @@ Use `python sim/ratings.py` to check the hidden table and `python sim/ratings.py
 ## Build options
 
 `cmake -S . -B build/runtime -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release` builds the full runtime when followed by `cmake --build build/runtime --config Release --parallel 4`. It still needs Python for the data reader. Add `-DBUILD_SIMULATION=OFF` at configure time for only the C++ example with no Python requirement. For a custom build directory, set `RIMBREAKERS_SIM_BINARY` to the full path of the built `core_match` executable before invoking the CLI. Rebuild manually after changes when using this override.
+
+## Crowded replay labels
+
+Use the Linux native Voltage vs Riptide trace from seed 119 (Core 36a7976).
+Step through ticks 7805-7813 and 16840-16940 at desktop and phone widths.
+Jersey 21 previously jumped 96 SVG units at tick 7807 while its anchor was
+stationary. Watch jersey 12 at tick 16849 on mobile. Check that numbers stay
+legible, the ball follows the trace, and seeking directly to either tick puts
+all six labels in the same spots as playing through it. Regenerate the HTML
+after template changes because each export embeds its own viewer.

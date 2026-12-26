@@ -104,7 +104,7 @@ kbd{font:12px var(--mono);color:#e6edf9}
 <circle r="72" fill="none" stroke="#94aec4" stroke-width="2"/>
 <use href="#end" x="-480" class="home"/><use href="#end" transform="rotate(180) translate(-480)" class="away"/>
 <g id="trails" fill="none" stroke-width="6" opacity=".38" stroke-linecap="round"/>
-<g id="tokens" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="19"/>
+<g id="guides" pointer-events="none"/><g id="tokens" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="19"/>
 <g id="orb" pointer-events="none"><circle r="11" fill="#ff912e" stroke="#090d16" stroke-width="3"/><path d="M-9 0H9M0 -9V9M-7 -6Q-1 0 -7 6M7 -6Q1 0 7 6" fill="none" stroke="#4d2305" stroke-width="1.55"/></g>
 </g>
 </svg>
@@ -181,8 +181,8 @@ const people = names.map((name,i) => {
   $("roster").append(row);
 
   const path = svg($("trails"),"polyline",{stroke:"currentColor",class:color});
-  const leader = svg($("tokens"),"line",{stroke:"currentColor",class:color,"stroke-width":3});
-  const anchor = svg($("tokens"),"circle",{fill:"currentColor",class:color,r:5});
+  const leader = svg($("guides"),"line",{stroke:"currentColor",class:color,"stroke-width":3});
+  const anchor = svg($("guides"),"circle",{fill:"currentColor",class:color,r:5});
   const token = svg($("tokens"),"g",{class:color,cursor:"pointer"});
   svg(token,"title",{}).textContent = name;
   const disk = svg(token,"circle",{r:20,fill:"currentColor","stroke-width":3});
@@ -194,11 +194,72 @@ const people = names.map((name,i) => {
   return {row,x,y,route:label.firstElementChild,path,leader,anchor,token,disk};
 });
 
-// The anchor always stays at the recorded position. Move only jersey tags
-// when necessary to keep the ball visible and separate crowded numbers.
+// The anchor remains at the recorded position. Solve jersey spacing in tick
+// order so seeking, stepping and skipped playback frames agree exactly.
+let layoutScale, jerseys;
+function layout(scale) {
+  const result = [];
+  for (const frame of samples) {
+    const prev = result.at(-1);
+    const bx = frame[9]*40, by = frame[10]*40;
+    const tags = frame[12].map(([x,y],i) => {
+      const u = x*40, v = y*40, old = prev?.[i];
+      if (!old || Math.hypot(old.u-u,old.v-v)>15) return {u,v,x:u,y:v};
+      return {u,v,x:u+.87*(old.x-old.u),y:v+.87*(old.y-old.v)};
+    });
+    // Share the displacement between neighbours. The ball stays fixed.
+    for (let pass=0; pass<6; pass++) {
+      for (let i=0; i<tags.length; i++) {
+        const a = tags[i];
+        for (let j=-1; j<i; j++) {
+          const b = tags[j];
+          let dx = a.x-(b?.x ?? bx), dy = a.y-(b?.y ?? by);
+          const gap = (b ? 46 : 39)*scale;
+          if (dx*dx+dy*dy >= gap*gap) continue;
+          if (!dx && !dy) dx = a.u>0 ? -0.001 : 0.001;
+          const push = (gap/Math.hypot(dx,dy)-1)*(b ? .5 : 1);
+          a.x += dx*push;
+          a.y += dy*push;
+          if (b) {
+            b.x -= dx*push;
+            b.y -= dy*push;
+          }
+        }
+        a.x = Math.max(-480,Math.min(480,a.x));
+        a.y = Math.max(-300,Math.min(300,a.y));
+      }
+    }
+    result.push(tags);
+  }
+  // Ease short impulses from catches and passes across adjacent frames.
+  // Average only label offsets, never coordinates or motion across resets.
+  return result.map((tags,t) => tags.map(({u,v},i) => {
+    let dx = 0, dy = 0, weight = 0;
+    for (let k=-3; k<=3; k++) {
+      const a = result[t+k]?.[i];
+      if (!a || Math.hypot(a.u-u,a.v-v)>45) continue;
+      const w = 4-Math.abs(k);
+      dx += w*(a.x-a.u);
+      dy += w*(a.y-a.v);
+      weight += w;
+    }
+    const x = u+dx/weight, y = v+dy/weight;
+    const bx = samples[t][9]*40, by = samples[t][10]*40;
+    const d = Math.hypot(x-bx,y-by);
+    if (d < 31*scale) {
+      if (!d) return tags[i];
+      return {u,v,x:bx+(x-bx)*31*scale/d,y:by+(y-by)*31*scale/d};
+    }
+    return {u,v,x,y};
+  }));
+}
+
 function drawPlayers(players,bx,by) {
-  const placed = [];
   const scale = matchMedia("(max-width:620px)").matches ? 1.35 : 1;
+  if (layoutScale !== scale) {
+    jerseys = layout(scale);
+    layoutScale = scale;
+  }
   $("orb").setAttribute("transform","translate("+bx+" "+by+") scale("+scale+")");
   people.forEach(({row,x,y,route,path,leader,anchor,token,disk},i) => {
     const [px,py,action,fuel] = players[i];
@@ -211,22 +272,7 @@ function drawPlayers(players,bx,by) {
       const [u,v] = frame[12][i];
       return [40*u,40*v].join(",");
     }).join(" "));
-    const u = 40*px, v = 40*py;
-    // Move continuously away from the ball as it approaches.
-    const distance = Math.hypot(u-bx,v-by);
-    const angle = Math.atan2(v-by,u-bx);
-    const offset = Math.max(0,35*scale-distance);
-    let a = u + offset*Math.cos(angle), b = v + offset*Math.sin(angle);
-    for (let step=0; step < 120; step++) {
-      if (Math.abs(a)<490 && Math.abs(b)<310 && Math.hypot(a-bx,b-by)>34*scale &&
-          players.every(([x,y],j) => i===j || Math.hypot(a-40*x,b-40*y)>25*scale) &&
-          placed.every(([x,y]) => Math.hypot(a-x,b-y)>43*scale)) break;
-      const radius = 12*scale*(1+Math.floor(step/12));
-      const theta = (step%12)*Math.PI/6;
-      a = u+radius*Math.cos(theta);
-      b = v+radius*Math.sin(theta);
-    }
-    placed.push([a,b]);
+    const {u,v,x:a,y:b} = jerseys[tick][i];
     anchor.setAttribute("cx",u);
     anchor.setAttribute("cy",v);
     leader.setAttribute("x1",u);
