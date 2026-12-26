@@ -7,6 +7,106 @@ CORE_TEST(FCarryBounceTest, "T3.Stride.DribbleContact")
 bool FCarryBounceTest::RunTest(const FString&)
 {
     using namespace CarryBounce;
+    for (const bool Left : {false,true})
+    {
+        const FVector2D Rim(1,0), Out(0,Left ? -1. : 1.), Back(-1,0);
+        const float Step=1.f/60;
+        FTurn Read;
+        FBeat Beat{.61f,Left,Left};
+        Read.Read(Rim,Rim,true,Beat,Left,Step);
+        Beat.Phase=.85f;
+        TestTrue(TEXT("Wait through incoming bounce"),Read.Read(Out,Rim,true,Beat,Left,Step));
+        TestTrue(TEXT("Waiting alone cannot switch hand"),Read.Move==FTurn::Load && !Read.Keep);
+        Beat.Phase=.24f;
+        TestTrue(TEXT("Finish the rise"),Read.Read(Out,Rim,true,Beat,Left,Step));
+        Beat.Phase=.37f;
+        TestFalse(TEXT("Plant into cut on return"),Read.Read(Out,Rim,true,Beat,Left,Step));
+        TestTrue(TEXT("Leave for other hand"),Read.Move==FTurn::Split && Read.Left!=Left);
+        Beat.Phase=.42f;
+        TestTrue(TEXT("Second steer waits for its own bounce"),Read.Read(Rim,Rim,true,Beat,Left,Step));
+        Beat.Phase=.01f;
+        TestTrue(TEXT("Floor alone is too early"),Read.Read(Rim,Rim,true,Beat,!Left,Step));
+        Beat.Phase=.38f;
+        TestFalse(TEXT("Use latest input on receipt"),Read.Read(Back,Rim,true,Beat,!Left,Step));
+        TestTrue(TEXT("Straight retreat protects outside hand"),Read.Move==FTurn::Retreat && Read.Left!=Left);
+        Beat.Phase=.08f;
+        Read.Read(Rim,Rim,true,Beat,!Left,Step);
+        Beat.Phase=.39f;
+        TestFalse(TEXT("Releasing cancels queued drive"),Read.Read({},Rim,true,Beat,!Left,Step));
+        TestFalse(TEXT("Idle on receipt"),Read.Active());
+        Read={};
+        Read.Read(Rim,Rim,true,Beat,Left,Step);
+        for (int K=1;K<=6;++K)
+        {
+            Read.Read(Rim*(6-K)+Out*K,Rim,true,Beat,Left,Step);
+            if (Read.Active()) break;
+        }
+        TestTrue(TEXT("Continuous stick arc earns a split"),Read.Move==FTurn::Split);
+        Beat.Phase=.56f;
+        Read.Read(Rim+Out*2.,Rim,true,Beat,Left,Step);
+        Beat.Phase=.66f;
+        Read.Read(Rim+Out*4.,Rim,true,Beat,Left,Step);
+        Beat.Phase=.73f;
+        TestFalse(TEXT("One roll, one stroke"),Read.Read(Out,Rim,true,Beat,Left,Step));
+        Beat.Phase=.01f;
+        Read.Read(Out,Rim,true,Beat,!Left,Step);
+        Beat.Phase=.40f;
+        Read.Read(Out,Rim,true,Beat,!Left,Step);
+        TestFalse(TEXT("No second cut on same roll"),Read.Active());
+        Read={};
+        Read.Read(Rim,Rim,true,Beat,Left,Step);
+        for (int K=0;K<60;++K)
+            Read.Read(Rim+Out*(K%2 ? .29 : -.29),Rim,true,Beat,Left,Step);
+        TestFalse(TEXT("Ignore small aim corrections"),Read.Active());
+        Read.Read(Out,Rim,false,Beat,Left,Step);
+        TestFalse(TEXT("Open court keeps ordinary travel"),Read.Active());
+
+        // A running Ultimate paid one tick after impact owes a rise.
+        // Receiving that ball ends the split, even on a 42-tick approach.
+        Beat={.001f,!Left,Left};
+        Read.Move=FTurn::Split;
+        Read.Low=false;
+        bool Palm=Left;
+        const float RunHz=Beat.RateToGather(42*Step);
+        int LowAt=0,ReturnAt=0;
+        for (int K=1;K<=42;++K)
+        {
+            const float Prior=Beat.Phase;
+            Beat.AdvanceAtRate(Step,RunHz,Beat.To,Palm);
+            if (Beat.Phase<Prior) LowAt=K;
+            if (!ReturnAt && Read.Received(Beat.Phase)) ReturnAt=K;
+            TestTrue(TEXT("Run keeps receiving hand"),Palm==Left);
+        }
+        TestTrue(TEXT("Split received before next low"),ReturnAt==11 && LowAt==28);
+        TestTrue(TEXT("High pickup at plant"),FMath::Abs(Beat.Phase-.5f)<.0001f);
+    }
+    // A won Quick can keep driving after its last authored frame. The
+    // rising stroke still has to reach the hand during that extra stride.
+    for (bool Left : {false,true})
+    {
+        FMatch M;
+        M.Start(-1,119,nullptr,0,false);
+        M.Gain(0);
+        auto& H=M.A[0];
+        H.Face={1,0};
+        H.Extra=.14f;
+        H.Left=Left;
+        H.MoveClip=Left ? TEXT("OB_Quick_L") : TEXT("OB_Quick_R");
+        auto& Move=M.HandleBeat;
+        Move.Tick(H.MoveClip,.88f,.5f,1.7f,0,!Left,Left);
+        Move.At=HandleRhythm::Takes[Move.Row].Last()-.02f;
+        M.Travel(1.f/60);
+        const float Arrival=M.DribbleBeat.Phase;
+        TestTrue(TEXT("Quick completes its returning stroke"),FMath::IsNearlyEqual(Arrival,.32f,.001f));
+        for (int K=0;K<7;++K)
+        {
+            const float Before=M.DribbleBeat.Phase;
+            M.Travel(1.f/60);
+            TestTrue(TEXT("Bonus stride rolls forward from the final key"),
+                M.DribbleBeat.Phase>Before && M.DribbleBeat.Phase<Before+.04f && H.Left==Left);
+        }
+        TestTrue(TEXT("Won drive receives in time"),M.DribbleBeat.Phase>=.5f);
+    }
     struct FBand { float Speed, Min, Max; };
     for (const FBand Band : {FBand{0,1.1f,1.4f},FBand{1.5f,1.15f,1.4f},
                              FBand{4,1.4f,1.7f},FBand{7,1.75f,2.05f}})

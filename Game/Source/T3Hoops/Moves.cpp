@@ -380,7 +380,7 @@ bool FMatch::Commit(int I, V2 Move)
         if (D.UltimatePrimary=="DoubleSpinFade" || D.UltimatePrimary=="ShammgodDunk")
             P.TargetMark=UltimateTracks::Defender(*this,I,P.P);
         DunkRunAge=DunkRunDuration=0;
-        DunkRunPickup=false;
+        DunkRunPickup=DunkRunCarry=false;
         DunkRunRamp=DunkRunAlong=0;
         DunkRunBend=V2::ZeroVector;
         const auto& Kind=D.UltimatePrimary;
@@ -414,7 +414,9 @@ bool FMatch::Commit(int I, V2 Move)
             }
             else
             {
-                DribbleBeat={.5f,P.Left,P.Left};
+                DunkRunCarry=I==Owner && Dribbling && CarryTurn.Active();
+                if (!DunkRunCarry) DribbleBeat={.5f,P.Left,P.Left};
+                else if (CarryTurn.Started()) DribbleBeat.To=CarryTurn.Left;
                 if (Kind!="UpAndUnder" && Kind!="PivotSpinDunk")
                 {
                     const float Cruise=float(Run/DunkRunDuration);
@@ -433,6 +435,7 @@ bool FMatch::Commit(int I, V2 Move)
             }
             HandleBeat={};
         }
+        if (!DunkRunCarry) CarryTurn={};
         if (Kind=="UpAndUnder" && !RunningToDunk()) LightsOut::Launch(*this);
         if (D.UltimatePrimary=="DoubleSpinFade") AdvanceFinish(0);
         // A manual pickup carries the last stride. Authored root tracks

@@ -639,6 +639,60 @@ void FMatch::AddSigTimings()
         }
 }
 
+// Detect a stick cut before either the shoulder or the motor turns.
+// The rated skill, like move eligibility, is independent of body frame.
+void FMatch::ReadCarryTurn(int I,FCommands& C,float Dt)
+{
+    auto& P=A[I];
+    auto& G=P.GuardState;
+    // Let the button take over now. A running finish can still receive
+    // this stroke, even if the press comes on the floor contact.
+    if (C.Ultimate && Dribbling && CarryTurn.Active()) return;
+    const bool Brace=ShieldBounce.Carrier==I;
+    const bool FreeBounce=Dribbling && !HandleBeat.Linked && (!HandleBeat.Valid() || HandleBeat.Study==10);
+    if (Dt<=0 || (!Brace && !FreeBounce) || !P.Free() || P.Sealed ||
+        P.Post.Active || P.Post.PivotOut || P.DeadDribble || P.Committed || P.PoseTime || P.Stun ||
+        !P.Link.Clip.IsNone() || ThreatState.Holding() || ThreatState.Move==TripleThreat::EMove::Retreat ||
+        C.Pass || C.Shoot || C.Jump || C.Post || C.Pick || C.Spin || C.Ultimate ||
+        C.Flick.Size()>=T.InputMin || !Runout[I].Inward.IsNearlyZero() ||
+        RatedHandle(Data[I].Handle,Data[I].AppliesHandlePenalty(P.ForwardRig))<DribbleRead::Rules().EliteHandle)
+    {
+        CarryTurn={};
+        return;
+    }
+
+    const V2 In=(Rim(Team)-P.P).GetSafeNormal();
+    bool Close=false;
+    for (int D:RivalOrder(I))
+    {
+        const auto& Q=A[D];
+        const V2 Gap=Q.P-P.P;
+        if (!Q.Down && Gap.SizeSquared()<=FMath::Square(CarryBounce::PressureRangeM))
+        {
+            Close=true;
+            break;
+        }
+    }
+    // A late cutoff can change the clip hand without changing the live ball.
+    const bool Palm=Brace ? DribbleBeat.To : P.Left;
+    const bool Loading=CarryTurn.Read(C.Move,In,Close,DribbleBeat,Palm,Dt);
+    if (!CarryTurn.Active()) return;
+    if (C.Move.SizeSquared()<.24*.24) C.Move={};
+    if (Brace)
+    {
+        G.Reaction={};
+        P.Left=Palm;
+    }
+    if (CarryTurn.Move==CarryBounce::FTurn::Retreat || CarryTurn.Move==CarryBounce::FTurn::BackSplit) C.Turbo=false;
+    if (Loading)
+    {
+        // Brake on the existing path. Keep the trigger ready for the
+        // exit, without spending a fresh launch against the old heading.
+        C.Move=P.Velocity.GetClampedToMaxSize(1.15)/Speed(I);
+        C.Turbo=false;
+    }
+}
+
 void FMatch::Act(int I, FCommands C, float Dt)
 {
     auto &P = A[I];
