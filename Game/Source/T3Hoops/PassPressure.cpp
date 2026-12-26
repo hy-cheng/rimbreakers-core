@@ -54,7 +54,6 @@ FPassRelease FMatch::ReadRelease(int I,V2 Target,bool Overhead,bool High) const
     R.Hand=P.P;
     R.Standing=Overhead;
     if (Overhead) R.Lift=FPassRelease::OverheadLift;
-    if (TeamSize!=3) return R;
     if (!Overhead) R.Lift=.22f; // Uncrowded two-hand release above the chest.
     const V2 Dir=(Target-P.P).GetSafeNormal(), Side(-Dir.Y,Dir.X);
     float Tight=0;

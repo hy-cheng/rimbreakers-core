@@ -153,7 +153,7 @@ int FMatch::AlleyOopTarget(int I,V2 Aim) const
 {
     if (!IsPlayer(I)) return INDEX_NONE;
     const int Preferred=PassChoice(I,Aim);
-    if (Aim.Size()<T.InputMin && TeamSize==3)
+    if (Aim.Size()<T.InputMin)
     {
         for (int J:Teammates(I))
             if (A[J].Route==ERoute::Roll && OopDecision(I,J)!=EOopDecision::Pass) return J;
@@ -195,7 +195,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
     if (Phase!=EPlay::Carry || Owner!=I || Ultimate || A[I].Feed) return Plan;
     const auto& R=AlleyRules;
     const int Target=PassChoice(I,Aim,Requested);
-    Plan.HumanCut=HumanCut && TeamSize==3;
+    Plan.HumanCut=HumanCut;
     if (Target<0 || !MayDunk(Target) || !InsideDunkArc(A[Target].P) ||
         !(Plan.HumanCut ? InFrontcourt(A[I].P) : InsideDunkArc(A[I].P))) return Plan;
     const auto& Q=A[Target];
@@ -252,13 +252,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
              FMath::Max(Data[Target].Finish,Data[Target].Power)<R.LongLobRating)) return false;
         // The trio feed now owns plant and grip. Distant authored hand
         // offsets no longer reject a legal rim-side trajectory.
-        if (TeamSize==3) return true;
-        V2 Plant;
-        const FVector Grip=Socket(K,Plant);
-        if ((TeamSize==3 && !InCatchRange(Plant)) || !InCatchRange(V2(Grip)) || V2::Distance(Q.P,V2(Grip))>R.BurstMps*(K.Apex-R.ReactionS)) return false;
-        const double Gravity=FAlleyOopPlan::LobGravity(Grip.Z-Plan.Release.Z,K.Apex,R.GravityMps2);
-        const FVector Velocity=(Grip-Plan.Release)/K.Apex+FVector(0,0,.5*Gravity*K.Apex);
-        return Velocity.Size()<=R.MaxLobMps;
+        return true;
     };
     Plan.Draw=DunkRolls;
     auto Pick=[&](){ return PowerDunks::Pick(0,R.BurstMps,Gather,FinishHistory,Plan.Draw,false,false,Fits); };
@@ -277,7 +271,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
         Plan.Catch=Socket(*K,Plan.BurstEnd);
         Plan.Reaction=R.ReactionS;
         Plan.GripOffset=Plan.Catch-K->Ball(Rim(TeamOf(I))-Dir*K->RimM,Dir,Q.ForwardRig,K->Apex,Q.P);
-        if (TeamSize==3) Plan.SetFeed(Q.P,Rim(Team),T.RimHeight,K->Takeoff,K->Contact);
+        Plan.SetFeed(Q.P,Rim(Team),T.RimHeight,K->Takeoff,K->Contact);
         Plan.ScreenedChance=AlleyChance(I,true,Target);
         const float Edge=Paired ? Paid-A[Plan.PosterMark].Fuel : -1.f;
         Plan.Chance=AlleyLane(I,Target,Plan.PosterMark) ? Plan.ScreenedChance : AlleyChance(I,false,Target,Edge);
@@ -319,7 +313,7 @@ void FMatch::ReleaseCutLob(int I,int J)
     if (Lay) A[J].Velocity={};
     BeginPass(I,true,{},J,true);
     LayLob=Lay && Phase==EPlay::Pass && LobFlight;
-    if (LayLob && TeamSize==3)
+    if (LayLob)
     {
         LayFeed={};
         LayFeed.Release=FVector(Origin,Z);
@@ -350,7 +344,7 @@ void FMatch::LaunchAlleyOop(int I,int J,const FAlleyOopPlan& Plan)
 {
     // A cached plan must still be legal at release, before ownership or fuel changes.
     auto LegalPasser=[&](V2 At){return Plan.HumanCut ? InFrontcourt(At) : InsideDunkArc(At);};
-    if (!InsideDunkPlant(Plan.BurstEnd) || (TeamSize==3 && (!LegalPasser(A[I].P) || !LegalPasser(V2(Plan.Release)) ||
+    if (!InsideDunkPlant(Plan.BurstEnd) || ((!LegalPasser(A[I].P) || !LegalPasser(V2(Plan.Release)) ||
         !InsideDunkArc(A[J].P) || !InCatchRange(Plan.BurstEnd) || !InCatchRange(V2(Plan.Catch)))))
     {
         BeginPass(I,false,{},J);

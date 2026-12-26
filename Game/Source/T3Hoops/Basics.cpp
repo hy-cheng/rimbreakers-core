@@ -19,10 +19,10 @@ void FMatch::Matchups(int Receiver)
     auto Away=TeamPlayers(1);
     // Pair opposing bigs at a dead ball. On a live change of possession
     // take the nearest threats first, then recover through team defense.
-    const bool Reset=TeamSize==3 && !Basics && Phase==EPlay::Inbound;
+    const bool Reset=!Basics && Phase==EPlay::Inbound;
     int BestPairs=-1;
     int Stopper=-1;
-    if (TeamSize==3 && !Basics && !Reset)
+    if (!Basics && !Reset)
         for (int D:Opponents(Receiver))
             if (!A[D].Down && !A[D].Stun && !A[D].Broken &&
                 (Stopper<0 || gap(D,Receiver)<gap(Stopper,Receiver))) Stopper=D;
@@ -91,7 +91,7 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
     if (!MayDunk(I) && (Attack || (Inside && !Lean && D<=FreeM) ||
         (C.Turbo && Dot>=.6 && D<=DunkLimits.RimAttackM))) return EFinish::Lay;
     const bool FreeTake=Inside && !Lean && D<=FreeM && InsideDunkPlant(P.P) && Open(I);
-    if (TeamSize==3 && D<=T.DunkRadius && (Paint || FreeTake || Power))
+    if (D<=T.DunkRadius && (Paint || FreeTake || Power))
     {
         // A clean catch under the rim needs no run-up. CommitGather charges
         // the normal power cost once, after the defense gets its wall read.
@@ -177,7 +177,7 @@ static float PaintWallChance(const FMatch& M,int I)
     const auto& H=M.A[I];
     const V2 To=M.Rim(M.TeamOf(I))-H.P;
     const double Range=To.Size();
-    if (M.TeamSize!=3 || Range>M.T.DunkRadius || Range<UE_SMALL_NUMBER) return 0;
+    if (Range>M.T.DunkRadius || Range<UE_SMALL_NUMBER) return 0;
     const V2 In=To/Range;
     const float Momentum=FMath::Clamp(float((H.RunIn|In)/M.Speed(I,true)),0.f,1.f);
     float Best=0;
@@ -239,7 +239,7 @@ void FMatch::PrepareJumper(int I)
             if (TeamOf(J)!=Team && IsLockedDown(J) && !A[J].GuardState.Closing)
                 P.PullUpLocks|=1<<J;
     P.CatchJumper=P.Finish==EFinish::Jumper && IsTeammate(I,Passer) && P.Caught<.24f;
-    const bool CatchPlant=TeamSize==3 && P.CatchJumper && !P.Air && P.Velocity.Size()<=T.PlantSpeed;
+    const bool CatchPlant=P.CatchJumper && !P.Air && P.Velocity.Size()<=T.PlantSpeed;
     P.Planted=Passives && Data[I].SkillKit()=="Skill_Left_Margin" && (P.Stationary>=.5f || CatchPlant);
 }
 
@@ -250,7 +250,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     // The stick can cross the dead zone just after the shoot button. Read
     // the retreat until the gather commits, without restarting its clock.
     const auto PullingAway = [&] {
-        return TeamSize==3 && HumanControlled(I) && !P.Margin && !P.Comet && !Ultimate &&
+        return HumanControlled(I) && !P.Margin && !P.Comet && !Ultimate &&
             C.Move.Size()>=.45f && (C.Move.GetSafeNormal() | (Rim(Team)-P.P).GetSafeNormal())<=T.StepAwayDot;
     };
     // A pump after picking up the dribble locks the pivot. A catch fake
@@ -358,7 +358,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     // A tap already took the pump-fake path above. Once a normal jumper
     // commits, keep gathering to this shooter's release key. A change of
     // controller or another press must not erase or re-grade the first edge.
-    if (TeamSize==3 && P.Finish==EFinish::Jumper && P.RimPress>=0 &&
+    if (P.Finish==EFinish::Jumper && P.RimPress>=0 &&
         !P.Comet && !P.Margin && !Ultimate)
     {
         if (!P.JumperButtonS && C.Release && HumanControlled(I))
@@ -677,7 +677,7 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
     // A runner cannot stop on the usual short lead when the throw takes
     // longer than her braking step. Lead only the unavoidable travel and
     // leave the normal release, pressure scatter and lane checks intact.
-    if (TeamSize==3 && HumanControlled(I) && !Lob && !P.Feed && !Ultimate && !Jump)
+    if (HumanControlled(I) && !Lob && !P.Feed && !Ultimate && !Jump)
     {
         const double Speed=Q.Velocity.Size();
         const double Flight=V2::Distance(P.P,Goal)/DeliverySpeed(I,Goal,false,false,false);
@@ -728,13 +728,13 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
     PassBoundary::Throw(*this,I,PassReceiver,Origin,Goal,Lob ? TEXT("lob") : BounceFlight ? TEXT("bounce") : TEXT("chest"));
     // The first sweep may intercept before the next observation.
     ReportFramePass(I,TEXT("throw"));
-    if (Harness && TeamSize == 3) Audit.ReportPass(*this);
+    if (Harness) Audit.ReportPass(*this);
 }
 // Sample only the seat that owns this catch. A solo seat follows possession
 // on the next hardware poll, which can be several simulation slices away.
 bool FMatch::StartCatchFinish(int I,const FCommands* Direct,float Dt)
 {
-    if (TeamSize!=3 || I!=PassReceiver || !IsTeammate(I,Passer) || !A[I].Free()) return false;
+    if (I!=PassReceiver || !IsTeammate(I,Passer) || !A[I].Free()) return false;
     int Driver=I;
     if (LocalTeams || Basics)
     {
@@ -850,7 +850,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
         const double Reach=ReleaseLane.Radius(J,PickReach(Owner,J,Swipe),ActiveHand);
         // Start the existing interception take before the catch when the lane
         // is reachable. No teleport or extra reach: steering still owns feet.
-        if (TeamSize==3 && !ReleaseLane.Close(J) && Q.Free() && LengthM>0)
+        if (!ReleaseLane.Close(J) && Q.Free() && LengthM>0)
         {
             const V2 Dir=(Goal-Origin)/LengthM;
             const double Along=(Q.P-Ball)|Dir;
@@ -870,7 +870,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
                 return;
             // A slide only contests the early part of its travel. Keep close tips
             // live and leave the lane open to other defenders on a failed draw.
-            const bool IsTip=Swipe || (TeamSize==3 && ReleaseLane.TipOnly(J,At*LengthM));
+            const bool IsTip=Swipe || (ReleaseLane.TipOnly(J,At*LengthM));
             if (Q.Slide && !IsTip)
             {
                 const double Age=T.SlideTime*(1.-Q.Step/Data[J].SignatureValue);

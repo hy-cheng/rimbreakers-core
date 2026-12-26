@@ -374,8 +374,6 @@ struct FHoopsSharedReference
     TArray<float> ShotBankAngleDeg{};
     float ShotLayBasePct{};
     float ShotLayScale{};
-    float ShotLayLegacyBasePct{};
-    float ShotLayLegacyScale{};
     float ShotLayContestMax{};
     float ShotLayContestMin{};
     float ShotLayContestPivot{};

@@ -8,7 +8,7 @@ bool FRimFinishTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
     FMatch M;
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     // Test releases and motor speed on completed gathers. Independent
@@ -341,7 +341,7 @@ bool FTrafficGatherTest::RunTest(const FString&)
     // shading the lane. Contact may change travel but never the clock.
     constexpr float Dt=1.f/60;
     FMatch M;
-    M.Start(0,73,nullptr,180,false,FString(),3);
+    M.Start(0,73,nullptr,180,false);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Data[0]=M.Data[1]; // Mina remains a layup finisher in traffic.

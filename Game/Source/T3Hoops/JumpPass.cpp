@@ -3,7 +3,7 @@
 
 bool FMatch::CanJumpPass(int I) const
 {
-    if (TeamSize!=3 || I!=Owner || !IsPlayer(I) || !LivePlay() || Ultimate ||
+    if (I!=Owner || !IsPlayer(I) || !LivePlay() || Ultimate ||
         LegendaryFrozen() || StopLeft>0 || Clock<=0) return false;
     const auto& P=A[I];
     if (P.Down || P.Stun || P.Arm || P.Throw.Left>0 || P.JumpPassAge>=0) return false;
@@ -18,7 +18,7 @@ bool FMatch::CanJumpPass(int I) const
 bool FMatch::TryJumpPass(int I,const FCommands& C)
 {
     if (!C.Pass || !IsPlayer(I) || I!=Owner) return false;
-    const bool High=C.TrapOutlet && TeamSize==3 && Phase==EPlay::Carry &&
+    const bool High=C.TrapOutlet && Phase==EPlay::Carry &&
         LivePlay() && !Ultimate && !LegendaryFrozen() && StopLeft<=0 && Clock>JumpPassReleaseS() &&
         A[I].Free() && !A[I].Stun && !A[I].Committed && !A[I].Post.Active && A[I].JumpPassAge<0;
     if (!High && !CanJumpPass(I)) return false;

@@ -8,7 +8,7 @@ bool FLateFullCourtTest::RunTest(const FString&)
     for (int Side:{0,1})
     {
         FMatch M;
-        M.Start(-1,119,nullptr,180,true,FString(),3);
+        M.Start(-1,119,nullptr,180,true);
         M.ConfigureQuickMatch();
         const int H=M.First(Side), D=M.First(1-Side);
         M.Gain(D);

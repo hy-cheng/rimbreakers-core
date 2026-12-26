@@ -7,7 +7,7 @@ namespace RimProtection
     inline bool Elite(const FMatch& M,int J)
     {
         const auto& D=M.Data[J];
-        return M.TeamSize==3 && D.Block>=85 && D.Ratings().RimHelp>=80;
+        return D.Block>=85 && D.Ratings().RimHelp>=80;
     }
 
     inline double Technique(const FMatch& M,int Defender)
@@ -33,7 +33,7 @@ namespace RimProtection
     // Above-shoulder extension only. Keep the same lateral contact radius.
     inline float Extension(const FMatch& M,int J,const FHooper& P)
     {
-        if (M.TeamSize!=3 || !M.OrdinaryBlock(P) || !CourtHeight::Large(M.Data[J].CourtInches())) return 0;
+        if (!M.OrdinaryBlock(P) || !CourtHeight::Large(M.Data[J].CourtInches())) return 0;
         return .14f*(P.TurboExhausted() ? .8f : 1.f)*FMath::Max(0.f,1-M.Legs.ReachLoss*M.BlockLoad(P));
     }
 }

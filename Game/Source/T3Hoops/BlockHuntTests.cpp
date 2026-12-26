@@ -6,7 +6,7 @@ bool FBlockHuntTest::RunTest(const FString&)
 {
     using namespace HoopsAI;
     FMatch M;
-    M.Start(-1,119,nullptr,180,true,FString(),3);
+    M.Start(-1,119,nullptr,180,true);
     M.Gain(0);
     M.Live=4;
     M.LocalTeams=true;

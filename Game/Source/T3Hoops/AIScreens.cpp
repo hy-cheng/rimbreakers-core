@@ -169,14 +169,11 @@ void CallPick(FMatch &G, FVector2D Request)
         if (!CanSend(G, G, I)) continue;
         const auto At = G.A[I].P;
         double Cost = Gap(H.P, At);
-        if (G.TeamSize == 3)
-        {
-            // Prefer strength among nearby options, but leave a spaced corner intact.
-            Cost -= B.ScreenSideM * G.Data[I].Power / double(G.T.Decision.RatingScale);
-            if (G.Data[I].Ratings().ScreenSpecialist()) Cost -= ScreenPreferenceM;
-            if (Gap(At, Spot(G, B.SpotsMCorner, At.Y < 0 ? -1 : 1)) < B.LaneClearM)
-                Cost += B.SpaceM;
-        }
+        // Prefer strength among nearby options, but leave a spaced corner intact.
+        Cost -= B.ScreenSideM * G.Data[I].Power / double(G.T.Decision.RatingScale);
+        if (G.Data[I].Ratings().ScreenSpecialist()) Cost -= ScreenPreferenceM;
+        if (Gap(At, Spot(G, B.SpotsMCorner, At.Y < 0 ? -1 : 1)) < B.LaneClearM)
+            Cost += B.SpaceM;
         if (Cost < Best) { Best = Cost; S = I; }
     }
     if (S < 0) return;
@@ -195,19 +192,15 @@ void CallPick(FMatch &G, FVector2D Request)
     N.Selected = G.Selected;
     N.Phase = G.Phase;
     N.CalledPick = true;
-    if (G.TeamSize != 3 && G.A[S].Route == ERoute::Set) return;
     // Start toward the caller immediately. Scout the guard on the normal
     // delayed read, without looking at current opponent input or positions.
     const V2 In = Unit(G.Rim(G.Team) - H.P);
     const V2 Side = Across(In);
     int Sign = ((G.A[S].P - H.P) | Side) < 0 ? -1 : 1;
-    if (G.TeamSize == 3)
-    {
-        const double Stick = Request | Side;
-        if (FMath::Abs(Stick) > .25) Sign = Stick < 0 ? -1 : 1;
-        N.PickSide = Sign;
-        N.ChooseHip = FMath::Abs(Stick) <= .25;
-    }
+    const double Stick = Request | Side;
+    if (FMath::Abs(Stick) > .25) Sign = Stick < 0 ? -1 : 1;
+    N.PickSide = Sign;
+    N.ChooseHip = FMath::Abs(Stick) <= .25;
     RouteTo(G, S, ERoute::Approach, H.P + In * B.ScreenForwardM + Side * Sign * B.ScreenSideM,
             ApproachBudget(G));
 }
@@ -377,7 +370,7 @@ bool PlayScreen(FMatch &G, const FPlanRead &R, bool Show, V2 Roll, V2 Pop, float
         G.ScreenWait[M.Team]=FMath::Max(G.ScreenWait[M.Team],B.HipTimeS);
         return true;
     };
-    const bool Automatic=M.TeamSize==3 && !N.CalledPick && !N.PickSide;
+    const bool Automatic=!N.CalledPick && !N.PickSide;
     if (P.Route == ERoute::Set)
     {
         N.Target = P.P;
@@ -500,10 +493,7 @@ bool PlayScreen(FMatch &G, const FPlanRead &R, bool Show, V2 Roll, V2 Pop, float
         ++G.Audit.Trio.Screens;
         if (G.Harness)
         {
-            if (M.TeamSize == 3)
-                COURT_REPORT(TEXT("TRIO PICK id=%d live=%.3f actor=%d"), M.Id, M.Live, I);
-            else
-                COURT_REPORT(TEXT("T3 screen planted %.3f actor=%d"), M.Live, I);
+            COURT_REPORT(TEXT("TRIO PICK id=%d live=%.3f actor=%d"), M.Id, M.Live, I);
             COURT_REPORT(TEXT("AI PICK id=%d live=%.3f h=%d s=%d d=%d blind=%d called=%d"),
                 M.Id, M.Live, M.Owner, I, D, int(!G.ScreenVisible(I, D)), int(N.CalledPick));
         }

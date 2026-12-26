@@ -15,7 +15,7 @@ bool FInteriorSwitchTest::RunTest(const FString &)
                               "dani_reyes","amara_okafor","mina_takahashi"};
         FName Slots[6];
         for (int I=0; I<6; ++I) Slots[(I+3*Side)%6]=Lineup[I];
-        M.Start(-1,119,Slots,180,true,FString(),3);
+        M.Start(-1,119,Slots,180,true);
         M.ConfigureQuickMatch();
         const int H=M.First(Side), Outside=H+1, Inside=H+2;
         const int Point=M.First(1-Side), Big=Point+1, Guard=Point+2;
@@ -65,7 +65,7 @@ bool FFloorBalanceTest::RunTest(const FString &)
     for (bool Human : {false, true})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+        M.Start(-1, 119, nullptr, 180, true);
         M.ConfigureQuickMatch();
         const int H = M.First(Side), High = H + Size - 1;
         const V2 Rim = M.Rim(Side), In = Unit(Rim);
@@ -121,7 +121,7 @@ bool FTransitionCoverageTest::RunTest(const FString &)
     for (int Scenario : {0, 1, 2, 3, 4})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+        M.Start(-1, 119, nullptr, 180, true);
         M.ConfigureQuickMatch();
         const int H = M.First(Side), D = M.First(1 - Side), Big = D + Size - 1;
         const V2 Rim = M.Rim(Side), In = Unit(Rim);
@@ -212,7 +212,7 @@ bool FTrioRolesTest::RunTest(const FString &)
     for (int Side : {0, 1})
     {
         FMatch M;
-        M.Start(Side, 119, nullptr, 180, false, FString(), 3);
+        M.Start(Side, 119, nullptr, 180, false);
         const int Big = M.First(Side), Wing = Big + 1, H = Big + 2;
         M.Gain(H);
         M.Live = 2;
@@ -272,7 +272,7 @@ bool FTrioCoverageTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
     FMatch M;
-    M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+    M.Start(-1, 119, nullptr, 180, true);
     M.ConfigureQuickMatch();
     M.Gain(5);
     M.Live = 6;
@@ -333,7 +333,7 @@ bool FTrioSwitchTest::RunTest(const FString &)
     for (int Side : {0, 1})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), 3);
+        M.Start(-1, 119, nullptr, 180, false);
         const int H = M.First(Side), Wing = H + 1, Big = H + 2;
         M.Gain(H);
         M.Live = 6;
@@ -391,7 +391,7 @@ bool FTrioReadsTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
     FMatch Base;
-    Base.Start(-1, 119, nullptr, 180, true, FString(), 3);
+    Base.Start(-1, 119, nullptr, 180, true);
     Base.ConfigureQuickMatch();
     int Reads = 0, Recoveries = 0;
     for (int Trial = 0; Trial < 20; ++Trial)
@@ -465,7 +465,7 @@ bool FTrioCheckBackTest::RunTest(const FString &)
         for (int Team : {0, 1})
         {
             FMatch M;
-            M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+            M.Start(-1, 119, nullptr, 180, true);
             M.ConfigureQuickMatch();
             const int H = M.First(Team);
             M.Gain(H);
@@ -515,7 +515,7 @@ bool FTrioTempoTest::RunTest(const FString &)
     constexpr int Size = 3;
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+        M.Start(-1, 119, nullptr, 180, true);
         M.ConfigureQuickMatch();
         M.Gain(0);
         M.Live = 3;

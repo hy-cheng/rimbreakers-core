@@ -8,7 +8,7 @@ bool FAICourtTest::RunTest(const FString&)
     constexpr int Size = 3;
     {
         FMatch M;
-        M.Start(-1, 73, nullptr, 180, true, FString(), Size);
+        M.Start(-1, 73, nullptr, 180, true);
         M.Gain(0);
         M.Live = 1.f; // Act skips the opening tick, even after Gain.
         TestTrue(TEXT("Boundary trial uses live movement"), M.LivePlay());

@@ -19,7 +19,7 @@ inline bool ForwardSeal(const FPlanRead &R, int J, V2 Catch, float Risk)
 // defender can win the pass even while conceding the inside shoulder.
 inline bool WaitForSeal(const FMatch &M,int I,int J)
 {
-    if (M.TeamSize!=3 || M.Phase!=EPlay::Carry || M.Owner!=I || M.Basics ||
+    if (M.Phase!=EPlay::Carry || M.Owner!=I || M.Basics ||
         M.HumanControlled(I) || !M.IsTeammate(I,J)) return false;
     const auto &D=M.Data[J];
     const auto &Q=M.A[J];

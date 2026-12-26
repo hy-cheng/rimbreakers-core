@@ -151,8 +151,8 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
     {
         // Size changes the force of a hit, after navigation has failed.
         // Keep the shared ScreenEdge used for defensive jams unchanged.
-        const int SizeGap=TeamSize==3 ? CourtHeight::Tier(Data[S].CourtInches())-
-            CourtHeight::Tier(Data[D].CourtInches()) : 0;
+        const int SizeGap=CourtHeight::Tier(Data[S].CourtInches())-
+            CourtHeight::Tier(Data[D].CourtInches());
         const int Up=FMath::Max(0,-SizeGap);
         const float BlindBonus=SizeGap==2 && B.BlindScreen ? (Hard ? 8.f : 2.f) : 0.f;
         const float Impact=Edge-8.f*Up+BlindBonus;

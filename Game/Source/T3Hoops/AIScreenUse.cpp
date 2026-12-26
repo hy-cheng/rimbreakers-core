@@ -131,7 +131,7 @@ bool StillContested(const FMatch& G,const FMatch& View,int S)
 static bool Vacated(const FMatch& G,const FMatch& View,int S,const FScreenUse& F)
 {
     const auto& Call=G.Audit.Set;
-    return G.TeamSize==3 && F.User==G.Owner && !F.Human && !F.Switched && F.Result<0 &&
+    return F.User==G.Owner && !F.Human && !F.Switched && F.Result<0 &&
         F.Passed<0 && !G.Plans[S].CalledPick && !G.Plans[S].PickSide &&
         !(Call.Trip==G.Id && Call.Phase>=0 && Call.Index>=0 && Call.Exit==FSetCall::None) &&
         !StillContested(G,View,S);

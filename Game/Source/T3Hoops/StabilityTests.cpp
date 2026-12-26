@@ -11,7 +11,7 @@ bool FLocalMatchStabilityTest::RunTest(const FString&)
     for (int Seats : {1,3,9,11,63})
     {
         FMatch M;
-        M.Start(-1,119,nullptr,60,false,FString(),3);
+        M.Start(-1,119,nullptr,60,false);
         RimRoster::Deal(M);
         M.LocalTeams=true;
         for (int I:M.Players()) M.Cpu[I]=(Seats&(1<<I))==0;

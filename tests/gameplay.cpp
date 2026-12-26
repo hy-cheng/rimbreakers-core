@@ -7,7 +7,7 @@ CORE_TEST(Downcourt, "Core.Downcourt")
 bool Downcourt::RunTest(const FString&) {
     for (bool defended : {false, true}) {
         FMatch m;
-        m.Start(0, 97, nullptr, 180, false, FString(), 3);
+        m.Start(0, 97, nullptr, 180, false);
         m.Gain(0);
         m.Live = 3;
         for (int i : m.Players()) {

@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
 
     // The Live league uses a regular jumper, authored ultimate timing and no first-step boost.
     static FMatch m;
-    m.Start(-1, seed, lineup, seconds, true, FString(), 3, 0);
+    m.Start(-1, seed, lineup, seconds, true);
     RimBridge::ConfigureMatch(m, false);
     RimBridge::ConfigureLive(m);
     m.FirstStepEnabled = false;

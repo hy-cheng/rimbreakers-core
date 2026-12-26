@@ -60,7 +60,7 @@ inline FName BeginCross(FMatch& M,int I,SigMoves::ETake Take=SigMoves::ETake::Au
         // drive. If the ball is already in the exit hand, the setup
         // pound changes hands before the low return. A straight or
         // neutral press keeps the ordinary opposite-hand exchange.
-        if (M.TeamSize==3 && M.HumanControlled(I) && Take==SigMoves::ETake::Quick)
+        if (M.HumanControlled(I) && Take==SigMoves::ETake::Quick)
         {
             const V2 Toward=(M.Rim(M.TeamOf(I))-P.P).GetSafeNormal();
             const double Side=Toward^P.Stride;

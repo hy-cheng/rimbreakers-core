@@ -46,7 +46,7 @@ bool FMatchedPadTrial::RunTest(const FString&)
         for (int Trial=0; Trial<int(UE_ARRAY_COUNT(Rows)); ++Trial)
         {
             FMatch M;
-            M.Start(0,119+Trial*13,Names,180,false,FString(),3);
+            M.Start(0,119+Trial*13,Names,180,false);
             M.ConfigureQuickMatch();
             M.Gain(0); M.Selected=0; M.Live=10; M.Clock=12;
             M.Transition=M.Takeaway=-100; M.ControlAt=5;

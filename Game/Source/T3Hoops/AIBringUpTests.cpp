@@ -11,7 +11,7 @@ const FName BringUpSix[] = {"val_kovacs","saran_batbayar","nadege_pierre_louis",
 
 void StartBringUp(FMatch &M)
 {
-    M.Start(-1, 42, BringUpSix, 180, true, FString(), 3);
+    M.Start(-1, 42, BringUpSix, 180, true);
     M.ConfigureQuickMatch();
     M.T.Possession = M.Clock = 12.f;
 }

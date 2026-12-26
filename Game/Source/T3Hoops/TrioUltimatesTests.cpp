@@ -42,7 +42,7 @@ static void Stage(FMatch& M,int Size,int Caster,const FCase& Case)
         if (FName(Cases[Next].Hero)==FName(Case.Hero)) ++Next;
         Names[J]=J==Caster ? FName(Case.Hero) : FName(Cases[Next++].Hero);
     }
-    M.Start(-1,119,Names,180,true,FString(),Size);
+    M.Start(-1,119,Names,180,true);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     const auto& D=M.Data[Caster];
@@ -375,7 +375,7 @@ bool FK2Counter::RunTest(const FString&)
         FName Names[]={"val_kovacs","soraia_vance","ji_yeon_park","mina_takahashi","freya_lindqvist","amara_okafor"};
         if (Side) for (int I=0;I<3;++I) Swap(Names[I],Names[I+3]);
         FMatch M;
-        M.Start(-1,119,Names,180,false,FString(),3);
+        M.Start(-1,119,Names,180,false);
         RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         M.LocalTeams=true;
@@ -506,7 +506,7 @@ bool FK2Lane::RunTest(const FString&)
         Names[Target]="ji_yeon_park";
         Names[Guard]="soraia_vance";
         FMatch M;
-        M.Start(-1,119,Names,180,true,FString(),Size);
+        M.Start(-1,119,Names,180,true);
         RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         M.Gain(0);

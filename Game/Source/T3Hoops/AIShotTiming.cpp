@@ -15,7 +15,7 @@ bool CatchGather(const FMatch &M, int I)
 // individual slots, while single-controller play can switch defenders.
 static bool AgainstPlayer(const FMatch &M, int I)
 {
-    if (M.TeamSize != 3 || M.HumanControlled(I))
+    if (M.HumanControlled(I))
         return false;
     for (int J : M.Opponents(I))
         if (M.HumanControlled(J))

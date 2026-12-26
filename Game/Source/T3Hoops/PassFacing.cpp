@@ -59,7 +59,7 @@ int FMatch::CommandReceiver(int I,const FCommands& Input) const
 {
     if (CanJumpPass(I)) return PassChoice(I,Input.Move,Input.PassTarget);
     const bool OopRequest=Input.Pass && Input.Lob && !Input.PlainLob && (Input.OopHeld || Input.Turbo);
-    if (TeamSize==3 && Input.OopHeld && OopRequest && HumanControlled(I))
+    if (Input.OopHeld && OopRequest && HumanControlled(I))
     {
         const int Aimed=PassChoice(I,Input.Move,Input.PassTarget);
         if (Input.Move.Size()>=T.InputMin && CutOutlet(Aimed) &&
@@ -87,7 +87,7 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
     if (TurnState.Left<=0) PassReceiver=CommandReceiver(I,Input);
     if (!IsTeammate(I,PassReceiver)) { TurnState={}; return; }
     auto& Receiver=A[PassReceiver];
-    const V2 AimAt=TeamSize==3 ? PassBoundary::Target(*this,Receiver.P) : Receiver.P;
+    const V2 AimAt=PassBoundary::Target(*this,Receiver.P);
     const V2 To=(AimAt-P.P).GetSafeNormal();
     const double Angle=FMath::RadiansToDegrees(FMath::Atan2(P.Face^To,P.Face|To));
     if (TurnState.Left<=0)
@@ -95,7 +95,7 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
         TurnState={};
         // Lock the stick choice once. A human request leads the receiver
         // into the gather before testing the actual release geometry.
-        TurnState.Cut=TeamSize==3 && HumanControlled(I) && Input.Pass && Input.OopHeld &&
+        TurnState.Cut=HumanControlled(I) && Input.Pass && Input.OopHeld &&
             Input.Lob && !Input.PlainLob && !P.Feed && InFrontcourt(P.P) && CutOutlet(PassReceiver);
         TurnState.Lob=Input.Lob && (TurnState.Cut || Input.PlainLob || Receiver.Down || OopDecision(I,PassReceiver,nullptr,Input.Move)!=EOopDecision::Pass);
         TurnState.PlainLob=Input.PlainLob;

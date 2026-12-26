@@ -32,7 +32,6 @@ inline const FTuning& Rules()
 // touch the exposed ball as well. A deliberate wide repeat is still risky.
 inline bool InReach(const FMatch& M,int I,V2 Pocket,bool Wide=false)
 {
-    if (M.TeamSize!=3) return true;
     const double Hands=FMath::Clamp((M.StealRating(I)-50.)*.001,-.05,.05);
     const double Reach=M.Phase==EPlay::Tell ? Rules().TellM+.12 :
         Wide ? M.T.StealRange : M.T.StealRange-.15;

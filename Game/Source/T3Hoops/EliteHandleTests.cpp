@@ -11,7 +11,7 @@ namespace EliteHandleTest
 // Handler 0 with the ball, his marker (the given Steal) set and square 1 m in front. Guard frame on both, equal Pace.
 static int Set(FMatch& M,int Handle,int Guard)
 {
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     M.Gain(0);
     M.Live=3;
     const int J=M.Opponents(0)[0];
@@ -163,7 +163,7 @@ bool FShammgodAnyHandleTest::RunTest(const FString&)
         for (int Handle : {40,79})
         {
             FMatch M;
-            M.Start(0,119,nullptr,180,false,FString(),3);
+            M.Start(0,119,nullptr,180,false);
             M.Gain(0);
             M.Live=3;
             Recast(M, 0, Hero);

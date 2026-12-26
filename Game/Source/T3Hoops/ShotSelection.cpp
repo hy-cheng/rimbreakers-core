@@ -255,7 +255,7 @@ float HuntStrength(const FMatch& M,int J)
 }
 float HuntBite(const FMatch& M,int J,float Base)
 {
-    return M.TeamSize==3 ? FMath::Min(M.T.Defense.BiteMax,Base+HuntStrength(M,J)*HuntRules().FakeBonus) : Base;
+    return FMath::Min(M.T.Defense.BiteMax,Base+HuntStrength(M,J)*HuntRules().FakeBonus);
 }
 
 // One stable read per matchup and trip. Forecasts and repeated AI reads share
@@ -321,7 +321,7 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
     const bool GatherRead = Ordinary && Carry && H.Lay && M.TeamOf(I)==M.TeamOf(J);
     // Fresh last-line challenges still use the existing Bravado policy.
     if (Ordinary && !Challenge && !CanChallenge(M,J)) return false;
-    const bool Hunt=Ordinary && M.TeamSize==3;
+    const bool Hunt=Ordinary;
     // A nearby defender who has seen the actual layup must protect the
     // basket even if they would normally stay down on a perimeter shot.
     const bool AtBasket=GatherRead && Gap(Q.P,H.P)<=T.HandRange;
@@ -340,7 +340,7 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
         // The sweep below still requires real hand contact inside the rim.
         // Optional help rotations retain their possession-stable read.
         if (Q.Blocks.Load) return false;
-        const bool RimDuty = M.TeamSize==3 && M.Phase==EPlay::Dunk && !M.DunkTrack() &&
+        const bool RimDuty = M.Phase==EPlay::Dunk && !M.DunkTrack() &&
             !M.Alley.Valid() && T.Defense.BravadoChallengeRate>0 && CanChallenge(M,J) &&
             ((Q.P-From)|(Hoop-From))>0 && M.Facing(Q,From) &&
             LineGap(Q.P,From,Hoop)<=M.PosterReachM &&
@@ -430,7 +430,7 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
             {
                 // A hand in the area still warrants a jump. Only the
                 // shooter's forecast requires a reachable ordinary swat.
-                if (I==M.Owner && M.TeamSize==3 && !Dunk && M.OrdinaryBlock(Trial))
+                if (I==M.Owner && !Dunk && M.OrdinaryBlock(Trial))
                 {
                     FBlockContact Hand;
                     Hand.Player=J;
@@ -584,7 +584,7 @@ bool FPlanRead::SignatureDunk(FCommands &Press) const
 
 bool FPlanRead::WideMidrange() const
 {
-    if (M.TeamSize != 3 || M.Owner != I || M.Phase != EPlay::Carry) return false;
+    if (M.Owner != I || M.Phase != EPlay::Carry) return false;
     const double Range = Gap(P.P, Hoop);
     return Range > T.Close && !M.BeyondThree(Range, P.P.Y) &&
         ShotOpenness::Read(M,I,P.P,EFinish::Jumper).Band == ShotOpenness::EBand::WideOpen;
@@ -595,7 +595,7 @@ float JumperPlant(const FMatch& M,int I,V2& Drift)
     const auto& P=M.A[I];
     Drift={};
     const double Speed=P.Velocity.Size(), Set=M.T.DriveSpeed;
-    if (M.Owner!=I || M.Phase!=EPlay::Carry || M.TeamSize!=3 || M.HumanControlled(I) ||
+    if (M.Owner!=I || M.Phase!=EPlay::Carry || M.HumanControlled(I) ||
         Speed<=Set || !P.Free() || P.Committed || P.DeadDribble || P.Post.Active ||
         CatchGather(M,I) || Deadline(M)<=M.T.Shot.DesperationBelowS) return 0;
     const double Delay=M.StopTime(I,Speed,Set);
@@ -817,7 +817,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
             M.Live,I,Launch.X,Launch.Y,L.Release,Space.Defender,Space.GapM,Space.Team,int(Space.HandUp),int(Space.Earned));
     }
     bool Contest, WideOpen=false;
-    if (!Dunk && (!Lay || M.TeamSize==3))
+    if (!Dunk)
     {
         // The block simulation needed an airborne ball. Read the projected
         // defense at release, while containment can still be established.
@@ -866,7 +866,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         const auto& Style=D.Style;
         // Give slashers a chance to attack before settling for a pull-up
         // three. Keep wide-open catches and special moves available.
-        const bool AttackFirst = M.TeamSize==3 && !(Catch && WideOpen) && !C.Special &&
+        const bool AttackFirst = !(Catch && WideOpen) && !C.Special &&
             FPlayerTendency::Read(M,I).Attack()==FPlayerTendency::EAttack::Slasher;
         // Pass-first creators probe before a self-created three. Leave
         // clean catches, designated shooters and late-clock decisions alone.
@@ -875,14 +875,14 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         // One preference per possession, shared by the catch and later reads.
         // Only waive the midrange preference, never range or shot safety.
         const uint32 Key=HashCombineFast(uint32(M.Audit.Seed)^0x41524333u,uint32(M.Id)*8u+uint32(I));
-        const bool TakeThree=M.TeamSize==3 && Style.Release==FHeroStyle::Midrange &&
+        const bool TakeThree=Style.Release==FHeroStyle::Midrange &&
             D.MidShot()>D.ArcShot() && Catch && !Contest && !L.Risk &&
             ShotOpenness::Read(M,I,P.P,EFinish::Jumper).WideOpen &&
             FRandomStream(int32(Key)).FRand()<.25f;
         const bool SeekTwo=!TakeThree && !M.HumanControlled(I) && !Late && !LastTrip(M) && !ChasingMultipleScores(M) &&
             Time>T.Shot.BestLookByS && (AttackFirst || Probe || Style.Arc<.65f ||
                 (Style.Spot==FHeroStyle::Elbow && L.Range>M.ThreeLine()+.35f));
-        if (TooDeep || SeekTwo || !HasThreeRange(M, I) || (M.TeamSize == 3 && LowOdds))
+        if (TooDeep || SeekTwo || !HasThreeRange(M, I) || (LowOdds))
         {
             L.Hopeless = true;
             return L;
@@ -890,7 +890,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         // Only a proven 3v3 shooter can take a clean catch below the
         // time-based EV floor. The probability minimum still applies.
         L.OpenThree = !C.Special && Finish == EFinish::Jumper && !Contest &&
-            (M.TeamSize != 3 || D.ArcShot() >= T.Defense.ShooterRange || L.EV >= L.Floor);
+            (D.ArcShot() >= T.Defense.ShooterRange || L.EV >= L.Floor);
         Pocket = L.OpenThree && !L.Risk && M.IsTeammate(I,M.Passer) &&
             P.Caught <= T.Pass.ReturnLockS && L.Release + T.Decision.ReleaseMarginS <= Time;
         L.Hopeless = LowOdds && !Pocket;
@@ -928,7 +928,7 @@ FLook FPlanRead::CatchJumper() const
 
 FLook FPlanRead::BestShot(bool Signature) const
 {
-    if (Signature && M.TeamSize == 3) return {};
+    if (Signature) return {};
     FLook Best;
     if (!Signature && Gap(P.P, Hoop) > T.Shot.OrdinaryThreeMaxM)
         return Best;

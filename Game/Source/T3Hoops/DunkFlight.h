@@ -72,7 +72,7 @@ float RunningPlant(const FMatch& M);
 // Keep the opening stride, then reserve room for the reach and flight.
 inline float PowerBeat(const FMatch& M,float Beat,float TravelLimit)
 {
-    if (M.TeamSize!=3 || M.Ultimate || M.OopFinish || M.Sky || M.DunkRunRate<=1 ||
+    if (M.Ultimate || M.OopFinish || M.Sky || M.DunkRunRate<=1 ||
         M.DunkIndex<0 || M.DunkIndex>=PowerDunks::Count) return Beat;
     const auto& Take=PowerDunks::Takes[M.DunkIndex];
     const float Run=M.DunkRunRate*(Take.Takeoff-Take.Gather)/(Take.Release-Take.Gather);

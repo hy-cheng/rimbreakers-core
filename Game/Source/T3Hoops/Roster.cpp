@@ -49,7 +49,7 @@ int FMatch::PassChoice(int I,V2 Aim,int Requested) const
     for (int J:Teammates(I))
     {
         if (!CanReceive(J)) continue;
-        const V2 At=TeamSize==3 ? PassBoundary::Target(*this,A[J].P) : A[J].P;
+        const V2 At=PassBoundary::Target(*this,A[J].P);
         const V2 To=At-A[I].P;
         double Value=Aim|To.GetSafeNormal();
         if (Aim.Size()<T.InputMin || Aim.IsNearlyZero())

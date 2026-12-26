@@ -8,7 +8,7 @@ CORE_TEST(FGlassSealTest, "T3.Glass.FrameSeal")
 bool FGlassSealTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,false,FString(),3);
+    M.Start(-1,119,nullptr,180,false);
     M.Phase=EPlay::Shot;
     M.Team=0;
     M.Owner=1;

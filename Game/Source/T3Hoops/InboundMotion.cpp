@@ -7,7 +7,7 @@
 // the sideline. Both need assignments before anyone starts the reset run.
 void FMatch::SetBoundaryDefense()
 {
-    if (TeamSize!=3 || !Resetting) return;
+    if (!Resetting) return;
     BoundaryReset=true;
     Matchups(PassReceiver);
     for (int I:TeamPlayers(1-Team))
@@ -54,7 +54,7 @@ void FMatch::InboundMotion(float Dt)
             Ball.X += Sign * RollSpeed * Remaining;
         }
     }
-    const bool Landing=Retreat && TeamSize==3 && !HumanControlled(Owner) &&
+    const bool Landing=Retreat && !HumanControlled(Owner) &&
         IsPlayer(Actor) && TeamOf(Actor)!=Team && A[Actor].Landing>0 && !OffCourt(Actor);
     // Take one common obstacle position before either player moves.
     const V2 Feet=Landing ? A[Actor].P : V2{};
@@ -90,7 +90,7 @@ void FMatch::InboundMotion(float Dt)
         // erase momentum on that tick, and the third runner stays live.
         const bool Plant=Elapsed>0 && (I==Owner || I==PassReceiver);
         V2 To=Formation[I]-P.P;
-        const bool Return=Retreat && I==Actor && TeamOf(I)!=Team && TeamSize==3 && !HumanControlled(I) &&
+        const bool Return=Retreat && I==Actor && TeamOf(I)!=Team && !HumanControlled(I) &&
             To.Size()>T.Gap;
         if (Return) To=HoopsAI::ReturnLane(*this,I,To);
         // A dunker can still be on the rim as the inbounder approaches.
@@ -111,7 +111,7 @@ void FMatch::InboundMotion(float Dt)
         // normal sprint cost only while the CPU has ground left to cover.
         const bool Burn = Retreat && TeamOf(I) != Team && (LocalTeams ? Cpu[I] : I != Selected) &&
             CanSprint(I) && To.Size() > T.Defense.RecoveredM &&
-            (TeamSize!=3 || P.Hot || Time<=T.Possession ||
+            (P.Hot || Time<=T.Possession ||
              P.Fuel>=TurboCapacity(I)*.20f + T.SprintCost*(P.Sprinting ? Dt : .25f));
         const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Ball-P.P;
         // Start opening to the receiver while braking into pickup range.

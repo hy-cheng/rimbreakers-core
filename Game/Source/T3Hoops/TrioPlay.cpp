@@ -64,7 +64,7 @@ void FTrioMotionRequests::Update(const FMatch &M)
     for (int I : M.Players())
     {
         const auto &P = M.A[I];
-        if (M.TeamSize == 3 && P.Sealed)
+        if (P.Sealed)
             Pair(Motion.RequestBoxOut(I, P.Rival));
         if (P.Route != ERoute::Set || M.Phase != EPlay::Carry) continue;
         // A switch changes the handler's mark. Keep the original navigator
@@ -92,9 +92,7 @@ void FTrioMotionRequests::Update(const FMatch &M)
                 continue;
             }
             const auto Route = M.A[I].Route;
-            const bool Visible = M.TeamSize == 3 || Route == ERoute::Approach || Route == ERoute::Set ||
-                                 Route == ERoute::Roll || Route == ERoute::Pop;
-            PublishMotion(S, M, I, Visible ? Motion.RequestRoute(I) : FTrioMotion::FCue{});
+            PublishMotion(S, M, I, Motion.RequestRoute(I));
         }
 }
 
@@ -105,7 +103,7 @@ namespace HoopsAI
 // ball and the kick-out. A fallen or stunned defender cannot cover it.
 int PaintRunner(const FMatch& M)
 {
-    if (M.TeamSize!=3 || M.PosterLocked) return -1;
+    if (M.PosterLocked) return -1;
     const V2 Hoop=M.Rim(M.Team);
     int Best=-1;
     double Near=UE_BIG_NUMBER;
@@ -182,7 +180,7 @@ static bool PaintRotation(FMatch& G,FMatch& M,FTrioCall& Call,FInteriorTrade& Tr
 {
     const int Previous=Call.PaintGuard;
     Call.PaintGuard=-1;
-    if (M.TeamSize!=3 || M.Basics || M.Phase!=EPlay::Carry || G.Phase!=M.Phase ||
+    if (M.Basics || M.Phase!=EPlay::Carry || G.Phase!=M.Phase ||
         G.Owner!=M.Owner) return false;
     const int H=M.Owner, Point=G.A[H].Mark;
     const V2 Ball=M.A[H].P, Hoop=M.Rim(M.Team);
@@ -297,14 +295,14 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
     const int HumanMark = M.TeamOf(M.Selected) == 1 - M.Team ? M.NearestOpponent(M.Selected) : -1;
     const auto &H = M.A[M.Owner];
     const bool CanTrade = M.Phase == EPlay::Carry && !H.Committed && !H.Hold;
-    const bool Settled=(CanTrade || M.Phase==EPlay::Pass) && M.TeamSize==3 && !Call.Retreating &&
+    const bool Settled=(CanTrade || M.Phase==EPlay::Pass) && !Call.Retreating &&
         M.Live>=Call.CommitUntil &&
         G.Phase==M.Phase && G.Owner==M.Owner && M.InFrontcourt(H.P) &&
         !H.Lay && !H.Air && !G.A[G.Owner].Committed && !G.A[G.Owner].Hold &&
         G.Audit.Help.Vacated<0 && G.Audit.Help.Pending<0 && G.Trap.Handler<0;
     // A screen or a help rotation can earn a real mismatch. Don't
     // repair it while the offense is still using the advantage.
-    const bool MatchSize=M.TeamSize==3 && !M.Basics && !Pickup && !Call.Retreating &&
+    const bool MatchSize=!M.Basics && !Pickup && !Call.Retreating &&
         M.Live>=Call.CoverUntil && M.Live>=Call.CommitUntil &&
         G.Audit.Help.Vacated<0 && G.Trap.Handler<0;
     const bool CanCall=Settled && M.Live-Call.InteriorAt>=1.2f;

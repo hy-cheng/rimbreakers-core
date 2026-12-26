@@ -11,7 +11,7 @@ namespace
 {
 void PerimeterCatch(FMatch &M, int Size, int Team, int Seed = 42)
 {
-    M.Start(-1, Seed, nullptr, 180, true, FString(), Size);
+    M.Start(-1, Seed, nullptr, 180, true);
     M.ConfigureQuickMatch();
     const int I = M.First(Team), J = M.First(1 - Team);
     M.Gain(I + 1);

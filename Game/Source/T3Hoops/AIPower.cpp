@@ -5,12 +5,7 @@ namespace HoopsAI
 {
 bool PowerAtRisk(const FMatch &M, int Side)
 {
-    if (M.TeamSize == 3 || !M.EarnedSpecials() || !M.PowerSegmentsFull(Side)) return false;
-    const auto &R = M.ChargeRules();
-    const int Room = R.PowerSegments * R.Signature.Cost - M.TeamPower(Side);
-    // A basket and its assist refill the same bar. G4 rounds each award separately.
-    const int Next = Side == M.Team ? R.PowerGain(R.Make) + R.PowerGain(R.Assist) : R.PowerGain(R.Stop);
-    return Room < Next;
+    return false;
 }
 
 bool PowerShot(const FLook &Skill, const FLook &Ordinary)
@@ -60,46 +55,6 @@ float Priority(const FMatch &M, int I)
 
 void ChoosePower(FMatch &M, FCommands *Commands, const bool *Done, float Dt)
 {
-    if (M.TeamSize == 3 || !M.EarnedSpecials()) return;
-    for (int Side : {0, 1})
-    {
-        int Left = M.PowerSegmentsFull(Side);
-        FMatch::FSlots Bids;
-        for (int I : M.TeamPlayers(Side))
-        {
-            auto &C = Commands[I];
-            if (!C.Special || Done[I]) continue;
-            const bool CPU = M.LocalTeams || M.Basics ? M.Cpu[I] : I != M.Selected;
-            // Keep the live press intact even when invalid. Gameplay
-            // supplies the human's rejection and owns every actual debit.
-            const bool Legal = M.CanSpendPower(I) && M.Signature(I, C, Dt, true);
-            if (!CPU)
-            {
-                if (Legal) --Left;
-                continue;
-            }
-            if (!Legal || (M.TeamReach[Side] && Side != M.Team && M.Data[I].SkillKit() == "Skill_Needle_Rush"))
-            {
-                C.Special = false;
-                continue;
-            }
-            Bids.Add(I);
-        }
-        // Spend only on useful requests. A second full segment can fund
-        // another legal action. Equal values keep the stable roster order.
-        while (!Bids.IsEmpty() && Left > 0)
-        {
-            int Best = 0;
-            for (int K = 1; K < Bids.Num(); ++K)
-                if (Priority(M, Bids[K]) > Priority(M, Bids[Best])) Best = K;
-            Bids.RemoveAt(Best);
-            --Left;
-        }
-        for (int I : Bids)
-        {
-            Commands[I].Special = false;
-            if (M.Plans[I].Roof) Commands[I].Jump = true;
-        }
-    }
+    return;
 }
 }

@@ -153,7 +153,7 @@ void FMatch::SeekFinish(int I,float Age)
         const double Turn=FMath::SmoothStep(U.SpinStart,U.SpinEnd,Age);
         P.FinishAxis=Approach.GetRotated(FMath::RadiansToDegrees(FMath::Lerp(Start,End,Turn)));
         Target=Basket+Offset(P,Root-PivotRim);
-        if (TeamSize==3 && Phase==EPlay::Dunk && I==Owner && Age<U.Takeoff &&
+        if (Phase==EPlay::Dunk && I==Owner && Age<U.Takeoff &&
             V2::Distance(Origin,Basket)>U.StartDistanceM)
         {
             const V2 Check=PivotCheck(Origin,Basket);
@@ -251,7 +251,7 @@ void FMatch::AdvanceFinish(float Dt)
     {
         // Borrow the dribble-run lead-in. All distance correction ends before clip frame zero.
         const V2 Axis=(Goal-Origin).GetSafeNormal();
-        const V2 Start=TeamSize==3 && V2::Distance(Origin,Goal)>U.StartDistanceM
+        const V2 Start=V2::Distance(Origin,Goal)>U.StartDistanceM
             ? PivotCheck(Origin,Goal) : Goal-Axis*U.StartDistanceM;
         const V2 Target=FMath::Lerp(Origin,Start,FMath::SmoothStep(0.f,Duration,Elapsed));
         const V2 Delta=Target-A[Owner].P;
@@ -365,7 +365,7 @@ void FMatch::AdvanceFinish(float Dt)
     {
         const FVector Hand=P.ForwardRig ? Sample(PivotForward,Age) : Sample(PivotGuard,Age);
         Ball=Goal+Offset(P,Hand-PivotRim);
-        if (TeamSize==3 && Age<U.Takeoff && V2::Distance(Origin,Goal)>U.StartDistanceM)
+        if (Age<U.Takeoff && V2::Distance(Origin,Goal)>U.StartDistanceM)
             Ball=P.P+Offset(P,Hand-Sample(PivotRoot,Age));
         Z=Hand.Z;
     }

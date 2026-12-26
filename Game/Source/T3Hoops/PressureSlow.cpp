@@ -35,7 +35,7 @@ const FPressureRules& PressureRules()
 
 float PassivePressureScale(const FMatch& M)
 {
-    return M.TeamSize==3 ? PressureRules().PassiveScale : 1.f;
+    return PressureRules().PassiveScale;
 }
 
 float PressureDriveWindow() { return PressureRules().DriveWindowS; }

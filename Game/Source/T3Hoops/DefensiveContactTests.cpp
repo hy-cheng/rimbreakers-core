@@ -7,7 +7,7 @@ bool FDefensiveTouchTest::RunTest(const FString&)
     constexpr int Size = 3;
     {
         FMatch M;
-        M.Start(-1,119,nullptr,0,false,FString(),Size);
+        M.Start(-1,119,nullptr,0,false);
         M.Gain(0);
         M.Live=1; // Act ignores inputs before the live clock starts.
         const int D=Size;

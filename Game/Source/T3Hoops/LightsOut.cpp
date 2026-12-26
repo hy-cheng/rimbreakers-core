@@ -282,7 +282,7 @@ void Seek(FMatch& M,int I,float Time)
         Feet=Track.World(From,Dir,P.ForwardRig,At)+FVector((Gather-From)*Track.OriginWeight(At),0);
         Ball=Track.Ball(From,Dir,P.ForwardRig,At,Gather);
     }
-    if (Dani && M.TeamSize==3 && M.Phase==EPlay::Dunk && I==M.Owner)
+    if (Dani && M.Phase==EPlay::Dunk && I==M.Owner)
     {
         // The fake must be judged at the captured feet. After the bite,
         // carry more of the chosen dunk's travel on the grounded drive.

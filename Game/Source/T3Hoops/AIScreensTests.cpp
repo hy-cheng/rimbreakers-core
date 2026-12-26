@@ -16,7 +16,7 @@ bool FPressBreakTest::RunTest(const FString &)
     for (int Team : {0, 1})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), Size);
+        M.Start(-1, 119, nullptr, 180, false);
         const int H = M.First(Team), D = M.First(1 - Team), S = H + 1;
         M.Gain(H);
         M.Selected = H;
@@ -76,7 +76,7 @@ bool FHumanCallTest::RunTest(const FString &)
     for (int Sign : {-1, 1})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), 3);
+        M.Start(-1, 119, nullptr, 180, false);
         const int H = M.First(Team), D = M.First(1 - Team), S = H + 2;
         M.Gain(H);
         M.Selected = H;
@@ -156,7 +156,7 @@ bool FAIPickReadTest::RunTest(const FString &)
     for (int Team : {0, 1})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), Size);
+        M.Start(-1, 119, nullptr, 180, false);
         const int H = M.First(Team), D = M.First(1 - Team), S = H + Size - 1;
         M.Gain(H);
         M.Live = 3;
@@ -324,7 +324,7 @@ bool FAIPickExitTest::RunTest(const FString &)
     for (auto Branch : {EScreenResult::Over, EScreenResult::Under, EScreenResult::Caught, EScreenResult::LaidOut})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), Size);
+        M.Start(-1, 119, nullptr, 180, false);
         M.Gain(0);
         const int S = Size - 1, D = Size;
         auto &P = M.A[S];
@@ -396,7 +396,7 @@ bool FAIPickOutletTest::RunTest(const FString &)
     for (int Team : {0, 1})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), 3);
+        M.Start(-1, 119, nullptr, 180, false);
         const int H = M.First(Team), D = M.First(1 - Team), W = H + 1, S = H + 2;
         M.Gain(H);
         M.Live = 4;
@@ -445,7 +445,7 @@ bool FAIPickNearTest::RunTest(const FString &)
     for (int Team : {0, 1})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, false, FString(), 3);
+        M.Start(-1, 119, nullptr, 180, false);
         const int H = M.First(Team), D = M.First(1 - Team), W = H + 1, S = H + 2;
         M.Gain(H);
         M.Live = 4;
@@ -514,7 +514,7 @@ bool FAIPickSwingTest::RunTest(const FString &)
     for (bool Under : {false, true})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+        M.Start(-1, 119, nullptr, 180, true);
         M.ConfigureQuickMatch();
         M.Gain(0);
         M.Live = 4;
@@ -566,7 +566,7 @@ bool FScreenPassHookTest::RunTest(const FString &)
     for (bool Contact : {false,true})
     {
         FMatch M;
-        M.Start(-1,404,nullptr,180,false,FString(),3);
+        M.Start(-1,404,nullptr,180,false);
         M.Gain(0);
         M.Live=5;
         constexpr int Cutter=1, Setter=2, Guard=4;

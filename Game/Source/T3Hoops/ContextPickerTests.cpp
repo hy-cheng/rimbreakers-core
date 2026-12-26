@@ -8,7 +8,7 @@ bool FContextPickerTest::RunTest(const FString&)
 {
     using namespace SigMoves;
     FMatch Base;
-    Base.Start(-1,119,nullptr,180,false,FString(),3);
+    Base.Start(-1,119,nullptr,180,false);
     Base.Gain(0);
     Base.Live=5;
     Base.Data[0].Handle=Base.T.Drive.EliteHandle;

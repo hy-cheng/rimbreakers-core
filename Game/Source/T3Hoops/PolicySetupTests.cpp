@@ -13,7 +13,7 @@ bool FSharedStopSetup::RunTest(const FString &)
             const int Stop = (Side + 1) * Size - 1;
             Roster[Stop] = "freya_lindqvist";
             FMatch M;
-            M.Start(-1, 119, Roster, 180, false, FString(), Size);
+            M.Start(-1, 119, Roster, 180, false);
             RimRoster::Deal(M);
             const int Handler = M.First(1 - Side);
             M.Gain(Handler);

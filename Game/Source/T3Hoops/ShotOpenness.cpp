@@ -8,7 +8,7 @@ FOnGreen OnGreen;
 
 EAssist Assist(const FMatch& M, int Shooter)
 {
-    if (M.TeamSize != 3 || !M.IsPlayer(Shooter)) return EAssist::None;
+    if (!M.IsPlayer(Shooter)) return EAssist::None;
     const bool Human = M.HumanControlled(Shooter);
     bool OpposingPlayer = false;
     for (int J : M.Opponents(Shooter))
@@ -158,10 +158,10 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
     // Reward a clean catch only while the shooter is still wide open.
     // Set Square already gives the larger plant bonus. Never stack the two.
     constexpr float CatchGreen=1.25f;
-    if (M.TeamSize==3 && P.CatchJumper && !Lay && Open.WideOpen && !P.Planted)
+    if (P.CatchJumper && !Lay && Open.WideOpen && !P.Planted)
         W.GreenS *= CatchGreen;
     W.GoodS = GoodBaseS * FMath::Max(GoodFloor, 1 - GoodSlope * C);
-    if (M.TeamSize == 3 && M.HumanControlled(I))
+    if (M.HumanControlled(I))
     {
         if (!FGameDifficulty::IsEasyDifficulty())
         {

@@ -7,7 +7,7 @@ CORE_TEST(FLooseRaceTest, "T3.Trio.LooseRace")
 bool FLooseRaceTest::RunTest(const FString&)
 {
     FMatch Base;
-    Base.Start(-1,119,nullptr,180,false,FString(),3);
+    Base.Start(-1,119,nullptr,180,false);
     Base.Gain(0);
     Base.Live=3;
     for (auto& P:Base.ActiveAthletes()) P.Lock=10;

@@ -4,7 +4,7 @@
 
 namespace {
 void Open(FMatch& m, int seed = 97) {
-    m.Start(-1, seed, nullptr, 60, true, FString(), 3);
+    m.Start(-1, seed, nullptr, 60, true);
     m.ConfigureQuickMatch();
     m.LegendaryDurationS = 0;
 }

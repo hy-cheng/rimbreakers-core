@@ -90,14 +90,14 @@ float StripChance(const FMatch& M,int H,int D)
 
 float CleanChainChance(const FMatch& M,int H)
 {
-    if (M.TeamSize!=3 || !M.IsPlayer(H)) return 0.f;
+    if (!M.IsPlayer(H)) return 0.f;
     const auto& R=Rules();
     return 1.f/(1.f+FMath::Exp(-(M.Data[H].Handle-R.CleanChainMid)/FMath::Max(R.CleanChainWidth,.1f)));
 }
 
 float Elite(const FMatch& M,int H)
 {
-    if (M.TeamSize!=3 || !M.IsPlayer(H)) return 0.f;
+    if (!M.IsPlayer(H)) return 0.f;
     const auto& R=Rules();
     return FMath::Clamp((M.Data[H].Handle-R.EliteHandle)/FMath::Max(R.EliteTopHandle-R.EliteHandle,1.f),0.f,1.f);
 }
@@ -144,7 +144,7 @@ int PlainGuard(const FMatch& M,int H)
 
 static float BounceRate(const FMatch& M,int H)
 {
-    if (M.TeamSize==3 && M.Dribbling && M.DribbleBeat.Hz>0) return M.DribbleBeat.Hz;
+    if (M.Dribbling && M.DribbleBeat.Hz>0) return M.DribbleBeat.Hz;
     return CarryBounce::TravelRate(float(M.A[H].Velocity.Size()));
 }
 

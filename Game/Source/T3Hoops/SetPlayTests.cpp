@@ -19,7 +19,7 @@ bool FSetEntryTest::RunTest(const FString &)
         FMatch M;
         FName Lineup[6];
         for (int J=0; J<6; ++J) Lineup[J]=Players[(J+3*Side)%6];
-        M.Start(-1,75,Lineup,300,true,FString(),3);
+        M.Start(-1,75,Lineup,300,true);
         M.ConfigureQuickMatch();
         const int Lead=M.First(Side), Wing=Lead+1, D=M.First(1-Side);
         M.Phase=EPlay::Loose;
@@ -113,7 +113,7 @@ bool FQuickSetTest::RunTest(const FString &)
     for (int Side : {-1,1})
     {
         FMatch M;
-        M.Start(-1,75,nullptr,300,true,FString(),3);
+        M.Start(-1,75,nullptr,300,true);
         M.ConfigureQuickMatch();
         const int H=M.First(Team), W=H+1, B=H+2, D=M.First(1-Team);
         M.Phase=EPlay::Loose;

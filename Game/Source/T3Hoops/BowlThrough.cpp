@@ -100,7 +100,7 @@ float FMatch::DriveChance(int I,int J) const
     // that band, keeping the advantage continuous at both shoulders.
     const float Gap=Data[I].Handle-Data[J].Steal;
     const float Beyond=FMath::Max(0.f,FMath::Abs(Gap)-10.f);
-    const float Ease=TeamSize==3 ? Beyond*FMath::SmoothStep(0.f,10.f,Beyond) : 0.f;
+    const float Ease=Beyond*FMath::SmoothStep(0.f,10.f,Beyond);
     const float Edge=Gap*R.DriveSlope+FMath::Sign(Gap)*Ease*(R.DriveSlopeTrio-R.DriveSlope);
     return FMath::Clamp(R.DriveBase+Edge
         +R.DrivePace*(Data[I].Pace-Data[J].Pace)+(Move && !P.Repeat ? R.MoveBonus : 0.f)

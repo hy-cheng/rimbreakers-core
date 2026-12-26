@@ -35,7 +35,7 @@ bool FTrioClockFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
     FMatch M;
-    M.Start(0,119,nullptr,0,false,FString(),3);
+    M.Start(0,119,nullptr,0,false);
     M.ConfigureQuickMatch();
     TestEqual(TEXT("Single regulation in seconds"),M.Time,180.f);
     TestEqual(TEXT("Opening possession"),M.Clock,14.f);
@@ -77,7 +77,7 @@ bool FTrioTurnoverFlow::RunTest(const FString&)
         FMatch M;
         // Use manual wings so the steal cannot trigger an automatic catch finish.
         const FName Names[]={"val_kovacs","amara_okafor","dani_reyes","ishani_menon","mina_takahashi","ji_yeon_park"};
-        M.Start(Side,119,Names,180,false,FString(),3);
+        M.Start(Side,119,Names,180,false);
         M.ConfigureQuickMatch();
         const int D=M.First(Side), Wing=D+2, H=M.First(1-Side)+2;
         M.Gain(H);
@@ -140,7 +140,7 @@ bool FTrioContactFlow::RunTest(const FString&)
     for (bool Cut:{false,true})
     {
         FMatch M;
-        M.Start(Side,119,nullptr,0,false,FString(),Size);
+        M.Start(Side,119,nullptr,0,false);
         M.ConfigureQuickMatch();
         M.LocalTeams=true;
         const int Runner=M.First(Side)+Size-1, Defender=M.First(1-Side)+Size-1;
@@ -195,7 +195,7 @@ bool FTrioGlassFlow::RunTest(const FString&)
     for (bool Offensive:{true,false})
     {
         FMatch M;
-        M.Start(Side,119,nullptr,180,false,FString(),3);
+        M.Start(Side,119,nullptr,180,false);
         M.ConfigureQuickMatch();
         const int Shooter=M.First(Side), Winner=M.First(Offensive ? Side : 1-Side)+2;
         HoldJumper(M,Shooter,5);
@@ -228,7 +228,7 @@ bool FTrioHornFlow::RunTest(const FString&)
     for (bool Early:{true,false})
     {
         FMatch M;
-        M.Start(Side,119,nullptr,180,false,FString(),3);
+        M.Start(Side,119,nullptr,180,false);
         M.ConfigureQuickMatch();
         const int Shooter=M.First(Side)+2;
         HoldJumper(M,Shooter,M.ThreeLine()+1);
@@ -273,7 +273,7 @@ bool FTrioStopFlow::RunTest(const FString&)
             "ishani_menon","sina_taufa","amara_okafor"};
         if (Side) for (int I=0;I<3;++I) Swap(Lineup[I],Lineup[I+3]);
         FMatch M;
-        M.Start(1-Side,119,Lineup,180,false,FString(),3);
+        M.Start(1-Side,119,Lineup,180,false);
         RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int H=M.First(Side)+2, D=M.First(1-Side)+2;
@@ -310,7 +310,7 @@ bool FTrioStopFlow::RunTest(const FString&)
         TestTrue(TEXT("Already airborne hand still blocks at zero"),M.Phase==EPlay::Final &&
             M.Last==D && M.BlockedAttempt && !M.Score[Side] && M.Id==Trip);
 
-        M.Start(1-Side,119,Lineup,180,false,FString(),3);
+        M.Start(1-Side,119,Lineup,180,false);
         RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         HoldJumper(M,H,2.5f);
@@ -348,7 +348,7 @@ bool FTrioScoringFlow::RunTest(const FString&)
     for (int Points:{2,3})
     {
         FMatch M;
-        M.Start(1-Side,119,nullptr,0,false,FString(),Size);
+        M.Start(1-Side,119,nullptr,0,false);
         M.ConfigureQuickMatch();
         const int Shooter=M.TeamPlayers(Side).Last(), Next=M.TeamPlayers(1-Side).Last();
         HoldJumper(M,Shooter,Points==2 ? 4.f : M.ThreeLine()+1);

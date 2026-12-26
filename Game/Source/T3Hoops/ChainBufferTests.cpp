@@ -9,7 +9,7 @@ namespace ChainBufferTest
 {
 static void Set(FMatch& M,const FName (&Six)[6])
 {
-    M.Start(0,119,Six,180,false,FString(),3);
+    M.Start(0,119,Six,180,false);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Gain(0);

@@ -89,7 +89,7 @@
                  "turnDegPerS": 720},
     "clock": {"possessionS": 12, "offensiveBoardS": 6},
     "shot": {"bankPct": 5, "bankDistanceM": [2,6], "bankAngleDeg": [25,60],
-             "layBasePct": 70, "layScale": 0.32, "layLegacyBasePct": 55, "layLegacyScale": 0.55,
+             "layBasePct": 70, "layScale": 0.32,
              "layContestMax": 1.15, "layContestMin": 0.65, "layContestPivot": 30, "layContestSlope": 0.007, "layDistanceM": 2, "layPerM": 4,
              "layMaxPct": 98},
     "pass": {"leadS": 0.20, "leadCapM": 1, "minFlightS": 0.12,

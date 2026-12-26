@@ -125,8 +125,7 @@ void FMatch::Glass(float Dt)
             A[J].Sealed = false;
             A[J].Seal = 0;
             A[J].Rank = UnsealedRank[J];
-            if (TeamSize == 3)
-                Audit.TrioMotion.SealBroken(*this, J, I);
+            Audit.TrioMotion.SealBroken(*this, J, I);
         }
     }
     auto Better = [&](int I, int J) {
@@ -151,7 +150,7 @@ void FMatch::Secure(int I)
     bool Under = V2::Distance(P.P, Hoop) <= T.Under;
     // Catching on the way down can carry the rebounder inside before
     // the next legal action. Use only the existing airborne stride.
-    if (Auto && !Under && TeamSize == 3 && !Basics && !HumanControlled(I) &&
+    if (Auto && !Under && !Basics && !HumanControlled(I) &&
         P.Air && P.BoardCarry && Phase == EPlay::Loose && ReboundAvailable)
     {
         const float Remaining = FMath::Max(0.f, AirTime(P) - FMath::Max(P.Air, Windup(P)));
@@ -186,7 +185,7 @@ void FMatch::Secure(int I)
         // On a loose pickup there was no rebound jump or landing lock.
         // Pay for the plant before the automatic second effort. If the
         // stop takes us out of putback range, keep the live possession.
-        if (TeamSize==3 && !Basics && !HumanControlled(I) && !P.Air && P.Velocity.Size()>T.PlantSpeed)
+        if (!Basics && !HumanControlled(I) && !P.Air && P.Velocity.Size()>T.PlantSpeed)
         {
             const double SpeedMps=P.Velocity.Size();
             const V2 Plant=P.P+P.Velocity.GetSafeNormal()*StopDistance(I,SpeedMps);

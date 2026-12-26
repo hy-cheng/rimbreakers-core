@@ -6,7 +6,7 @@ CORE_TEST(FDunkReachabilityTest, "T3.Rules.DunkReachability")
 bool FDunkReachabilityTest::RunTest(const FString&)
 {
     FMatch Base;
-    Base.Start(-1,119,nullptr,180,true,FString(),3);
+    Base.Start(-1,119,nullptr,180,true);
     Base.ConfigureQuickMatch();
     Base.Gain(0);
     Base.Live=5;

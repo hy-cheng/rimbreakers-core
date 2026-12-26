@@ -67,9 +67,6 @@ bool FMatch::Setup(int I,const FMatch& V)
     }
     if (Carrying && UsePowerWindow(*this, R, Delivery))
         return true;
-    // A banked ultimate without a legal trigger need not strand team POWER.
-    const bool SkillReady = V.TeamSize != 3 && V.Ready(I) && (!Full || (PowerAtRisk(V, V.TeamOf(I)) &&
-        (!Carrying || (!ProtectLead(V) && Deadline(V) > T.Shot.BestLookByS))));
     if(V.TeamOf(I)!=V.Team)
     {
         // Once the ball threatens the rim, guard it before anticipating an
@@ -153,23 +150,6 @@ bool FMatch::Setup(int I,const FMatch& V)
                     if (Helper == I)
                         return Run(H.P + Unit(P.P - H.P) * CageGap);
                 }
-        if (SkillReady && K == "ChasePin" && V.Phase == EPlay::Carry &&
-            Gap(P.P, H.P) < 5 && Gap(H.P, RimAt) < 7 &&
-            ((H.P - P.P) | (RimAt - H.P)) > 0 && (H.Velocity | Unit(RimAt - H.P)) > T.DriveSpeed)
-        {
-            N.Edge.Special = true;
-            return true;
-        }
-        if (SkillReady && V.Phase == EPlay::Carry)
-        {
-            double GapH=Gap(P.P,H.P);
-            if((K=="CageStrip" && GapH<5 && Gap(V.A[Support].P,H.P)<3) ||
-               (K=="BlackoutPin" && GapH<4.5 && V.Facing(P,H.P) &&
-                (H.Hold || (GapH > T.HandRange && Gap(H.P, RimAt) < T.Shot.OrdinaryThreeMaxM &&
-                            Gap(H.P, RimAt) >= D.UltimateMinM && H.Velocity.Size() < T.DriveSpeed))) ||
-               (K=="ChasePin" && GapH<5 && ((H.P-P.P)|(RimAt-H.P))>0 && (H.Committed || (H.Velocity|(RimAt-H.P))>0) && Gap(H.P,RimAt)<5))
-            {N.Edge.Special=true; return true;}
-        }
         // Shade the expected trigger before the next stop or shared award.
         // Keep ordinary contests available until the charge actually lands.
         if (Primed && !Full && !H.Hold && !H.Committed && V.Phase == EPlay::Carry)
@@ -386,8 +366,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             for (const auto *Pair : {&T.Partner.SpotsMWing, &T.Partner.SpotsMCorner, &T.Partner.SpotsMDunker})
             {
                 V2 At = Spot(V, *Pair, Side);
-                if (K == "ApexThree" && (V.TeamSize == 3 ? !V.OrbitalRange(At) :
-                    Gap(At, RimAt) < D.UltimateArcM + T.Decision.ArrivalM))
+                if (K == "ApexThree" && (!V.OrbitalRange(At)))
                     continue;
                 if (K == "VerticalMonsterDunk")
                     At = RimAt + Unit(At - RimAt) * FMath::Min(Gap(At, RimAt), double(D.UltimateMaxM - T.Decision.ArrivalM));
@@ -478,26 +457,6 @@ bool FMatch::Setup(int I,const FMatch& V)
         if (Prepare && Other.UltimatePrimary == "SplitLaser" && V.Live - V.Takeaway < Other.UltimateWindowS)
             return Run(InsideArcTarget(V, RimAt - Axis * 2. + V2(0, P.P.Y), T.Decision.ArrivalM));
         const double Weak = H.P.Y >= 0 ? -1. : 1.;
-        if (V.TeamSize != 3 && (Primed || V.Ready(I)) && K == "ApexThree")
-        {
-            // A short pop is enough to reset Orbital Three. Stay on the
-            // legal side of the arc for Left Margin if still charging.
-            V2 Target = Spot(V, T.Partner.SpotsMWing, int(Weak));
-            double Merit = -UE_BIG_NUMBER;
-            for (int Sign : {int(Weak), -int(Weak)})
-                for (const auto *Pair : {&T.Partner.SpotsMWing, &T.Partner.SpotsMCorner})
-                {
-                    const V2 At = Spot(V, *Pair, Sign);
-                    const double Lane = Clearance(H.P, At);
-                    const double Value = FMath::Min(Lane, double(T.Pass.OpenM)) - ETA(V, I, At);
-                    if (Gap(At, H.P) > T.Pass.OpenM && Value > Merit)
-                    {
-                        Target = At;
-                        Merit = Value;
-                    }
-                }
-            return Run(Target);
-        }
         if (Primed && K == "PartnerMonsterDunk")
         {
             const V2 Wing = RimAt - Axis * 7.6 + V2(0, Weak * 4.6);
@@ -512,7 +471,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         if (Other.UltimatePrimary == "BlindGlassLob" && V.Ready(Partner) && Gap(H.P, RimAt) < 12)
             return Run(Spot(V, T.Partner.SpotsMDunker, int(Weak)));
         if (Primed && K == "SplitLaser" && V.Live - V.Takeaway < D.UltimateWindowS)
-            return Run(Axis * (V.TeamSize == 3 ? T.Partner.SpaceM : -7.) + V2(0, Weak * 4.));
+            return Run(Axis * T.Partner.SpaceM + V2(0, Weak * 4.));
         if (Primed && K == "VerticalMonsterDunk")
         {
             // Start the catch window on an open elbow. Prefer the short
@@ -548,7 +507,7 @@ bool FMatch::Setup(int I,const FMatch& V)
     // A clean scoring feed can fill the finisher and passer together.
     // Do not burn that assist window with a long setup or another dribble.
     if (Feed && !Delivery.CreatesUltimate && Mate.Free() &&
-        (Other.UltimatePrimary == "VerticalMonsterDunk" || (V.TeamSize != 3 && Other.UltimatePrimary == "ApexThree")) &&
+        (Other.UltimatePrimary == "VerticalMonsterDunk") &&
         P.Caught < T.Ability.ClutchHoldMaxS && Deadline(V) > T.Shot.BestLookByS &&
         !V.Grace && !V.Victims && !Full)
     {
@@ -584,7 +543,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         // On a live recovery a trailing guard can look valuable simply
         // because the handler is too far out to shoot. Take the open
         // shoulder first. Attack can still find relief if the lane closes.
-        const bool Advance = V.TeamSize != 3 || !V.AfterLiveStop(T.Pass.OutletWindowS) ||
+        const bool Advance = !V.AfterLiveStop(T.Pass.OutletWindowS) ||
             Delivery.OpenPoints || Gap(Delivery.End, RimAt) + T.Pass.AheadM < Gap(P.P, RimAt);
         if (!Advance && !V.InFrontcourt(P.P) && !P.DeadDribble && !P.Hold && !P.Committed &&
             !Crowded(V,I,T.Pass.PressureM) && DriveToRim(R,N,T.DriveSpeed))
@@ -674,49 +633,9 @@ bool FMatch::Setup(int I,const FMatch& V)
         N.Edge.Move = Unit(Option.End - P.P);
         return true;
     };
-    if (SkillReady && K == "SplitLaser" && V.AfterLiveStop(D.SignatureWindowS) && P.P.X * Axis.X < 0)
-    {
-        // Riptide chooses its lead point after the exposed wind-up.
-        FMatch Release = V;
-        Release.Clock -= .18f;
-        Release.Time -= .18f;
-        for (int J : V.Players())
-        {
-            if (J == I) continue;
-            for (float Left = .18f; Left > UE_SMALL_NUMBER;)
-            {
-                float Dt = FMath::Min(Left, 1 / T.Verification.SimulationHz);
-                Project(V, J, Release.A[J], Dt);
-                Left -= Dt;
-            }
-        }
-        auto Pass = FPlanRead(Release, I).Delivery(true);
-        if (Pass.Open && Pass.Risk == 0 && Gap(Pass.End, RimAt) + T.Pass.AheadM < Gap(P.P, RimAt))
-            return PoweredFeed(Pass);
-    }
-    if (SkillReady && D.SkillKit() == "Skill_Afterburn" && V.AfterLiveStop(D.SignatureWindowS) &&
-        Gap(P.P, RimAt) > D.SignatureValue)
-    {
-        for (double Lateral : {0., .6, -.6})
-        {
-            V2 Dir = Unit(Axis + V2(0, Lateral));
-            V2 End = P.P + Dir * D.SignatureValue;
-            if (End != V.Bound(End) || Clearance(P.P, End) <= T.Gap + T.Drive.PlantBufferM)
-                continue;
-            N.Edge.Special = true;
-            N.Edge.Move = Dir;
-            return true;
-        }
-    }
-    if (SkillReady && K == "BlindGlassLob")
-    {
-        const auto Lob = R.Delivery(true);
-        if (Lob.Open || (Lob.Cut && Lob.Risk == 0))
-            return PoweredFeed(Lob);
-    }
     if (!Full || !D.UltimatePoints || V.Grace > 0 || V.Victims)
         return false;
-    if (((V.TeamSize != 3 && K == "ApexThree") || K == "VerticalMonsterDunk") && P.Caught > D.UltimateCatchS)
+    if ((K == "VerticalMonsterDunk") && P.Caught > D.UltimateCatchS)
     {
         if (Delivery.Open && Delivery.Risk <= T.Pass.MaxRisk &&
             Deadline(V) > 2 * Delivery.Flight + T.Pass.ReturnLockS + D.UltimateTellS)
@@ -744,10 +663,7 @@ bool FMatch::Setup(int I,const FMatch& V)
     }
     if(K=="SplitLaser" && V.Live-V.Takeaway<D.UltimateWindowS && P.P.X*Axis.X<0)
     {
-        if (V.TeamSize == 3) return false; // Ordinary bring-up advances to the legal half.
-
-        const V2 Lead = V.Lead(Mate) - Axis * (D.UltimateLeadM + T.Decision.ArrivalM);
-        return Run(V2(FMath::Min(Lead.X * Axis.X, P.P.X * Axis.X) * Axis.X, Side * T.Partner.LeakWidthM));
+        return false;
     }
     if (K == "PartnerMonsterDunk" || BandPlay)
     {
@@ -755,14 +671,14 @@ bool FMatch::Setup(int I,const FMatch& V)
         // wing behind a defender. Stop searching if no swept route improves it.
         auto BandGap = [&](V2 At) {
             const double Range = Gap(At, RimAt);
-            if (V.TeamSize == 3 && V.UltimateDunks(K) &&
+            if (V.UltimateDunks(K) &&
                 (!V.InsideDunkArc(At) || !V.UltimateNear(I, Range)))
             {
                 const V2 Goal = UltimatePocket(V, I, RimAt + Unit(At - RimAt) *
                     FMath::Max(double(Range), double(D.UltimateMinM + T.Decision.ArrivalM)));
                 return double(Gap(At, Goal));
             }
-            if (V.TeamSize == 3 && K == "ShammgodDunk") return 0.;
+            if (K == "ShammgodDunk") return 0.;
             return FMath::Max3(double(D.UltimateMinM) - Range, Range - D.UltimateMaxM, 0.);
         };
         double Best = BandGap(P.P);

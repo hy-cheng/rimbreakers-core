@@ -26,7 +26,7 @@ const FLatePressRules& PressRules()
 
 bool PressTime(const FMatch& M)
 {
-    if (M.TeamSize!=3 || M.Time<=0 || M.Time>90) return false;
+    if (M.Time<=0 || M.Time>90) return false;
     const int Lead=M.Score[M.Team]-M.Score[1-M.Team];
     return Lead>=4 || FLatePress::Urgent(M);
 }
@@ -55,7 +55,7 @@ int ClosestGuard(const FMatch& M,V2 Target,int Skip)
 
 bool FLatePress::Urgent(const FMatch& M)
 {
-    if (M.TeamSize!=3 || M.Time<=0 || M.Time>PressRules().Seconds) return false;
+    if (M.Time<=0 || M.Time>PressRules().Seconds) return false;
     const int Lead=M.Score[M.Team]-M.Score[1-M.Team];
     return Lead>0 && Lead<=PressRules().MaxLead;
 }

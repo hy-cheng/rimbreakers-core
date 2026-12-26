@@ -7,7 +7,7 @@ CORE_TEST(FFrameBlockTest, "T3.Block.Frame")
 bool FFrameBlockTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,false,FString(),3);
+    M.Start(-1,119,nullptr,180,false);
     M.Gain(0);
     const int J=M.First(1);
     auto& Q=M.A[J];
@@ -67,7 +67,7 @@ bool FFrameRimTest::RunTest(const FString&)
 {
     const FName Names[]={"val_kovacs","camille_laurent","dani_reyes","amara_okafor","sina_taufa","ishani_menon"};
     FMatch Base;
-    Base.Start(-1,73,Names,180,false,FString(),3);
+    Base.Start(-1,73,Names,180,false);
     Base.Gain(0);
     Base.Live=2;
     auto& H=Base.A[0];

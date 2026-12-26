@@ -26,7 +26,7 @@ const FApproach Approaches[]={{TEXT("top"),V2(-1,0)},{TEXT("wing"),V2(-.7071,.70
 FMatch Court(int Human,int Seed=119)
 {
     FMatch M;
-    M.Start(Human,Seed,nullptr,180,Human<0,FString(),3);
+    M.Start(Human,Seed,nullptr,180,Human<0);
     M.Gain(0);
     M.Live=1;
     const V2 Rim=M.Rim(0);
@@ -402,7 +402,7 @@ bool FRimAttackLateralChaserCatchTest::RunTest(const FString&)
     const V2 TraceRim(-10.5,0);
     constexpr int I=5;
     FMatch M;
-    M.Start(0,73,Lineup,180,false,FString(),3);
+    M.Start(0,73,Lineup,180,false);
     M.Gain(3);
     M.Id=17;
     M.Live=58.239639f;

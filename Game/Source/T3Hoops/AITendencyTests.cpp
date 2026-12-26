@@ -13,7 +13,7 @@ void StageTendency(FMatch &M, int Side)
     using namespace HoopsAI;
     const FName Names[] = {"camille_laurent","luana_ferraz","amara_okafor",
                            "dani_reyes","tala_dizon","freya_lindqvist"};
-    M.Start(-1,119,Names,180,true,FString(),3);
+    M.Start(-1,119,Names,180,true);
     M.ConfigureQuickMatch();
     const int H = M.First(Side);
     M.Gain(H);

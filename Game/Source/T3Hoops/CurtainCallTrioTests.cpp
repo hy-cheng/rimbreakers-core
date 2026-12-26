@@ -14,7 +14,7 @@ bool FCurtainCallTrioClockTest::RunTest(const FString&)
     for (int Case=0; Case<3; ++Case)
     {
         FMatch M;
-        M.Start(0,119,Six,180,false,FString(),3);
+        M.Start(0,119,Six,180,false);
         RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         M.Gain(0);

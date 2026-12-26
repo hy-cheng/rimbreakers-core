@@ -4,7 +4,7 @@
 
 void FMatch::RefreshScreenPass(int Receiver,bool Setter)
 {
-    if (TeamSize!=3 || !IsPlayer(Receiver) || TeamOf(Receiver)!=Team) return;
+    if (!IsPlayer(Receiver) || TeamOf(Receiver)!=Team) return;
     auto& W=A[Receiver].ScreenWindow;
     if (W.Trip!=Id)
     {
@@ -16,7 +16,7 @@ void FMatch::RefreshScreenPass(int Receiver,bool Setter)
 
 bool ScreenPassBonus(const FMatch& M,int Receiver,bool Lob,float DelayS)
 {
-    if (M.TeamSize!=3 || !M.CanReceive(Receiver) || !M.IsTeammate(M.Owner,Receiver) ||
+    if (!M.CanReceive(Receiver) || !M.IsTeammate(M.Owner,Receiver) ||
         M.TeamOf(Receiver)!=M.Team) return false;
     const auto& W=M.A[Receiver].ScreenWindow;
     const float Release=M.Live+DelayS;

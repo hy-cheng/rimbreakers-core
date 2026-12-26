@@ -25,7 +25,7 @@ namespace
 // The caller places the players and sets the clocks and score.
 void LateCourt(FMatch &M, int Seed, int Side, const FName *Lineup = nullptr)
 {
-    M.Start(-1, Seed, Lineup, 180, true, FString(), 3);
+    M.Start(-1, Seed, Lineup, 180, true);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Harness = true;
@@ -423,7 +423,7 @@ bool FLateClockOpeningDriveTest::RunTest(const FString &)
     const FName Lineup[] = {"sina_taufa", "mina_takahashi", "ishani_menon",
                             "val_kovacs", "freya_lindqvist", "soraia_vance"};
     FMatch M;
-    M.Start(-1, 73, Lineup, 180, true, FString(), 3);
+    M.Start(-1, 73, Lineup, 180, true);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Harness = true;

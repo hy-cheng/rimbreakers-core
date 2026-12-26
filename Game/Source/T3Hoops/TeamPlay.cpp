@@ -106,7 +106,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     };
     // On a settled recovery, one guard stays within a short diagonal
     // pass. Leave a live run, a pressure screen and a last shot alone.
-    if (M.TeamSize==3 && M.Phase==EPlay::Carry && M.IsTeammate(M.Owner,I) &&
+    if (M.Phase==EPlay::Carry && M.IsTeammate(M.Owner,I) &&
         M.Data[M.Owner].Pace<60 && !M.InFrontcourt(H.P) && InsideFirst(M,M.Owner) &&
         G.Initiator==I && R.D.Handle>=M.Data[M.Owner].Handle+15 &&
         P.Free() && !P.Cut && !ScreenInProgress(P,N) && !M.Audit.Trio.BackcourtPress &&
@@ -374,8 +374,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             Occupied = true;
     bool ActiveCut = P.Route == ERoute::Roll || P.Route == ERoute::Pop || P.Route == ERoute::Backdoor ||
                      P.Route == ERoute::Flash;
-    bool ArcThreat = M.TeamSize != 3 && R.D.UltimatePrimary == "ApexThree" && (M.CanAfford(I,true) || M.Ready(I)) &&
-                     !Transition(M) && !Double && P.Overplay < B.DenyS;
+    bool ArcThreat = false;
     if (ArcThreat && P.Route != ERoute::Set &&
         P.Route != ERoute::Approach && !ActiveCut)
     {
@@ -476,8 +475,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
                 if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Setup && Top)
                     At = M.Bound(Hoop + Unit(At - Hoop) * (Charged ? R.D.UltimateMaxM - T.Decision.ArrivalM : T.CometMin));
                 bool ArcCatch = Setup && R.D.UltimatePrimary == "ApexThree" && Lane(At) > T.Gap &&
-                    (M.TeamSize == 3 ? M.InFrontcourt(At) :
-                     Gap(At, Hoop) > T.Arc && Gap(At, Hoop) <= R.D.SignatureRadiusM);
+                    M.InFrontcourt(At);
                 double Separation = Gap(H.P, At);
                 for (int J : Mates)
                     if (J != I)
@@ -563,57 +561,6 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
 
 bool FPlanRead::Signature(FCommands &C) const
 {
-    if (M.TeamSize == 3 || !M.Ready(I) || !P.Free())
-        return false;
-    auto &H = M.A[M.Owner];
-    if (D.SkillKit() == "Skill_Clear_Deck")
-        return !M.Ultimate && (M.Phase == EPlay::Shot || M.Phase == EPlay::Dunk) &&
-               Gap(P.P, Hoop) <= T.RoofZone && M.Duration - M.Elapsed >= .25f &&
-               Gap(P.P, M.ReboundSpot) > T.Rebound;
-    if (M.TeamOf(I) == M.Team)
-        return false;
-    if (D.SkillKit() == "Skill_Needle_Rush" && M.Phase == EPlay::Carry && !H.Hold && !H.Lay && !M.TeamReach[M.TeamOf(I)] &&
-        !P.Retreat && M.Facing(P, H.P) && Gap(P.P, H.P) <= T.RushRange)
-    {
-        // A lunge cannot stop an imminent opposing tell. Stay square for
-        // the counter when the ball handler is already in her trigger zone.
-        if (M.CanAfford(I,true) && M.CanUltimate(M.Owner, Unit(Hoop - H.P)))
-            return false;
-        V2 Reach = P.P + Unit(H.P - P.P) * D.SignatureValue;
-        auto Q = H;
-        for (float Left = T.RushWarn + T.RushTime; Left > 0;)
-        {
-            float Dt = FMath::Min(Left, 1 / T.Verification.SimulationHz);
-            Project(M, M.Owner, Q, Dt);
-            Left -= Dt;
-        }
-        FMatch Rush = M;
-        Rush.A[I].P = Reach;
-        bool Covered = Gap(H.P, Hoop) > T.Defense.HelpInM;
-        for (int J : M.Teammates(I))
-            Covered |= Gap(M.A[J].P, Hoop) < T.Defense.HelpInM;
-        return Covered && Rush.CanPoke(I, Q.P, T.RushWarn + T.RushTime, true);
-    }
-    if (D.SkillKit() == "Skill_Cut_Thread" && M.Phase == EPlay::Pass)
-    {
-        for (float At = M.Elapsed; At < M.Duration; At += 1 / T.Verification.SimulationHz)
-        {
-            float U = At / M.Duration;
-            const auto &Windows = M.PickWindows(M.LobFlight, M.BounceFlight, false);
-            for (int K = 0; K < Windows.Num(); K += 2)
-                if (U >= Windows[K] && U <= Windows[K + 1])
-                {
-                    V2 To = FMath::Lerp(M.Origin, M.Goal, U) - P.P;
-                    if (To.Size() <= D.SignatureValue * FMath::Min(1.f, (At - M.Elapsed) / T.SlideTime) +
-                                         M.PickReach(M.Owner,I) &&
-                        (P.Face | Unit(To)) >= T.Cone)
-                    {
-                        C.Move = Unit(To);
-                        return true;
-                    }
-                }
-        }
-    }
     return false;
 }
 
@@ -625,7 +572,7 @@ static bool MeetDrive(FMatch& G, const FPlanRead& R)
     const int I=R.I;
     const auto& H=M.A[M.Owner];
     const auto& P=R.P;
-    if (M.TeamSize!=3 || M.Phase!=EPlay::Carry || M.Ultimate || !P.Free() || P.Sealed ||
+    if (M.Phase!=EPlay::Carry || M.Ultimate || !P.Free() || P.Sealed ||
         G.A[I].Mark==M.Owner || Gap(H.P,R.Hoop)>4.5) return false;
     const V2 In=Unit(R.Hoop-H.P);
     const bool Gather=H.Lay || (H.Committed && H.Finish==EFinish::Lay);
@@ -713,14 +660,14 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
     }
     // Show a hand even if a teammate owns the leap or a swat is out of reach.
     const auto& Shooter=M.A[M.Owner];
-    if (M.TeamSize==3 && R.P.Free() && Gap(R.P.P,Shooter.P)<=M.T.HandRange+M.T.Decision.ArrivalM &&
+    if (R.P.Free() && Gap(R.P.P,Shooter.P)<=M.T.HandRange+M.T.Decision.ArrivalM &&
         ((M.Phase==EPlay::Carry && (Shooter.Lay || Shooter.Hold || Shooter.Committed)) ||
          (M.Phase==EPlay::Shot && M.Rising()) || M.Phase==EPlay::Dunk))
         N.Palm=true;
     // A dunk carries the ball through contact. Read the visible
     // plant and meet it at the impact marker instead of jumping for a
     // rebound after the dunker is already over the rim.
-    if (!Roof && M.TeamSize==3 && M.Phase==EPlay::Dunk && !M.Ultimate &&
+    if (!Roof && M.Phase==EPlay::Dunk && !M.Ultimate &&
         !M.Sky && !M.OopFinish && !M.Alley.Valid() && !M.PosterLocked)
     {
         const auto* Track=M.DunkTrack();
@@ -797,7 +744,7 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
     // A defender can contest vertically without hunting a swat. Only the
     // nearest square defender jumps, once the gather has committed. Wait for
     // a visible running finish to reach the last part of its real clock.
-    if (M.TeamSize==3 && M.Phase==EPlay::Carry && !M.Ultimate && Shooter.Committed &&
+    if (M.Phase==EPlay::Carry && !M.Ultimate && Shooter.Committed &&
         Shooter.Finish!=EFinish::Auto && Shooter.Finish!=EFinish::Power &&
         (Shooter.Finish!=EFinish::Lay || Shooter.Lay) && R.P.Free() && !R.P.Sealed &&
         N.Palm && CanChallenge(M,I) && M.Facing(R.P,Shooter.P) &&
@@ -844,7 +791,7 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
 // out near the paint and against a shooter who can punish it here.
 static double RecoveryGap(const FPlanRead &R, int Mark, double Range)
 {
-    if (R.M.TeamSize!=3 || R.D.Pace>=60 || Range<=R.M.DunkLimits.RimAttackM) return 0.;
+    if (R.D.Pace>=60 || Range<=R.M.DunkLimits.RimAttackM) return 0.;
     const auto& D=R.M.Data[Mark];
     const int Shot=R.M.BeyondThree(Range,R.M.A[Mark].P.Y) ? D.ArcShot() : D.MidShot();
     const double Slow=FMath::Clamp((60.-R.D.Pace)/18.,0.,1.);
@@ -1155,7 +1102,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
                         ETA(M, I, Intercept, Reach) <= At - M.Elapsed)
                     {
                         N.Target = Intercept;
-                        if (M.TeamSize==3 && !M.ReleaseLane.Close(I)) N.Urgent=true;
+                        if (!M.ReleaseLane.Close(I)) N.Urgent=true;
                         return;
                     }
                 }
@@ -1500,7 +1447,7 @@ void Board(FMatch &G, const FPlanRead &R)
     }
     // A strong box-out earns the first jump too. Previously the leader
     // stayed grounded while the opponent reached above her.
-    if (!Attack && M.TeamSize==3 && M.Phase==EPlay::Dunk && !M.Alley.Valid()) return;
+    if (!Attack && M.Phase==EPlay::Dunk && !M.Alley.Valid()) return;
     if ((M.Leader != I || M.Data[I].Ratings().Rebounding>=75) &&
         Gap(P.P, S) <= M.Radius(I) && Left > 0 && Left <= T.Jump * .5f)
         N.Edge.Jump = true;

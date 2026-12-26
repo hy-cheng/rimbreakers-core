@@ -271,7 +271,7 @@ bool FMatch::FinishNow(int I,const FCommands& C) const
     if (!Pushing && (A[I].Velocity|Dir)<T.DriveSpeed) return true;
     const bool Big=Data[I].Finish>=80 || Data[I].Power>=75;
     const double FreeM=Big ? DunkLimits.FreeBigM : DunkLimits.FreeSmallM;
-    if (TeamSize==3 && !Basics && !HumanControlled(I) && !MayDunk(I))
+    if (!Basics && !HumanControlled(I) && !MayDunk(I))
         return D<=HoopsAI::LayReach(*this,I,A[I].Velocity,LayTiming.ShortS)+.6;
     return D<=T.LayTravel+.6 && !(Open(I) && D>FreeM);
 }
@@ -280,7 +280,7 @@ bool FMatch::FinishNow(int I,const FCommands& C) const
 // requests a step-back, and the long-launch rules remain separate.
 bool FMatch::PaintDunk(int I,const FCommands& C) const
 {
-    if (TeamSize!=3 || !MayDunk(I) || !InsideDunkPlant(A[I].P)) return false;
+    if (!MayDunk(I) || !InsideDunkPlant(A[I].P)) return false;
     const V2 To=Rim(Team)-A[I].P;
     // MayDunk includes wide-open forwards. Let a forward stick request
     // the take during acceleration. Fuel still determines power vs auto.

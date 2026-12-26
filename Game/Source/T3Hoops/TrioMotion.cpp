@@ -108,7 +108,7 @@ FTrioMotion::FCue FTrioMotion::RequestBoxOut(int Inside,int Rival) const
 
 bool FTrioMotion::ContinueSpinOff(int Slot,const FCue& Cue,float AgeS) const
 {
-    if (Cue.Action!=EAction::SpinOff || Match.TeamSize!=3 || Slot!=Cue.Target ||
+    if (Cue.Action!=EAction::SpinOff || Slot!=Cue.Target ||
         Cue.Possession!=Match.Id || Cue.Interrupted || !Available(Slot) || !Match.IsPlayer(Cue.Actor) ||
         (Match.Phase!=EPlay::Shot && Match.Phase!=EPlay::Dunk)) return false;
     const auto& Inside=Match.A[Cue.Actor];

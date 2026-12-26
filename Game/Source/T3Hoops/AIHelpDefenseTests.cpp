@@ -23,7 +23,7 @@ bool FHelpPossessions::RunTest(const FString &)
         for (double Side : {-1., 1.})
         {
             FMatch M;
-            M.Start(-1, Seed, nullptr, 180, true, FString(), Size);
+            M.Start(-1, Seed, nullptr, 180, true);
             M.ConfigureQuickMatch();
             const int H = M.First(Team), D = M.First(1 - Team), S = H + 1;
             M.Gain(H);
@@ -99,7 +99,7 @@ namespace HelpTests
 {
 void Start(FMatch &M, int Size, bool Shooter)
 {
-    M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+    M.Start(-1, 119, nullptr, 180, true);
     M.Gain(0);
     M.Live = 6;
     M.Data[0].Range = Shooter ? 94 : 67;

@@ -102,177 +102,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         return false;
     };
     // RB skills retired (19 Dec): silent, no "NEED POWER" feedback and nothing spent.
-    if (!RBSkills || !LivePlay() || !P.Free())
-        return false;
-    if (P.Used == Id)
-        return Fail(TEXT("SKILL SPENT"));
-    if (!Ready(I))
-        return Fail(!EarnedSpecials() ? TEXT("NEED TURBO") : TEXT("NEED POWER"));
-    if (K == "Skill_Skywire")
-    {
-        C.Turbo = true;
-        if (!CanDunk(I, C, D.SignatureValue, SignatureTurboCost(I)))
-            return Fail(!Has                   ? TEXT("NEED BALL")
-                        : R > D.SignatureValue ? TEXT("GET WITHIN 7 M")
-                                               : TEXT("DRIVE AT RIM"));
-        if (Sweep(I, C.Move * Speed(I) * Dt, Dt, true))
-            return false;
-        if (Probe) return true;
-        Launch(I, true);
-    }
-    else if (K == "Skill_Left_Margin")
-    {
-        if (!Has || R <= T.Arc || R > D.SignatureRadiusM)
-            return Fail(TEXT("CARRY BEYOND ARC TO 8 M"));
-        if (Probe) return true;
-        P.Stride = (V2(P.Face.Y, -P.Face.X)-P.Face).GetSafeNormal();
-        P.Step = .8f;
-        P.Margin = true;
-        P.Pending = C.SpecialUp;
-    }
-    else if (K == "Skill_Glass_Comet")
-    {
-        if (!Has || R < T.CometMin || R > T.CometMax)
-            return Fail(TEXT("OUT OF BANK RANGE"));
-        if (Probe) return true;
-        P.Hold = Dt;
-        P.Comet = true;
-        P.Pending = C.SpecialUp;
-    }
-    else if (K == "Skill_False_Exit")
-    {
-        if (!Has || FMath::IsNearlyZero(C.Move | V2(-P.Face.Y, P.Face.X)))
-            return Fail(TEXT("MOVE LATERALLY"));
-        const int Mark=TrioSkills::ResolveTarget(*this,{TrioSkills::EEvent::FalseExit,I,P.Mark,Team,Id});
-        if (Mark==INDEX_NONE) return Fail(TEXT("NEED A FACING MARK"));
-        if (Probe) return true;
-        P.Step = UE_SMALL_NUMBER;
-        P.Victim=Mark;
-        P.Destination=A[P.Victim].P;
-        P.Delay = .3f;
-        P.Cross = true;
-        P.Stride = C.Move.GetSafeNormal();
-    }
-    else if (K == "Skill_Roofline")
-    {
-        if (!Def || R > T.RoofZone)
-            return Fail(TEXT("DEFEND OWN RIM"));
-        if (Probe) return true;
-        P.Air = Dt;
-        P.Roof = true;
-        P.Stride = V2::ZeroVector;
-        ReadBlockJump(I);
-    }
-    else if (K == "Skill_Needle_Rush")
-    {
-        V2 To = A[Owner].P - P.P;
-        if (!Def || Phase != EPlay::Carry || A[Owner].Hold || To.Size() > T.RushRange ||
-            !Facing(P, A[Owner].P))
-            return Fail(TEXT("FACE HANDLER"));
-        if (Probe) return true;
-        P.Victim = Owner;
-        P.Rush = true;
-        P.Delay = T.RushWarn;
-        P.Step = D.SignatureValue;
-        P.Stride = To.GetSafeNormal();
-        TeamReach[TeamOf(I)] = T.TeamDelay;
-    }
-    else if (K == "Skill_Cut_Thread")
-    {
-        if (!Def || Phase != EPlay::Pass || C.Move.IsNearlyZero())
-            return Fail(TEXT("MOVE INTO PASS"));
-        if (Probe) return true;
-        P.Slide = true;
-        P.Step = D.SignatureValue;
-        P.Stride = C.Move.GetSafeNormal();
-    }
-    else if (K == "Skill_Clear_Deck")
-    {
-        if ((Phase != EPlay::Shot && Phase != EPlay::Dunk) ||
-            FMath::Min(R, V2::Distance(P.P, Rim(1 - Team))) > T.RoofZone)
-            return Fail(TEXT("SHOT NEAR RIM ONLY"));
-        if(Ultimate) return false;
-        if (Probe) return true;
-        P.Sealed=false; P.Seal=0;
-        P.Step=FMath::Min(double(D.SignatureValue),V2::Distance(P.P,ReboundSpot));
-        P.Stride=(ReboundSpot-P.P).GetSafeNormal();
-    }
-    else if(K=="Skill_Fault_Line" && Has && R<=4.5 && V2::Distance(P.P,A[NearestOpponent(I)].P)<=2)
-    {
-        if (Probe) return true;
-        P.Hook=true; P.Wind=.55f; P.Exposed=.35f; P.PressD=R; P.Finish=EFinish::Lay;
-    }
-    else if(K=="Skill_Skyline_Feed" && Has)
-    {
-        int Target=-1;
-        const int Preferred=PassChoice(I,C.Move,C.PassTarget);
-        for (int J:Teammates(I))
-        {
-            const V2 To=Rim(Team)-A[J].P;
-            if (CanReceive(J) && To.Size()<=7 && (A[J].Velocity|To.GetSafeNormal())>=1.5)
-                if (J==Preferred || Target<0) Target=J;
-        }
-        if (Target<0) return Fail(TEXT("OUT OF POSITION"));
-        if (Probe) return true;
-        P.Feed=true;
-        BeginPass(I,true,C.Move,Target);
-    }
-    else if(K=="Skill_Afterburn")
-    {
-        if (!Has) return Fail(TEXT("NEED BALL"));
-        if (!AfterLiveStop(D.SignatureWindowS)) return Fail(TEXT("AFTER A LIVE STOP"));
-        if (C.Move.IsNearlyZero()) return Fail(TEXT("CHOOSE DIRECTION"));
-        if (Probe) return true;
-        P.Step=D.SignatureValue; P.Stride=C.Move.GetSafeNormal();
-    }
-    else if(K=="Skill_Lantern_Drop" && Has && R>=2.5 && R<=5)
-    {
-        if (Probe) return true;
-        P.FloatShot=true; P.Hold=Dt; P.Finish=EFinish::Jumper;
-    }
-    else if(K=="Skill_Eclipse" && Def && (Phase==EPlay::Carry || Phase==EPlay::Tell) && Facing(P,A[Owner].P) && V2::Distance(P.P,A[Owner].P)<=4.5)
-    {
-        if (Probe) return true;
-        V2 Dir=A[Owner].P-P.P;
-        P.Step=FMath::Clamp(Dir.Size()-.8,0.,double(D.SignatureValue));
-        P.Stride=Dir.GetSafeNormal(); if(!P.Step) P.Arm=.55f;
-    }
-    else if(K=="Skill_Talon_Swoop" && TrioSkills::TrailsRunner(*this,I) && V2::Distance(P.P,A[Owner].P)<=5 &&
-        (Phase==EPlay::Dunk || (Phase==EPlay::Shot && D.SignatureBlock.Late && Rising()) ||
-            A[Owner].Committed || (A[Owner].Velocity|(Rim(Team)-A[Owner].P))>0))
-    {
-        if (Probe) return true;
-        P.Chasing=.45f; P.Air=Dt; P.Stride=(Rim(Team)-P.P).GetSafeNormal()*(D.SignatureValue/.45);
-        ReadBlockJump(I);
-    }
-    else if(K=="Skill_Hex_Lock" && Def && Phase==EPlay::Carry && V2::Distance(P.P,A[Owner].P)<=5 && Teammates(I).ContainsByPredicate([&](int J){ return V2::Distance(A[J].P,A[Owner].P)<=3; }))
-    {
-        if (Probe) return true;
-        Hex=A[Owner].P; HexTeam=Team; HexStart=Live+.4f; HexDuration=D.SignatureValue;
-    }
-    else if(K=="Skill_Riptide_Outlet")
-    {
-        if (!Has) return Fail(TEXT("NEED BALL"));
-        if (!AfterLiveStop(D.SignatureWindowS)) return Fail(TEXT("AFTER A LIVE STOP"));
-        if (P.P.X*Rim(Team).X>=0) return Fail(TEXT("OWN HALF ONLY"));
-        const int Target=PassChoice(I,C.Move,C.PassTarget);
-        if (Target<0) return Fail(TEXT("OUT OF POSITION"));
-        if (Probe) return true;
-        P.Wind=.18f;
-        P.Feed=true;
-        PassReceiver=Target;
-    }
-    else return Fail(TEXT("OUT OF POSITION"));
-    P.Plant = 0;
-    if(Harness) {Audit.Skill(I,Id); ++Audit.Used[I];}
-    SpendSpecial(I,false);
-    if (P.Rush || P.Slide)
-    {
-        P.SkillHands=StealSkills::Draw(*this,I);
-        if (Harness) COURT_REPORT(TEXT("STEAL SKILL live=%.3f actor=%d rush=%d hands=%d"),Live,I,int(P.Rush),int(P.SkillHands));
-    }
-    Beat(I, false);
-    return true;
+    return false;
 }
 
 bool FMatch::Rising() const
@@ -379,7 +209,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
         if(K=="PartnerMonsterDunk") return UltimatePartner(I,Move)>=0 && R>=D.UltimateMinM && R<=D.UltimateMaxM;
         // 3v3 (19 Dec, director): Orbital Three has no catch timer; 20 Dec: it starts near or behind the 3pt
         // line (UltimateLaunchSpot, OrbitalRange).
-        if(K=="ApexThree") return TeamSize==3 || P.Caught<=D.UltimateCatchS;
+        if(K=="ApexThree") return true;
         if(K=="UpAndUnder" || K=="BreakawaySwing" || K=="PivotSpinDunk")
         {
             if (K=="UpAndUnder" && !LightsOut::DoubleTakeFits(R)) return false;
@@ -467,7 +297,7 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
             K=="VerticalMonsterDunk" || K=="DoubleSpinFade" || K=="ShammgodDunk";
         if ((Banded || K=="BlindGlassLob") && !UltimateNear(I,R)) return TEXT("too close");
         if (Banded && R>D.UltimateMaxM) return TEXT("too far");
-        if (((K=="ApexThree" && TeamSize!=3) || K=="VerticalMonsterDunk") && P.Caught>D.UltimateCatchS)
+        if ((K=="VerticalMonsterDunk") && P.Caught>D.UltimateCatchS)
             return TEXT("off catch only");
         if (K=="UpAndUnder" && !LightsOut::DoubleTakeFits(R)) return TEXT("wrong spot");
         if (K=="UpAndUnder" || K=="BreakawaySwing" || K=="PivotSpinDunk") return TEXT("needs pressure");
@@ -600,7 +430,7 @@ bool FMatch::Commit(int I, V2 Move)
             else
             {
                 DribbleBeat={.5f,P.Left,P.Left};
-                if (TeamSize==3 && Kind!="UpAndUnder" && Kind!="PivotSpinDunk")
+                if (Kind!="UpAndUnder" && Kind!="PivotSpinDunk")
                 {
                     const float Cruise=float(Run/DunkRunDuration);
                     DunkRunAlong=FMath::Clamp(Closing,0.f,Cruise);
@@ -820,7 +650,7 @@ void FMatch::SecureStop()
     const int PriorCredit=Credit++;
     // A paid interception or strip secures the ball here. A caught
     // block records a missed shot below instead.
-    if (TeamSize==3 && !D.UltimateBlock.Late && TeamOf(I)!=Team)
+    if (!D.UltimateBlock.Late && TeamOf(I)!=Team)
         ++A[Owner].Turnovers;
     // A caught block bypasses Loose and transfers possession directly.
     if (D.UltimateBlock.Late && (Phase==EPlay::Shot || Phase==EPlay::Dunk))
@@ -835,7 +665,7 @@ void FMatch::SecureStop()
 
     if (!EarnedSpecials()) Award(I, Stop, T.StopAward);
     Ghost = Ball;
-    After = TeamSize==3 ? 0.f : T.Sparks;
+    After = 0.f;
     Break(Owner);
     if(D.UltimateGetUpS>0) Knock(1<<Owner,D.UltimateGetUpS);
     Gain(I);
@@ -896,7 +726,7 @@ V2 FMatch::UltimateCatchSpot(V2 At) const
 bool FMatch::UltimateNear(int I, double R) const
 {
     const auto& D=Data[I];
-    if (TeamSize==3 && D.UltimatePrimary=="ShammgodDunk") return LightsOut::ShammgodFits(R);
+    if (D.UltimatePrimary=="ShammgodDunk") return LightsOut::ShammgodFits(R);
     return R>=D.UltimateMinM;
 }
 
@@ -1012,11 +842,11 @@ void FMatch::ReleaseUltimate()
     Points = D.UltimatePoints;
     TracePlay(TEXT("launch"),Caller);
     // Cinematic flights skip ObserveCourt. The receiver is bound now.
-    if (Harness && TeamSize == 3) Audit.ReportShot(*this);
+    if (Harness) Audit.ReportShot(*this);
     Beat(Caller, true);
     Freeze=0;
     Ghost = Origin;
-    After = TeamSize!=3 && D.UltimateTiming.Clip.IsNone() ? T.Sparks : 0.f;
+    After = 0.f;
 }
 
 FString FMatch::UltHint(int I) const

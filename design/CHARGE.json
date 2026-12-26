@@ -15,15 +15,14 @@
     "maxPerAthletePerGame": 0,
     "maxPerTeamPerGame": 0,
     "screenAssist": 34,
-    "support2v2": 25,
-    "support3v3": 30,
+    "support": 30,
     "refillMultiplier": 1.5,
     "firstTrioMultiplier": 2,
     "firstTrioByS": 0,
     "trioPlay": 80,
     "trioPlayStartS": 15,
     "trioPlayRefillMin": 32,
-    "formatScale": { "2": 1.0, "3": 0.135 }
+    "trioScale": 0.135
   },
   "assistWindowS": 3,
   "defenseAvailability": 0.7,

@@ -62,7 +62,7 @@ bool FMatch::RunReady(const FHooper& P,V2 Move,V2 Velocity) const
 V2 FMatch::FootSpeed(V2 Face,V2 Desired,int Actor) const
 {
     const double Speed=Desired.Size();
-    const bool Handler=TeamSize==3 && Phase==EPlay::Carry && Actor>=0 && Actor==Owner;
+    const bool Handler=Phase==EPlay::Carry && Actor>=0 && Actor==Owner;
     const double Back=DefenseRules.TurnCapMps, Side=DefenseRules.ShuffleCapMps*(Handler ? 1.25 : 1.);
     if (Speed<=Back) return Desired;
     const double Forward=(Face|Desired)/Speed;
@@ -203,7 +203,7 @@ V2 FMatch::MovementLook(int I,const FCommands& C,V2 Aim,int* NextAimOwner) const
     if (I==Owner)
     {
         if (!C.Turbo || C.Palm || Move.IsNearlyZero()) return Aim;
-        if (TeamSize==3 && Phase==EPlay::Carry && !HumanControlled(I))
+        if (Phase==EPlay::Carry && !HumanControlled(I))
         {
             if (!CarryAim::Directed(TurboAimOwner,I,C.Move.SizeSquared())) return Aim;
             if (NextAimOwner) *NextAimOwner=I;

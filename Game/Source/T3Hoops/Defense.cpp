@@ -221,7 +221,7 @@ void FMatch::AssistLockdown(int D,FCommands& C,bool HumanInput)
     }
     // The stance itself can drain Turbo through containment. Save a fresh
     // closeout on routine possessions, but protect a drive or a late shot.
-    if (!HumanInput && TeamSize==3 && !P.Hot && !C.Jump && !C.Reach &&
+    if (!HumanInput && !P.Hot && !C.Jump && !C.Reach &&
         (C.Stance || P.Mark==Owner || H.Mark==D) && Gap<=R.EngageM)
     {
         const bool Danger=Gap<=R.EnterM && (C.Palm || (Rim(Team)-H.P).Size()<=DunkLimits.RimAttackM);
@@ -760,7 +760,7 @@ bool FMatch::ReactionBall(int H,float Dt,const FCommands* Direct)
     // A late cutoff can start at the transfer itself. Carry the bounce
     // into the contact instead of teleporting to that clip's low and
     // restarting high when the protecting shoulder turns one tick later.
-    const bool Brake=TeamSize==3 && (Move.Clip==DefenseRules.Cutoff_Decel || Move.Clip==DefenseRules.Cutoff_Decel_L);
+    const bool Brake=(Move.Clip==DefenseRules.Cutoff_Decel || Move.Clip==DefenseRules.Cutoff_Decel_L);
     if ((Shield || Brake) && (LiveBounce || ShieldBounce.Carrier==H) && !P.DeadDribble && !P.Committed &&
         !P.Post.Active && !P.Stun && !P.PoseTime && P.Link.Clip.IsNone() && !ThreatState.Holding())
     {
@@ -778,7 +778,7 @@ bool FMatch::ReactionBall(int H,float Dt,const FCommands* Direct)
         const float Pace=FMath::Lerp(ShieldBounce.Speed,float(P.Velocity.Size()),Grip);
         // Preserve the incoming live clock until the hand can redirect
         // the ball. Slowing into body contact is still an active dribble.
-        const float Hz=TeamSize==3 && DribbleBeat.Hz>0
+        const float Hz=DribbleBeat.Hz>0
             ? FMath::Lerp(DribbleBeat.Hz,CarryBounce::DriveRate(Pace,0,0),Grip)
             : CarryBounce::TravelRate(Pace);
         ShieldBounce.UntilGrip-=Dt*Hz;
@@ -787,7 +787,7 @@ bool FMatch::ReactionBall(int H,float Dt,const FCommands* Direct)
         // The protecting shoulder can recoil sideways while the player
         // keeps driving straight. Only an actual cut should change hands.
         bool Desired=Brake ? P.Left : ProtectLeft;
-        if (TeamSize==3 && !Brake && HumanControlled(H))
+        if (!Brake && HumanControlled(H))
         {
             const V2 Stick=(Basics || LocalTeams) ? Script[H].Move : Direct ? Direct->Move : V2::ZeroVector;
             Desired=CarryBounce::TravelLeft(P.Left,Team ? -Stick.Y : Stick.Y,Stick.X);
@@ -796,7 +796,7 @@ bool FMatch::ReactionBall(int H,float Dt,const FCommands* Direct)
         // HandlerReaction owns the cutoff hand and its exact change tick.
         // Keep the previous receiving palm as the start of a new stroke
         // even if the reaction has already changed the protected side.
-        bool Palm=TeamSize==3 ? DribbleBeat.To : P.Left;
+        bool Palm=DribbleBeat.To;
         DribbleBeat.AdvanceAtRate(Dt,Hz,Desired,Palm);
         if (!Brake && DribbleBeat.Phase<Beat) P.Left=Palm;
         const double Hand=116-23*DribbleBeat.Push();
@@ -809,7 +809,7 @@ bool FMatch::ReactionBall(int H,float Dt,const FCommands* Direct)
     const auto Offset=HandlerMotion::FSample(*Track,Move.Age,P.ForwardRig).Offset;
     // A latched reaction may coexist with an active backdown. Its local
     // hand offset turns with the protected hip, independently of root travel.
-    const bool PostGrip=TeamSize==3 && (P.Post.Backing() || P.Post.PivotOut);
+    const bool PostGrip=(P.Post.Backing() || P.Post.PivotOut);
     Ball=P.P+HandlerMotion::World(PostGrip ? P.Face : Move.Axis,V2(Offset.X,Offset.Y));
     Z=Offset.Z;
     return true;

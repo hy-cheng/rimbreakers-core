@@ -8,7 +8,7 @@ bool FScreenContactTest::RunTest(const FString&)
     constexpr int Size = 3;
     for (auto Expected:{EScreenResult::Over,EScreenResult::Under,EScreenResult::Caught,EScreenResult::LaidOut})
     {
-        M.Start(-1,119,nullptr,0,false,FString(),Size);
+        M.Start(-1,119,nullptr,0,false);
         M.Gain(0);
         const int S=Size-1,D=Size*2-1;
         auto& P=M.A[D];
@@ -71,7 +71,7 @@ bool FBlindScreenTest::RunTest(const FString&)
     for (int Angle:{0,60,61,90,180})
     for (int Call=0;Call<=3;++Call)
     {
-        M.Start(-1,119,nullptr,0,false,FString(),Size);
+        M.Start(-1,119,nullptr,0,false);
         M.Gain(0);
         const int S=Size-1,D=Size,Helper=D+1;
         M.A[0].Mark=D;
@@ -108,7 +108,7 @@ CORE_TEST(FScreenBalanceTest, "T3.Defense.ScreenRoster")
 bool FScreenBalanceTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,true,FString(),3);
+    M.Start(-1,119,nullptr,180,true);
     M.Gain(0);
     TArray<const FAthleteRow*> Rows;
     const auto* table=RimBridge::GRosterTable.get();
@@ -143,7 +143,7 @@ CORE_TEST(FScreenImpactTest, "T3.Defense.ScreenImpactPairs")
 bool FScreenImpactTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,false,FString(),3);
+    M.Start(-1,119,nullptr,180,false);
     M.Gain(0);
     const FTrioMotion Motion(M,M.T.Trio);
     TSet<FName> Seen;

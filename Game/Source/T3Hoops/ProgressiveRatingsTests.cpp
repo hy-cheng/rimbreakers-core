@@ -7,7 +7,7 @@ bool FSevenRatingsTest::RunTest(const FString&)
 {
     const FName Six[]={"ji_yeon_park","val_kovacs","sina_taufa","mina_takahashi","amara_okafor","freya_lindqvist"};
     FMatch M;
-    M.Start(-1,119,Six,180,false,FString(),3);
+    M.Start(-1,119,Six,180,false);
     M.Gain(0);
     auto& H=M.Data[0];
     auto& D=M.Data[3];

@@ -7,7 +7,7 @@ bool FTrioPassBoundsTest::RunTest(const FString&)
     for (int Side:{0,-1})
     {
         FMatch M;
-        M.Start(Side,404,nullptr,180,false,FString(),3);
+        M.Start(Side,404,nullptr,180,false);
         M.Gain(0);
         M.A[0].P={};
         auto& Q=M.A[1];

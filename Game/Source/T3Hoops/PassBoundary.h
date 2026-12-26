@@ -8,7 +8,7 @@ namespace PassBoundary
 {
 inline V2 Target(const FMatch& M,V2 At)
 {
-    return M.TeamSize==3 ? HoopsAI::CourtTarget(M,At) : M.Bound(At);
+    return HoopsAI::CourtTarget(M,At);
 }
 
 // A passer already on the move needs a braking step during the turn.
@@ -16,7 +16,7 @@ inline V2 Target(const FMatch& M,V2 At)
 inline bool MovingPass(const FMatch& M,int I,V2 Velocity)
 {
     const auto& P=M.A[I];
-    return M.TeamSize==3 && !M.Basics && !M.HumanControlled(I) &&
+    return !M.Basics && !M.HumanControlled(I) &&
         !P.Post.Active && !P.Hold && !P.Lay && !P.Air && !P.Feed && P.JumpPassAge<0 &&
         (P.Throw.Left>0 ? !Velocity.IsNearlyZero() : Velocity.SizeSquared()>FMath::Square(M.T.PlantSpeed));
 }
@@ -40,7 +40,7 @@ inline V2 PressureTarget(const FMatch& M,V2 Lead,V2 Direction,float Severity)
 inline bool Recording(const FMatch& M)
 {
     static const bool Proof=FParse::Param(FCommandLine::Get(),TEXT("FullMatchProof"));
-    return Proof && !M.Harness && M.TeamSize==3;
+    return Proof && !M.Harness;
 }
 
 inline const TCHAR* Control(const FMatch& M,int I)

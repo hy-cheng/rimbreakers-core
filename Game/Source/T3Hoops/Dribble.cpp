@@ -196,7 +196,7 @@ bool Dribble(const FPlanRead &R, FIntent &N, const FLook &Shot, const FLane &Lan
     }
     // A combo return is part of the original input. A second AI flick,
     // even during a legal chain window, is a separate decision.
-    if (M.TeamSize == 3 && M.Live < N.NextSizeUp) return false;
+    if (M.Live < N.NextSizeUp) return false;
     const auto Spot = HandleSpot(R);
     // Low-block footwork is priced by PlayInterior. This also guards a
     // queued chain whose first move brought the ball into the paint.

@@ -151,8 +151,8 @@ void FBlockContact::Resolve(FMatch& Game) const
             Player,Game.Live,Left?TEXT("L"):TEXT("R"),Point.X,Point.Y,Point.Z);
 }
 
-float FMatch::OrdinaryExtraReach() const { return TeamSize==3 ? OrdinarySwat().ExtraM : 0.f; }
-float FMatch::OrdinaryPad() const { return TeamSize==3 ? OrdinarySwat().PadS : 0.f; }
+float FMatch::OrdinaryExtraReach() const { return OrdinarySwat().ExtraM; }
+float FMatch::OrdinaryPad() const { return OrdinarySwat().PadS; }
 
 bool FBlockContact::Active(const FMatch& Game) const
 {
@@ -405,7 +405,6 @@ bool FBlockContact::FitPalm(const FMatch& Game,const FHooper& P,FVector Target,f
     Left=((V2(Target)-P.P)|Side)>0;
     PalmLean={};
     PalmOffsetM=0;
-    if (Game.TeamSize!=3) return true;
     const float Height=float(Target.Z-Palm(Game,P).Z);
     PalmOffsetM=FMath::Clamp(Height,0.f,RimProtection::Extension(Game,Player,P));
     // A rim defender can fold the elbow for a low scoop and reach across

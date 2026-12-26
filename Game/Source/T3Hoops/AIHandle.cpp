@@ -24,7 +24,7 @@ SigMoves::FSpotRead HandleSpot(const FPlanRead &R)
 void RecordHandle(FMatch &G, const FPlanRead &R, const FCommands &C)
 {
     if (C.ContextFamily == EFamily::None || (G.LocalTeams && !G.Cpu[R.I])) return;
-    if (G.TeamSize == 3 && C.ContextFamily == EFamily::Dribble)
+    if (C.ContextFamily == EFamily::Dribble)
     {
         // Only a selected move starts the pause. A speculative bid cannot
         // delay a finish or consume a roll from the gameplay stream.
@@ -76,7 +76,7 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
         const auto Shot = R.BestShot();
         // A blocker rising on the fake can still swat the immediate release.
         // Keep the pivot briefly and reprice during descent, including help.
-        if (M.TeamSize==3 && Mark.Air>0 && Range<=T.DunkRadius &&
+        if (Mark.Air>0 && Range<=T.DunkRadius &&
             M.Live<N.ReadBiteAt+.45f && (Shot.Utility<=0 || Shot.Risk || Shot.Hopeless))
             return true;
         N.FollowFake = false;

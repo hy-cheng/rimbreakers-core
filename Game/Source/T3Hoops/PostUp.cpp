@@ -60,7 +60,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     }
     if (C.Shoot)
     {
-        const bool Turning=TeamSize==3 && S.Backing();
+        const bool Turning=S.Backing();
         S={};
         // A neutral X under the hoop would commit a layup before a tap
         // can be released. Sell the existing fake from the post instead.
@@ -99,7 +99,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     {
         // A reaction can start in Act or on its last sweep. Remember a
         // genuine backdown release until the next facing decision.
-        const bool Exit=TeamSize==3 && S.Backing() && !C.Post && !C.Jump &&
+        const bool Exit=S.Backing() && !C.Post && !C.Jump &&
             !C.Pick && !C.Spin && C.Flick.Size()<T.InputMin;
         S={};
         S.PivotOut=Exit;

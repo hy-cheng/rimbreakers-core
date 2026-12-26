@@ -56,7 +56,7 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
     };
     // During the plant, recheck the delayed court at the normal decision
     // rate. Do not play a stale command or treat a help tag as a safe pass.
-    if (M.TeamSize == 3 && S.Move == EMove::Settle && S.Age < S.WaitS && !Edge.Beaten)
+    if (S.Move == EMove::Settle && S.Age < S.WaitS && !Edge.Beaten)
     {
         // The catch already paid the read. Return a live play to its
         // handler before a stationary setup consumes the entry window.
@@ -112,11 +112,9 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
         // Once a legal catch shot is ruled out, plant against a set lane.
         const bool Contested = Space.Band == ShotOpenness::EBand::Contested;
         const bool Defended = Contested || TripleThreat::Guarded(M,I);
-        const bool Settle = M.TeamSize == 3 ?
-            Defended && !Edge.Beaten && !View.Breakaway(I) && !OpenFinish(M) && !ClearRimRun(Read) :
-            Contested && Read.P.Velocity.Size() < R.StandingMps;
-        if (Settle && Deadline(M) > (M.TeamSize == 3 ? R.QuickClockS : M.T.Shot.DesperationBelowS) &&
-            !(M.TeamSize == 3 && Transition(View) && Read.Delivery().Mandatory))
+        const bool Settle = Defended && !Edge.Beaten && !View.Breakaway(I) && !OpenFinish(M) && !ClearRimRun(Read);
+        if (Settle && Deadline(M) > (R.QuickClockS) &&
+            !(Transition(View) && Read.Delivery().Mandatory))
         {
             if (CanSettle) *CanSettle = true;
             return EMove::Settle;
@@ -291,11 +289,11 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
     // downhill closeout is the best time to show a credible jumper.
     float Pump = R.PumpChance * Threat;
     const bool Impatient = View.Data[J].Steal < R.DisciplineGuard;
-    if (Sliding > FMath::Max(Closing, double(M.DefenseRules.MotionMps)) || (M.TeamSize != 3 && Impatient))
+    if (Sliding > FMath::Max(Closing, double(M.DefenseRules.MotionMps)))
         Pump *= .5f;
     if (Closing > FMath::Max(Sliding, double(M.DefenseRules.MotionMps)))
         Pump = FMath::Lerp(Pump, Threat, .5f);
-    else if (M.TeamSize == 3 && Impatient && Q.Velocity.Size() <= M.DefenseRules.MotionMps)
+    else if (Impatient && Q.Velocity.Size() <= M.DefenseRules.MotionMps)
         // After a long plant a square guard can still bite on a credible shot.
         Pump = FMath::Lerp(Pump, Threat, .25f);
     return M.ThreatRolls.FRand() < Pump ? EMove::Pump : EMove::Jab;

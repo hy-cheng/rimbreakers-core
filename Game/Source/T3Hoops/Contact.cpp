@@ -74,7 +74,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
     const bool Carrier = Phase == EPlay::Carry && I == Owner;
     // The gather moves on its own track after takeoff. Keep its footprint
     // in the grounded defender's sweep through the rebound setup.
-    const bool GuardFinish = TeamSize==3 && TeamOf(I)!=Team && !P.Air && !Ultimate &&
+    const bool GuardFinish = TeamOf(I)!=Team && !P.Air && !Ultimate &&
         ((Phase==EPlay::Carry && A[Owner].Lay && !A[Owner].Hook && !A[Owner].FloatShot) ||
          (Phase==EPlay::Shot && Scoop && !HookFlight && !Floater));
     // Only ordinary off-ball motor steps can share a body-width slide.
@@ -87,7 +87,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
             !H.Bowl.ImpactLeft && !H.Bowl.SlowLeft && !H.Bowl.PushLeft &&
             !H.Bowl.Touch.JoltLeft && !H.Bowl.Touch.Checking() && Runout[K].Kind==FRunout::None;
     };
-    const bool Cutter=TeamSize==3 && !Probe && Dt>0 && !Ultimate && Attack && I!=Owner &&
+    const bool Cutter=!Probe && Dt>0 && !Ultimate && Attack && I!=Owner &&
         Grounded(I) && Delta==P.Velocity*Dt;
     bool Body[MaxPlayers]{};
     bool HitPick = false;
@@ -125,7 +125,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
         const bool Screen = TeamOf(I) != Team && HoopsAI::ScreenUse::Planted(*this,J);
         // A pass ends the screen-hit window, not the physical obstacle.
         // Keep sliding around stationary feet until the setter rolls.
-        const bool Pin = Phase==EPlay::Pass && TeamSize==3 && TeamOf(I)!=Team &&
+        const bool Pin = Phase==EPlay::Pass && TeamOf(I)!=Team &&
             TeamOf(J)==Team && J!=PassReceiver && A[J].Route==ERoute::Set &&
             A[J].Stationary>=HoopsAI::ScreenUse::PlantS && A[J].Velocity.Size()<.1 &&
             A[J].Free() && !A[J].Down;
@@ -310,7 +310,7 @@ bool FMatch::TrapPair(int Lead,int Helper) const
 void FMatch::TrackContainment(float Dt)
 {
     auto& C=Containment;
-    if (TeamSize!=3 || Phase!=EPlay::Carry || !IsPlayer(Owner) || Ultimate ||
+    if (Phase!=EPlay::Carry || !IsPlayer(Owner) || Ultimate ||
         A[Owner].CrossAge || A[Owner].Post.Drop || A[Owner].Post.Hook || A[Owner].Hold || A[Owner].Throw.Left ||
         A[Owner].Lay || A[Owner].Air || A[Owner].Shield || A[Owner].Committed)
     {
@@ -699,7 +699,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         return;
     }
     // The passer advances the cut once per tick, independent of slot order.
-    if (TeamSize==3 && Phase==EPlay::Carry && I==PassReceiver && IsTeammate(I,Owner) &&
+    if (Phase==EPlay::Carry && I==PassReceiver && IsTeammate(I,Owner) &&
         A[Owner].Throw.Cut && A[Owner].Throw.Left>0 && P.Free()) return;
     if (C.Pass && TryJumpPass(I,C)) return;
     if (P.JumpPassAge>=0 && (P.Throw.Left>0 || P.JumpPassAge<P.JumpPassLandS)) return;
@@ -923,7 +923,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         return;
     }
     // 3v3 (Critic b0018): a human B during a won move's bonus step cuts the step and plays now.
-    if (Has && P.Extra && !P.CrossAge && TeamSize==3 && C.Pick && HumanControlled(I) && !C.Pass && !C.Shoot &&
+    if (Has && P.Extra && !P.CrossAge && C.Pick && HumanControlled(I) && !C.Pass && !C.Shoot &&
         Live-P.LastCross>=T.CooldownS-.0001f) P.Extra=0;
     if (Has && (P.CrossAge || P.Extra))
     {
@@ -985,7 +985,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         // A rebounder can plant into a vertical jump but cannot erase the
         // approach. Keep room both for the flight and the braking step.
         const bool Board=(Phase==EPlay::Shot && !Rising()) || (Phase==EPlay::Loose && ReboundAvailable);
-        if (Board && TeamSize==3 && !Basics && !HumanControlled(I) && !P.RearClaw &&
+        if (Board && !Basics && !HumanControlled(I) && !P.RearClaw &&
             Runout[I].Kind==FRunout::None && P.NormalJump && C.Move.IsNearlyZero() &&
             (P.Route==ERoute::Box || P.Route==ERoute::Crash) && !Previous.IsNearlyZero())
         {
@@ -1380,7 +1380,7 @@ void FMatch::StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly,int8 Spin,b
     else OffenseView::BeginCross(*this,I,Take);
     // A spin has its own two-axis path. It still needs to leave the motor
     // with the actual velocity of the last step, including any obstruction.
-    P.DrivingCross=TeamSize==3 && (Spin || QuickDrive::CarriesSpeed(P.MoveClip));
+    P.DrivingCross=(Spin || QuickDrive::CarriesSpeed(P.MoveClip));
     P.CrossEntryMps=P.DrivingCross && !Chained && (Spin || QuickDrive::Uses(P.MoveClip) || SigMoves::StickTake(P.MoveClip))
         ? P.Velocity : V2{};
     // The stick take names its starting hand and never switches in its profile: the single

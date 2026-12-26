@@ -6,7 +6,7 @@ CORE_TEST(FFrameContestTest, "T3.Block.VerticalCredit")
 bool FFrameContestTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,false,FString(),3);
+    M.Start(-1,119,nullptr,180,false);
     M.Gain(0);
     M.A[0].ForwardRig=true;
     const int J=M.First(1);

@@ -17,7 +17,7 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
     FMatch M;
-    M.Start(-1,119,InitiatorSix,180,true,FString(),3);
+    M.Start(-1,119,InitiatorSix,180,true);
     RimRoster::Deal(M);
     TestEqual(TEXT("Opening receiver is the playmaker"), M.PassReceiver, M.First(M.Team)+1);
     TestTrue(TEXT("Receiver never passes to herself"), M.Owner!=M.PassReceiver);
@@ -25,7 +25,7 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
     TestEqual(TEXT("Opening catch retains the tip choice"), M.Owner,M.Initiator);
     for (int Side : {0,1})
     {
-        M.Start(-1,119,InitiatorSix,180,true,FString(),3);
+        M.Start(-1,119,InitiatorSix,180,true);
         RimRoster::Deal(M);
         const int Big=M.First(Side), Guard=Big+1, Wing=Big+2;
         M.Gain(M.First(1-Side));
@@ -67,12 +67,12 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
         TestEqual(TEXT("No gameplay RNG consumed"),M.Rand.GetCurrentSeed(),Seed);
         UE_LOG(LogTemp,Display,TEXT("TRIO_INITIATOR side=%d maker=%d scorer=%d"),Side,Makers,Scores);
 
-        M.Start(Side,119,InitiatorSix,180,false,FString(),3);
+        M.Start(Side,119,InitiatorSix,180,false);
         RimRoster::Deal(M);
         if (M.Team!=Side) { M.Gain(M.First(1-Side)); M.Restart(Side); }
         TestTrue(TEXT("Preserve human inbound"),M.PassReceiver==Big && M.Initiator==INDEX_NONE);
     }
-    M.Start(-1,119,InitiatorSix,180,false,FString(),3,3);
+    M.Start(-1,119,InitiatorSix,180,false,FString(),3);
     RimRoster::Deal(M);
     TestEqual(TEXT("Lobby seats precede the first input sample"),M.PassReceiver,M.First(M.Team));
     return true;
@@ -85,7 +85,7 @@ bool FInitiatorOutletTest::RunTest(const FString &)
     for (int Side : {0,1})
     {
         FMatch M;
-        M.Start(-1,119,InitiatorSix,180,true,FString(),3);
+        M.Start(-1,119,InitiatorSix,180,true);
         RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int Big=M.First(Side), Guard=Big+1, Wing=Big+2, D=M.First(1-Side);

@@ -30,7 +30,7 @@ namespace
             Drive=M.T.SharedReference.MovementAccelMps2*M.RunScale(I)*Load*Effort;
             // Quicker pickups without raising the speed cap. Reserve the
             // strongest push for the paid launch below.
-            if (M.TeamSize==3) Drive*=Turbo ? 1.66 : 1.80;
+            Drive*=Turbo ? 1.66 : 1.80;
             FreeSpeed=11.5*M.RunScale(I);
             if (M.FirstStepEnabled && Turbo && P.CanSprint() && !P.TurboExhausted())
             {
@@ -164,18 +164,18 @@ double FMatch::Braking(int I) const
     const double Pace=FMath::Clamp((Data[I].Pace-80.)/25.,-1.,1.);
     const double Load=.185*Size+(A[I].ForwardRig ? .04 : 0.);
     // Aim for a half-second stop from a full sprint on the 3v3 court.
-    const double Brake=BrakeMps2*RunScale(I)*(TeamSize==3 ? 2.8 : 1.);
+    const double Brake=BrakeMps2*RunScale(I)*2.8;
     return Brake*(1.045-Load+.025*Pace+.065*(Stop-1.));
 }
 
 static double DirectionChangeLimit(const FMatch& M,int I)
 {
-    return M.SlowMps2*M.RunScale(I)*(M.TeamSize==3 ? 1.55 : 1.);
+    return M.SlowMps2*M.RunScale(I)*1.55;
 }
 
 double FMatch::PlantBrake(int I,double AgainstMps) const
 {
-    const double Plant=TeamSize==3 ? 1.+.50*FMath::SmoothStep(.35,1.6,AgainstMps) : 1.;
+    const double Plant=1.+.50*FMath::SmoothStep(.35,1.6,AgainstMps);
     return Braking(I)*Plant;
 }
 
@@ -355,15 +355,15 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     if((D.SkillKit()=="Skill_Fault_Line" || D.SkillKit()=="Skill_Lantern_Drop") && A[I].Buff && (Lay || Range<=T.Close || A[I].FloatShot)) G.Rating+=10;
     // The scoring stripe determines points and shot zone. Moving it out
     // must not give every shooter another 75 cm of penalty-free range.
-    const float DeepStart = TeamSize == 3 ? FMath::Min(T.Arc, ThreeLine()) : ThreeLine();
+    const float DeepStart = FMath::Min(T.Arc, ThreeLine());
     G.Deep = Comet || Ultimate ? T.Deep * FMath::Max(0.f,Range-T.Arc-(Comet ? D.SignatureValue : 0.f)) :
         T.Deep * D.Ratings().DeepScale() * FMath::Max(0.f,Range-DeepStart);
     float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Abs(To.GetSafeNormal().X)));
     G.Bank = Comet || (!Lay && !Fade && D.ReplacesMove == "Jumper:Bank" && Range >= S.ShotBankDistanceM[0] &&
                        Range <= S.ShotBankDistanceM[1] && Angle >= S.ShotBankAngleDeg[0] &&
                        Angle <= S.ShotBankAngleDeg[1]);
-    const float LayBase=TeamSize==3 ? S.ShotLayBasePct : S.ShotLayLegacyBasePct;
-    const float LayScale=TeamSize==3 ? S.ShotLayScale : S.ShotLayLegacyScale;
+    const float LayBase=S.ShotLayBasePct;
+    const float LayScale=S.ShotLayScale;
     const float FadeCost = Fade ? T.FadePenalty * (MidrangeFade(I,From) ? .5f : 1.f) : 0.f;
     float Chance = Lay ? LayBase + LayScale * G.Rating -
                              S.ShotLayPerM * FMath::Max(0.f, Press - S.ShotLayDistanceM)
@@ -373,7 +373,7 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     // Eclipse, Long Shadow and containment are folded into the graded team contest.
     float Penalty=Read.Penalty();
     // Scale the actual defensive pressure, never the distance or release timing.
-    if (Lay && TeamSize==3)
+    if (Lay)
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
     if(A[I].Hook || A[I].FloatShot) Penalty=FMath::Max(0.f,Penalty-D.SignatureValue);

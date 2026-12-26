@@ -22,7 +22,6 @@ struct FChargeRules
     int32 OffensiveBoard=0;
     int32 Contest=0;
     int32 ScreenAssist=0;
-    int32 SupportPair=0;
     int32 SupportTrio=0;
     float RefillMultiplier=1; // float keeps FMatch's layout; quarter steps are exact
     int32 FirstTrioMultiplier=1;
@@ -30,7 +29,6 @@ struct FChargeRules
     int32 TrioPlay=0;
     int32 TrioPlayStartS=0;
     int32 TrioPlayRefillMin=0;
-    double PairScale=1;
     double TrioScale=1;
     // Defensive kits come back less often (19 Dec), the same for AI and humans. Defense-archetype Ultimates
     // refill their meter at DefenseAvailability (x0.7) on top of RefillMultiplier. RB skills spent while
@@ -40,16 +38,14 @@ struct FChargeRules
     double DefenseSkillAvailability=1;
     int32 DefenseSkillCost() const { return int32(Signature.Cost/DefenseSkillAvailability+0.5); }
 
-    double FormatScale(int TeamSize) const { return TeamSize==3 ? TrioScale : PairScale; }
-    int32 UltimateGain(int TeamSize,int32 Base,bool Refill=false,bool Defense=false) const
+    int32 UltimateGain(int32 Base,bool Refill=false,bool Defense=false) const
     {
         // 3v3 (19 Dec, studio head: about two Ultimates per game, big moments rather than the bulk of
-        // scoring): format scale 0.135, first charge x2 (0.27), refill x1.5 (0.2025; RefillMultiplier is shared
-        // with 2v2, which keeps 1.5), no 60 s first-use guarantee.
+        // scoring): format scale 0.135, first charge x2 (0.27), refill x1.5 (0.2025; RefillMultiplier),
+        // no 60 s first-use guarantee.
         // Round once after combining the effort, format, refill and defense multipliers
         // (left to right, as Tools/MeasureBasketball.py charge_audit replays them).
-        const int32 First=TeamSize==3 ? FirstTrioMultiplier : 1;
-        double Gain=Base*FormatScale(TeamSize)*(Refill ? RefillMultiplier : First);
+        double Gain=Base*TrioScale*(Refill ? RefillMultiplier : FirstTrioMultiplier);
         if (Refill && Defense) Gain*=DefenseAvailability;
         return int32(FMath::Min(double(Ultimate.Cost),Gain+0.5));
     }

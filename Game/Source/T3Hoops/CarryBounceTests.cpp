@@ -91,7 +91,7 @@ bool FCarryTransferTest::RunTest(const FString&)
     for (bool Left : {false,true})
     {
         FMatch M;
-        M.Start(-1,119,nullptr,0,false,FString(),3);
+        M.Start(-1,119,nullptr,0,false);
         M.Gain(0);
         auto& H=M.A[0];
         H.P={};
@@ -139,7 +139,7 @@ bool FCarryTransferTest::RunTest(const FString&)
     // Track the nearest defender through release.
     {
         FMatch M;
-        M.Start(-1,119,nullptr,0,false,FString(),3);
+        M.Start(-1,119,nullptr,0,false);
         M.Gain(0);
         auto& H=M.A[0];
         H.P={};

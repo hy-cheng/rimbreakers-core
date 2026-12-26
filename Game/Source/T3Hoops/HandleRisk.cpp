@@ -133,7 +133,7 @@ bool FMatch::TryChain(int I,const FCommands& C,SigMoves::ETake Take)
 bool FMatch::BufferChain(int I,const FCommands& C,SigMoves::ETake Take)
 {
     auto& P=A[I];
-    if (TeamSize!=3 || Phase!=EPlay::Carry || Owner!=I || !HumanControlled(I) || !C.Pick || !P.CrossAge || P.Lay ||
+    if (Phase!=EPlay::Carry || Owner!=I || !HumanControlled(I) || !C.Pick || !P.CrossAge || P.Lay ||
         C.Pass || C.Shoot || C.Jump || C.Special || C.Ultimate || P.Down || P.Stun || P.Lock ||
         P.Link.Queued || !P.Link.Clip.IsNone() || (P.StepBackCard && Take==SigMoves::ETake::Back) ||
         (!C.Spin && C.Flick.Size()<T.InputMin)) return false;

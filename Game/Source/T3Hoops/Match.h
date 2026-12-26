@@ -338,7 +338,7 @@ struct FMatch
     static constexpr int MaxPlayers=6;
     static constexpr uint8 AllSeats=(1<<MaxPlayers)-1;
     static bool ValidLineup(TConstArrayView<FName> Lineup,int PerTeam,FString* Error=nullptr);
-    int TeamSize=2;
+    static constexpr int TeamSize=3;
     int PlayerCount() const { return 2*TeamSize; }
     bool IsPlayer(int I) const { return I>=0 && I<PlayerCount(); }
     int TeamOf(int I) const { return IsPlayer(I) ? I/TeamSize : INDEX_NONE; }
@@ -409,7 +409,7 @@ struct FMatch
     void ObserveCourt(float Dt);
     bool ContinueChoice(const FMatch& View,int I) const;
     void MoveBy(int I,V2 Delta,double Cap);
-    static float RegulationSeconds(int Size,float Fallback);
+    static float RegulationSeconds(float Fallback);
     float FloaterFlightS=.75f;
     // Tremor Hook flies the jumper's time with the jumper's arc; other layups keep LayFlight.
     float ShotFlightS(bool Lay,bool Float,bool Hook=false) const { return Float ? FloaterFlightS : Lay && !Hook ? T.LayFlight : T.ShotTime; }
@@ -643,9 +643,9 @@ struct FMatch
     {
         const int Pace=Data[I].Pace+(A[I].Buff && Data[I].SkillKit()=="Skill_Eclipse" ? 10 : 0);
         // Change attainable ground pace without rescaling the push or brake.
-        const double PaceFactor=TeamSize==3 ? 1.10 : 1.;
+        const double PaceFactor=1.10;
         return (T.Speed+T.PaceScale*FMath::Min(Pace,MaxPace))*RunScale(I)*PaceFactor*
-            (A[I].TurboExhausted() ? .85f : TurboRun && CanSprint(I) ? T.Sprint*(TeamSize==3 ? 1.06 : 1.) : 1.f);
+            (A[I].TurboExhausted() ? .85f : TurboRun && CanSprint(I) ? T.Sprint*1.06 : 1.f);
     }
 
     FCourtRules T;
@@ -821,14 +821,13 @@ struct FMatch
     double CatchBoundaryUntil=-1;
     bool ProtectCatch(int I) const
     {
-        return TeamSize==3 && Phase==EPlay::Carry && I==Owner && I==PossessionReceiver &&
+        return Phase==EPlay::Carry && I==Owner && I==PossessionReceiver &&
             Live+LiveResidual<=CatchBoundaryUntil+1.e-6;
     }
     // A queued rim attack still uses the dribble motor until the gather.
     // Keep that approach and the subsequent authored steps on the same inset.
     bool ProtectCarrier(int I) const
     {
-        if (TeamSize!=3) return false;
         if (Phase==EPlay::Tell && IsPlayer(Caller) && UltimateDunks(Data[Caller].UltimatePrimary))
             return I==Owner || I==RelayReceiver;
         if (I!=Owner) return false;
@@ -926,13 +925,13 @@ struct FMatch
     bool HumanControlled(int I) const { return (Basics || LocalTeams) ? !Cpu[I] : I==Selected; }
     // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
     // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
-    bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) && TeamSize==3 ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
+    bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
     // 20 Dec (director, 3v3): a person's charged scoring Ultimate fires on the press anywhere in its rough range
     // (UltimateLaunchSpot): frontcourt for dunk drives and passes, or near or behind the
     // 3pt line for Orbital Three (OrbitalRange). No
     // pressure, distance band, catch timer, live-stop window, defender, fade-room or lane condition; pass Ultimates
     // take the best frontcourt teammate (UltimatePartner). CPU athletes and other formats keep the full read.
-    bool PressAnywhere(int I) const { return TeamSize==3 && IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
+    bool PressAnywhere(int I) const { return IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
     // Latch control at the accepted press. A later switch must neither
     // expose a manual windup nor protect a CPU teammate's move.
     bool ProtectedTell() const { return Phase==EPlay::Tell && ManualUltimate && Caller==Owner; }
@@ -961,7 +960,7 @@ struct FMatch
     // "press now" pulse) both read it, so the icon never pulses for a press that would be refused.
     bool CanFireUltimate(int I, V2 Move) const { return Time>0 && !LegendaryFrozen() && CanUltimate(I,Move); }
     // 19 Dec (director, 3v3): a pass into an Ultimate slam is never thrown from the backcourt.
-    bool InFrontcourt(V2 At) const { return TeamSize!=3 || At.X*Rim(Team).X>0; }
+    bool InFrontcourt(V2 At) const { return At.X*Rim(Team).X>0; }
     // Where the carrier must stand to start her scoring Ultimate (3v3): dunkers and Ricochet's thrower strictly
     // inside the arc (InsideDunkArc), Air Mail's passer in the frontcourt, Orbital Three near or behind the 3pt
     // line (OrbitalRange). Receivers: UltimatePartner. A person's press (PressAnywhere) uses the rough range
@@ -987,10 +986,6 @@ struct FMatch
     FCommands Script[MaxPlayers];
     bool Cpu[MaxPlayers]{};
     bool LocalTeams=false; // One input stream per occupied athlete slot.
-    // RB skills and team POWER, retired in 3v3 on 19 Dec (director); Start sets RBSkills=TeamSize!=3.
-    // Off: no skill executes or is paid, POWER never accrues, RB edges are dropped. LT + face Signature
-    // Moves (Turbo fuel) and Ultimates are separate. Tests may set it to replay the retained clips.
-    bool RBSkills=false;
     void Matchups(int Receiver);
     bool Open(int I) const;
     EFinish Choose(int I, const FCommands &C) const;
@@ -1098,7 +1093,7 @@ struct FMatch
 
     void Load(const FName *Lineup = nullptr);
     void Start(int Side, int Seed, const FName *Lineup = nullptr, int MatchLength = 0, bool ForceAI = false,
-               const FString& ArenaName = FString(), int SideSize=2, int JoinedSides=0);
+               const FString& ArenaName = FString(), int JoinedSides=0);
     void ApplyCourt(const FString& ArenaName);
     float CourtScale = 1.f;
     // T.Arc remains the authored range for shot penalties and special moves.
@@ -1107,11 +1102,10 @@ struct FMatch
     // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
     bool MayDunk(int I,bool HasContest=false) const
     {
-        return TeamSize!=3 || Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
+        return Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
     }
     bool InsideDunkArc(V2 At) const
     {
-        if (TeamSize!=3) return true;
         const V2 Hoop=Rim(Team);
         return At.X*Hoop.X>0 && V2::Distance(At,Hoop)<ThreeLine()-UE_DOUBLE_SMALL_NUMBER &&
             (CornerThreeM<=0 || FMath::Abs(At.Y)<CornerThreeM);
@@ -1121,7 +1115,6 @@ struct FMatch
     static constexpr double OrbitalInsideM = 1.0;
     bool OrbitalRange(V2 At) const
     {
-        if (TeamSize!=3) return true;
         const V2 Hoop=Rim(Team);
         return InFrontcourt(At) && (V2::Distance(At,Hoop)>=ThreeLine()-OrbitalInsideM ||
             (CornerThreeM>0 && FMath::Abs(At.Y)>=CornerThreeM-OrbitalInsideM));

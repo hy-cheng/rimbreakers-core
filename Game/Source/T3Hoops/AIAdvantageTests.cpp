@@ -11,7 +11,7 @@ namespace
 {
 void AdvantageCourt(FMatch &M, int Size, int Side)
 {
-    M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+    M.Start(-1, 119, nullptr, 180, true);
     M.ConfigureQuickMatch();
     const int I = M.First(Side), J = M.First(1 - Side);
     M.Gain(I);

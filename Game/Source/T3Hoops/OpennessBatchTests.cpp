@@ -26,7 +26,7 @@ bool FOpennessBatch::RunTest(const FString&)
     for (int Seed:{119,13,404,73,97,1097,7,21,55,211,333,777})
     {
         FMatch M;
-        M.Start(-1,Seed,nullptr,180,false,FString(),3);
+        M.Start(-1,Seed,nullptr,180,false);
         M.ConfigureQuickMatch();
         if (!TestEqual(TEXT("Six athletes"),M.PlayerCount(),6)) continue;
         for (int I:M.Players())

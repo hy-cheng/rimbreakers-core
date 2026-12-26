@@ -10,7 +10,7 @@ namespace HoopsAI
 // never shifts shot, defensive, or set-play randomness.
 inline int PreferredInitiator(const FMatch &M, int Side, int Trip)
 {
-    if (M.TeamSize != 3 || M.Basics || M.Human == Side) return INDEX_NONE;
+    if (M.Basics || M.Human == Side) return INDEX_NONE;
     int Maker = INDEX_NONE, Handler = INDEX_NONE, Scorer = INDEX_NONE;
     for (int J : M.TeamPlayers(Side))
     {
@@ -41,7 +41,7 @@ inline int PreferredInitiator(const FMatch &M, int Side, int Trip)
 inline bool HasThreeRange(const FMatch &M, int I)
 {
     const auto &D = M.Data[I];
-    return M.TeamSize != 3 || M.HumanControlled(I) || D.ArcShot() >= M.T.Defense.ShooterRange ||
+    return M.HumanControlled(I) || D.ArcShot() >= M.T.Defense.ShooterRange ||
         (D.ArcShot() >= M.DefenseRules.PoorShooterBelow &&
          (D.StarArchetype == "Scorer" || D.Style.Spot == FHeroStyle::Corner));
 }
@@ -50,7 +50,7 @@ inline bool HasThreeRange(const FMatch &M, int I)
 // the normal freelance choices, never changes shooting skill or match RNG.
 inline bool InsideFirst(const FMatch& M,int I)
 {
-    if (M.TeamSize!=3 || !M.IsPlayer(I) || M.HumanControlled(I)) return false;
+    if (!M.IsPlayer(I) || M.HumanControlled(I)) return false;
     const auto& D=M.Data[I];
     if ((D.Power<70 && D.CourtInches()<77) || D.Handle>60 || D.ArcShot()>45 || HasThreeRange(M,I)) return false;
     const auto& R=D.Ratings();

@@ -10,7 +10,7 @@ bool FActiveRosterTest::RunTest(const FString&)
     FMatch M;
     constexpr int Size = 3;
     {
-        M.Start(0,119,nullptr,0,false,FString(),Size);
+        M.Start(0,119,nullptr,0,false);
         TestEqual(TEXT("Active roster"),M.Players().Num(),2*Size);
         TestEqual(TEXT("Shared regulation"),M.Time,M.T.Regulation);
         TestEqual(TEXT("No phantom seventh player"),M.TeamOf(2*Size),-1);
@@ -58,7 +58,7 @@ bool FReceiverRulesTest::RunTest(const FString&)
         for (int Side:{0,1})
         {
             FMatch M;
-            M.Start(Side,119,nullptr,0,false,FString(),Size);
+            M.Start(Side,119,nullptr,0,false);
             const int I=M.First(Side);
             M.Gain(I);
             const auto Mates=M.Teammates(I);
@@ -128,7 +128,7 @@ bool FThreePossessionTest::RunTest(const FString&)
     for (int Side:{0,1})
     {
         FMatch M;
-        M.Start(Side,119,Names,0,false,FString(),3);
+        M.Start(Side,119,Names,0,false);
         const int H=M.First(Side), L=H+1, R=H+2, D=M.First(1-Side)+2;
         M.Gain(H);
         M.Live=1;

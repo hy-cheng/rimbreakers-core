@@ -228,7 +228,7 @@ FDelivery FPlanRead::Delivery(bool Powered, int MinPoints) const
 
 static bool FirstScoringFeed(const FMatch& M,int Mate)
 {
-    if (M.TeamSize!=3 || !M.EarnedSpecials() || !M.IsPlayer(Mate) || M.Economy.Uses[Mate][true]) return false;
+    if (!M.EarnedSpecials() || !M.IsPlayer(Mate) || M.Economy.Uses[Mate][true]) return false;
     const auto& Play=M.Data[Mate].UltimatePrimary;
     return Play=="SplitLaser" || Play=="ShammgodDunk" || Play=="PartnerMonsterDunk";
 }
@@ -257,7 +257,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
     V2 To = Probe ? Probe->Spot : M.Lead(Q), Advance = Hoop - To;
     // Budget the turn before flight, including the help defender's approach.
     const auto &Facing = M.PassFacing;
-    const V2 Toward = Unit((Probe ? To : M.TeamSize==3 ? PassBoundary::Target(M,Q.P) : Q.P) - P.P);
+    const V2 Toward = Unit((Probe ? To : PassBoundary::Target(M,Q.P)) - P.P);
     const double Yaw = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(P.Face ^ Toward, P.Face | Toward)));
     // A jump throw pays its release animation instead of the ground pivot.
     const bool Standing=Released ? M.ReleaseLane.Standing :
@@ -279,7 +279,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
     // A ready catch-and-shoot guard can give up the ball to reset her own catch window.
     bool Relocate = !Previous && !Transition(M) &&
         ((D.SkillKit() == "Skill_Left_Margin" && M.Ready(I) && Gap(Hoop, P.P) > D.SignatureRadiusM) ||
-         (((M.TeamSize != 3 && D.UltimatePrimary == "ApexThree") || D.UltimatePrimary == "VerticalMonsterDunk") && M.CanAfford(I,true) &&
+         ((D.UltimatePrimary == "VerticalMonsterDunk") && M.CanAfford(I,true) &&
           P.Caught > D.UltimateCatchS));
     bool SetUp = M.CanAfford(Mate,true) && M.Data[Mate].UltimatePoints &&
                  (M.Data[Mate].UltimatePrimary != "SplitLaser" || M.Live - M.Takeaway < M.Data[Mate].UltimateWindowS);
@@ -819,7 +819,7 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
     // poor shot. Price both an existing press and the replacement at
     // the decision clock, before the Euro step commits the dribble.
     const float Left = Deadline(M);
-    const float Floor = M.TeamSize == 3 && Left >= M.T.Shot.DesperationBelowS ? Gate(M, Left) : 0.f;
+    const float Floor = Left >= M.T.Shot.DesperationBelowS ? Gate(M, Left) : 0.f;
     if (Plan.Special || Plan.Shoot)
     {
         // A skill or press is kept only when the shared evaluator says it finishes at the rim.
@@ -1652,10 +1652,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     bool Exit = D.SkillKit() == "Skill_False_Exit" && M.Ready(I) && Best.Index >= 0 &&
                 Gap(P.P, M.A[P.Mark].P) < T.TargetRangeM &&
                 FMath::Abs(Unit(Best.Target - P.P) | Across(P.Face)) >= T.InputMin;
-    bool NewWindow = M.TeamSize != 3 && G.Harness && A.SkillId[I] != M.Id &&
-                     (Skill.Cmd.Special || Exit || ReadStep ||
-                      (D.SkillKit() == "Skill_Skywire" && M.Ready(I) && Best.Index >= 0 &&
-                       Gap(Best.Target, R.Hoop) <= D.SignatureValue));
+    bool NewWindow = false;
     if (G.Harness)
     {
         if (NewWindow)
@@ -1862,10 +1859,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         N.Target = Opening.Target;
         N.Run = Opening.Sprint;
     }
-    else if (M.TeamSize != 3 && M.CanAfford(I,true) && D.UltimatePrimary == "ApexThree" && P.Caught > D.UltimateCatchS && CanPass && Pass.Open &&
-             Pass.Risk == 0 && Time > D.UltimateTellS + Pass.Flight * 2 + T.Pass.ReturnLockS &&
-             Gap(P.P, R.Hoop) <= D.SignatureRadiusM + T.Partner.SpaceM && Shot.Utility < 0)
-        Send();
     else if (Shooting && Skill.Utility > 0 && Skill.EV + T.Ability.SkillLossToleranceEV >= Shot.EV &&
              (!NeedThree || Skill.Points == T.Outside || Time < S.DesperationBelowS))
         Take(Skill);

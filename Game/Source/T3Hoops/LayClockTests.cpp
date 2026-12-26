@@ -11,7 +11,7 @@ bool FLayClockTest::RunTest(const FString&)
     for (const bool CPU : {false,true})
     {
         FMatch M;
-        M.Start(0,Seed,nullptr,180,false,FString(),3);
+        M.Start(0,Seed,nullptr,180,false);
         M.ConfigureQuickMatch();
         M.Live=1;
         M.Gain(0);

@@ -34,7 +34,7 @@ int FMatch::PowerSegmentsFull(int Side) const
 // The move itself checks its own range, possession and input before committing.
 bool FMatch::CanSpendPower(int I) const
 {
-    return RBSkills && EarnedSpecials() && A[I].Used!=Id && TeamPower(TeamOf(I))>=FMath::Max(1,ChargeCost(I,false));
+    return false;
 }
 
 int FMatch::TeamUsesLeft(int I,bool Super) const
@@ -57,7 +57,7 @@ bool FMatch::CanAfford(int I,bool Super) const
 {
     if (Super && !HasUltimate(I)) return false;
     // RB skills retired: nothing affords one, in any format (Ready() is this check).
-    if (!Super && !RBSkills) return false;
+    if (!Super) return false;
     if (!Super && EarnedSpecials()) return CanSpendPower(I);
     return (Super || A[I].Used!=Id) && Charge(I,Super)>=ChargeCost(I,Super);
 }
@@ -66,7 +66,7 @@ void FMatch::SpendSpecial(int I,bool Super)
 {
     if (Super && !HasUltimate(I)) return;
     ++SpecialGrants[I];
-    if (!Super && !RBSkills) return;
+    if (!Super) return;
     if (!Super && EarnedSpecials() && !CanSpendPower(I)) return;
     if (!Super) A[I].Used=Id;
     if (!EarnedSpecials())
@@ -139,7 +139,7 @@ int FMatch::PlayCreditGain(int I) const
         Data[I].UltimatePrimary!="LaneCutOutlet" && Data[I].UltimatePrimary!="CageStrip") return 0;
     if (Live<ChargeRules().TrioPlayStartS || Ultimate || CanAfford(I,true) || (A[I].Awards & PlayCredit) ||
         (Economy.Uses[I][true] && A[I].Meter<ChargeRules().TrioPlayRefillMin)) return 0;
-    return ChargeRules().UltimateGain(TeamSize,ChargeGain(PlayCredit),Economy.Uses[I][true]>0,DefensiveKit(I));
+    return ChargeRules().UltimateGain(ChargeGain(PlayCredit),Economy.Uses[I][true]>0,DefensiveKit(I));
 }
 
 int FMatch::ChargeGain(int Category) const
@@ -156,7 +156,7 @@ int FMatch::ChargeGain(int Category) const
         case OffensiveBoard: return Rules.OffensiveBoard;
         case ContestCredit: return Rules.Contest;
         case ScreenAssist: return Rules.ScreenAssist;
-        case SupportPlay: return TeamSize==3 ? Rules.SupportTrio : Rules.SupportPair;
+        case SupportPlay: return Rules.SupportTrio;
         default: return 0;
     }
 }
@@ -172,10 +172,10 @@ void FMatch::Earn(int I,int Category)
     {
         // Team POWER is retired with RB skills: awards fill Ultimate meters only (PACE EARN signature=0).
         if (Super && !HasUltimate(I)) continue;
-        if (!Super && (Category==FirstTrioCredit || Category==PlayCredit || !RBSkills)) continue;
+        if (!Super) continue;
         int& Balance=Super ? P.Meter : Economy.Power[TeamOf(I)];
         const int Limit=Super ? ChargeCost(I,true) : ChargeRules().Signature.Cost*ChargeRules().PowerSegments;
-        const int Gain=Category==FirstTrioCredit ? Limit : Super ? ChargeRules().UltimateGain(TeamSize,Amount,Economy.Uses[I][true]>0,DefensiveKit(I))
+        const int Gain=Category==FirstTrioCredit ? Limit : Super ? ChargeRules().UltimateGain(Amount,Economy.Uses[I][true]>0,DefensiveKit(I))
                              : ChargeRules().PowerGain(Amount);
         Delta[Super]=FMath::Clamp(Limit-Balance,0,Gain);
         Balance+=Delta[Super];

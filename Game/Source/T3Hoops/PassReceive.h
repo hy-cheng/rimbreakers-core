@@ -11,7 +11,7 @@ constexpr double BallRadiusM=CarryBounce::RadiusCm*.01;
 
 inline bool Manual(const FMatch& M)
 {
-    return M.TeamSize==3 && M.IsTeammate(M.Owner,M.PassReceiver) && M.HumanControlled(M.Owner) &&
+    return M.IsTeammate(M.Owner,M.PassReceiver) && M.HumanControlled(M.Owner) &&
         M.CanReceive(M.PassReceiver) && !M.LayLob && !M.MissedLob && !M.Ultimate;
 }
 

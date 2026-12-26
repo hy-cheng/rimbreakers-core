@@ -12,7 +12,7 @@ bool FTrioLayBoundary::RunTest(const FString&)
     for (bool Make:{false,true})
     {
         FMatch M;
-        M.Start(Side,119,nullptr,180,false,FString(),3);
+        M.Start(Side,119,nullptr,180,false);
         M.ConfigureQuickMatch();
         const int I=M.First(Side);
         M.Gain(I+1);

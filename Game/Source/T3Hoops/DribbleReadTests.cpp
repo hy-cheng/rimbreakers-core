@@ -52,7 +52,7 @@ struct FTally
 static FMatch MakeBase()
 {
     FMatch M;
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     M.Gain(0);
     M.Live=3;
     return M;
@@ -355,7 +355,7 @@ bool FFrameModsHandleTest::RunTest(const FString&)
         Grd.PassSpeedScale==1.f && Grd.BlockReachM==0.f && Grd.SealBonus==0.f);
     TestEqual(TEXT("Effective and rated Handle round-trip"),RatedHandle(EffectiveHandle(55,true),true),55);
     FMatch M;
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
     for (int I=0;I<M.PlayerCount();++I)
@@ -428,7 +428,7 @@ bool FEarnedSpaceTest::RunTest(const FString&)
 {
     // Earned space (BASKETBALL_FIRST.md "Shot openness"): ShotOpenness::Earned on the bitten defender.
     FMatch M;
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     M.Gain(0);
     M.Live=3;
     const auto& R=DribbleRead::Rules();

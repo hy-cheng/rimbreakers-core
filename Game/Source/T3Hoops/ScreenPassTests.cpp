@@ -6,7 +6,7 @@ CORE_TEST(FScreenPassWindowTest, "T3.Trio.ScreenPass.Window")
 bool FScreenPassWindowTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,404,nullptr,180,false,FString(),3);
+    M.Start(-1,404,nullptr,180,false);
     M.Gain(0);
     M.Live=2;
     M.RefreshScreenPass(1);
@@ -54,7 +54,7 @@ CORE_TEST(FScreenPassReachTest, "T3.Trio.ScreenPass.Reach")
 bool FScreenPassReachTest::RunTest(const FString&)
 {
     FMatch Base;
-    Base.Start(-1,119,nullptr,180,false,FString(),3);
+    Base.Start(-1,119,nullptr,180,false);
     Base.Gain(0);
     Base.Live=Base.Clock=Base.Time=Base.Transition=8;
     for (auto& P:Base.A)

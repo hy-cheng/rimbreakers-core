@@ -266,13 +266,13 @@ bool Resolve(FMatch& M,int I,FCommands& C,float Dt)
             const float Sell=Bias.SellChance(Use,Range,M,I);
             // Show a quick jab or shot fake against a set defender in the
             // midrange too. Open catches and clear drives already exited.
-            const bool FaceUp=M.TeamSize==3 && Tight && Range>M.T.DunkRadius &&
+            const bool FaceUp=Tight && Range>M.T.DunkRadius &&
                 Range<=M.T.Shot.OrdinaryThreeMaxM;
             const float Chance=FaceUp ? Sell+.4f*(1.f-Sell) : Sell;
             S.TryFake=M.ThreatRolls.FRand()<Chance && (FaceUp || Range>=R.PerimeterM || Sell>Use);
             const float Reserve=S.TryFake ? FMath::Max(R.JabS,R.PumpS)+R.ReadS+Dt : Dt;
-            const float MinRead=M.TeamSize==3 ? R.TrioReadMinS : R.SettleS;
-            const float MaxRead=M.TeamSize==3 ? R.TrioReadMaxS : R.MaxReadS;
+            const float MinRead=R.TrioReadMinS;
+            const float MaxRead=R.TrioReadMaxS;
             S.WaitS=FaceUp && S.TryFake ? M.ThreatRolls.FRandRange(R.SettleS,R.MaxReadS) :
                 M.ThreatRolls.FRandRange(MinRead,FMath::Max(MinRead,MaxRead-Reserve));
             S.NextLookS=R.VisibleS;
@@ -289,14 +289,12 @@ bool Resolve(FMatch& M,int I,FCommands& C,float Dt)
     else if (S.Move==EMove::Settle)
     {
         const auto Edge=HoopsAI::Advantage(M,I);
-        const bool Trio=M.TeamSize==3;
-        const bool Urgent=M.Breakaway(I) || Edge.Beaten || (!Trio && Edge.Receiver>=0) ||
-            HoopsAI::Deadline(M)<=(Trio ? R.QuickClockS : M.T.Shot.DesperationBelowS);
-        if (S.Age+UE_KINDA_SMALL_NUMBER<R.VisibleS && !(Trio && Urgent)) { C={}; return true; }
+        const bool Urgent=M.Breakaway(I) || Edge.Beaten || HoopsAI::Deadline(M)<=R.QuickClockS;
+        if (S.Age+UE_KINDA_SMALL_NUMBER<R.VisibleS && !(Urgent)) { C={}; return true; }
         if (!Urgent && S.Age<(S.WaitS>0 ? S.WaitS : R.SettleS))
         {
             C={};
-            if (!Trio || S.Age+UE_KINDA_SMALL_NUMBER<S.NextLookS) return true;
+            if (S.Age+UE_KINDA_SMALL_NUMBER<S.NextLookS) return true;
             S.NextLookS=S.Age+1.f/M.T.Decision.Hz;
             Next=Choose(M,I,Exit,nullptr,&CatchHold);
             if (Next==EMove::Settle) return true;
@@ -325,7 +323,7 @@ bool Resolve(FMatch& M,int I,FCommands& C,float Dt)
         }
     }
     if (S.WaitS>0 && (Next==EMove::Jab || Next==EMove::Pump) &&
-        M.Live-S.StartS+(Next==EMove::Jab ? R.JabS : R.PumpS)+R.ReadS>(M.TeamSize==3 ? R.TrioReadMaxS : R.MaxReadS)+Dt)
+        M.Live-S.StartS+(Next==EMove::Jab ? R.JabS : R.PumpS)+R.ReadS>(R.TrioReadMaxS)+Dt)
         Next=S.Fakes ? EMove::Retreat : EMove::None;
     if (ReportCatch(M) && Next!=EMove::Settle && Next!=EMove::Jab && Next!=EMove::Pump)
         COURT_REPORT(TEXT("TT DECISION seed=%d live=%.3f actor=%d id=%d move=%s held=%.3f"),

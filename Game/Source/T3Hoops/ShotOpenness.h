@@ -61,7 +61,7 @@ constexpr float WideOpenM = 3.f;
 // The same ceiling applies to projected grades and post-grade signature bonuses.
 inline float MakeLimit(const FMatch& M,int Points,const FRead& Read)
 {
-    return M.TeamSize==3 && !M.Ultimate && Points==M.T.Outside && Read.Band==EBand::OpenIsh
+    return !M.Ultimate && Points==M.T.Outside && Read.Band==EBand::OpenIsh
         ? 65.f : 100.f;
 }
 // Windows: green = (GreenBaseS + GreenPerRatingS x R) x max(GreenFloor, 1 - GreenSlope x c), x WideGreen;

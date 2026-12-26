@@ -37,7 +37,7 @@ bool FSigMovesTest::RunTest(const FString&)
     for (int Mode:{0,1,2})
     {
         FMatch M;
-        M.Start(0,119,nullptr,180,false,FString(),Size);
+        M.Start(0,119,nullptr,180,false);
         M.Gain(0);
         M.Live=3;
         Recast(M, 0, Mode==1 ? "val_kovacs" : "ji_yeon_park");
@@ -56,7 +56,7 @@ bool FSigMovesTest::RunTest(const FString&)
     for (auto Expected:{S::Shot,S::Dunk,S::Pass,S::Post,S::Board})
     {
         FMatch M;
-        M.Start(0,119,nullptr,180,false,FString(),3);
+        M.Start(0,119,nullptr,180,false);
         M.Gain(0);
         M.Live=3;
         auto& P=M.A[0];
@@ -111,7 +111,7 @@ bool FSigMovesDataTest::RunTest(const FString&)
 {
     // Every hero ships a loadout that fits its buttons and its requirements. Turbo only.
     FMatch M;
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
     int Heroes=0;
@@ -153,7 +153,7 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
         // 0: LT+B from the right hand plays the Shammgod. 1: from the left hand it plays mirrored
         // and exits right. 2: B alone is the context move. 3: LT+B on defense is not a move.
         FMatch M;
-        M.Start(0,119,nullptr,180,false,FString(),3);
+        M.Start(0,119,nullptr,180,false);
         M.Gain(0);
         M.Live=3;
         const int I=Mode==3 ? M.Opponents(0)[0] : 0;
@@ -203,7 +203,7 @@ bool FSigMovesTracedTest::RunTest(const FString&)
     TestTrue(TEXT("In and out is Signature-only"),SigMoves::Slot(E::InAndOut).IsNone());
 
     FMatch M;
-    M.Start(0,119,nullptr,180,false,FString(),3);
+    M.Start(0,119,nullptr,180,false);
     // The alias keeps OB_Behind's beats: the traced takes' rhythm keys (from their source
     // markers) must match the base family's. Compiled data, so committed lanes check it too.
     for (const auto& Alias : SigMoves::Aliases())
@@ -235,7 +235,7 @@ bool FSigMovesTracedTest::RunTest(const FString&)
         // 0: LT+B plays the in-and-out with the edge. 1: no turbo keeps the context move.
         // 2: the context push cross switches hands.
         FMatch G;
-        G.Start(0,119,nullptr,180,false,FString(),3);
+        G.Start(0,119,nullptr,180,false);
         G.Gain(0);
         G.Live=3;
         Recast(G, 0, "mina_takahashi");
@@ -271,7 +271,7 @@ bool FSigMovesTracedTest::RunTest(const FString&)
     {
         // Ji-yeon (Finish 64) has no long lane rating: only her paid euro step takes off from 4 m.
         FMatch D;
-        D.Start(0,119,nullptr,180,false,FString(),3);
+        D.Start(0,119,nullptr,180,false);
         D.Gain(0);
         D.Live=3;
         Recast(D, 0, "ji_yeon_park");
@@ -314,7 +314,7 @@ bool FStickDribbleTest::RunTest(const FString&)
         // 4: no flick back: the single, then a separate flick keeps the repeat rule.
         // 5: a flick back after the single exited is no double.
         FMatch M;
-        M.Start(0,119,nullptr,180,false,FString(),3);
+        M.Start(0,119,nullptr,180,false);
         M.Gain(0);
         M.Live=3;
         Recast(M, 0, "val_kovacs");

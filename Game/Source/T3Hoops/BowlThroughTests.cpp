@@ -8,7 +8,7 @@ bool FBowlDriveTest::RunTest(const FString&)
     FMatch M;
     auto Reset=[&](int I,int D,V2 Dir,float Speed)
     {
-        M.Start(-1,119,nullptr,0,false,FString(),3);
+        M.Start(-1,119,nullptr,0,false);
         M.Gain(I);
         M.Live=2;
         for (int K:M.Players()) M.A[K].P={-4.,4.};

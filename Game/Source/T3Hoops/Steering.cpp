@@ -323,7 +323,7 @@ FCommands FMatch::Steer(int I, float Dt)
             return Phase==EPlay::Dunk && Returning ? ChaseRim() : C;
         const double Forward = Team ? 1. : -1.;
         const V2 ScoringRim = Rim(Team);
-        const double Side = TeamSize == 3 ? I % TeamSize - 1. : I % 2 ? 1. : -1.;
+        const double Side = I % TeamSize - 1.;
         V2 Destination;
         if (TeamOf(I) == Team)
         {
@@ -335,10 +335,10 @@ FCommands FMatch::Steer(int I, float Dt)
         }
         else
         {
-            if (TeamSize==3 && Phase==EPlay::Dunk && ProtectDunk(*this,I,C)) return C;
+            if (Phase==EPlay::Dunk && ProtectDunk(*this,I,C)) return C;
             // A locked jumper still gets a closeout. Do not chase the
             // released ball or manufacture a late block on the way down.
-            if (TeamSize==3 && Phase==EPlay::Shot && Elapsed<.32f &&
+            if (Phase==EPlay::Shot && Elapsed<.32f &&
                 V2::Distance(P.P,A[Owner].P)<=T.HandRange)
             {
                 C.Palm=true;
@@ -401,7 +401,7 @@ FCommands FMatch::Steer(int I, float Dt)
     // stride to the reserve instead of repeatedly tapping the first refill.
     auto CanChase = [&](bool Emergency) {
         if (!CanSprint(I)) return false;
-        if (TeamSize!=3 || P.Hot || (Emergency && (Time<=T.Possession))) return true;
+        if (P.Hot || (Emergency && (Time<=T.Possession))) return true;
         const float Reserve = TurboCapacity(I) * (Emergency ? .08f : .20f);
         const float Burst = P.Sprinting ? Dt : (Emergency ? .25f : .55f);
         return P.Fuel >= Reserve + T.SprintCost * Burst;
@@ -454,7 +454,7 @@ FCommands FMatch::Steer(int I, float Dt)
         // a new counter until the new phase has been observed.
         if (Plan.Id == Id && Plan.Owner == Owner && Plan.Selected == Selected &&
             P.Free() && ((Plan.Stance && Data[I].UltimatePrimary == "GateSwat") ||
-                (TeamSize==3 && Plan.Palm && Plan.Phase==EPlay::Carry && TeamOf(I)!=Team &&
+                (Plan.Palm && Plan.Phase==EPlay::Carry && TeamOf(I)!=Team &&
                  (Phase==EPlay::Shot || Phase==EPlay::Dunk))))
         {
             C.Stance = true;
@@ -468,7 +468,7 @@ FCommands FMatch::Steer(int I, float Dt)
             (Phase == EPlay::Pass || Phase == EPlay::Shot || Phase == EPlay::Dunk);
         const bool IntoLoose = Phase == EPlay::Loose &&
             (Plan.Phase == EPlay::Shot || Plan.Phase == EPlay::Dunk || Plan.Phase == EPlay::Pass);
-        if (TeamSize == 3 && (IntoFlight || IntoLoose) && !Basics && !Ultimate && !HumanControlled(I) &&
+        if ((IntoFlight || IntoLoose) && !Basics && !Ultimate && !HumanControlled(I) &&
             Plan.Id == Id && Plan.Owner == Owner && Plan.Selected == Selected &&
             Elapsed < T.Decision.PerceptionS + 1.f / T.Decision.Hz &&
             P.Free() && !P.Landing && !P.Stun && !P.Broken && !P.Whiff && !P.Sealed && !P.Stance &&
@@ -505,7 +505,7 @@ FCommands FMatch::Steer(int I, float Dt)
         }
         return C;
     }
-    if (TeamSize == 3) Plan.Edge.Special = false;
+    Plan.Edge.Special = false;
     // Buffer the return of the same stick take. Contact owns the cancel
     // marker and hand swap, and the return never spends a second move.
     if (I == Owner && P.CrossAge && P.StickCross == 1 && !P.DoubleSide &&
@@ -568,7 +568,7 @@ FCommands FMatch::Steer(int I, float Dt)
         C.Post = true;
         return C;
     }
-    const bool LayFlight=TeamSize==3 && Phase==EPlay::Shot && Scoop &&
+    const bool LayFlight=Phase==EPlay::Shot && Scoop &&
         TeamOf(I)!=Team && !Ultimate;
     // Board can request a jump before the carom. Box out when there
     // isn't room for two takeoffs, or the runner is crossing our path.
@@ -600,7 +600,7 @@ FCommands FMatch::Steer(int I, float Dt)
         }
         if (P.Route==ERoute::Recover) return ChaseRim();
     }
-    const bool LayGuard = TeamSize==3 && Phase==EPlay::Carry && TeamOf(I)!=Team &&
+    const bool LayGuard = Phase==EPlay::Carry && TeamOf(I)!=Team &&
         !Ultimate && A[Owner].Lay && P.Free() && !P.Sealed;
     const bool RunningLay = LayGuard && A[Owner].LeadS>0;
     // A planned block can predate a long running gather. Don't spend it
@@ -615,12 +615,12 @@ FCommands FMatch::Steer(int I, float Dt)
         Plan.JumpAt=-1;
     if (Plan.JumpAt >= 0 && Live + Dt * .5f >= Plan.JumpAt && P.Free())
     {
-        C.Special = TeamSize != 3 && Plan.Roof && Ready(I);
+        C.Special = false;
         C.Jump = !C.Special;
         C.Move = Plan.Arrival;
         // Retreat with a runner who has beaten the outside shoulder.
         // Keep lateral clearance, and never launch through a stationary shot.
-        if (TeamSize==3 && !Plan.Roof && !Ultimate && TeamOf(I)!=Team &&
+        if (!Plan.Roof && !Ultimate && TeamOf(I)!=Team &&
             (RunningLay || (Phase==EPlay::Dunk && !Alley.Valid() && !PosterLocked)))
         {
             const auto& H=A[Owner];
@@ -731,7 +731,7 @@ FCommands FMatch::Steer(int I, float Dt)
     auto &D = T.Decision;
     const bool Retreat = TeamOf(I) != Team && Audit.Trio.Id == Id && Audit.Trio.Retreating &&
         P.Route == ERoute::Recover && !C.Stance;
-    double Reserve = TeamSize != 3 && P.Used!=Id ? SignatureTurboCost(I) : D.SprintReserve;
+    double Reserve = D.SprintReserve;
     if (!Plan.Urgent)
         Reserve = FMath::Max(Reserve, double(Plan.RimFuel));
     bool Fuel = (Retreat || MatchSprint) ? P.Fuel > 0 : P.Hot || P.Fuel >= (Plan.Urgent ? 0 : Reserve) + T.SprintCost * Dt;
@@ -791,7 +791,7 @@ FCommands FMatch::Steer(int I, float Dt)
             return C;
         Fuel = Fuel && !P.Hot && Range > T.Defense.MinCushionM;
     }
-    const bool Attack = TeamOf(I)==Team && TeamSize==3;
+    const bool Attack = TeamOf(I)==Team;
     const float TimeLeft = Deadline(*this);
     if (Attack && !P.Hot && (Phase==EPlay::Carry || Phase==EPlay::Pass))
     {
@@ -836,7 +836,7 @@ FCommands FMatch::Steer(int I, float Dt)
     // is already called. Time its last step from the current stride when
     // the lane is clear and waiting cannot earn a dunk. A chaser
     // alongside or behind the runner does not close the lane.
-    if (AttackRim && TeamSize==3 && !Basics && !HumanControlled(I) && P.Free() &&
+    if (AttackRim && !Basics && !HumanControlled(I) && P.Free() &&
         !P.Post.Active && !Plan.FollowFake && (P.Velocity|Unit(Basket-P.P))>T.DriveSpeed &&
         Gap(P.P,Basket)<=DunkLimits.RimAttackM &&
         Gap(P.P,Basket)<=LayReach(*this,I,P.Velocity,LayTiming.ShortS)+.6 &&
@@ -960,7 +960,7 @@ FCommands FMatch::Steer(int I, float Dt)
         // A late read must meet the screen through Sweep. Once a defender
         // sees the obstruction, take a tangent around the nearer shoulder.
         const auto &Pick=Audit.Trio;
-        if (TeamSize==3 && TeamOf(I)!=Team && Pick.Id==Id && Pick.Chaser==I &&
+        if (TeamOf(I)!=Team && Pick.Id==Id && Pick.Chaser==I &&
             Pick.Setter==RivalOrder(I)[K] && Pick.ReadAt>=0 && Live>=Pick.ReadAt &&
             Live<Pick.CoverUntil && Q.Route==ERoute::Set && Q.Stationary>=HoopsAI::ScreenUse::PlantS &&
             Hip.Size()<T.Gap+D.ArrivalM && FMath::Abs(Dir^Hip)<T.Gap)
@@ -979,7 +979,7 @@ FCommands FMatch::Steer(int I, float Dt)
     }
     // Yield only to teammates on a collision course. Opposing screens
     // and challenges must reach the normal contact code, even when blind.
-    if (TeamSize==3 && !Has && !C.Jump && !Plan.ChaseShot && !Through &&
+    if (!Has && !C.Jump && !Plan.ChaseShot && !Through &&
         P.Free() && !P.Sealed && P.Route!=ERoute::Set && Wanted>0)
     {
         double Soon=.34;
@@ -1008,19 +1008,5 @@ FCommands FMatch::Steer(int I, float Dt)
         Dir=Lane;
     }
     C.Move = Dir * (Wanted / Cap);
-    // Match this tick to AI IMPACT. Distinguish a command aimed at a
-    // visible body from a collision during braking or a late rotation.
-    if (Has && TeamSize == 2 && Harness && Audit.Tracking && !C.Move.IsNearlyZero())
-    {
-        int Slot = 0;
-        for (int J : RivalOrder(I))
-        {
-            const auto &Seen = Plan.Seen[Slot++];
-            if (!Seen.Air && (Seen.Stance || Seen.Velocity.Size() <= DefenseRules.SetSpeedMps) &&
-                ((Seen.P - P.P) | Dir) > 0 &&
-                LineGap(Seen.P, P.P, P.P + Dir * FMath::Min(Range, double(T.Drive.MoveMaxGapM))) < T.Gap)
-                COURT_REPORT(TEXT("AI BODY_INPUT id=%d live=%.3f actor=%d guard=%d"), Id, Live, I, J);
-        }
-    }
     return C;
 }

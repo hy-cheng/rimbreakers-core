@@ -14,7 +14,7 @@ bool FHeavyLegsTest::RunTest(const FString&)
         TestEqual(TEXT("Post-debit turbo"),Fuel,M.Turbo(3));
         ++Events;
     });
-    M.Start(-1,119,nullptr,180,false,FString(),3);
+    M.Start(-1,119,nullptr,180,false);
     M.Gain(0);
     M.Live=1;
     auto& D=M.A[3];
@@ -79,7 +79,7 @@ CORE_TEST(FBlockBudgetTest, "T3.Rules.HeavyLegsPoster")
 bool FBlockBudgetTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,false,FString(),3);
+    M.Start(-1,119,nullptr,180,false);
     M.Gain(0);
     M.Live=2;
     M.A[0].P=M.Rim(0)-V2(3,0);

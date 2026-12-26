@@ -343,7 +343,7 @@ void FBehavior::ReportShot(const FMatch &M) const
     // Dunks skip the jumper/layup release delegate. Grade the actual
     // launch spot on first observation, never the automatic max make %.
     const auto& Call=M.Audit.Set;
-    if (M.Harness && M.TeamSize==3 && M.Phase==EPlay::Dunk && Call.Trip==M.Id && Call.AwayTarget==M.Owner)
+    if (M.Harness && M.Phase==EPlay::Dunk && Call.Trip==M.Id && Call.AwayTarget==M.Owner)
     {
         const auto Space=ShotOpenness::Read(M,M.Owner,M.A[M.Owner].P,EFinish::Power);
         COURT_REPORT(TEXT("AI AWAY_DUNK id=%d live=%.3f actor=%d ultimate=%d open=%d contest=%.3f"),
@@ -360,7 +360,7 @@ void FBehavior::ReportShot(const FMatch &M) const
         (M.A[M.Owner].Finish == EFinish::Power ? TEXT("power") : TEXT("dunk")) :
         M.Scoop ? TEXT("lay") : M.Points == M.T.Outside ? TEXT("three") : TEXT("mid");
     COURT_REPORT(TEXT("AI SHOTMIX id=%d live=%.3f actor=%d kind=%s ultimate=%d distanceM=%.4f contested=%d pct=%.2f"),
-                 M.Id, M.Live, M.Owner, Kind, int(M.Ultimate), M.TeamSize == 3 && M.Ultimate ? V2::Distance(M.A[M.Owner].P, M.Goal) : M.Distance,
+                 M.Id, M.Live, M.Owner, Kind, int(M.Ultimate), M.Ultimate ? V2::Distance(M.A[M.Owner].P, M.Goal) : M.Distance,
                  int(M.Phase == EPlay::Shot && M.Contested), M.Phase == EPlay::Shot ? M.ChancePct : M.T.MaxMake);
 }
 
@@ -501,16 +501,13 @@ void FBehavior::ObserveDribble(const FMatch &M)
 {
     ObserveAdvantage(M, AdvantageAudit);
     using namespace HoopsAI;
-    if (M.TeamSize == 3)
-    {
-        const auto *Last = M.Samples.IsEmpty() ? nullptr : &M.Samples.Last();
-        ObserveBringUp(M, Last, BringUpAudit);
-        const bool NewPlay = !Last || Last->Id != M.Id || Last->Phase != M.Phase || Last->Owner != M.Owner;
-        if (NewPlay && M.Phase == EPlay::Dunk && M.Alley.Valid())
-            ReportPass(M);
-        if (NewPlay && M.Phase == EPlay::Carry)
-            COURT_REPORT(TEXT("TRIO CONTROL id=%d live=%.3f actor=%d from=%d"), M.Id, M.Live, M.Owner, M.Passer);
-    }
+    const auto *Last = M.Samples.IsEmpty() ? nullptr : &M.Samples.Last();
+    ObserveBringUp(M, Last, BringUpAudit);
+    const bool NewPlay = !Last || Last->Id != M.Id || Last->Phase != M.Phase || Last->Owner != M.Owner;
+    if (NewPlay && M.Phase == EPlay::Dunk && M.Alley.Valid())
+        ReportPass(M);
+    if (NewPlay && M.Phase == EPlay::Carry)
+        COURT_REPORT(TEXT("TRIO CONTROL id=%d live=%.3f actor=%d from=%d"), M.Id, M.Live, M.Owner, M.Passer);
     // Count only live on-ball pressure. Break the sequence on a pass,
     // a mark change or lost position. No audit state influences decisions.
     const int BallOwner = M.Owner;
@@ -561,7 +558,7 @@ void FBehavior::ObserveDribble(const FMatch &M)
         }
     }
     const bool Flight = M.Phase == EPlay::Dunk || M.Phase == EPlay::Shot;
-    if (Flight && !ShotInFlight && !(M.TeamSize == 3 && M.Ultimate))
+    if (Flight && !ShotInFlight && !(M.Ultimate))
         ReportShot(M);
     ShotInFlight = Flight;
     if (Moving >= 0)

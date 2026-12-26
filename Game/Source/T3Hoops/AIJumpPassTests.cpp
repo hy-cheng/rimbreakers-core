@@ -11,7 +11,7 @@ bool FAIJumpPassChoiceTest::RunTest(const FString &)
     for (int Slot : {1, 2})
     {
         FMatch M;
-        M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+        M.Start(-1, 119, nullptr, 180, true);
         M.ConfigureQuickMatch();
         const int I = M.First(Side), To = I + Slot, Other = I + 3 - Slot;
         M.Gain(I);

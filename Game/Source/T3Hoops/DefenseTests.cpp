@@ -13,7 +13,7 @@ namespace LockdownFixture
 int Set(FMatch& M)
 {
     static const FName Trio[]={"val_kovacs","mina_takahashi","ishani_menon","camille_laurent","amara_okafor","sina_taufa"};
-    M.Start(-1,119,Trio,0,false,FString(),3);
+    M.Start(-1,119,Trio,0,false);
     const int Guard=M.First(1);
     M.Gain(0);
     M.Live=2;
@@ -526,7 +526,7 @@ CORE_TEST(FDriveSpaceTest, "T3.Defense.DriveSpace")
 bool FDriveSpaceTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,true,FString(),3);
+    M.Start(-1,119,nullptr,180,true);
     M.Gain(0);
     M.Live=10;
     M.Transition=-100;
@@ -600,7 +600,7 @@ bool FDriveSpaceTest::RunTest(const FString&)
     // The on-ball stopper steps up only after a second defender has the rim.
     for (int Side:{0,1})
     {
-        M.Start(-1,119,nullptr,180,true,FString(),3);
+        M.Start(-1,119,nullptr,180,true);
         const int H=M.First(Side), D=M.First(1-Side);
         M.Gain(H);
         M.Live=12;
@@ -679,7 +679,7 @@ CORE_TEST(FFramePressureTest, "T3.Defense.FramePressure")
 bool FFramePressureTest::RunTest(const FString&)
 {
     FMatch M;
-    M.Start(-1,119,nullptr,180,true,FString(),3);
+    M.Start(-1,119,nullptr,180,true);
     M.Gain(0);
     M.Live=2;
     M.Clock=12;
@@ -737,7 +737,7 @@ bool FLockMotorTest::RunTest(const FString&)
     for (int Paid:{0,1})
     {
         FMatch M;
-        M.Start(-1,119,nullptr,180,true,FString(),3);
+        M.Start(-1,119,nullptr,180,true);
         M.Gain(0);
         M.Live=2;
         M.A[0].P={0,0};
@@ -821,7 +821,7 @@ bool FTrackingDrill::RunTest(const FString&)
         for (int Delay:LagMs)
         {
             FMatch M;
-            M.Start(-1,119,nullptr,0,false,FString(),3);
+            M.Start(-1,119,nullptr,0,false);
             M.Gain(0);
             M.Live=2;
             auto& H=M.A[0];

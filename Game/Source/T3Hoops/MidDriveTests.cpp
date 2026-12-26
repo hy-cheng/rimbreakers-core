@@ -7,7 +7,7 @@ bool FMidDriveTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
     FMatch Base;
-    Base.Start(0,119,nullptr,180,false,FString(),3);
+    Base.Start(0,119,nullptr,180,false);
     Base.ConfigureQuickMatch();
     Base.T.HandleBands.Reset(); // Isolate the finish from independent dribble losses.
     Base.Live=2;

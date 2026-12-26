@@ -11,7 +11,7 @@ bool FTrioBoundaryRoles::RunTest(const FString&)
     {
         const int Award=1-Lost;
         FMatch M;
-        M.Start(HumanSide,119,nullptr,180,false,FString(),3);
+        M.Start(HumanSide,119,nullptr,180,false);
         const int I=M.First(Lost);
         M.Gain(I);
         M.Live=3;

@@ -295,7 +295,7 @@ static void ProtectDrive(const FMatch& M,int I,FIntent& Plan)
     auto& C=Plan.Edge;
     const auto& H=M.A[I];
     if (!C.Pass || C.Lob || C.TrapOutlet || C.Special || C.Ultimate || H.Feed ||
-        M.TeamSize!=3 || M.Phase!=EPlay::Carry || I!=M.Owner || M.Ultimate ||
+        M.Phase!=EPlay::Carry || I!=M.Owner || M.Ultimate ||
         M.Clock<3 || (M.Time<3) || !M.InFrontcourt(H.P) ||
         H.DeadDribble || H.Post.Active || H.Committed || !H.Free()) return;
     const int J=M.PassChoice(I,C.Move,C.PassTarget);
@@ -342,7 +342,7 @@ bool MovingPlan(const FMatch& G,int I)
     const auto& P=G.A[I];
     const auto& N=G.Plans[I];
     const auto& C=N.Edge;
-    return G.TeamSize==3 && G.Phase==EPlay::Carry && !G.HumanControlled(I) &&
+    return G.Phase==EPlay::Carry && !G.HumanControlled(I) &&
         P.Free() && !P.Stun && !P.Sealed && !P.Post.Active && !P.DeadDribble &&
         !P.Committed && !N.PlantJumper && !N.HoldPost && !N.FollowFake &&
         N.JumpAt<0 && N.ReachAt<0 && !N.CalledPick && !N.PickSide &&
@@ -390,7 +390,7 @@ static int SidelineGuard(const HoopsAI::FPlanRead &R)
     const auto &M = R.M;
     const auto &P = R.P;
     const auto &T = R.T;
-    if (M.TeamSize != 3 || M.Phase != EPlay::Carry || M.Ultimate || LastTrip(M) ||
+    if (M.Phase != EPlay::Carry || M.Ultimate || LastTrip(M) ||
         P.Stun || P.Post.Active || P.Committed || P.Feed || P.Hold || P.Lay || P.Air ||
         !M.InFrontcourt(P.P) || FMath::Abs(P.P.X) < FMath::Abs(R.Hoop.X) - M.ThreeLine() ||
         FMath::Abs(P.P.Y) < T.Width * .5 - T.Drive.FullSpaceM ||
@@ -647,7 +647,6 @@ void FMatch::ObserveCourt(float Dt)
         return;
     }
     FMatch View;
-    View.TeamSize = TeamSize;
     View.DunkLimits = DunkLimits;
     if (Seen.Phase == EPlay::Carry) View.FinishHistory=FinishHistory;
     View.PostRules = PostRules;
@@ -1058,7 +1057,7 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
     using namespace HoopsAI;
     const auto& M=R.M;
     const int I=R.I, H=M.Owner;
-    if (M.TeamSize!=3 || M.Phase!=EPlay::Carry || !M.IsPlayer(H) || M.TeamOf(I)!=M.Team ||
+    if (M.Phase!=EPlay::Carry || !M.IsPlayer(H) || M.TeamOf(I)!=M.Team ||
         M.Ultimate || Deadline(M)<1.2f || !R.P.Free() || R.P.Stun || R.P.Committed || R.P.Post.Drop || R.P.Post.Hook ||
         M.A[H].Hold || M.A[H].Lay || M.A[H].Air || M.A[H].Throw.Left || M.A[H].CrossAge) return false;
     const auto& Ball=M.A[H];
@@ -1187,7 +1186,7 @@ static bool AttackSwitch(const HoopsAI::FPlanRead &R, FIntent &N)
     using namespace HoopsAI;
     const auto &M=R.M;
     const auto &P=R.P;
-    if (M.TeamSize!=3 || !CourtHeight::Small(R.D.CourtInches()) || R.D.Handle<M.T.Drive.ChainHandle ||
+    if (!CourtHeight::Small(R.D.CourtInches()) || R.D.Handle<M.T.Drive.ChainHandle ||
         !M.IsPlayer(P.Mark) || !CourtHeight::Large(M.Data[P.Mark].CourtInches()) ||
         R.D.Pace<=M.Data[P.Mark].Pace || P.DeadDribble || !P.Free() || P.Hold || P.Committed ||
         P.Post.Active || !M.InFrontcourt(P.P) || Transition(M) || ProtectLead(M) ||
@@ -1229,7 +1228,7 @@ static bool MidrangeCatch(const HoopsAI::FPlanRead& R, FIntent& N)
     using namespace HoopsAI;
     const auto& M=R.M;
     const auto& P=R.P;
-    if (M.TeamSize!=3 || !M.IsTeammate(R.I,M.Passer) || P.Caught>R.T.Pass.ReturnLockS ||
+    if (!M.IsTeammate(R.I,M.Passer) || P.Caught>R.T.Pass.ReturnLockS ||
         P.DeadDribble || P.Committed || P.Feed || P.Hold || P.Lay || P.Post.Active ||
         R.D.MidShot()<=R.D.ArcShot() || R.D.Style.Release!=FHeroStyle::Midrange ||
         LastTrip(M) || ChasingMultipleScores(M) || ProtectLead(M) || M.Breakaway(R.I) ||
@@ -1272,7 +1271,7 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
     const auto &C = N.Edge;
     const auto &M = R.M;
     const auto &P = R.P;
-    if (M.TeamSize != 3 || G.HumanControlled(R.I) || M.Ultimate ||
+    if (G.HumanControlled(R.I) || M.Ultimate ||
         C.Shoot || C.Jump || C.Lob || C.TrapOutlet || C.Special || C.Ultimate ||
         P.DeadDribble || P.Post.Active || P.Committed ||
         P.Feed || P.Hold || P.Lay || !P.Free() || LastTrip(M) ||
@@ -1451,7 +1450,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
                       : AttackRole && Owner != I ? TEXT("needsFeed")
                       : AttackRole && Deadline(View) < D.UltimateTellS + T.Decision.ReleaseMarginS ? TEXT("clock")
                       : View.CanUltimate(I, Unit(Read.Hoop - P.P)) ? TEXT("counterOrOutlet")
-                      : K == "ApexThree" && TeamSize == 3 ? (View.WaitingForInbound(I) ? TEXT("inbound") :
+                      : K == "ApexThree" ? (View.WaitingForInbound(I) ? TEXT("inbound") :
                           !View.InFrontcourt(P.P) ? TEXT("backcourt") :
                           !View.OrbitalRange(P.P) ? TEXT("tooClose") : TEXT("trigger"))
                       : K == "ApexThree" || (K == "VerticalMonsterDunk" && P.Caught > D.UltimateCatchS) ? TEXT("freshCatch")
@@ -1469,40 +1468,6 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
                       : TEXT("range");
             break;
         }
-    }
-    if (TeamSize != 3 && Harness && P.Used != Id && Audit.SkillId[I] != Id)
-    {
-        // Report the obstacle on each read before the first usable window.
-        // This is descriptive only and never awards a reachable opportunity.
-        const auto &K = Read.D.UltimatePrimary;
-        const bool Defense = !Read.D.UltimatePoints;
-        const bool Role = K == "GateSwat" ? Phase == EPlay::Shot || Phase == EPlay::Dunk :
-                          Defense ? TeamOf(I) != Team : TeamOf(I) == Team;
-        const bool NeedsFeed = !Defense && I != Owner;
-        const auto &H = View.A[Owner];
-        const double Range = Gap(P.P, Read.Hoop), ToBall = Gap(P.P, H.P);
-        const bool Carry = Phase == EPlay::Carry;
-        const bool Geometry =
-            K == "PartnerMonsterDunk" ? Carry && Range <= Read.D.SignatureValue :
-            K == "ApexThree" ? Carry && Range > T.Arc && Range <= Read.D.SignatureRadiusM :
-            K == "UpAndUnder" || K == "BreakawaySwing" || K == "PivotSpinDunk" ? Carry && Range >= Read.D.UltimateMinM && Range <= Read.D.UltimateMaxM :
-            K == "VerticalMonsterDunk" ? Carry && Range <= 4.5 &&
-                Gap(P.P, View.A[ClosestRival(View, I, P.P)].P) <= 2 :
-            K == "BlindGlassLob" ? Carry && View.Teammates(I).ContainsByPredicate(
-                [&](int J) { return Gap(View.A[J].P, Read.Hoop) <= 7; }) :
-            K == "DoubleSpinFade" ? Carry && View.AfterLiveStop(Read.D.SignatureWindowS) :
-            K == "ShammgodDunk" ? Carry && Range >= Read.D.UltimateMinM && Range <= Read.D.UltimateMaxM :
-            K == "SplitLaser" ? Carry && P.P.X * Read.Hoop.X < 0 && View.AfterLiveStop(Read.D.SignatureWindowS) :
-            K == "FacingSnatch" ? Carry && !H.Hold && ToBall <= T.RushRange && View.Facing(P, H.P) :
-            K == "RimCatch" || K == "GateSwat" ? Range <= T.RoofZone :
-            K == "LaneCutOutlet" ? Phase == EPlay::Pass :
-            K == "BlackoutPin" ? (Carry || Phase == EPlay::Tell) && ToBall <= 4.5 && View.Facing(P, H.P) :
-            K == "ChasePin" ? ToBall <= 5 && ((H.P - P.P) | (Read.Hoop - H.P)) > 0 &&
-                (Phase == EPlay::Dunk || H.Committed || (H.Velocity | (Read.Hoop - H.P)) > 0) :
-            K == "CageStrip" ? Carry && ToBall <= 5 && View.Teammates(I).ContainsByPredicate(
-                [&](int J) { return Gap(View.A[J].P, H.P) <= 3; }) : Carry;
-        const int Barrier = !P.Free() ? 0 : !View.Ready(I) ? 1 : !Role ? 2 : NeedsFeed ? 3 : !Geometry ? 4 : 5;
-        ++Audit.SkillReads[I][Barrier];
     }
     if (View.CanChain(I))
     {
@@ -1558,7 +1523,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         return;
     }
     // Resolve a sold interior fake before a routine help kick clears it.
-    if (Handler && View.TeamSize==3 && N.FollowFake && P.DeadDribble &&
+    if (Handler && N.FollowFake && P.DeadDribble &&
         View.IsPlayer(N.FakeMark) && View.A[N.FakeMark].Air>0 &&
         Gap(P.P,Read.Hoop)<=T.DunkRadius && PlayInterior(Read,N)) return;
     if (Handler && !Downhill && MidrangeCatch(Read,N)) return;
@@ -1658,9 +1623,9 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     // Give the normal reads a short window for a cutter or a descending
     // blocker. A movement-only plan cannot get us anywhere after a pickup.
     if (!P.DeadDribble) N.PickupReadUntil=-1;
-    else if (Handler && TeamSize==3 && P.Free() && N.PickupReadUntil<0)
+    else if (Handler && P.Free() && N.PickupReadUntil<0)
         N.PickupReadUntil=Live+.25f;
-    if (Handler && TeamSize==3 && P.DeadDribble && P.Free() && !P.Hold && !P.Committed &&
+    if (Handler && P.DeadDribble && P.Free() && !P.Hold && !P.Committed &&
         (Live>=N.PickupReadUntil || Deadline(View)<=T.Shot.DesperationBelowS) &&
         !N.Edge.Pass && !N.Edge.Shoot && !N.Edge.Ultimate && !N.Edge.Special && !ProtectLead(View))
     {

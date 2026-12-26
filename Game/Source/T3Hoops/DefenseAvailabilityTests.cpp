@@ -11,7 +11,7 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
     // 3v3: slots 0-2 offense kits, 3-5 Defense-archetype kits (Air Mail's Nour included).
     const FName Names[]={"camille_laurent","val_kovacs","luana_ferraz","amara_okafor","nour_el_sayed","mina_takahashi"};
     FMatch M;
-    M.Start(-1,119,Names,180,false,FString(),3);
+    M.Start(-1,119,Names,180,false);
     RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     if (!TestTrue(TEXT("Earned specials"),M.EarnedSpecials())) return false;
@@ -38,12 +38,12 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
 
     // Ultimate charge (19 Dec, about two per game): 3v3 scale 0.135. First charge x2: 46 -> 12.
     // Refill x1.5: 46 -> 9 offense, x0.7 = 7 defense. RefillMultiplier is shared, so other formats keep it.
-    TestEqual(TEXT("First charge x2"),R.UltimateGain(3,46,false,false),12);
-    TestEqual(TEXT("Offense refill"),R.UltimateGain(3,46,true,false),9);
-    TestEqual(TEXT("Defense refill x0.7"),R.UltimateGain(3,46,true,true),7);
-    TestEqual(TEXT("Play credit 22 -> 11"),R.UltimateGain(3,80,true,true),11);
+    TestEqual(TEXT("First charge x2"),R.UltimateGain(46,false,false),12);
+    TestEqual(TEXT("Offense refill"),R.UltimateGain(46,true,false),9);
+    TestEqual(TEXT("Defense refill x0.7"),R.UltimateGain(46,true,true),7);
+    TestEqual(TEXT("Play credit 22 -> 11"),R.UltimateGain(80,true,true),11);
     TestEqual(TEXT("No first-use guarantee"),R.FirstTrioByS,0);
-    TestEqual(TEXT("First charge unchanged"),R.UltimateGain(3,46,false,true),R.UltimateGain(3,46,false,false));
+    TestEqual(TEXT("First charge unchanged"),R.UltimateGain(46,false,true),R.UltimateGain(46,false,false));
     M.Gain(0);
     for (int I:{0,3})
     {
@@ -52,7 +52,7 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
         M.A[I].Awards=0;
         M.Earn(I,FMatch::Stop);
         TestEqual(I ? TEXT("Earn refills a defensive kit at 0.7") : TEXT("Earn refills an offensive kit at 1.5"),
-            M.A[I].Meter,R.UltimateGain(3,R.Stop,true,M.DefensiveKit(I)));
+            M.A[I].Meter,R.UltimateGain(R.Stop,true,M.DefensiveKit(I)));
     }
 
     // RB skills and team POWER are retired (19 Dec, director): T3.Specials.SkillsRetired covers a funded bar.

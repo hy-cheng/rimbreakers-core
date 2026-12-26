@@ -7,7 +7,7 @@ namespace PassPressureFixture
 {
 static void SetUp(FMatch& M)
 {
-    M.Start(0,97,nullptr,180,false,FString(),3);
+    M.Start(0,97,nullptr,180,false);
     M.Gain(0);
     M.Live=3;
     for (int I:M.Players())

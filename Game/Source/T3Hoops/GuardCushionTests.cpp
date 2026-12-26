@@ -16,7 +16,7 @@ bool FGuardCushionTest::RunTest(const FString&)
     for (bool Paid:{false,true})
     {
         FMatch M;
-        M.Start(-1,119,nullptr,180,true,FString(),Size);
+        M.Start(-1,119,nullptr,180,true);
         M.Gain(0);
         M.Live=8;
         M.Clock=12;

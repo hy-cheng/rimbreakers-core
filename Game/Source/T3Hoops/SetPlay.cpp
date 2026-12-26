@@ -406,7 +406,7 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
     const auto &S = G.Audit.Set;
     // Rebounders can give the ball up while jogging. A clean hit-ahead
     // or an actual breakaway still outranks the short exchange.
-    if (M.TeamSize==3 && M.Phase==EPlay::Carry && I==M.Owner && R.D.Pace<60 &&
+    if (M.Phase==EPlay::Carry && I==M.Owner && R.D.Pace<60 &&
         M.IsTeammate(I,To) && M.Data[To].Handle>=R.D.Handle+15 && InsideFirst(M,I) &&
         !M.InFrontcourt(R.P.P) && !LastTrip(M) && !S.Manual && S.Phase<0 &&
         !G.HumanControlled(I) && !M.Basics && !M.Breakaway(I) && !R.Ultimate() &&
@@ -423,7 +423,7 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
                 return To;
         }
     }
-    if (M.TeamSize != 3 || M.Phase != EPlay::Carry || I != M.Owner || G.PossessionReceiver != I ||
+    if (M.Phase != EPlay::Carry || I != M.Owner || G.PossessionReceiver != I ||
         G.InboundHandler == I || !M.IsTeammate(I, To) || S.Phase >= 0 || S.Manual ||
         S.Exit != FSetCall::None || M.Basics || M.Human == M.Team || M.Passer >= 0 ||
         LastTrip(M) || ProtectLead(M) || Deadline(M) <= Book::MinStartS || Transition(M) ||
@@ -580,7 +580,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
     if (S.Spacing.Handler>=0 && (M.Phase!=EPlay::Carry || M.Owner!=S.Spacing.Handler ||
         M.A[M.Owner].Mark!=S.Spacing.Guard))
         S.Spacing={};
-    if (M.TeamSize != 3 || S.Exit != FSetCall::None) return;
+    if (S.Exit != FSetCall::None) return;
     bool Manual = M.Human == M.Team || M.TeamOf(M.Selected) == M.Team;
     if (G.LocalTeams)
         for (int J : M.TeamPlayers(M.Team)) Manual |= !G.Cpu[J];
@@ -954,7 +954,7 @@ bool TakeOpenShooter(FMatch &G, const FPlanRead &R)
 {
     const auto &M = R.M;
     const auto &S = G.Audit.Set;
-    if (M.TeamSize != 3 || M.Phase != EPlay::Carry || M.Owner != R.I || !R.P.Free() ||
+    if (M.Phase != EPlay::Carry || M.Owner != R.I || !R.P.Free() ||
         R.P.Post.Active || R.P.Committed || R.P.Feed || (S.Trip == M.Id && S.Manual) ||
         LastTrip(M) || Deadline(M) <= R.T.Shot.BestLookByS || Transition(M) ||
         Gap(R.P.P,R.Hoop) <= M.DunkLimits.RimAttackM || M.Breakaway(R.I))
@@ -1483,7 +1483,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             End(G,FSetCall::Denied);
             // A denied elbow entry can become a ball screen. The receiver
             // still has to reach a guarded shoulder and stop before contact.
-            if (Route==Seal && M.TeamSize==3 && !G.HumanControlled(To) &&
+            if (Route==Seal && !G.HumanControlled(To) &&
                 !G.HumanControlled(I) && M.A[To].Free() && !G.ScreenWait[M.Team] &&
                 Gap(M.A[To].P,R.P.P)<=ScreenUse::NearM && !M.Breakaway(I) &&
                 Deadline(M)>M.T.Shot.BestLookByS && ScreenUse::HasChaser(M,To))

@@ -103,8 +103,7 @@ inline bool Charge(const Object& Root, FChargeRules& C) {
     const auto S = Root->GetObjectField("signature");
     const auto U = Root->GetObjectField("ultimate");
     const auto A = Root->GetObjectField("awards");
-    const auto Formats = U ? U->GetObjectField("formatScale") : nullptr;
-    if (!S || !U || !A || !Formats) return false;
+    if (!S || !U || !A) return false;
 
     auto Policy = [](const Object& Data, const char* Key, int Expected = 0) {
         double N;
@@ -131,9 +130,8 @@ inline bool Charge(const Object& Root, FChargeRules& C) {
         Policy(S, "maxPerAthletePerGame") && Policy(S, "maxPerTeamPerGame") &&
         Policy(S, "maxPerAthletePerPossession", 1) && Policy(S, "turboCost") &&
         Integer(U, "cost", C.Ultimate.Cost) && Policy(U, "maxPerAthletePerGame") &&
-        Policy(U, "maxPerTeamPerGame") && Positive(Formats, "2", C.PairScale) &&
-        Positive(Formats, "3", C.TrioScale) && Integer(U, "screenAssist", C.ScreenAssist) &&
-        Integer(U, "support2v2", C.SupportPair) && Integer(U, "support3v3", C.SupportTrio) &&
+        Policy(U, "maxPerTeamPerGame") && Positive(U, "trioScale", C.TrioScale) && Integer(U, "screenAssist", C.ScreenAssist) &&
+        Integer(U, "support", C.SupportTrio) &&
         Integer(U, "firstTrioMultiplier", C.FirstTrioMultiplier) &&
         Integer(U, "firstTrioByS", C.FirstTrioByS, 0) && Integer(U, "trioPlay", C.TrioPlay) &&
         Integer(U, "trioPlayStartS", C.TrioPlayStartS) && Integer(U, "trioPlayRefillMin", C.TrioPlayRefillMin) &&

@@ -30,7 +30,7 @@ bool FLayupVarietyTest::RunTest(const FString&)
     FMatch M;
     for (const auto& Row:Cases)
     {
-        M.Start(0,404,nullptr,180,false,FString(),3);
+        M.Start(0,404,nullptr,180,false);
         M.ConfigureQuickMatch();
         TestTrue(TEXT("No history across matches"),M.LastLayTake.IsNone());
         for (int Attempt=0;Attempt<3;++Attempt)

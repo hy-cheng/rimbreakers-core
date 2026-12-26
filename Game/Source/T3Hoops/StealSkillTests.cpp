@@ -12,7 +12,7 @@ bool FStealSkillTest::RunTest(const FString&)
         for (int Lane:{0,1})
         {
             FMatch Base;
-            Base.Start(-1,119,Names,180,false,FString(),3);
+            Base.Start(-1,119,Names,180,false);
             RimRoster::Deal(Base);
             Base.ConfigureQuickMatch();
             const int H=Base.First(Side),D=Base.First(1-Side)+Lane;

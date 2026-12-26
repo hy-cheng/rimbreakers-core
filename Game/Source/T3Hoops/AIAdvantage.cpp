@@ -20,7 +20,7 @@ bool IsKickCatch(const FMatch &M, int I)
 bool RecentCrossExit(const FMatch &M, int I, float Window)
 {
     const auto &H = M.A[I];
-    return M.TeamSize==3 && H.LastCross>=0 && H.LastCross>=M.Live-H.Caught-UE_KINDA_SMALL_NUMBER &&
+    return H.LastCross>=0 && H.LastCross>=M.Live-H.Caught-UE_KINDA_SMALL_NUMBER &&
         H.CrossExitAt>=H.LastCross && M.Live-H.CrossExitAt<=Window;
 }
 
@@ -367,7 +367,7 @@ bool ClearRimRun(const FPlanRead &R)
 bool TakeOpenPaint(const FPlanRead &R, FCommands &Cmd, float &Hold)
 {
     const auto &M = R.M;
-    if (M.TeamSize != 3 || !R.P.Free() || R.P.Committed || R.P.Feed || !OpenFinish(M))
+    if (!R.P.Free() || R.P.Committed || R.P.Feed || !OpenFinish(M))
         return false;
 
     FCommands Press;
@@ -487,7 +487,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     // help read can spend the drive on a speculative swing.
     auto CompareRimAndOutlet = [&]() -> bool
     {
-        if (M.TeamSize != 3 || FinishNow || Outlet.Mandatory || LastTrip(M) ||
+        if (FinishNow || Outlet.Mandatory || LastTrip(M) ||
             Gap(R.P.P, R.Hoop) > R.T.DunkRadius || R.P.Committed || R.P.Feed) return false;
         FCommands Press;
         Press.Move = Unit(R.Hoop - R.P.P);
