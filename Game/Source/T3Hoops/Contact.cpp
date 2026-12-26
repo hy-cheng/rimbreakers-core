@@ -715,7 +715,8 @@ void FMatch::ReadCarryTurn(int I,FCommands& C,float Dt)
         !P.Link.Clip.IsNone() || ThreatState.Holding() || ThreatState.Move==TripleThreat::EMove::Retreat ||
         C.Pass || C.Shoot || C.Special || C.Jump || C.Post || C.Pick || C.Spin || C.Ultimate ||
         C.Flick.Size()>=T.InputMin || !Runout[I].Inward.IsNearlyZero() ||
-        RatedHandle(Data[I].Handle,Data[I].AppliesHandlePenalty(P.ForwardRig))<DribbleRead::Rules().EliteHandle)
+        // Match the frame adjustment in Load. An exempt forward already has the rated value.
+        RatedHandle(Data[I].Handle,Data[I].AppliesHandlePenalty(P.ForwardRig) && !DunkOnly(I))<DribbleRead::Rules().EliteHandle)
     {
         CarryTurn={};
         return;
