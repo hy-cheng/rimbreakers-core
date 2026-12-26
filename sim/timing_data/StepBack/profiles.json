@@ -1,0 +1,57 @@
+{
+  "FPS": 30,
+  "Clips": {
+    "OB_StepBack_L": {
+      "PushFoot": "l",
+      "Landing": "two_foot",
+      "HopStartS": 0.2,
+      "LandS": 0.5333333333333333,
+      "ShotReleaseS": 1.2666666666666666,
+      "DurationS": 2.1333333333333333,
+      "HopDistanceM": 1.180889495253472,
+      "HopDisplacementM": [
+        0.16,
+        -1.17
+      ]
+    },
+    "OB_StepBack_OneTwo_L": {
+      "PushFoot": "l",
+      "Landing": "one_two",
+      "HopStartS": 0.2,
+      "LandS": 0.6,
+      "ShotReleaseS": 1.3333333333333333,
+      "DurationS": 2.2,
+      "HopDistanceM": 1.190504094911059,
+      "HopDisplacementM": [
+        0.22,
+        -1.17
+      ]
+    },
+    "OB_StepBack_R": {
+      "PushFoot": "r",
+      "Landing": "two_foot",
+      "HopStartS": 0.2,
+      "LandS": 0.5333333333333333,
+      "ShotReleaseS": 1.2666666666666666,
+      "DurationS": 2.1333333333333333,
+      "HopDistanceM": 1.180889495253472,
+      "HopDisplacementM": [
+        -0.16,
+        -1.17
+      ]
+    },
+    "OB_StepBack_OneTwo_R": {
+      "PushFoot": "r",
+      "Landing": "one_two",
+      "HopStartS": 0.2,
+      "LandS": 0.6,
+      "ShotReleaseS": 1.3333333333333333,
+      "DurationS": 2.2,
+      "HopDistanceM": 1.190504094911059,
+      "HopDisplacementM": [
+        -0.22,
+        -1.17
+      ]
+    }
+  }
+}

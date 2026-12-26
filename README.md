@@ -6,6 +6,17 @@ The C++ basketball simulation behind **Live** and **Circuit**. Six players share
 
 [Watch Live](https://rimbreakers.com/live) ? [Architecture](docs/architecture.md) ? [Testing](docs/testing.md) ? [Contributing](CONTRIBUTING.md)
 
+## Simulate and backtest 3v3 AI
+
+On Linux, run these commands from a Core checkout with Python 3.10+, GNU Make and a C++20 compiler. The first run builds the game. The [simulation guide](docs/simulation.md) explains how to match Live with Emscripten, use custom lineups and trace a changed decision.
+
+```sh
+python3 -m sim list
+python3 -m sim run --seed 119 --out build/example
+python3 -m sim run --schedule build/example --set shot.minThreeP=0.60 --out build/experiment
+python3 -m sim compare build/example build/experiment
+```
+
 ## Run a rule in isolation
 
 How much Turbo should a player spend in the first second of a sprint? The [example](examples/first_step.cpp) uses the same [launch curve](Game/Source/T3Hoops/FirstStep.h) as gameplay. Build it with CMake 3.20+, a C++20 compiler and Python 3.10+.
@@ -31,6 +42,6 @@ For a data-only check, run `python tests/roster.py`. It uses the standard librar
 
 ## Build scope
 
-This checkout runs portable rules and roster checks without game assets, a browser or Unreal Engine. The full match runs through a host. The [studio workspace guide](REPOSITORIES.md) covers the WebAssembly bridge, renderer and product builds. Live and Circuit share the 3v3 simulation and on-court animation. Fastbreak has its own 2v2 codebase.
+This checkout runs portable rules and roster checks without game assets, a browser or Unreal Engine. The included headless host runs full 3v3 games from Core alone. The [studio workspace guide](REPOSITORIES.md) covers the WebAssembly bridge, renderer and product builds. Live and Circuit share the 3v3 simulation and on-court animation. Fastbreak has its own 2v2 codebase.
 
 See [agent assignments](docs/agents.md) for parallel work and [security reporting](SECURITY.md) for private concerns. No open-source license has been granted.

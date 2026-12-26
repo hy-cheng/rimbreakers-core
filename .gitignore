@@ -79,6 +79,7 @@ DerivedDataCache/
 !/docs/
 !/tests/
 !/examples/
+!/sim/
 !/.agents/
 !/Game/
 !/design/

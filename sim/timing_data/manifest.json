@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "provenance": "reconstructed-from-cpp-contracts",
+  "assetParityVerified": false,
+  "notes": {
+    "Trio": "Game/R6_SPLIT.md supplies all 15 cue sets, slide and jog distances. Other roots, plant spans and blends are estimates. Additional ScreenContact impact variants are outside this set.",
+    "DefenderReact": "Visual markers from Game/R6_SPLIT.md and DefenderReactTests.cpp. Both DefReach_Miss roots and end frames from UltimateTracks.inl, using peak as plant. Other reaction curves and recovery markers are estimates.",
+    "StepBack": "Reconstructed hop and timing, followed by OB_Three lift and release offsets from JumpShotTracks.inl. Hop distance informed by Game/TICKETS.md RB-042.",
+    "branches": "Guard socket from ball_attach_cm minus root_cm at fumble. Forward reach estimated from OB_Three socket ratio. Both use Guard motion, eased fumble tails, spliced chain roots, five-frame resume and ROUND3_TUNING velocities.",
+    "assets": "UE bind skeletons, root locks and Swipe notifies unavailable. No verified asset bake."
+  },
+  "inputs": {
+    "ArtSource/Animations/OffenseBasics_v2/Guard/clips.json": "3acabfab1ce3ec05db4211699f089c71d482ad2cb2ab3a4cd04499160ec52200",
+    "design/DEFENDER_REACT.json": "69013bd8002a6c04f4c818941f312fdb863ae61b813d81ba24e43e72e329c337",
+    "design/ROUND3_TUNING.json": "caa989a995302cd63845381319c389290edabe1b5207f1f1ccb80d4c8ff48cbb",
+    "design/HANDLE_RISK.json": "fc0ad91e633fd400cee2056b17dafac6873d05bfa983e464b4884afc06f960c2",
+    "design/STEP_BACK.json": "b12316e76b852579c62d5ea277e121b47ab470ba8733060dca089c9fdc790242",
+    "Game/Source/T3Hoops/JumpShotTracks.inl": "f159e46fc91e3d94e6d6acf392d1e54966bbbc4451f2ca6604fb636e1c3c755f",
+    "Game/Source/T3Hoops/UltimateTracks.inl": "eeeaa4384bd36fef37ad52c118c686e1439e2b87babda52d2348dc22a3997966"
+  },
+  "files": {
+    "DefenderReact/profiles.json": {
+      "sha256": "51f4b40418ff859fde01c71be0052324b0f20becb15b741dd4fffde818b539e0",
+      "provenance": "reconstructed-from-cpp-contracts"
+    },
+    "StepBack/profiles.json": {
+      "sha256": "07e0db404d155cc75a483e2c046083c5a8a76bbdbf4c061302c492d11a21c719",
+      "provenance": "reconstructed-from-cpp-contracts"
+    },
+    "Trio/profiles.json": {
+      "sha256": "3144d927a6972e29b1631db2abc078eede7f53267affbbe6acec45afaab4de05",
+      "provenance": "reconstructed-from-cpp-contracts"
+    },
+    "Guard/branches.json": {
+      "sha256": "00e781d6c2afbf3276dd8280b3aed0f4e55dbee4064149fff887fbf9888e5f1b",
+      "provenance": "reconstructed-from-cpp-contracts"
+    },
+    "Forward/branches.json": {
+      "sha256": "1733dd9d674f1c65b116896964e5db9fc54c62c89489baf59bffa3e5e9edb31e",
+      "provenance": "reconstructed-from-cpp-contracts"
+    },
+    "StepBack/Guard/shots.json": {
+      "sha256": "2a6e8ad137853fa3ac0967e77ec39aaa5330aee9a051a3273f25b9b9419331a6",
+      "provenance": "reconstructed-from-cpp-contracts"
+    },
+    "StepBack/Forward/shots.json": {
+      "sha256": "bb93302ff38a0f6c7b85aef93d58c2837614ac3e4ff47f8d8aa0ace49d4c736f",
+      "provenance": "reconstructed-from-cpp-contracts"
+    }
+  }
+}
