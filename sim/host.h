@@ -1,5 +1,5 @@
 #pragma once
-// Headless data host adapted from Live 9e7dac9. See docs/simulation.md.
+// Shared data host for headless and embedded matches. See docs/simulation.md.
 #include "Match.h"
 #include "PolicyValidation.h"
 #include "DunkFlight.h"

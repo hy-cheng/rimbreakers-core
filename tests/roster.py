@@ -16,10 +16,13 @@ class RosterTests(unittest.TestCase):
     def test_lineups(self):
         teams = load("LEAGUE_TEAMS.json")
         self.assertGreaterEqual(len(teams), 2)
+        self.assertEqual(len({t["name"] for t in teams}), len(teams))
         players = []
         for team in teams:
             self.assertEqual(len(team["players"]), 3, team["name"])
             players.extend(team["players"])
+        for player in players:
+            self.assertIn(player["stamina"], range(40, 100))
         for field in ("number", "id"):
             self.assertEqual(len({p[field] for p in players}), len(players), field)
 
@@ -35,6 +38,7 @@ class RosterTests(unittest.TestCase):
                 if player["number"] not in by_number:
                     profiles[player["id"]] = player["ratings"]
 
+        heights = load("COURT_HEIGHTS.json")
         ratings = load("HIDDEN_RATINGS.json")
         self.assertEqual(set(profiles), set(ratings))
         lines = (SOURCE / "HiddenRatings.inl").read_text(encoding="utf-8").splitlines()
@@ -57,7 +61,7 @@ class RosterTests(unittest.TestCase):
                 expected = [values[k] for k in keys] + [base["Finish"], base["Range"]]
                 self.assertEqual(native[name][:-1], expected)
                 # Court height is supplied by the host, independently of the ability record.
-                self.assertGreater(native[name][-1], 0)
+                self.assertEqual(native[name][-1], heights[name])
 
 
 if __name__ == "__main__":

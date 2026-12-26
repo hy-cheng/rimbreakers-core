@@ -1,4 +1,4 @@
-// Generated from design/HIDDEN_RATINGS.json by Web/scripts/hidden-ratings.mjs.
+// Generated from design/HIDDEN_RATINGS.json by sim/ratings.py.
 // CatchShoot PullUp Contact Security Accuracy Vision Screening Navigation Rebounding RimHelp Transition Composure Close Mid Long Deep BaseFinish BaseRange CourtInches
     {"val_kovacs", {25, 36, 83, 47, 38, 36, 47, 58, 74, 55, 92, 86, 95, 52, 30, 15, 92, 38, 76}},
     {"ishani_menon", {68, 51, 24, 93, 99, 99, 22, 62, 19, 16, 32, 85, 60, 72, 78, 65, 42, 68, 69}},

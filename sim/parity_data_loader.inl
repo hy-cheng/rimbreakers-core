@@ -32,9 +32,13 @@ inline Object Design(const char* File) {
 }
 
 inline Object Art(const char* File) {
-    FString Path = FString("ArtSource/Animations/OffenseBasics_v2") / File;
+    FString Path = FString(RIM_DATA_ROOT "ArtSource/Animations/OffenseBasics_v2") / File;
     if (FString(File).StartsWith("TimingV2/")) {
+#ifdef RIM_EMBEDDED_DATA
+        const FString Portable = FString(RIM_DATA_ROOT) / File;
+#else
         const FString Portable = FString("sim/timing_data") / (File + sizeof("TimingV2/") - 1);
+#endif
         // A malformed portable table must never be masked by an older bake.
         if (FPaths::FileExists(Portable) || !FPaths::FileExists(Path)) Path = Portable;
     }
