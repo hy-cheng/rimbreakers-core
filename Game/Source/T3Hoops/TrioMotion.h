@@ -54,8 +54,6 @@ struct FTrioMotion
         FVector2D RootM{}; // reference from entry, never add to the simulated actor
         FVector2D Forward{};
         bool Planted(int Foot) const { return (PlantMask & (1<<Foot))!=0; }
-        // Profiles use l,r. FStrideProxy visits foot_r first, then foot_l.
-        bool StridePlanted(int Side) const { return Planted(1-Side); }
     };
     // One per visual rig. The play owner may switch the defender's assignment
     // before a confirmed bump has recovered. This never enters the simulation.

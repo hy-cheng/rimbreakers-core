@@ -665,7 +665,6 @@ void FMatch::Basket()
     if (HornAttempt)
     {
         HornAttempt=false;
-        UI_BuzzerBeater.Broadcast(Owner,Points);
     }
     if (Ultimate) OnUltimateResolved.Broadcast(Caller);
     if (Passives && Live-ControlAt<=4)
@@ -818,7 +817,6 @@ void FMatch::Horn()
         P.Chain = 0;
     }
     Event(TEXT("FINAL"), Owner);
-    if (Audit.CourtFilm && !Harness) Audit.ReportCourt();
     if (Harness)
         for (int I:Players())
         {
@@ -1952,17 +1950,12 @@ void FMatch::Step(float Delta, FCommands Input)
 {
     if (Paused || Delta <= 0 || Phase == EPlay::Final)
         return;
-    // Never a dead input: every human RB/LB edge starts its move or is answered by UI_InputDenied.
-    const uint32 Asked=StepDepth ? 0u : AskedSpecials(Input);
-    int32 Granted[MaxPlayers];
-    FMemory::Memcpy(Granted,SpecialGrants,sizeof(Granted));
     ++StepDepth;
     ON_SCOPE_EXIT
     {
         if (!--StepDepth) UpdateDefenderResponses();
         if (!StepDepth && (Harness || Audit.CourtFilm) && LivePlay())
             for (int I : Players()) Audit.CourtSample(*this,I,A[I].P,false);
-        if (Asked) AnswerSpecials(Asked,Granted);
     };
     auto Dec = [](float &V, float D) { V = V - D < UE_SMALL_NUMBER ? 0 : V - D; };
     if (LegendaryFrozen() && !ensureMsgf(LegendaryActor>=0 && LegendaryActor<PlayerCount() &&

@@ -53,7 +53,7 @@ def emit_field_assign(var, ftype, fname, obj_expr="Obj"):
     if ftype in enums:
         cases = "".join(f' if (S == "{value}") {var}.{fname} = FHeroStyle::{value};' for value in enums[ftype])
         return f'    if (auto V = {obj_expr}->TryGetField(TEXT("{fname}"))) {{ FString S; V->TryGetString(S);{cases} }}'
-    if ftype in ("FAbilityCopy", "FBlockOverride", "FHeroStyle", "FHiddenRatings"):
+    if ftype in ("FBlockOverride", "FHeroStyle", "FHiddenRatings"):
         return f'    if (auto V = {obj_expr}->TryGetField(TEXT("{fname}"))) {{ if (V->Type == EJson::Object && V->ObjVal) Load{ftype}({var}.{fname}, *V->ObjVal); }}'
     return None
 
@@ -70,7 +70,7 @@ def emit_loader(name, sname, wanted=lambda fname: True):
     out.append("}")
     out.append("")
 
-for sname in ("FBlockOverride", "FAbilityCopy", "FHeroStyle", "FHiddenRatings"):
+for sname in ("FBlockOverride", "FHeroStyle", "FHiddenRatings"):
     emit_loader(sname, sname)
 # Players load without their cards. A roster plugin loads and deals those.
 emit_loader("FAthleteRow", "FAthleteRow", lambda f: not on_card(f) and f != "SignatureClip")

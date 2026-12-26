@@ -4,13 +4,6 @@
 struct FMatch;
 namespace LightsOut
 {
-    // Enter and leave on the moving host. The exchange itself (frames
-    // 4 through 10) retains the complete traced two-hand transfer.
-    inline double SwitchWeight(double Seconds)
-    {
-        const double F=Seconds*30.;
-        return FMath::SmoothStep(0.,4.,F)*(1.-FMath::SmoothStep(10.,14.,F));
-    }
     float RecoveryStart();
     float RecoveryEnd();
     void Follow(FMatch& M,float Before,float Age);

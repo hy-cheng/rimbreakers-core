@@ -71,7 +71,7 @@ constexpr FBeat Start(FTask One, FTask Two, FTask Three)
 inline constexpr FTask HighWing{Space,{7.6,4.8}}, WingLift{Hold,{9.2,0}};
 inline constexpr float WingLiftS=.55f;
 inline constexpr int BackLeadIndex=0, BackWingIndex=1, AwayIndex=3;
-inline constexpr int ScissorsIndex=2, SplitIndex=5, SplitHandoffIndex=6, WeavePassIndex=7, WeaveIndex=8;
+inline constexpr int ScissorsIndex=2, SplitIndex=5, WeaveIndex=8;
 inline constexpr int PickRollIndex=9, PickPopIndex=10, IsoIndex=11;
 inline constexpr bool BallScreen(int Index) { return Index==PickRollIndex || Index==PickPopIndex; }
 inline constexpr bool Quick(int Index) { return BallScreen(Index) || Index==IsoIndex; }

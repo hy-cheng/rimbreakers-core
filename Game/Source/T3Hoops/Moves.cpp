@@ -320,20 +320,6 @@ bool FMatch::LaneCutCovers(int I, V2 Start, V2 From, V2 End) const
         FMath::PointDistToSegment(FVector(A[I].P,0),FVector(From,0),FVector(End,0))<=D.UltimateRangeM;
 }
 
-bool FMatch::LaneCutThreat(int Thrower, V2 To) const
-{
-    // Read before the pass, so the ball is still at the passer's hand. Ignore her facing and
-    // landing: she turns and recovers during the flight (seed 73: landing dunk, steal 0.08 s after release).
-    // The pass itself pays her trio play credit, which can fill her in flight.
-    const V2 From=A[Thrower].P;
-    const bool Credit=EarnedSpecials() && TeamSize==3;
-    for (int J:Players())
-        if (TeamOf(J)!=TeamOf(Thrower) && Data[J].UltimatePrimary=="LaneCutOutlet" &&
-            (CanAfford(J,true) || (Credit && A[J].Meter+PlayCreditGain(J)>=ChargeCost(J,true))) &&
-            UltimatePartner(J,{})>=0 && LaneCutCovers(J,From,From,To)) return true;
-    return false;
-}
-
 namespace
 {
 // The rim zone and the shot origin describe the play, not the defender's reach.

@@ -332,14 +332,12 @@ struct FHooper
     }
 };
 #include "Policy.h"
-enum class EInputDeny : int32; // PadProbe.h
 
 struct FMatch
 {
     static constexpr int MaxPlayers=6;
     static constexpr uint8 AllSeats=(1<<MaxPlayers)-1;
     static bool ValidLineup(TConstArrayView<FName> Lineup,int PerTeam,FString* Error=nullptr);
-    static bool ValidTriplets(TConstArrayView<FName> Lineup) { return ValidLineup(Lineup,MaxPlayers/2); }
     int TeamSize=2;
     int PlayerCount() const { return 2*TeamSize; }
     bool IsPlayer(int I) const { return I>=0 && I<PlayerCount(); }
@@ -467,15 +465,8 @@ struct FMatch
     FTwoIntEvent PowerSpent; // team, zero-based segment consumed
     FTwoIntEvent UI_AnkleBreaker;
     FTwoIntEvent UI_LaidOut; // screener, on-ball defender
-    // Same non-copying delegate contract as ankle breaks. Forecasts stay silent.
-    FTwoIntEvent UI_BuzzerBeater; // shooter, points
-    // A human RB or LB press that started nothing. Fires once per press, never for CPU plans or forecasts.
-    FTwoIntEvent UI_InputDenied; // actor, int32(EInputDeny)
-    int32 SpecialGrants[MaxPlayers]{}; // SpendSpecial calls; Step answers every RB/LB edge against it
+    int32 SpecialGrants[MaxPlayers]{}; // SpendSpecial calls
     int StepDepth=0;
-    uint32 AskedSpecials(const FCommands& Input) const;
-    void AnswerSpecials(uint32 Asked,const int32 (&Granted)[MaxPlayers]);
-    EInputDeny DenyReason(int I,bool Super) const;
     bool HornAttempt=false;
     static constexpr float RimPressS=1.5f; // Longest drive a rim-attack press waits for its finish.
     bool ContinueAtHorn();
@@ -756,7 +747,6 @@ struct FMatch
     void LaunchAlleyOop(int I,int J,const FAlleyOopPlan& Plan);
     void RecoverTurbo(FHooper& P,float Dt) const;
     FAlleyOopPlan SolveAlleyOop(int I,V2 Aim={},int Requested=-1,bool HumanCut=false) const;
-    float EstimateAlleyOop(int I,V2 Aim={}) const { return SolveAlleyOop(I,Aim).Chance; }
     float AlleyChance(int I,bool Screened,int Target=-1,float PosterEdge=-1.f) const;
     bool AlleyLane(int I,int Target=-1,int Ignore=INDEX_NONE,bool SetOnly=false) const;
     float ForecastAlleyFlight(int I,int Dunker,const FAlleyOopPlan& Plan,const FAlleyDefense& Defense) const;
@@ -983,8 +973,6 @@ struct FMatch
     bool UltimateNear(int I, double R) const;
     // Dead Angle's lane geometry, shared by CanUltimate and the AI's outlet read.
     bool LaneCutCovers(int I, V2 Start, V2 From, V2 End) const;
-    // A charged rival Dead Angle covers a pass from Thrower to To. Facing and recovery can change in flight.
-    bool LaneCutThreat(int Thrower, V2 To) const;
     // Short lowercase reason a charged Ultimate cannot fire now. Empty exactly when
     // CanUltimate(I,Move) is true: it explains that check and never decides legality.
     FString UltimateBlocker(int I, V2 Move) const;
@@ -1093,7 +1081,6 @@ struct FMatch
     {
         return CanAfford(I,false);
     }
-    FString DunkCue(int I, const FCommands &C) const;
     bool LivePlay() const
     {
         return !Paused && Phase != EPlay::Inbound && Phase != EPlay::Final && Time > 0 && Live > 0;
@@ -1178,11 +1165,6 @@ struct FMatch
     int PosterVariant=-1;
     V2 PosterDirection{};
     float PosterElapsed=0, PosterStart=0, PosterRecovery=0, PosterSlamAt=0;
-    float PosterProgress() const
-    {
-        return FMath::Min(FMath::Clamp(PosterElapsed/PosterPair::SlamSpan,0.f,1.f),
-            FMath::Clamp((Elapsed-PosterStart)/FMath::Max(.001f,Duration-PosterStart),0.f,1.f));
-    }
     bool PosterFuel(float Attack, float Defense) const
     {
         return Attack>Defense && Attack-Defense>=T.MaxTurbo*PosterMarginPct*.01f;

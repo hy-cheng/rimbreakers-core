@@ -405,6 +405,17 @@ static void HornCourt(FMatch &M, int Side, double Range, double Cushion)
 
 // Keep the native tip, perception delay, set, screens and actual release.
 // Stop on the first attempt or change of possession, before any rebound.
+// A charged rival Dead Angle covers a pass from Thrower to To. Read before the pass.
+static bool LaneCutThreat(const FMatch& M, int Thrower, V2 To)
+{
+    const V2 From=M.A[Thrower].P;
+    for (int J:M.Players())
+        if (M.TeamOf(J)!=M.TeamOf(Thrower) && M.Data[J].UltimatePrimary=="LaneCutOutlet" &&
+            (M.CanAfford(J,true) || (M.EarnedSpecials() && M.A[J].Meter+M.PlayCreditGain(J)>=M.ChargeCost(J,true))) &&
+            M.UltimatePartner(J,{})>=0 && M.LaneCutCovers(J,From,From,To)) return true;
+    return false;
+}
+
 CORE_TEST(FLateClockOpeningDriveTest, "T3.Policy.LateClock.OpeningDrive")
 bool FLateClockOpeningDriveTest::RunTest(const FString &)
 {
@@ -481,7 +492,7 @@ bool FLateClockBranchesTest::RunTest(const FString &)
         Clocks(M, 3.f, M.T.Possession, Side, 2);
         auto Relief = [&](const FDelivery &Feed) {
             return Feed.Value >= 0 && Feed.LiveLane && !Feed.Unsafe && !Feed.Risk && !Feed.Open &&
-                Gap(Feed.End, Rim) <= S.OrdinaryThreeMaxM && !M.LaneCutThreat(I, Feed.End);
+                Gap(Feed.End, Rim) <= S.OrdinaryThreeMaxM && !LaneCutThreat(M, I, Feed.End);
         };
         FDelivery Feed;
         bool Found = false;
@@ -504,7 +515,7 @@ bool FLateClockBranchesTest::RunTest(const FString &)
             // One line per tried spot, so a miss says which condition failed.
             UE_LOG(LogTemp, Display, TEXT("LATECLOCK branch=reliefTry side=%d gw=%.2f,%.2f live=%d risk=%.3f unsafe=%d open=%d value=%.3f end=%.3f flight=%.3f cut=%d time=%.3f"),
                    Side, (At - M.A[W].P) | In, (At - M.A[W].P) | Across, int(Feed.LiveLane), Feed.Risk, int(Feed.Unsafe),
-                   int(Feed.Open), Feed.Value, Gap(Feed.End, Rim), Feed.Flight, int(M.LaneCutThreat(I, Feed.End)), M.Time);
+                   int(Feed.Open), Feed.Value, Gap(Feed.End, Rim), Feed.Flight, int(LaneCutThreat(M, I, Feed.End)), M.Time);
             if (Found)
                 break;
         }

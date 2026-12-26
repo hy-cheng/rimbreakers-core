@@ -531,18 +531,6 @@ void FMatch::Steal(int I)
         Event(TEXT("REACH MISSED"), I);
     }
 }
-FString FMatch::DunkCue(int I, const FCommands &C) const
-{
-    V2 To = Rim(Team) - A[I].P;
-    auto Drive = C;
-    Drive.Turbo = true;
-    if (Phase==EPlay::Carry && Owner==I && A[I].Free() && CanPowerDunk(I,Drive)) return TEXT("DUNK");
-    if (To.Size() > T.DunkRadius)
-        return FString::Printf(TEXT("%.2f M"), To.Size());
-    if (A[I].Fuel < T.DunkCost)
-        return FString::Printf(TEXT("NEED %.0f"), T.DunkCost);
-    return TEXT("DRIVE");
-}
 
 void FMatch::Advance(int I, float Dt)
 {

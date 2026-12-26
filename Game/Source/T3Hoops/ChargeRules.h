@@ -5,7 +5,6 @@
 struct FChargeTrack
 {
     int32 Cost=0;
-    int32 TeamLimit=0; // zero means uncapped
 };
 
 struct FChargeRules

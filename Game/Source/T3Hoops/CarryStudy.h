@@ -6,11 +6,6 @@
 namespace CarryStudy
 {
 inline constexpr uint8 Ids[]={2,4,8,10,11,1,5,7,9,6};
-// Median support at the floor on both bakes, relative to the exit hand.
-inline bool OppositeSupport(uint8 Id)
-{
-    return Id==10 || Id==1 || Id==9 || Id==6;
-}
 inline FName Clip(uint8 Id,bool ExitLeft)
 {
     return FName(*FString::Printf(TEXT("OB_Carry%02d_%s"),int(Id),ExitLeft?TEXT("L"):TEXT("R")));

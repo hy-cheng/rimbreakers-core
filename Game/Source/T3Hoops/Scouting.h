@@ -17,7 +17,7 @@ inline FGateCoverage GateCoverage(const FMatch &M, int Anchor)
     return Attack>Cover ? FGateCoverage{3.2, 6., 1.15, .6} : FGateCoverage{3.9, 6.2, 1.45, .3};
 }
 inline constexpr double TrapRelief = 3.4, CageGap = 1.5, PinGap = 2.8, TrailGap = 1.2;
-inline constexpr double ProtectDepth = 7., HelpStep = 1.;
+inline constexpr double ProtectDepth = 7.;
 // Shade the receiver side of the lane to arrive before the passing window closes.
 inline constexpr double LaneShade = .65;
 inline constexpr float BankCap = 48.f;

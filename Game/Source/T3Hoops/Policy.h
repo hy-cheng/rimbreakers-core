@@ -278,7 +278,6 @@ struct FBehavior
         int Samples = 0, Exits = 0, Projected = 0, Line = 0;
     } HandlerBounds, OffballBounds, PadBounds;
     bool CourtFilm = false;
-    void ReportCourt() const;
     struct FPressureProbe
     {
         int Trip=-1, Handler=-1;
@@ -308,5 +307,4 @@ struct FBehavior
     void Fired(int I, float Now);
     void ResolveUltimateWindows(const FMatch &M);
     void FieldGoal(const FMatch &M, bool Goal);
-    bool Summary(const FMatch &M) const;
 };

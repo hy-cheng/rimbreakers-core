@@ -178,12 +178,9 @@ bool FK2Kit::CheckKit(int Size, int index)
         }
         TestTrue(Label+TEXT("no rejected debit"),M.A[I].Meter==Cost && M.TeamUsesLeft(I,true)==MAX_int32);
         int Starts=0,Stops=0,Splashes=0,Scorer=-1,Passer=-1;
-        FActionBannerQueue Queue;
-        const auto Before=M.Action;
         M.OnUltimateActivated.AddLambda([&](int32 J){ ++Starts; TestEqual(Label+TEXT("caster"),J,I); });
         M.OnUltimateResolved.AddLambda([&](int32 J){
             ++Stops;
-            Queue.ResolvedAthlete=J;
             Scorer=M.Owner;
             Passer=M.Passer;
         });
@@ -290,9 +287,6 @@ bool FK2Kit::CheckKit(int Size, int index)
                 M.Owner==(K=="LaneCutOutlet" ? Choice : I) && M.Ball==M.A[M.Owner].P && !M.Score[Attack]);
             TestEqual(Label+TEXT("only shooter falls"),M.Victims,D.UltimateGetUpS>0 ? 1<<H : 0);
         }
-        Queue.EndStep(Before,M.Action,Id,M.Live);
-        TestTrue(Label+TEXT("one banner"),Queue.Active.Kind==EActionBanner::Ultimate && Queue.Active.Hero==I &&
-            Queue.Pending.Kind==EActionBanner::None);
         TestTrue(Label+TEXT("one use"),Starts==1 && Stops==1 && M.Id==Id+1 && M.Economy.Uses[I][true]==1);
         for (int J:M.TeamPlayers(Side))
             TestTrue(Label+TEXT("no self funding or second use"),!M.A[J].Meter && !M.TeamPower(M.TeamOf(J)) && !M.CanAfford(J,true));

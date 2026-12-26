@@ -47,7 +47,6 @@
   "Access.cpp",
   "LegendaryFreeze.cpp",
   "LightsOut.cpp",
-  "InputDeny.cpp",
   "Strategy.cpp",
   "TeamPlay.cpp",
   "AIAdvantage.cpp",

@@ -118,12 +118,12 @@ CORE_TEST(FThreePossessionTest, "T3.Roster.ThirdAthlete")
 bool FThreePossessionTest::RunTest(const FString&)
 {
     FName Names[]={"ishani_menon","mina_takahashi","sina_taufa","ji_yeon_park","amara_okafor","luana_ferraz"};
-    TestTrue(TEXT("Two legal attacks"),FMatch::ValidTriplets(Names));
+    TestTrue(TEXT("Two legal attacks"),FMatch::ValidLineup(Names,3));
     Names[5]="soraia_vance";
-    TestTrue(TEXT("Defense flex"),FMatch::ValidTriplets(Names));
+    TestTrue(TEXT("Defense flex"),FMatch::ValidLineup(Names,3));
     Names[4]="dani_reyes";
     Names[5]="luana_ferraz";
-    TestFalse(TEXT("Cannot start three offense"),FMatch::ValidTriplets(Names));
+    TestFalse(TEXT("Cannot start three offense"),FMatch::ValidLineup(Names,3));
     Names[4]="amara_okafor";
     for (int Side:{0,1})
     {

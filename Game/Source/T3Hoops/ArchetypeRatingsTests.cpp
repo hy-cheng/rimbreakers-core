@@ -50,7 +50,7 @@ bool FArchetypeRatingsTest::RunTest(const FString&)
         TestEqual(Id+TEXT(" Steal"),D->Steal,L.Steal);
         TestEqual(Id+TEXT(" Block"),D->Block,L.Block);
         TestEqual(Id+TEXT(" Power"),D->Power,L.Power);
-        TestEqual(Id+TEXT(" stat budget"),D->Pace+D->Handle+D->Finish+D->Range+D->Steal+D->Block+D->Power,D->RatingBudget());
+        TestEqual(Id+TEXT(" stat budget"),D->Pace+D->Handle+D->Finish+D->Range+D->Steal+D->Block+D->Power,D->StatBudget ? D->StatBudget : D->SignatureKit.IsNone() ? 420 : 430);
     }
 
     // 20 Dec (director): Sina is now Ruby and Nour is now Jade on screen. Ids and asset keys stay.

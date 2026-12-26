@@ -68,63 +68,34 @@
     "cushionM": 1.30, "paceExtraM": 0.12, "handleExtraM": 0.08,
     "shooterTrimM": 0.35, "shooterRange": 75, "minCushionM": 0.95,
     "recoveredM": 0.55, "recoverErrorM": 1.65, "closeoutGapM": 1.30,
-    "denyMaxM": 1, "denyFraction": 0.25, "helpInM": 3, "helpOutM": 4,
+    "denyFraction": 0.25, "helpInM": 3, "helpOutM": 4,
     "helpDepthM": 1, "helpMaxS": 1.20, "helpCooldownS": 0.75,
-    "reachSpacingS": 2, "postWhiffRecoverS": 0.60, "boxOffsetM": 0.35
+    "boxOffsetM": 0.35
   },
   "ability": {
     "primeFraction": 0.68,
-    "skillLossToleranceEV": 0.45, "clutchFillS": 10, "clutchHoldMaxS": 2,
+    "skillLossToleranceEV": 0.45, "clutchHoldMaxS": 2,
     "meter": {"start": 0, "cost": 100, "bankOverflow": true, "rechargeDelayS": 0,
               "shared": 5, "make": 16, "assist": 12, "perfect": 6,
               "stop": 18, "defensiveBoard": 12, "forcedStumble": 8, "assistWindowS": 3}
   },
-  "run": {"rivalTiersByGame": [[0,0],[1,0],[1,1],[2,2],[3,2]], "quickMatchTier": 0},
   "verification": {
-    "matches": 1, "lengthS": 60, "simulationHz": 60, "seed": 119, "liveToleranceS": 0.02,
+    "lengthS": 60, "simulationHz": 60, "seed": 119,
     "lineup": ["val_kovacs","mina_takahashi","camille_laurent","amara_okafor"],
-    "snapToleranceM": 0.001, "maxSnaps": 0, "maxSetDrives": 0, "maxLowEV": 0,
-    "maxHopelessThrees": 0, "maxMissedBreaks": 0, "minBreakCompletion": 0.80,
-    "minTeamPoints": 2, "maxMargin": 6, "minSkillRate": 0.70,
-    "minUltPerTeam": 1, "targetMedianWindowToFireS": 4, "softMedianSetupS": 4, "maxSkippedUltWindows": 0
-  },
-  "balance": {
-    "regulationS": 90, "ultsPerAthlete": [1,2], "competitiveFraction": 0.75,
-    "exampleAwards": {"shared": 30, "make": 4, "assist": 2, "perfect": 2,
-                      "stop": 2, "defensiveBoard": 1, "forcedStumble": 0},
-    "winFraction": [0.45,0.55], "minDistinctGames": 20, "minAttemptsPerZone": 30,
-    "fgFraction": {"rim": [0.62,0.90], "short": [0.48,0.78],
-                   "mid": [0.42,0.72], "arc": [0.38,0.68], "deep": [0.30,0.60]}
+    "snapToleranceM": 0.001
   },
   "sharedReference": {
-    "movement": {"baseMps": 4, "paceScale": 0.03, "sprint": 1.30, "accelMps2": 90,
-                 "dampingPerS": 18, "smallDeltaMps": 0.12,
-                 "turnDegPerS": 720, "sprintCostPerS": 20, "plantS": 0.25,
-                 "plantMaxMps": 0.50, "gapM": 0.80, "separationM": 1.20},
-    "clock": {"possessionS": 12, "offensiveBoardS": 6, "hardCircuitS": 10},
-    "shot": {"inside": 2, "outside": 3, "underM": 1.25, "closeM": 3, "arcM": 6,
-             "basePct": 35, "ratingScale": 0.60, "deepPerM": 12, "contestPct": 20,
-             "contestM": 1.40, "palmM": 1.85, "faceDeg": 60, "fadePct": 10,
-             "bankPct": 5, "bankDistanceM": [2,6], "bankAngleDeg": [25,60],
-             "railBoost": 25, "minPct": 5, "maxPct": 100,
-             "perfectS": 0.55, "perfectWindowS": 0.06, "lateS": 0.15,
-             "bonusPct": 12, "penaltyPct": 20, "readS": 0.15, "maxHoldS": 0.95,
+    "movement": {"sprint": 1.30, "accelMps2": 90, "dampingPerS": 18, "smallDeltaMps": 0.12,
+                 "turnDegPerS": 720},
+    "clock": {"possessionS": 12, "offensiveBoardS": 6},
+    "shot": {"bankPct": 5, "bankDistanceM": [2,6], "bankAngleDeg": [25,60],
              "layBasePct": 70, "layScale": 0.32, "layLegacyBasePct": 55, "layLegacyScale": 0.55,
              "layContestMax": 1.15, "layContestMin": 0.65, "layContestPivot": 30, "layContestSlope": 0.007, "layDistanceM": 2, "layPerM": 4,
-             "layMaxPct": 98, "layDelayS": 0.38, "dunkS": 0.90, "powerCost": 20},
+             "layMaxPct": 98},
     "pass": {"leadS": 0.20, "leadCapM": 1, "minFlightS": 0.12,
              "speedMps": {"chest": 14, "bounce": 11.5, "lob": 9.5},
              "chest": [[0.05,0.95]], "bounce": [[0.05,0.35],[0.75,0.95]],
-             "lob": [[0.05,0.20],[0.80,0.95]], "jumpLob": [[0.05,0.95]],
-             "pickM": 0.35, "stealScale": 0.006, "oopM": 1.5, "inwardMps": 1.5},
-    "cross": {"basePct": 45, "scale": 0.65, "repeatPenalty": 30, "minPct": 10,
-              "maxPct": 80, "targetM": 1.65, "repeatS": 1.80, "durationS": 0.40,
-              "firstExposureS": [0.15,0.25], "repeatExposureS": [0.05,0.38],
-              "repeatPokeM": 1.65, "repeatAngleDeg": 80},
-    "defense": {"pokeS": 0.12, "pokeM": 1.30, "catchExposureS": 0.30, "whiffS": 0.90,
-                "jumpS": 0.65, "landS": 0.30, "blockS": [0.15,0.45],
-                "reachM": 0.70, "blockScale": 0.005, "powerScale": 0.003, "fadeScale": 0.80},
-    "ability": {"skillCost": 30, "tellS": 0.75, "tellExposureS": [0.30,0.55],
-                "marginCatchS": 0.60, "cometM": [7,9], "rushRangeM": 2.5, "roofZoneM": 3}
+             "lob": [[0.05,0.20],[0.80,0.95]], "jumpLob": [[0.05,0.95]]},
+    "cross": {"minPct": 10}
   }
 }

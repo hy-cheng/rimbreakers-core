@@ -18,5 +18,4 @@ struct FPaintPair
     bool Mirror=false,WasLay=false;
     void Update(const FMatch& M);
     bool Claims(int I) const { return Attack.Alpha>0 && (I==H || I==D); }
-    const FCue* For(int I) const { return Claims(I) ? (I==H ? &Attack : &Guard) : nullptr; }
 };
