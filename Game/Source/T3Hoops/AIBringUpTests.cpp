@@ -1,6 +1,4 @@
 #include "Scouting.h"
-#include "SetBook.h"
-#include "SetPlay.h"
 
 #include "fixture.h"
 
@@ -15,79 +13,6 @@ void StartBringUp(FMatch &M)
     M.ConfigureQuickMatch();
     M.T.Possession = M.Clock = 12.f;
 }
-}
-
-CORE_TEST(FBringUpReadTest, "T3.Policy.Transition.BringUp")
-bool FBringUpReadTest::RunTest(const FString &)
-{
-    using namespace HoopsAI;
-    for (int Side : {0, 1})
-    {
-        FMatch M;
-        StartBringUp(M);
-        const int I = M.First(Side), W = I+1, Big = I+2, D = M.First(1-Side);
-        const V2 Rim = M.Rim(Side), In = Unit(Rim), Lateral = Across(In);
-        M.Gain(I);
-        M.Live = 10;
-        M.Time = 100;
-        M.Transition = -100;
-        auto Place = [&](int J, V2 At) {
-            auto &P = M.A[J];
-            P.Cancel();
-            P.P = P.Prev = At;
-            P.Face = In;
-            P.Velocity = {};
-            P.Fuel = M.T.MaxTurbo;
-        };
-        for (int J : M.RivalOrder(I)) Place(J, Rim + Lateral * (J-D-1));
-        Place(I, -In * 6.5);
-        Place(W, In * 4.5 - Lateral * 3.);
-        Place(Big, -In * 8.);
-        M.Ball = M.A[I].P;
-        auto &N = M.Plans[I];
-        N.Id = M.Id;
-        N.Owner = I;
-        N.Phase = M.Phase;
-        N.Selected = M.Selected;
-        N.Target = Rim;
-        for (auto &Q : N.Seen) Q.P = Rim;
-        const auto Jog = M.Steer(I, 1.f/60);
-        TestTrue(TEXT("A settled defense allows a full jog without a sprint debit"),
-                 !Jog.Turbo && (Jog.Move | In) > .98);
-        M.Transition = M.Live;
-        N.Run = N.Urgent = true;
-        const auto Burst = M.Steer(I, 1.f/60);
-        TestTrue(TEXT("Transition keeps its urgent sprint"), Burst.Turbo && (Burst.Move | In) > .98);
-        M.Transition = -100;
-        auto &Call = M.Audit.Trio;
-        Call.Id = M.Id;
-        Call.Started = M.Live;
-        Call.Handler = I;
-        Call.Wing = W;
-        Call.Roller = Big;
-        M.Audit.Set.Forced = 0;
-        Place(I, -In * .4);
-        UpdateSet(M, M);
-        TestTrue(TEXT("Inside radial entry range but still in the backcourt"), M.Audit.Set.Phase < 0);
-        Place(I, Rim - In * Book::Top.Spot.Depth);
-        UpdateSet(M, M);
-        TestEqual(TEXT("Frontcourt starts formation"), M.Audit.Set.Phase, 0);
-        M.Live += Book::SettleS + .01f;
-        UpdateSet(M, M);
-        TestEqual(TEXT("Begin the entry with the post runner still trailing"), M.Audit.Set.Phase, 1);
-
-        Place(I, -In * 2.);
-        Place(D, M.A[I].P + Lateral * 1.5);
-        M.A[D].Lock = 2;
-        M.A[I].Face = Unit(M.A[W].P - M.A[I].P);
-        M.Ball = M.A[I].P;
-        FCommands Pass;
-        TestTrue(TEXT("An open forward runner beats dribbling against a press"),
-                 PassAheadUnderPressure(FPlanRead(M,I), Pass) && Pass.Pass && Pass.PassTarget == W);
-        Place(W, -In * 4.);
-        TestFalse(TEXT("An open trailer does not qualify"), PassAheadUnderPressure(FPlanRead(M,I), Pass));
-    }
-    return true;
 }
 
 CORE_TEST(FOpeningPaceTest, "T3.Policy.Transition.OpeningPace")

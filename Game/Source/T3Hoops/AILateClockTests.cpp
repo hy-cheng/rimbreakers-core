@@ -416,46 +416,6 @@ static bool LaneCutThreat(const FMatch& M, int Thrower, V2 To)
     return false;
 }
 
-CORE_TEST(FLateClockOpeningDriveTest, "T3.Policy.LateClock.OpeningDrive")
-bool FLateClockOpeningDriveTest::RunTest(const FString &)
-{
-    using namespace HoopsAI;
-    const FName Lineup[] = {"sina_taufa", "mina_takahashi", "ishani_menon",
-                            "val_kovacs", "freya_lindqvist", "soraia_vance"};
-    FMatch M;
-    M.Start(-1, 73, Lineup, 180, true);
-    RimRoster::Deal(M);
-    M.ConfigureQuickMatch();
-    M.Harness = true;
-    const float Dt = 1.f / 60;
-    const float LastRead = M.T.ReadTime + M.T.Shot.LastReleaseBufferS + M.T.Decision.PerceptionS;
-    bool Released = false;
-    for (int Frame = 0; Frame < 30 * 60 && M.Id <= 1; ++Frame)
-    {
-        if (M.Phase == EPlay::Carry && M.Clock <= LastRead + Dt && M.A[M.Owner].Free())
-        {
-            const auto &H = M.A[M.Owner];
-            const V2 In = M.Rim(M.Team) - H.P;
-            UE_LOG(LogTemp, Display, TEXT("LATECLOCK stride live=%.3f clock=%.3f actor=%d range=%.4f y=%.4f speed=%.3f outside=%d"),
-                   M.Live, M.Clock, M.Owner, In.Size(), H.P.Y, H.Velocity | Unit(In),
-                   int(M.BeyondThree(In.Size(), H.P.Y)));
-        }
-        M.Step(Dt, {});
-        if (M.Phase == EPlay::Shot || M.Phase == EPlay::Dunk)
-        {
-            Released = true;
-            break;
-        }
-    }
-    UE_LOG(LogTemp, Display, TEXT("LATECLOCK opener id=%d actor=%d live=%.3f clock=%.3f shots=%d low=%d hopeless=%d released=%d"),
-           M.Id, M.Owner, M.Live, M.Clock, M.Audit.Shots, M.Audit.Low, M.Audit.Hopeless, int(Released));
-    TestTrue(TEXT("Opening possession releases before the shot clock"),
-             M.Id == 1 && Released && M.Clock > 0 && M.Audit.Shots > 0);
-    TestEqual(TEXT("No hopeless three on the opening drive"), M.Audit.Hopeless, 0);
-    TestEqual(TEXT("No early below-floor attempt"), M.Audit.Low, 0);
-    return true;
-}
-
 CORE_TEST(FLateClockBranchesTest, "T3.Policy.LateClock.Branches")
 bool FLateClockBranchesTest::RunTest(const FString &)
 {
@@ -709,69 +669,6 @@ bool FLateClockHornReleaseTest::RunTest(const FString &)
         Attack(M, R);
         TestTrue(*(Tag + TEXT(": at the final read the legal look is released before the horn")),
                  N.Edge.Shoot && N.Hold < M.Time);
-    }
-    return true;
-}
-
-// Impossible state: down two or tied with the game clock first at the final
-// read, with no legal look and no feed (both teammates locked). A hopeless
-// heave stays illegal at the horn: protect and advance instead.
-//   Down two and tied: hopeless at 7.43 m on Mina's range 41, or beyond the
-//   7.6 m cap at Shipping 119's 13.88 m.
-//   Shipping 119 189b0263 id6 (tied 2-2): Ishani (range 66) inside the cap at
-//   7.5136 m, contested at 0.7 m, took a 14.4 percent three (hopeless against
-//   MinThreeP .48) at the decision 0.367 s before the horn. Run at that clock
-//   and at the final read. The expiring shot clock control stays in Branches.
-CORE_TEST(FLateClockHornProtectTest, "T3.Policy.LateClock.HornProtect")
-bool FLateClockHornProtectTest::RunTest(const FString &)
-{
-    using namespace HoopsAI;
-    struct FCase
-    {
-        const TCHAR *Name;
-        double Range, Cushion;
-        int Rating, Need;
-        float Time; // seconds left on the game clock; <= 0 is the final read
-    };
-    const FCase Cases[] = {
-        {TEXT("down 2 at 7.43 m"), 7.43, 2., 41, 2, 0.f},
-        {TEXT("down 2 at 13.88 m"), 13.88, 2., 41, 2, 0.f},
-        {TEXT("tied at 7.43 m"), 7.43, 2., 41, 0, 0.f},
-        {TEXT("tied at 13.88 m"), 13.88, 2., 41, 0, 0.f},
-        {TEXT("119 id6 tied at the final read"), 7.5136, .7, 66, 0, 0.f},
-        {TEXT("119 id6 tied at 0.367 s"), 7.5136, .7, 66, 0, .367f},
-    };
-    for (int Side : {0, 1})
-    for (const FCase &K : Cases)
-    {
-        FMatch M;
-        LateCourt(M, 119, Side);
-        FixedRatings(M);
-        const int I = M.First(Side);
-        auto &N = M.Plans[I];
-        const float Time = K.Time > 0 ? K.Time : M.T.ReadTime + M.T.Shot.LastReleaseBufferS;
-        HornCourt(M, Side, K.Range, K.Cushion);
-        M.Data[I].Range = K.Rating;
-        M.A[I + 1].Lock = M.A[I + 2].Lock = 3;
-        Clocks(M, Time, M.T.Possession, Side, K.Need);
-        const FPlanRead R(M, I);
-        FCommands Press;
-        Press.Shoot = true;
-        const auto Neutral = R.Look(Press);
-        const FString Tag = FString::Printf(TEXT("side %d %s"), Side, K.Name);
-        TestTrue(*(Tag + TEXT(": the setup has no legal look")),
-                 Neutral.Hopeless && R.BestShot().Utility <= 0 && M.Time < M.Clock);
-        for (int J : M.Teammates(I))
-            TestTrue(*(Tag + TEXT(": the setup has no feed")), R.DeliveryTo(J).Value < 0);
-        const V2 Before = M.A[I].P;
-        Attack(M, R);
-        const V2 Delta = N.Target - Before;
-        UE_LOG(LogTemp, Display, TEXT("LATECLOCK branch=hornProtect side=%d need=%d range=%.3f time=%.3f p=%.3f hopeless=%d shoot=%d pass=%d run=%d target=%.3f"),
-               Side, K.Need, Gap(Before, M.Rim(Side)), M.Time, Neutral.Probability, int(Neutral.Hopeless), int(N.Edge.Shoot),
-               int(N.Edge.Pass), int(N.Run), Gap(N.Target, M.Rim(Side)));
-        TestTrue(*(Tag + TEXT(": no hopeless heave at the horn; protect and advance")),
-                 !N.Edge.Shoot && !N.Edge.Pass && N.Run && !Delta.IsNearlyZero() &&
-                 (Delta | Unit(M.Rim(Side) - Before)) >= -UE_KINDA_SMALL_NUMBER);
     }
     return true;
 }

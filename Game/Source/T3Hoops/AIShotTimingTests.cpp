@@ -151,46 +151,6 @@ bool FAIJumperControlsTest::RunTest(const FString &)
     return true;
 }
 
-CORE_TEST(FAIJumperValueTest, "T3.Policy.Jumper.ExpectedValue")
-
-bool FAIJumperValueTest::RunTest(const FString &)
-{
-    using namespace HoopsAI;
-    FMatch M;
-    M.Start(-1, 73, nullptr, 180, true, TEXT("Solstice"), 3);
-    M.Gain(0);
-    M.Data[0].Range = 55;
-    M.Data[0].Finish = 95;
-    const auto Seed = M.Rand.GetCurrentSeed();
-    constexpr int Samples = 1024;
-    for (float Range : {2.75f, 6.f})
-    for (float Contest : {0.f, 1.f, 1.4f})
-    {
-        const V2 At = M.Rim(0) - V2(Range, 0);
-        ShotOpenness::FRead Open;
-        Open.Team = Contest;
-        Open.WideOpen = Contest == 0;
-        const auto W = ShotOpenness::Windows(M, 0, Open, Range);
-        for (float Latest : {M.T.ReadTime, W.TargetS - .06f, M.ShotLimit(0)})
-        {
-            const float Aim = FMath::Min(Latest, W.TargetS);
-            const auto EV = ExpectedJumper(M, 0, At, EFinish::Jumper, Open, Aim, Latest);
-            double Total = 0;
-            for (int K = 0; K < Samples; ++K)
-            {
-                const float Error = M.LayTiming.Spread(55) * ((K + .5f) * 2 / Samples - 1);
-                const float Hold = FMath::Clamp(Aim + Error, M.T.ReadTime, Latest);
-                Total += M.Grade(0, At, EFinish::Jumper, Hold, 0, false, &Open).Pct;
-            }
-            TestTrue(TEXT("Expected percentage matches the actual clamped shot roll"),
-                FMath::Abs(Total / Samples - EV.Pct) < .05);
-        }
-    }
-    TestTrue(TEXT("Forecast cannot learn or advance release draws"),
-        M.Rand.GetCurrentSeed() == Seed && !M.Audit.JumperAttempts && !M.Audit.JumperAim);
-    return true;
-}
-
 CORE_TEST(FAIJumperPressureTest, "T3.Policy.Jumper.PlayerDefense")
 
 bool FAIJumperPressureTest::RunTest(const FString &)

@@ -83,7 +83,6 @@ struct FAthleteRow
     int MidShot() const { const auto& R=Ratings(); return R.Zone(R.Mid,Range,R.BaseRange); }
     int ArcShot() const { const auto& R=Ratings(); return R.Zone(R.Long,Range,R.BaseRange); }
     int BestJumper() const { return FMath::Max(MidShot(),ArcShot()); }
-    FName SignatureKit {};
     // Which passive the player holds. Dealt like an Ultimate, so None in base play.
     const FName& SkillKit() const { return SignatureClip; }
     bool MidrangeFade() const { return UltimatePrimary=="DoubleSpinFade" && Ratings().PullUp>=90; }
@@ -92,7 +91,6 @@ struct FAthleteRow
     FName Tier1StatB {};
     int32 Pace {};
     int32 Handle {};
-    int32 StatBudget {};
     bool UseRatedHandle {};
     bool AppliesHandlePenalty(bool forward) const { return forward && !UseRatedHandle; }
     int32 Finish {};

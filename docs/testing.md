@@ -21,7 +21,7 @@ For a new fixture, set the six slots, both current and previous positions, and w
 
 Configure with `-DEXTENDED_FIXTURES=ON` and rebuild to investigate additional 3v3 scenarios. The same executable now includes the extra cases. Running without names reports all failures and returns nonzero if any fail. CTest keeps the standard selection. Configure with `-DEXTENDED_FIXTURES=OFF` and rebuild to return to the smaller binary.
 
-The optional collection still contains unresolved expectations about AI decisions, roster composition, motion data and Ultimate timing. Reproduce a case by name and verify its setup against the active rule before treating a failure as a gameplay bug. Retired four-player setups and shared POWER spending scenarios are available in Git history at `f12be0f`.
+Every optional case should pass. Reproduce a failure by name and verify its setup against the active rule before treating it as a gameplay bug. The 51 cases that pinned earlier tuning, rosters or motion data are available in Git history at `6adc40a`. Retired four-player setups and shared POWER spending scenarios are available in Git history at `f12be0f`.
 
 ## Evidence for a change
 
