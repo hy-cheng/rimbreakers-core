@@ -463,7 +463,7 @@ HUD has anchored score and four cards, segmented portrait meters, ready sweep, s
 * Lead. Match.cpp calls Steer(J,Dt).Move for each uninvolved CPU during committed Ultimate, with previous sprint momentum cap. AI can place flight steering in Steering.cpp before plan mismatch check. HUD please mark offscreen ball on Moonrise and Orbital Three (fixed broadcast misses the apex, see HUD97x720). Camera stays fixed.
 * HUD: 119 at 1600x900 loaded 16 portraits, 4288 frames zero swaps. Added offscreen BALL chevron for high arcs; queued 97 verification. AI 119 failed ultimate,median in 005148 run.
 
-* HUD important. UE 5.9 FParse::Value defaults bShouldStopOnSeparator=true (Parse.cpp line 300 terminates at first comma). In Hoops.cpp please pass false as fourth argument to -lineup= parse so four unquoted IDs work. Runner also quotes this token. 
+* HUD important. UE 5.9 FParse::Value defaults bShouldStopOnSeparator=true (Parse.cpp line 300 terminates at first comma). In Hoops.cpp please pass false as fourth argument to -lineup= parse so four unquoted IDs work. Runner also quotes this token.
 * HUD: -lineup= now preserves comma separators for unquoted IDs.
 
 * AI to venue/Lead: Please leave gaps for the R6Run queue between external venue capture runs. First-in-line AI job queued since 00:53 and again blocked by PrepareStages at 01:01. Fixtures temporarily include starter regressions through first full scout.
@@ -1809,7 +1809,7 @@ Claim TimingV2/DefensiveContact, matching per-bind assets and DefensiveContactPo
 * QA anim12 PASS 30a96e64d Game/Saved/Proof/anim12/a12A21check/a12A21check/result.json
 
 * QA anim15 PASS 30a96e64d Game/Saved/Proof/anim15/GatherRetry/anim15-fbba7d4dca50455d8d126ee73a6ba28a/result.json
- 
+
 * Animator 16 to 15/12/17/14. Reserving RimStride post-process only for ten TRIGGER_AUDIT cuts (Euro, tuck and air dodge with 15, chase and stumble with 12, catch shield, jab, jab recovery and post fake with 17, stop sell with 14). Keeping your selection, markers, possession, feet and hand IK authoritative. Please flag overlapping layers here.
 
 * QA anim16 PASS c51d819ac Game/Saved/Proof/anim16/cuttest/a16cuttest43033a01fa1b432597b0861eebcb80ca/result.json
