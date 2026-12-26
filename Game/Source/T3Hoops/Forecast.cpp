@@ -27,17 +27,16 @@ namespace
             const double Load=FMath::Clamp(1.+Build+.044*Pace+.10*(Burst-1.),.88,1.10);
             const double Effort=P.TurboExhausted() ? .63 : Turbo && P.CanSprint() ? 1. : .84;
             Drive=M.T.SharedReference.MovementAccelMps2*M.RunScale(I)*Load*Effort;
-            // Shared launch curve for the motor, forecasts and Turbo first step.
-            // Close the gap on ordinary pickups. Turbo still has its
-            // separate paid launch and a higher sustained running speed.
-            if (M.TeamSize==3) Drive*=Turbo ? 1.46 : 1.56;
+            // Quicker pickups without raising the speed cap. Reserve the
+            // strongest push for the paid launch below.
+            if (M.TeamSize==3) Drive*=Turbo ? 1.66 : 1.80;
             FreeSpeed=11.5*M.RunScale(I);
             if (M.FirstStepEnabled && Turbo && P.CanSprint() && !P.TurboExhausted())
             {
                 Age=M.Live-P.LaunchAt;
                 if (Forecast && !P.Sprinting && FirstStep::Ready(Age,P.Velocity.SizeSquared())) Age=0;
                 if (Age>=0 && Age<FirstStep::End)
-                    Bonus=FMath::Clamp(.40+.35*(Burst-1.)+.05*Pace-(P.ForwardRig?.05:0.),.20,.60);
+                    Bonus=FMath::Clamp(.83+.35*(Burst-1.)+.05*Pace-(P.ForwardRig?.05:0.),.60,1.05);
             }
         }
 

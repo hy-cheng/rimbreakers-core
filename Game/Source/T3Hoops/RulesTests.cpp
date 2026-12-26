@@ -68,6 +68,48 @@ HOOPS_TEST(PossessionSpeed)
     TestTrue(TEXT("Possession swaps the advantage"),M.Speed(0)>M.Speed(2));
     return true;
 }
+HOOPS_TEST(BurstResponse)
+{
+    FMatch M;
+    const FName Lineup[]={"val_kovacs","mina_takahashi","dani_reyes",
+                          "camille_laurent","amara_okafor","soraia_vance"};
+    M.Start(-1,1,Lineup,300,true,FString(),3,0);
+    M.ConfigureQuickMatch();
+    M.Gain(0);
+    M.Live=12;
+    for (int J:M.Players()) M.A[J].P=V2(0,J);
+    constexpr float Dt=1.f/60;
+    for (int I:{0,1})
+    {
+        auto& P=M.A[I];
+        P.Fuel=P.TurboLimit;
+        const double Cap=M.Speed(I,true);
+        for (bool Paid:{false,true})
+        {
+            M.FirstStepEnabled=Paid;
+            P.LaunchAt=M.Live;
+            const double Start=M.Live;
+            const double Forecast=M.PushTime(I,0,Cap,true);
+            const double Travel=M.PushDistance(I,0,Cap,true);
+            V2 V{};
+            double Distance=0;
+            for (int Tick=1;Tick<=120 && V.X<Cap;++Tick)
+            {
+                V=M.Motor(I,V,V2(Cap,0),Dt,true);
+                Distance+=V.X*Dt;
+                M.Live+=Dt;
+                if (Tick==15)
+                    TestTrue(TEXT("Paid burst covers more ground in the first quarter second"),
+                        Paid ? Distance>.08*Cap : Distance<.06*Cap);
+            }
+            TestTrue(TEXT("Launch respects the sprint cap"),FMath::Abs(V.X-Cap)<.0001);
+            TestTrue(TEXT("Launch time matches forecast"),FMath::Abs(M.Live-Start-Forecast)<Dt+.0001);
+            TestTrue(TEXT("Launch distance matches forecast through cap tick"),
+                FMath::Abs(Distance-Travel-(M.Live-Start-Forecast)*Cap)<Cap*Dt);
+        }
+    }
+    return true;
+}
 HOOPS_TEST(OrdinaryResponse)
 {
     FMatch M;
