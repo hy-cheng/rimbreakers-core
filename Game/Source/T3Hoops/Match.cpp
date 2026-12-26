@@ -1300,7 +1300,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         auto &P = A[Owner];
         const V2 CatchPoint=Ball;
         const float CatchZ=Z;
-        if (ReactionBall(Owner,Dt)) { HandleBeat={}; Dribbling=false; return; }
+        if (ReactionBall(Owner,Dt,Direct)) { HandleBeat={}; Dribbling=false; return; }
         const V2 Lateral(-P.Face.Y,P.Face.X);
         const bool Resume=ShieldBounce.Carrier==Owner && P.Free() && !P.DeadDribble &&
             !P.Committed && !P.Post.Active && !P.PoseTime && P.Link.Clip.IsNone() && !ThreatState.Holding();

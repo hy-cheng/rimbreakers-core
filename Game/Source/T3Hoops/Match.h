@@ -521,7 +521,7 @@ struct FMatch
     V2 AngleDrive(int H,V2 Desired);
     bool HandlerReaction(int H,V2 Stick,V2 Previous,float Dt);
     void ProtectContact(int H,int D,V2 Axis);
-    bool ReactionBall(int H,float Dt=0);
+    bool ReactionBall(int H,float Dt=0,const FCommands* Direct=nullptr);
     FName DefenseClip(int I) const;
     void LockdownProof(int I,FCommands& C) const;
     void UpdateDefenderResponses();

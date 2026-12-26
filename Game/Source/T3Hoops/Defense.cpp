@@ -793,7 +793,7 @@ bool FMatch::HandlerReaction(int H,V2 Stick,V2 Previous,float Dt)
     return true;
 }
 
-bool FMatch::ReactionBall(int H,float Dt)
+bool FMatch::ReactionBall(int H,float Dt,const FCommands* Direct)
 {
     auto& P=A[H];
     const auto& Move=P.GuardState.Reaction;
@@ -803,7 +803,11 @@ bool FMatch::ReactionBall(int H,float Dt)
     const bool ProtectLeft=Move.Clip==DefenseRules.BallProtect_L;
     const bool Shield=ProtectLeft || Move.Clip==DefenseRules.BallProtect_R;
     const bool LiveBounce=Dribbling && !HandleBeat.Linked && (!HandleBeat.Valid() || HandleBeat.Study==10);
-    if (Shield && (LiveBounce || ShieldBounce.Carrier==H) && !P.DeadDribble && !P.Committed &&
+    // A late cutoff can start at the transfer itself. Carry the bounce
+    // into the contact instead of teleporting to that clip's low and
+    // restarting high when the protecting shoulder turns one tick later.
+    const bool Brake=TeamSize==3 && (Move.Clip==DefenseRules.Cutoff_Decel || Move.Clip==DefenseRules.Cutoff_Decel_L);
+    if ((Shield || Brake) && (LiveBounce || ShieldBounce.Carrier==H) && !P.DeadDribble && !P.Committed &&
         !P.Post.Active && !P.Stun && !P.PoseTime && P.Link.Clip.IsNone() && !ThreatState.Holding())
     {
         // The brace owns body motion now. The interrupted ball may still
@@ -826,10 +830,21 @@ bool FMatch::ReactionBall(int H,float Dt)
         ShieldBounce.UntilGrip-=Dt*Hz;
         // Contact can brace the body without overriding a player's cut.
         // Finish an airborne transfer before steering the next release.
-        const bool Desired=TeamSize==3 && HumanControlled(H) ?
-            CarryBounce::TravelLeft(P.Left,Team ? -P.Velocity.Y : P.Velocity.Y,P.Velocity.X) : ProtectLeft;
+        // The protecting shoulder can recoil sideways while the player
+        // keeps driving straight. Only an actual cut should change hands.
+        bool Desired=Brake ? P.Left : ProtectLeft;
+        if (TeamSize==3 && !Brake && HumanControlled(H))
+        {
+            const V2 Stick=(Basics || LocalTeams) ? Script[H].Move : Direct ? Direct->Move : V2::ZeroVector;
+            Desired=CarryBounce::TravelLeft(P.Left,Team ? -Stick.Y : Stick.Y,Stick.X);
+        }
         if (Beat>=.5f && Beat<=.64f) DribbleBeat.To=Desired;
-        DribbleBeat.AdvanceAtRate(Dt,Hz,Desired,P.Left);
+        // HandlerReaction owns the cutoff hand and its exact change tick.
+        // Keep the previous receiving palm as the start of a new stroke
+        // even if the reaction has already changed the protected side.
+        bool Palm=TeamSize==3 ? DribbleBeat.To : P.Left;
+        DribbleBeat.AdvanceAtRate(Dt,Hz,Desired,Palm);
+        if (!Brake && DribbleBeat.Phase<Beat) P.Left=Palm;
         const double Hand=116-23*DribbleBeat.Push();
         const FVector Local=DribbleBeat.Center({36,36,Hand},{-36,36,Hand});
         Ball=P.P+HandlerMotion::World(P.Face,V2(Local.X,Local.Y))*.01;

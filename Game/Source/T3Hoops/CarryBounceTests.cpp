@@ -89,6 +89,56 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryTransferTest,"T3.Stride.DribbleTransfer",
 
 bool FCarryTransferTest::RunTest(const FString&)
 {
+    // An incoming cut switches to a brace during the handoff. The
+    // shoulder changes direction while the ball keeps its own clock.
+    for (bool Left : {false,true})
+    {
+        FMatch M;
+        M.Start(-1,119,nullptr,0,false,FString(),3);
+        M.Gain(0);
+        auto& H=M.A[0];
+        H.P={};
+        H.Face={1,0};
+        H.Left=Left;
+        const auto& R=M.DefenseRules;
+        M.Dribbling=true;
+        M.DribbleBeat={.399f,Left,Left,2.05f};
+        H.GuardState.Reaction={Left ? R.Cutoff_Decel_L : R.Cutoff_Decel,H.Face,.616667f,3};
+        M.Travel(1.f/60);
+        TestTrue(TEXT("Late cutoff continues from the incoming palm"),M.Z>.90 && M.ShieldBounce.Carrier==0);
+        H.Left=!Left;
+        H.GuardState.Reaction={Left ? R.BallProtect_R : R.BallProtect_L,H.Face,0,3};
+        M.Selected=0;
+        FCommands Drive;
+        Drive.Move={1,0};
+        // This lateral displacement belongs to the contact, not a cut.
+        H.Velocity={0,Left ? -.7 : .7};
+        int At=-1,Lows=0;
+        for (int I=0;I<76 && Lows<2;++I)
+        {
+            const V2 Last=M.Ball;
+            const auto Before=M.DribbleBeat.Phase;
+            H.GuardState.Reaction.Age=I/60.f;
+            M.Travel(1.f/60,&Drive);
+            TestTrue(TEXT("Ball crosses continuously into the brace"),V2::Distance(M.Ball,Last)<.09);
+            if (M.DribbleBeat.Phase<Before)
+            {
+                if (At>=0) TestTrue(TEXT("Second low follows the brace cadence"),I-At>=33 && I-At<=36);
+                TestTrue(TEXT("The floor is real"),M.Z<.32);
+                At=I;
+                ++Lows;
+            }
+        }
+        TestTrue(TEXT("The brace recoil keeps the receiving hand"),Lows>=2 && H.Left!=Left);
+        Drive.Move={0,Left ? -1. : 1.};
+        for (int I=0;I<36;++I) M.Travel(1.f/60,&Drive);
+        TestTrue(TEXT("A real cut steers the next stroke"),H.Left==Left);
+        H.GuardState.Reaction={};
+        const auto Before=M.DribbleBeat.Phase;
+        M.Travel(1.f/60);
+        TestTrue(TEXT("Exit continues from the last shield sample"),M.Dribbling &&
+            FMath::Abs(M.DribbleBeat.Phase-Before)<.05f && M.ShieldBounce.Carrier<0);
+    }
     // Track the nearest defender through release.
     {
         FMatch M;
