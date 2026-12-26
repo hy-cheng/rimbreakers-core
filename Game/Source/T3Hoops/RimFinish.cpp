@@ -53,7 +53,8 @@ float FMatch::DunkProgress(float U) const
     // reserve the last fifth of the distance for the airborne hand-off.
     const float Rate=DunkRunRate;
     if (Rate<=1) return U;
-    const float Lift=FMath::Min(.25f*(DunkFlight::RunningPlant(*this)/(6.f/26)),.8f/Rate);
+    const float Run=.25f*(DunkFlight::RunningPlant(*this)/(6.f/26));
+    const float Lift=FMath::Min(DunkFlight::PowerBeat(*this,Run,.35f),.8f/Rate);
     if (U<=Lift) return Rate*U;
     // A rational ease matches the incoming speed at lift and reaches the
     // rim at the original contact time without overshooting or reversing.

@@ -1192,6 +1192,18 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             P.Face=(Goal-Origin-DunkRunBend*(U*(2.-U))).GetSafeNormal();
             Target=Goal-P.Face*Radius;
         }
+        else if (DunkRunRamp>0 && U<1)
+        {
+            // Integrate a constant change in speed, then cruise. Recompute
+            // from the rounded travel time so the last step stays full.
+            const double Travel=V2::Distance(Origin,Goal)-DunkGatherM;
+            const double Cruise=(Travel-.5*DunkRunAlong*DunkRunRamp)/(DunkRunDuration-.5*DunkRunRamp);
+            const double RampTime=FMath::Min(DunkRunAge,DunkRunRamp);
+            const double Weight=RampTime*(1.-.5*RampTime/DunkRunRamp);
+            const double Along=Cruise*(DunkRunAge-Weight)+DunkRunAlong*Weight;
+            const double Turn=FMath::Max(0.,1.-DunkRunAge/FMath::Min(.6f,DunkRunDuration));
+            Target=Origin+P.Face*Along+DunkRunBend*(DunkRunAge*Turn*Turn);
+        }
         const V2 Delta=Target-P.P;
         P.Velocity=Delta/Dt;
         MoveBy(Owner,Delta,Delta.Size());
@@ -1402,6 +1414,15 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                     HandleBeat.At=Take.EntryBeat(Take.Keys[Take.Count-1].Frame*Fraction);
                 }
                 DribbleBeat.From=DribbleBeat.To=HandleBeat.Left();
+                if (TeamSize==3 && HumanControlled(Owner) && QuickDrive::Uses(Visual) &&
+                    HandleBeat.EntryLeft==HandleBeat.ExitLeft && HandleBeat.At<1.f &&
+                    (HandleBeat.At>=0 || HandleBeat.Phase()>=.5f))
+                {
+                    // Finish any incoming rise in its original palm. Send the
+                    // setup bounce to the sell hand, then cross back at beat 1.
+                    DribbleBeat.To=!HandleBeat.ExitLeft;
+                    if (HandleBeat.At>=.5f) DribbleBeat.From=DribbleBeat.To;
+                }
             }
             DribbleBeat.Phase=Link ? FMath::Frac(DribbleBeat.Phase+Dt*HandleBeat.Hz) : HandleBeat.Phase();
             // A ball already approaching the floor must rebound up to the

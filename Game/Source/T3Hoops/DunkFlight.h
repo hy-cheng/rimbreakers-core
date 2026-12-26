@@ -68,6 +68,18 @@ double UltimateGather(const FMatch& M);
 // Advance only the generic running plant. Keep the authored finish clock.
 float RunningPlant(const FMatch& M);
 
+// A fast runner can reach the rim before the Power take's authored plant.
+// Keep the opening stride, then reserve room for the reach and flight.
+inline float PowerBeat(const FMatch& M,float Beat,float TravelLimit)
+{
+    if (M.TeamSize!=3 || M.Ultimate || M.OopFinish || M.Sky || M.DunkRunRate<=1 ||
+        M.DunkIndex<0 || M.DunkIndex>=PowerDunks::Count) return Beat;
+    const auto& Take=PowerDunks::Takes[M.DunkIndex];
+    const float Run=M.DunkRunRate*(Take.Takeoff-Take.Gather)/(Take.Release-Take.Gather);
+    const float Short=FMath::SmoothStep(.65f,.73f,Run);
+    return FMath::Lerp(Beat,FMath::Min(Beat,TravelLimit/M.DunkRunRate),Short);
+}
+
 inline FPath Path(const FMatch& M)
 {
     const auto& P=M.A[M.Owner];
@@ -114,7 +126,8 @@ inline FPath Path(const FMatch& M)
     if (M.DunkIndex>=0 && M.DunkIndex<PowerDunks::Count)
     {
         const auto& Take=PowerDunks::Takes[M.DunkIndex];
-        Plant=float(Take.Takeoff-Take.Gather)/(Take.Release-Take.Gather);
+        const float Authored=float(Take.Takeoff-Take.Gather)/(Take.Release-Take.Gather);
+        Plant=PowerBeat(M,Authored,.55f);
         Marker=End*(Take.Apex-Take.Gather)/(Take.Release-Take.Gather);
     }
     return {Plant*End,End,M.T.Hand,M.T.RimHeight,V2::Distance(M.Origin,Hoop)*(1-M.DunkProgress(Plant)),Marker};
