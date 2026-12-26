@@ -56,6 +56,16 @@ inline FName BeginCross(FMatch& M,int I,SigMoves::ETake Take=SigMoves::ETake::Au
     if (M.MoveTiming(Clip).bSwitchesHand)
     {
         P.Left=!P.Left;
+        // A directed Quick sells to the other side of the requested
+        // drive. If the ball is already in the exit hand, the setup
+        // pound changes hands before the low return. A straight or
+        // neutral press keeps the ordinary opposite-hand exchange.
+        if (M.TeamSize==3 && M.HumanControlled(I) && Take==SigMoves::ETake::Quick)
+        {
+            const V2 Toward=(M.Rim(M.TeamOf(I))-P.P).GetSafeNormal();
+            const double Side=Toward^P.Stride;
+            if (FMath::Abs(Side)>.26 && (Toward|P.Stride)>.06) P.Left=Side<0;
+        }
         Clip=Cross(M,I,NAME_None,Take);
     }
     P.MoveClip=Clip;

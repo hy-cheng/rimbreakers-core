@@ -952,6 +952,8 @@ struct FMatch
     static constexpr double DunkGatherM=2.8;
     bool InsideDunkPlant(V2 At) const { return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM; }
     float DunkRunDuration=0, DunkRunAge=0;
+    // Accelerate into a running dunk from the incoming catch or stride.
+    float DunkRunRamp=0, DunkRunAlong=0;
     // Short, oblique pickups carry the live bounce and the outside step.
     bool DunkRunPickup=false;
     V2 DunkRunBend=V2::ZeroVector;

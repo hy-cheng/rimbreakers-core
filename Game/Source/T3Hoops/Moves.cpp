@@ -569,6 +569,7 @@ bool FMatch::Commit(int I, V2 Move)
             P.TargetMark=UltimateTracks::Defender(*this,I,P.P);
         DunkRunAge=DunkRunDuration=0;
         DunkRunPickup=false;
+        DunkRunRamp=DunkRunAlong=0;
         DunkRunBend=V2::ZeroVector;
         const auto& Kind=D.UltimatePrimary;
         if (UltimateDunks(Kind) && Kind!="BlindGlassLob" && Kind!="SplitLaser" && !InsideDunkPlant(P.P))
@@ -599,7 +600,25 @@ bool FMatch::Commit(int I, V2 Move)
                 const float Start=Bounce ? Phase : FMath::Min(Phase,1.f-Phase);
                 DribbleBeat={Start,P.Left,P.Left,FMath::Min(3.f,((Bounce?1.5f:.5f)-Start)/DunkRunDuration)};
             }
-            else DribbleBeat={.5f,P.Left,P.Left};
+            else
+            {
+                DribbleBeat={.5f,P.Left,P.Left};
+                if (TeamSize==3 && Kind!="UpAndUnder" && Kind!="PivotSpinDunk")
+                {
+                    const float Cruise=float(Run/DunkRunDuration);
+                    DunkRunAlong=FMath::Clamp(Closing,0.f,Cruise);
+                    const float Gap=Cruise-DunkRunAlong;
+                    if (Gap>.25f)
+                    {
+                        // A catch and a running plant can share the same ceiling
+                        // from different speeds. Reserve the distance lost in the ramp
+                        // instead of making up for it with a late speed spike.
+                        DunkRunRamp=FMath::Min(.28f,Gap/22.f);
+                        DunkRunDuration+=.5f*DunkRunRamp*Gap/Cruise;
+                        DunkRunBend=Entry-Forward*Closing;
+                    }
+                }
+            }
             HandleBeat={};
         }
         if (Kind=="UpAndUnder" && !RunningToDunk()) LightsOut::Launch(*this);

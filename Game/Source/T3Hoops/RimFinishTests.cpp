@@ -166,6 +166,34 @@ bool FRimFinishTest::RunTest(const FString&)
                 Path.Lift(Path.Takeoff+.05)>0 && Trial.DunkProgress(1)==1);
         }
     }
+    // Same ordinary Power cut from a short sprint and a slower drive.
+    {
+        FMatch Trial=M;
+        Trial.Phase=EPlay::Dunk;
+        Trial.Owner=Trial.Team=0;
+        Trial.Ultimate=Trial.Sky=Trial.OopFinish=false;
+        Trial.Duration=.9f;
+        Trial.Distance=2.513f;
+        Trial.Origin=Trial.Rim(0)-V2(Trial.Distance,0);
+        Trial.DunkIndex=7; // Power_Drop_Step
+        for (float Speed:{0.f,4.96f,6.53f})
+        {
+            Trial.DunkRunRate=FMath::Max(1.f,Speed*Trial.Duration/Trial.Distance);
+            const auto Path=DunkFlight::Path(Trial);
+            const double Plant=Speed>6 ? .55*Trial.Distance/Speed : .9*13/37;
+            TestTrue(TEXT("Power plant changes only on a compressed run"),
+                FMath::Abs(Path.Takeoff-Plant)<.001 && Path.Distance>1);
+            TestTrue(TEXT("Power marker and strike survive the change"),
+                FMath::Abs(Path.Marker-.9*23/37)<.001 && Path.Contact==Trial.Duration &&
+                Path.Lift(Path.Takeoff)==0 && Path.Lift(Path.Takeoff+.05)>0);
+            TestTrue(TEXT("Committed stride before easing into the reach"),
+                FMath::Abs(Trial.DunkProgress(.1f)-.1f*Trial.DunkRunRate)<.001 &&
+                Trial.DunkProgress(1)==1);
+        }
+        Trial.Ultimate=true;
+        TestTrue(TEXT("Power clock stays authored on an Ultimate"),
+            DunkFlight::PowerBeat(Trial,.25f,.35f)==.25f);
+    }
     // Measure the first published tell, including the transition out of a
     // running dribble. A close defender gets the original poke interval.
     for (bool Guarded:{false,true})
