@@ -81,6 +81,14 @@ struct FBeat
         }
         if (Phase<Old) Left=To;
     }
+    // Arrive high for the gather without restarting a split at the palm.
+    // The fractional first cycle is the part still owed to the live ball.
+    float RateToGather(float Seconds) const
+    {
+        const float Owed=.5f-Phase;
+        const int Cycles=FMath::RoundToInt(2.6f*Seconds-Owed);
+        return (Cycles+Owed)/Seconds;
+    }
     float Transfer() const
     {
         const float T=Phase>=.5f ? Phase-1 : Phase;
@@ -103,6 +111,87 @@ struct FBeat
         const double Flight=FMath::Max(0.,(FMath::Abs(Phase-.5)-.14)/.36);
         Ball.Z=FMath::Lerp(Ball.Z,RadiusCm,Flight*Flight);
         return Ball;
+    }
+};
+
+// Steering may change at any time. Once a ball leaves the hand it
+// belongs to one stroke, including the entire rise on the other side.
+struct FTurn
+{
+    enum EMove { None, Load, Split, Retreat, BackSplit };
+    EMove Move=None;
+    FVector2D Line{};
+    double Sweep=0;
+    float Neutral=0;
+    bool Low=false, Left=false, Keep=false;
+
+    bool Active() const { return Move!=None; }
+    bool Started() const { return Move!=None && Move!=Load; }
+
+    bool Received(float Phase)
+    {
+        if (Phase<.36f) Low=true;
+        return (Move==Load || Low) && Phase>=.36f && Phase<=.64f;
+    }
+
+    // A rolling thumbstick may describe a decisive cut in several small
+    // samples. Compare against the approach without lagging the input itself.
+    void Track(const FVector2D& Next,float Dt)
+    {
+        if (Line.IsNearlyZero() || (Line|Next)<.86) Line=Next;
+        else Line=(Line+(Next-Line)*(1.-FMath::Exp(-8.*Dt))).GetSafeNormal();
+    }
+
+    // Return true while gathering over the old post. A new direction is
+    // sampled on receipt, so a quick flick never launches a stale drive.
+    bool Read(FVector2D Stick,FVector2D Forward,bool Close,const FBeat& Beat,bool Palm,float Dt)
+    {
+        const bool Held=Stick.SizeSquared()>=.24*.24;
+        const FVector2D Next=Held ? Stick.GetSafeNormal() : FVector2D::ZeroVector;
+        Neutral=Held ? 0 : Neutral+Dt;
+        const bool Grip=Beat.Phase>=.36f && Beat.Phase<=.64f;
+        const bool Turn=Held && !Line.IsNearlyZero() && (Next|Line)<.86;
+        if (Started())
+        {
+            if (!Received(Beat.Phase))
+            {
+                // The drive follows the current stroke. A new steer
+                // checks that stride but cannot reverse the live transfer.
+                if (Turn) return true;
+                // A smooth pull can cross the angle gate mid-release.
+                // Treat its continuous downswing as one cut across +/-180.
+                if (Held && !Low && Beat.Phase<.86f && (Line^Next)*Sweep>0) Line=Next;
+                else if (Held) Track(Next,Dt);
+                return false;
+            }
+            Move=None;
+        }
+        if (!Held)
+        {
+            Move=None;
+            if (Neutral>.20f) { Line={}; Keep=false; }
+            return false;
+        }
+        if (!Close && Move!=Load) Keep=false;
+        if ((Turn || (Line.IsNearlyZero() && (Next|Forward)<-.48)) && (Close || Move==Load))
+        {
+            if (!Grip)
+            {
+                Move=Load;
+                return true;
+            }
+            const bool Back=(Next|Forward)<-.48;
+            Move=!Back ? Split : FMath::Abs(Next^Forward)<.32 ? Retreat : BackSplit;
+            Left=Move==Retreat ? Palm : !Palm;
+            Keep=true;
+            Low=false;
+            Sweep=Line^Next;
+            Line=Next;
+            return false;
+        }
+        Move=None;
+        Track(Next,Dt);
+        return false;
     }
 };
 

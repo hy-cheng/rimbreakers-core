@@ -664,7 +664,7 @@ void FMatch::ProtectContact(int H,int D,V2 Axis)
     auto& G=P.GuardState;
     const auto& R=DefenseRules;
     const V2 Offset=A[D].P-P.P;
-    if (!P.Free() || P.Committed || P.DeadDribble || !GuardReady(A[D]) ||
+    if (CarryTurn.Active() || !P.Free() || P.Committed || P.DeadDribble || !GuardReady(A[D]) ||
         G.LastContact==D || Offset.Size()>R.ProtectM+UE_KINDA_SMALL_NUMBER) return;
     const double Side=Axis^Offset;
     if (!FMath::IsNearlyZero(Side) && P.Left!=(Side>0)) return;
@@ -708,6 +708,13 @@ bool FMatch::HandlerReaction(int H,V2 Stick,V2 Previous,float Dt)
     if (G.LastStop>=0 && V2::Distance(A[G.LastStop].P,P.P)>R.StopRangeM) G.LastStop=-1;
     const bool Braking=Move.Clip==R.Cutoff_Decel || Move.Clip==R.Cutoff_Decel_L;
     const bool Shielding=Move.Clip==R.BallProtect_L || Move.Clip==R.BallProtect_R;
+    // A fresh split re-arms on its own reception. The longer authored
+    // exit still observes the original lane and separation rules.
+    if (CarryTurn.Active())
+    {
+        G.ExitHeld=true;
+        return false;
+    }
     if (Move.Clip.IsNone() || ((Braking || Shielding) && (Back || Side) && !G.ExitHeld))
     {
         const V2 Axis=Back || Side || Intent.IsNearlyZero() ? In : Intent;

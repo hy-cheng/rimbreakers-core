@@ -519,6 +519,7 @@ struct FMatch
     void RefreshDefense(float Dt);
     void StartDefenseMove(int H,bool TurboHeld);
     V2 AngleDrive(int H,V2 Desired);
+    void ReadCarryTurn(int I,FCommands& C,float Dt);
     bool HandlerReaction(int H,V2 Stick,V2 Previous,float Dt);
     void ProtectContact(int H,int D,V2 Axis);
     bool ReactionBall(int H,float Dt=0,const FCommands* Direct=nullptr);
@@ -781,6 +782,7 @@ struct FMatch
     const PowerDunks::FTiming* DunkTrack() const { return PowerDunks::Timing(DunkIndex); }
     FRandomStream Rand, HandleRolls, BiteRolls, ReadRolls;
     CarryBounce::FBeat DribbleBeat;
+    CarryBounce::FTurn CarryTurn;
     // A contact stops the feet immediately. Keep the incoming release rate
     // until the same bounce reaches its receiving hand.
     struct FShieldBounce
@@ -958,7 +960,7 @@ struct FMatch
     // Accelerate into a running dunk from the incoming catch or stride.
     float DunkRunRamp=0, DunkRunAlong=0;
     // Short, oblique pickups carry the live bounce and the outside step.
-    bool DunkRunPickup=false;
+    bool DunkRunPickup=false, DunkRunCarry=false;
     V2 DunkRunBend=V2::ZeroVector;
     void SetRunningTell();
     bool RunningToDunk() const { return Phase==EPlay::Tell && DunkRunAge<DunkRunDuration; }

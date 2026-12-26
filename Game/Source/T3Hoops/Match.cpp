@@ -626,6 +626,7 @@ void FMatch::Gain(int I)
     Dribbling=false;
     HandleBeat={};
     ShieldBounce={};
+    CarryTurn={};
     A[I].DeadDribble=false;
     A[I].StepBonusS=0;
     A[I].Caught = 0;
@@ -1180,6 +1181,8 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         const bool Align=ProtectedTell() || (Kind!="PivotSpinDunk" && Kind!="UpAndUnder");
         if (Align && !DunkRunAge)
             DunkRunDuration=FMath::CeilToInt(DunkRunDuration/Dt)*Dt;
+        if (DunkRunCarry && !DunkRunAge)
+            DribbleBeat.Hz=DribbleBeat.RateToGather(DunkRunDuration);
         DunkRunAge=FMath::Min(DunkRunDuration,DunkRunAge+Dt);
         if (Align && DunkRunDuration-DunkRunAge<UE_KINDA_SMALL_NUMBER)
             DunkRunAge=DunkRunDuration;
@@ -1211,6 +1214,11 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         {
             const float Phase=DribbleBeat.Phase+Dt*DribbleBeat.Hz;
             DribbleBeat.Phase=FMath::Frac(Phase);
+        }
+        else if (DunkRunCarry)
+        {
+            DribbleBeat.AdvanceAtRate(Dt,DribbleBeat.Hz,DribbleBeat.To,P.Left);
+            if (CarryTurn.Active() && CarryTurn.Received(DribbleBeat.Phase)) CarryTurn={};
         }
         else
         {
@@ -1445,7 +1453,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                 const auto& Defender=A[NearestOpponent(Owner)];
                 const V2 Mark=Defender.P-P.P;
                 const float Launch=FirstStepEnabled && P.Sprinting ? float(FirstStep::Shape(Live-P.LaunchAt)) : 0.f;
-                const float Hz=TeamSize==3 ? CarryBounce::DriveRate(BeatSpeed,float(Mark.Size()),Launch)
+                const float Hz=CarryTurn.Active() ? 2.45f : TeamSize==3 ? CarryBounce::DriveRate(BeatSpeed,float(Mark.Size()),Launch)
                     : CarryBounce::TravelRate(BeatSpeed);
                 bool Desired,Pressure=false;
                 if (Controlled)
@@ -1465,6 +1473,9 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                     Pressure=Mark.Size()<CarryBounce::PressureRangeM;
                     Desired=CarryBounce::ChooseLeft(P.Left,P.Velocity|Lateral,Predicted|Lateral,Mark.Size(),P.Velocity|P.Face);
                 }
+                // A selected through-leg move owns its receiving hand.
+                // Keep it when the first acceleration still points out of the old lane.
+                if (CarryTurn.Keep) Desired=CarryTurn.Left;
                 if (!WasDribbling) DribbleBeat={.5f,P.Left,Desired};
                 // The palm releases at .64. A later stick reversal must wait
                 // for the next grip instead of redirecting an airborne ball.
@@ -1474,7 +1485,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                 DribbleBeat.AdvanceAtRate(Dt,Hz,Desired,P.Left);
                 // A stationary V is a natural pressure transfer, never a
                 // forced switch into the defender. Follow the live hand clock.
-                if (Pace<.25f && Pressure && DribbleBeat.From!=DribbleBeat.To)
+                if (!CarryTurn.Active() && Pace<.25f && Pressure && DribbleBeat.From!=DribbleBeat.To)
                 {
                     HandleBeat.Study=10;
                     HandleBeat.Tick(CarryStudy::Clip(10,DribbleBeat.To),0,.5f,CarryBounce::Rate(BeatSpeed),0,
@@ -2507,6 +2518,7 @@ void FMatch::Step(float Delta, FCommands Input)
         AssistLockdown(I,Cmd[I],(Basics || LocalTeams) ? !Cpu[I] : I==Selected);
         if (!Runout[I].Inward.IsNearlyZero())
             Cmd[I].Move=HoopsAI::ReentryLane(*this,I,Cmd[I].Move);
+        if (Phase==EPlay::Carry && I==Owner) ReadCarryTurn(I,Cmd[I],Dt);
         // Resolve body facing once after receiving the same stick, pressure
         // and stance decisions that the feet will use in Act.
         if (!P.Down && !P.Arm && !P.Reach && !P.Step && !P.Air && !P.Lock && !P.CrossAge && P.Link.Clip.IsNone())
