@@ -1,6 +1,5 @@
 #include "AIHandle.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -52,8 +51,7 @@ void HandleCourt(FMatch &M, int Side, float Range)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHandleSpotChoiceTest,"T3.Policy.Handle.SpotChoice",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHandleSpotChoiceTest, "T3.Policy.Handle.SpotChoice")
 bool FHandleSpotChoiceTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -123,8 +121,7 @@ bool FHandleSpotChoiceTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHandlePostSequenceTest,"T3.Policy.Handle.PostSequence",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHandlePostSequenceTest, "T3.Policy.Handle.PostSequence")
 bool FHandlePostSequenceTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -194,4 +191,3 @@ bool FHandlePostSequenceTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDunkArcTest,"T3.Rules.DunkArc",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDunkArcTest, "T3.Rules.DunkArc")
 bool FDunkArcTest::RunTest(const FString&)
 {
     for (int Side : {0,1})
@@ -84,4 +82,3 @@ bool FDunkArcTest::RunTest(const FString&)
     UE_LOG(LogTemp,Display,TEXT("DUNK_ARC 3v3 ends=2 spots=5"));
     return true;
 }
-#endif

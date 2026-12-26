@@ -2,8 +2,7 @@
 #include "DribbleRead.h"
 #include "FrameMods.h"
 #include "ShotOpenness.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // One resolution for every dribble move (DribbleRead.h), measured through the live FMatch::Step
 // path: B from the handler against a set defender in front, human or AI on either side.
@@ -276,8 +275,7 @@ static FTally Measure(const FMatch& Base,const FCase& Case,int Trials)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDribbleOutcomesTest,"T3.Rules.DribbleOutcomes",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDribbleOutcomesTest, "T3.Rules.DribbleOutcomes")
 bool FDribbleOutcomesTest::RunTest(const FString&)
 {
     using namespace DribbleReadTest;
@@ -345,8 +343,7 @@ bool FDribbleOutcomesTest::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrameModsHandleTest,"T3.Rules.FrameModsHandle",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFrameModsHandleTest, "T3.Rules.FrameModsHandle")
 bool FFrameModsHandleTest::RunTest(const FString&)
 {
     // Frame tuning, Handle side (BASKETBALL_FIRST.md "Frame tuning", FRAME_BALANCE.md 1).
@@ -358,11 +355,11 @@ bool FFrameModsHandleTest::RunTest(const FString&)
     TestEqual(TEXT("Effective and rated Handle round-trip"),RatedHandle(EffectiveHandle(55,true),true),55);
     FMatch M;
     M.Start(0,119,nullptr,180,false,FString(),3);
-    const auto* Roster=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
     for (int I=0;I<M.PlayerCount();++I)
     {
-        const auto* Row=Roster->FindRow<FAthleteRow>(M.Data[I].Id,TEXT("FrameMods"));
+        const auto* Row=Roster->FindRow(M.Data[I].Id);
         if (Row && !M.Data[I].Id.IsNone())
             TestEqual(*FString::Printf(TEXT("%s plays at effective Handle"),*M.Data[I].Id.ToString()),
                 M.Data[I].Handle,EffectiveHandle(Row->Handle,Row->AppliesHandlePenalty(M.A[I].ForwardRig)));
@@ -425,8 +422,7 @@ bool FFrameModsHandleTest::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEarnedSpaceTest,"T3.Rules.EarnedSpace",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FEarnedSpaceTest, "T3.Rules.EarnedSpace")
 bool FEarnedSpaceTest::RunTest(const FString&)
 {
     // Earned space (BASKETBALL_FIRST.md "Shot openness"): ShotOpenness::Earned on the bitten defender.
@@ -519,4 +515,3 @@ bool FEarnedSpaceTest::RunTest(const FString&)
         R.EarnBitesScale,R.EarnBitesS,R.EarnTerriblyScale,R.EarnTerriblyS,R.EarnRecoverM,ShotOpenness::FacingCos);
     return true;
 }
-#endif

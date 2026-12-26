@@ -22,8 +22,6 @@
 #include "TrioSkills.h"
 #include "CourtReport.h"
 #include "Misc/ScopeExit.h"
-#include "Animation/AnimSequence.h"
-#include "CourtMarker.h"
 
 namespace JumpShots
 {
@@ -77,17 +75,6 @@ float FMatch::JumperApex(int I) const
     return ArcApex((A[I].ForwardRig ? Track.Forward : Track.Guard).Z,0);
 }
 
-// Read the shared authored gates once per match, independent of rendering or animation tick rate.
-// Sub-frame gates (including the end of Swipe at .25) remain in simulation time.
-static float CourtTime(const TCHAR *Asset, FName CueName, float Fallback)
-{
-    if (const auto *Seq = LoadObject<UAnimSequence>(nullptr, Asset))
-        for (const auto &Event : Seq->Notifies)
-            if (const auto *Cue = Cast<UCourtMarker>(Event.Notify); Cue && Cue->Cue == CueName)
-                return Event.GetTime();
-    return Fallback;
-}
-
 static float Dist(V2 A, V2 B)
 {
     return (A - B).Size();
@@ -113,10 +100,10 @@ float FMatch::RegulationSeconds(int Size,float Fallback)
 
 void FMatch::Load(const FName *Lineup)
 {
-    auto *Rules = LoadObject<UDataTable>(nullptr, TEXT("/Game/Hoops/DT_Rules.DT_Rules"));
-    auto *Roster = LoadObject<UDataTable>(nullptr, TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    auto *Rules = RimBridge::GRules.get();
+    auto *Roster = RimBridge::GRosterTable.get();
     check(Rules && Roster);
-    T = *Rules->FindRow<FCourtRules>("QuickMatch", TEXT("Quick Match"));
+    T = *Rules;
     T.Perfect=JumpShots::OB_Pull_Up.Release;
     T.DunkRadius=PowerDunks::PowerRadius(T.DunkRadius);
     SkillAirS=T.Jump;
@@ -150,7 +137,7 @@ void FMatch::Load(const FName *Lineup)
     Movement(TEXT("TakeoffSpeedMps"),T.JumpSpeed,0,8);
     Movement(TEXT("BlockReactionS"),BlockReactionS,0,1);
     UE_LOG(LogTemp, Display, TEXT("QuickMatch AI schema=%d rate=%.0fHz perceive=%.3fs"), T.Schema, T.Decision.Hz, T.Decision.PerceptionS);
-    SwipeStart = CourtTime(TEXT("/Game/Hoops/Athlete/Swipe.Swipe"), "deflect_start", .1f);
+    SwipeStart = .1f;
     auto& Base=T.DefaultTiming;
     Base.DurationS=T.DurationS;
     Base.BreakResolveS=T.BreakResolveS;
@@ -184,7 +171,7 @@ void FMatch::Load(const FName *Lineup)
     for (int i = 0; i<PlayerCount(); i++)
     {
         auto& Row=Data[i];
-        Row=*Roster->FindRow<FAthleteRow>(Lineup ? Lineup[i] : Ids[i], TEXT("Quick Match"));
+        Row=*Roster->FindRow(Lineup ? Lineup[i] : Ids[i]);
         // Group by roster height for mismatch reads and contested layups.
         // The pass lane uses exact inches. Rig selection remains independent.
         const int Inches=Row.Ratings().CourtInches;
@@ -262,9 +249,6 @@ void FMatch::Start(int Side, int Seed, const FName *Lineup, int MatchLength, boo
     Human = ForceAI ? -1 : Side;
     Selected = Human < 0 ? -1 : First(Human);
     Audit.Seed=Seed;
-#if WITH_EDITOR
-    Audit.CourtFilm=FParse::Param(FCommandLine::Get(),TEXT("FullMatchProof"));
-#endif
     Rand.Initialize(Seed);
     DunkRolls.Initialize(Seed);
     LayVisualRolls.Initialize(Seed ^ 0x4c415956);
@@ -1308,9 +1292,6 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         const bool WasDribbling=Dribbling || HandleBeat.Valid() || HandleBeat.Linked || Resume;
         Dribbling=P.Free() && !P.Post.Active && !P.DeadDribble && !ThreatState.Holding()
             && !P.Committed && !P.PoseTime && P.Link.Clip.IsNone();
-#if WITH_EDITOR
-        if (Harness && FParse::Param(FCommandLine::Get(),TEXT("DribbleClose")) && !FParse::Param(FCommandLine::Get(),TEXT("SignatureProof"))) Dribbling=false;
-#endif
         // The reference sprint is 7 m/s, but slower athletes reach
         // full turbo below that. Map their own top gear onto the band
         // without speeding up a standing or partial-stick dribble.
@@ -1441,10 +1422,6 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         {
             Ball=P.P+P.Face*.36+Lateral*((P.Left?-1:1)*(Wide(Owner)?.79:.31));
             Z=1;
-#if WITH_EDITOR
-            if (Harness && FParse::Param(FCommandLine::Get(),TEXT("DribbleClose")) && !FParse::Param(FCommandLine::Get(),TEXT("SignatureProof")))
-                Z=.32+FMath::Abs(FMath::Sin(Live*10))*.92;
-#endif
         }
         if (ThreatState.Holding())
         {
@@ -2321,115 +2298,6 @@ void FMatch::Step(float Delta, FCommands Input)
         // lockdown or stickiness assists the movement (DribbleRead.h).
         P.ReadMove=Cmd[I].Move;
         P.ReadTurbo=Cmd[I].Turbo && !Cmd[I].Move.IsNearlyZero();
-#if WITH_EDITOR
-        // Reproducible live controller inputs for the editor capture. No pose,
-        // opponent, probability, possession or clock overrides.
-        // Offense and on-ball defense use recorded controller directions only.
-        static const bool PassProof=FParse::Param(FCommandLine::Get(),TEXT("PassFacingProof"));
-        if (PassProof && Harness && Id==1 && TeamOf(I)==Team && Live<6)
-        {
-            // Replay movement and pass buttons only. The normal lead, steals,
-            // receiver catch range and ball flight all remain live.
-            auto& Stick=Cmd[I];
-            Stick={};
-            if (Phase==EPlay::Pass && I==Owner)
-            {
-                Stick.Move=V2(FMath::Sign(Goal.X-P.P.X),.3).GetSafeNormal();
-                Stick.Turbo=true;
-            }
-            if (Phase==EPlay::Carry && PassChoice(Owner)>=0)
-            {
-                const auto& H=A[Owner];
-                const V2 To=A[PassChoice(Owner)].P-H.P;
-                const float Angle=FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(H.Face^To,H.Face|To)));
-                const bool First=Passer<0;
-                if (I==Owner)
-                {
-                    Stick.Pass=!H.Throw.Left && H.Free() && Live>1.55f && H.Caught>.25f &&
-                        (First ? Angle>125 || Live>2 : FMath::Abs(Angle-90)<10);
-                    Stick.Lob=First;
-                    if (First && !Stick.Pass && !H.Throw.Left) Stick.Move=H.Face;
-                }
-                else if (!First)
-                {
-                    const V2 Side=V2(-H.Face.Y,H.Face.X)*((H.Face^To)>0 ? 3.5 : -3.5);
-                    Stick.Move=(H.P+Side-P.P).GetClampedToMaxSize(1);
-                    Stick.Turbo=true;
-                }
-            }
-        }
-        static const bool SpinProof=FParse::Param(FCommandLine::Get(),TEXT("SpinGestureProof"));
-        if (SpinProof && Harness && Id==1 && Owner==I && Phase==EPlay::Carry && Live<6)
-        {
-            auto& Stick=Cmd[I];
-            Stick={};
-            const bool Second=Live>3.5f;
-            const float Age=Live-(Second ? 4.2f : 2.15f);
-            const float Arc=(Second ? -360.f : 360.f)*Age/.25f;
-            const V2 Raw=Age>=0 && Age<=.25f ? V2(0,-1).GetRotated(Arc) : V2::ZeroVector;
-            ReadStick(I,Raw,Dt,false,Stick);
-            if (Stick.Spin || !Stick.Flick.IsNearlyZero())
-                COURT_REPORT(TEXT("SPIN GESTURE actor=%d live=%.3f arc=%.2f spin=%d"),I,Live,Arc,int(Stick.Spin));
-            if (!P.CrossAge) Stick.Move=(Rim(Team)-P.P).GetSafeNormal();
-        }
-        static const bool BiteProof=FParse::Param(FCommandLine::Get(),TEXT("AnkleProof"));
-        if (BiteProof && Harness && Id==1 && Phase==EPlay::Carry && Live<6 &&
-            (I==Owner || I==A[Owner].Mark))
-        {
-            auto& Stick=Cmd[I];
-            Stick={};
-            const auto& H=A[Owner];
-            const V2 In=(Rim(Team)-H.P).GetSafeNormal();
-            if (I==Owner)
-            {
-                if (H.Mark>=0 && H.LastCross<0 && V2::Distance(H.P,A[H.Mark].P)<.95)
-                    Stick.Flick=V2(In.Y,-In.X);
-                else if (!H.CrossAge) Stick.Move=In;
-            }
-            else if (H.CrossAge)
-            {
-                const auto& Move=MoveTiming(H.MoveClip);
-                Stick.Reach=H.CrossAge>=Move.SellS && H.CrossAge<Move.SellS+Dt && P.Free();
-            }
-            else if (H.LastCross<0)
-                Stick.Move=(H.P-P.P).GetSafeNormal()*.5;
-        }
-        static const bool JumpProof=FParse::Param(FCommandLine::Get(),TEXT("JumpShotProof"));
-        if (JumpProof && Harness && Id==1 && Owner==I && Phase==EPlay::Carry)
-        {
-            auto& Stick=Cmd[I];
-            Stick={};
-            if (P.Hold) Stick.Release=P.Hold+Dt>=ShotTarget(I)-.0001f;
-            else Stick.Shoot=true;
-        }
-        static const bool StepProof=FParse::Param(FCommandLine::Get(),TEXT("StepBackProof"));
-        if (StepProof && Harness && Id==1 && Owner==I && Phase==EPlay::Carry)
-        {
-            auto& Stick=Cmd[I];
-            Stick={};
-            const V2 To=Rim(Team)-P.P;
-            if (P.Hold) Stick.Release=P.Hold+Dt>=T.Perfect-.0001f;
-            else if (To.Size()>T.Arc-.4) { Stick.Move=To.GetSafeNormal(); Stick.Turbo=true; }
-            else { Stick.Shoot=true; Stick.Move=-To.GetSafeNormal(); }
-        }
-        static const bool ChainProof=FParse::Param(FCommandLine::Get(),TEXT("ChainProof"));
-        if (ChainProof && Harness && Id==1 && Owner==I && Phase==EPlay::Carry &&
-            Data[I].Id=="ji_yeon_park" && Live<6)
-        {
-            auto& Stick=Cmd[I];
-            Stick={};
-            const V2 In=(Rim(Team)-P.P).GetSafeNormal();
-            if (Live<1.65f || (P.Free() && P.CurtainChains)) Stick.Move=In;
-            else if (P.Free() && P.LastCross<0) Stick.Flick=V2(-In.Y,In.X);
-            else if (CanChain(I) && !P.CurtainChain) Stick.Flick=-In;
-            else if (CanChain(I) && P.MoveClip.ToString().Contains(TEXT("Hesitation")))
-                Stick.Flick=V2(In.Y,-In.X);
-        }
-        LockdownProof(I,Cmd[I]);
-        DefensiveContact::Proof(*this,I,Cmd[I]);
-        ScreenProof(I,Cmd[I]);
-        TripleThreat::Practice(*this,I,Cmd[I]);
-#endif
         if (TeamSize==3 && Cmd[I].CallScreen && Phase==EPlay::Carry && I==Owner &&
             ((LocalTeams || Basics) ? !Cpu[I] : I==Selected) && P.Free() && !P.CallWait &&
             !Cmd[I].Pass && !Cmd[I].Shoot && !Cmd[I].Ultimate)

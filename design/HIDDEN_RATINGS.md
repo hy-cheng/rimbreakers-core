@@ -21,9 +21,9 @@ The 28 rows in [HIDDEN_RATINGS.json](HIDDEN_RATINGS.json) cover 27 league player
 | Transition | At 95 the AI can send a runner ahead toward the rim. |
 | Composure | Up to ±3 rating points with three seconds or less on the shot clock. |
 
-Edit the source JSON and run `node Web/scripts/hidden-ratings.mjs --write` to regenerate the shared C++ table. The build checks roster coverage, bounds, fields and stale generated values.
+Edit the source JSON and run `python sim/ratings.py --write` to regenerate the shared C++ table. The build checks roster coverage, bounds, fields and stale generated values.
 
-Edit team membership, stamina, roles and card copy in `design/LEAGUE_TEAMS.json`. Jersey numbers link to names, ultimates and seven ratings in `design/ABILITIES_V2.json`. Kira and Roxy keep their full profiles in the team file. Run `node Web/scripts/hidden-ratings.mjs --sync-roster` from the root to regenerate `Web/src/leagueTeams.json`. Normal builds reject drift without rewriting that file.
+Edit team membership, stamina, roles and card copy in `design/LEAGUE_TEAMS.json`. Jersey numbers link to names, ultimates and seven ratings in `design/ABILITIES_V2.json`. Kira and Roxy keep their full profiles in the team file. In the optional private workspace, run `node Web/scripts/hidden-ratings.mjs --sync-roster` from the root to regenerate `Web/src/leagueTeams.json`. Normal builds reject drift without rewriting that file.
 
 ## Scoring profiles
 
@@ -62,7 +62,7 @@ These are base ratings, not make percentages. A change in public Finish from its
 
 ## Zone scoring comparison
 
-The comparison uses the previous 144-game result and repeats the same schedule on each of two 16-attribute builds. Each run covers 36 league matchups across four seeds per pairing, alternating the home team, for 32 games per player. All games finished and all team scores reconciled with their individual box scores. The 27 league players participated. James is rated separately. [Player results for each build](scoring-season.csv) include Ultimates.
+The comparison uses the previous 144-game result and repeats the same schedule on each of two 16-attribute builds. Each run covers 36 league matchups across four seeds per pairing, alternating the home team, for 32 games per player. All games finished and all team scores reconciled with their individual box scores. The 27 league players participated. James is rated separately. Player results for each build (studio reference `scoring-season.csv`) include Ultimates.
 
 | Combined per five minutes | 12 ratings | Initial 16 | Final 16 |
 | --- | ---: | ---: | ---: |
@@ -79,7 +79,7 @@ The 16-attribute replay suite keeps the 15 original seeds and adds a screen roll
 
 ## Earlier 12-attribute benchmark
 
-The following results predate zone scoring. See [the scoring comparison](scoring-season.csv) for the follow-up.
+The following results predate zone scoring. See the scoring comparison (studio reference `scoring-season.csv`) for the follow-up.
 
 ### What changed after the first 144 games
 
@@ -88,7 +88,7 @@ The following results predate zone scoring. See [the scoring comparison](scoring
 
 ### Five-minute AI 3v3
 
-Each build played all 36 league matchups four times, twice per side. Seeds 721000–721143 and teams matched across builds. Each player appeared 32 times with fixed teammates. All 432 games finished and the individual scoring totals matched every team score. James is outside this schedule. See [the player breakdown](ability-season.csv) for all three runs. A blank three-point percentage means zero attempts.
+Each build played all 36 league matchups four times, twice per side. Seeds 721000–721143 and teams matched across builds. Each player appeared 32 times with fixed teammates. All 432 games finished and the individual scoring totals matched every team score. James is outside this schedule. See the player breakdown (studio reference `ability-season.csv`) for all three runs. A blank three-point percentage means zero attempts.
 
 | Both teams combined | Previous | First pass | Final |
 | --- | ---: | ---: | ---: |
@@ -104,7 +104,7 @@ The scoring increase came mainly from 112 extra attempts across the schedule. Th
 
 Camille hit 55 of 77 triples. A replay audit found 31 makes on 31 attempts within three seconds of her Ultimate tell or execution, leaving 24 of 46 (52.2%) outside that window. This is a timing classification. Soraia took 4.47 triples per game, down from 4.75, as a corner option alongside Camille and Rio. Saran had 10.1 screens per game and only 1.31 points. A screen counts a new ScreenSet action, including attempts without contact. Her 1.75 turnovers still warrant attention. No individual scoring overrides were added to compensate for lineup effects.
 
-Reproduce a schedule from Web with `node scripts/ability-season.mjs public/sim results.json 4 8`. Archive each simulation pair before comparing builds. The old and new replay outcomes differ. The 12-attribute build checked deterministic playback against 15 fixtures, including roll and lob sequences.
+In the private workspace, reproduce a schedule from Web with `node scripts/ability-season.mjs public/sim results.json 4 8`. Archive each simulation pair before comparing builds. The old and new replay outcomes differ. The 12-attribute build checked deterministic playback against 15 fixtures, including roll and lob sequences.
 
 ### Simulation cost
 

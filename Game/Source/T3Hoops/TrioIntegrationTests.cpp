@@ -1,7 +1,6 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace TrioIntegration
 {
@@ -30,8 +29,7 @@ void HoldJumper(FMatch& M,int Shooter,float Range)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioClockFlow,"T3.Trio.Integration.Regulation",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioClockFlow, "T3.Trio.Integration.Regulation")
 bool FTrioClockFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -69,8 +67,7 @@ bool FTrioClockFlow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioTurnoverFlow,"T3.Trio.Integration.SwitchStealPass",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioTurnoverFlow, "T3.Trio.Integration.SwitchStealPass")
 bool FTrioTurnoverFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -130,8 +127,7 @@ bool FTrioTurnoverFlow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioContactFlow,"T3.Trio.Integration.ContactKeepsPossession",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioContactFlow, "T3.Trio.Integration.ContactKeepsPossession")
 bool FTrioContactFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -184,8 +180,7 @@ bool FTrioContactFlow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioGlassFlow,"T3.Trio.Integration.IronAndRecovery",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioGlassFlow, "T3.Trio.Integration.IronAndRecovery")
 bool FTrioGlassFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -215,8 +210,7 @@ bool FTrioGlassFlow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioHornFlow,"T3.Trio.Integration.ReleaseAndSuddenDeath",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioHornFlow, "T3.Trio.Integration.ReleaseAndSuddenDeath")
 bool FTrioHornFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -258,8 +252,7 @@ bool FTrioHornFlow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioStopFlow,"T3.Trio.Integration.BlockTipAndCounter",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioStopFlow, "T3.Trio.Integration.BlockTipAndCounter")
 bool FTrioStopFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -333,8 +326,7 @@ bool FTrioStopFlow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioScoringFlow,"T3.Trio.Integration.ScoreAndRestart",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioScoringFlow, "T3.Trio.Integration.ScoreAndRestart")
 bool FTrioScoringFlow::RunTest(const FString&)
 {
     using namespace TrioIntegration;
@@ -361,4 +353,3 @@ bool FTrioScoringFlow::RunTest(const FString&)
     }
     return true;
 }
-#endif

@@ -1,7 +1,6 @@
 #include "Match.h"
-#include "Misc/AutomationTest.h"
-#if WITH_DEV_AUTOMATION_TESTS
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchedPadTrial, "T3.Proof.MatchedPadTrial", EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+#include "fixture.h"
+CORE_TEST(FMatchedPadTrial, "T3.Proof.MatchedPadTrial")
 bool FMatchedPadTrial::RunTest(const FString&)
 {
     // AI Spacing b4a65cb9. Lossless runs of decoded Xbox samples, 72 ticks each.
@@ -155,5 +154,3 @@ bool FMatchedPadTrial::RunTest(const FString&)
     }
     return true;
 }
-#endif
-

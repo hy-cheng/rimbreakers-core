@@ -1,10 +1,8 @@
 #include "ShotOpenness.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrameContestTest,"T3.Block.VerticalCredit",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFrameContestTest, "T3.Block.VerticalCredit")
 bool FFrameContestTest::RunTest(const FString&)
 {
     FMatch M;
@@ -33,4 +31,3 @@ bool FFrameContestTest::RunTest(const FString&)
     TestEqual(TEXT("No horizontal extension"),Read(true,EFinish::Lay,ShotOpenness::ZeroM),0.f);
     return true;
 }
-#endif

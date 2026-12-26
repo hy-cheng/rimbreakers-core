@@ -1,8 +1,6 @@
 #pragma once
 #include "Match.h"
 
-class UAnimSequence;
-
 // One HUD-owned selection, sampled before either mesh evaluates.
 struct FPaintPair
 {
@@ -12,7 +10,6 @@ struct FPaintPair
         FName Clip;
         float Frame=0, Alpha=0;
         bool Mirror=false,KeepArms=false;
-        UAnimSequence* Sequence=nullptr;
     };
     FCue Attack,Guard;
     EKind Kind=EKind::None;

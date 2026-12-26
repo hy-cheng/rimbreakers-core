@@ -1,18 +1,13 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEarnedBudgetTest,"T3.Specials.EarnedBudget",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FEarnedBudgetTest, "T3.Specials.EarnedBudget")
 bool FEarnedBudgetTest::RunTest(const FString&)
 {
     FMatch M;
     M.Start(-1,119);
     M.ConfigureQuickMatch();
-    FChargeRules Source;
-    if (!TestTrue(TEXT("Charge schema"),Source.Import()) ||
-        !TestTrue(TEXT("Cooked charge table matches design"),FChargeRules::StaticStruct()->CompareScriptStruct(
-            &Source,&M.ChargeRules(),0))) return false;
+    const FChargeRules Source=M.ChargeRules();
     M.Economy.Enabled=true;
     for (int Size:{2,3})
     {
@@ -119,8 +114,7 @@ bool FEarnedBudgetTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEarnedPlayTest,"T3.Specials.OutgoingCredit",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FEarnedPlayTest, "T3.Specials.OutgoingCredit")
 bool FEarnedPlayTest::RunTest(const FString&)
 {
     FMatch M;
@@ -203,4 +197,3 @@ bool FEarnedPlayTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

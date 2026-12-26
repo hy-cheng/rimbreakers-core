@@ -146,7 +146,7 @@ Check zero illegal spends, zero skipped actionable Ultimate windows and ≤4 s p
 
 ### R1 · Independent critic
 
-**Files** — `Reviews/3v3/REVIEW.md` and `Reviews/3v3/Critic/` only. Use the [Round 9 rubric](../Reviews/round9/REVIEW.md) on T1's exact SHA. Play from the menu, then watch the same actions in both views. Score fun/core loop, game feel, spectacle, readability, visual direction, camera, audio and stability/performance equally. Report AI separately using B1. Include a human drive and kick, screen read, failed switch, weak-side recovery, contested rebound, interrupted special and late-clock sequence. Describe whether the third player created a better choice.
+**Files** — `Reviews/3v3/REVIEW.md` and `Reviews/3v3/Critic/` only. Use the Round 9 rubric (studio reference `../Reviews/round9/REVIEW.md`) on T1's exact SHA. Play from the menu, then watch the same actions in both views. Score fun/core loop, game feel, spectacle, readability, visual direction, camera, audio and stability/performance equally. Report AI separately using B1. Include a human drive and kick, screen read, failed switch, weak-side recovery, contested rebound, interrupted special and late-clock sequence. Describe whether the third player created a better choice.
 
 **Pass** — Eight scores with timestamps, mean ≥7/10, no category below 5, no blocking defect. Include a top-three issue list with owner, reproduction and retest status. Do not award a pass based on a highlight reel. A failed assessment is a valid deliverable. Retest fixes on the final SHA and label stale evidence.
 

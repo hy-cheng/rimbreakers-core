@@ -6,13 +6,13 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 hoops_data = (root / "Game/Source/T3Hoops/HoopsData.h").read_text(encoding="utf-8")
 
-# Parse USTRUCT blocks
+# Read top-level data structs and their single-line member declarations
 structs = {}
 lines = hoops_data.splitlines()
 i = 0
 while i < len(lines):
     m = re.match(r"^\s*struct\s+(\w+)\b", lines[i])
-    if m and (i > 0 and "USTRUCT" in lines[i - 1]):
+    if m:
         name = m.group(1)
         fields = []
         depth = 0
@@ -22,7 +22,7 @@ while i < len(lines):
             depth += line.count("{") - line.count("}")
             if "{" in line:
                 started = True
-            pm = re.search(r"UPROPERTY\([^)]*\)\s+([\w:<>]+(?:\s*<\s*[\w:\s,*<>]+\s*>)?)\s+(\w+)", line)
+            pm = re.search(r"^\s*([\w:<>]+(?:\s*<\s*[\w:\s,*<>]+\s*>)?)\s+(\w+)\s*(?=[;={])", line)
             if pm and depth == 1:
                 ftype = re.sub(r"\s+", " ", pm.group(1).strip())
                 fname = pm.group(2).strip()

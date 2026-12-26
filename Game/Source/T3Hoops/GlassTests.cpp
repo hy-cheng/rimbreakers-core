@@ -1,10 +1,8 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGlassSealTest, "T3.Glass.FrameSeal",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FGlassSealTest, "T3.Glass.FrameSeal")
 
 bool FGlassSealTest::RunTest(const FString&)
 {
@@ -58,4 +56,3 @@ bool FGlassSealTest::RunTest(const FString&)
     TestTrue(TEXT("Beyond 1.2 m loses eligibility"),!Inside.Sealed && Inside.Rank<0);
     return true;
 }
-#endif

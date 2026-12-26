@@ -1,9 +1,7 @@
 #include "Scouting.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSignatureStrideTest, "T3.Policy.SignatureStride",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSignatureStrideTest, "T3.Policy.SignatureStride")
 bool FSignatureStrideTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -40,8 +38,7 @@ bool FSignatureStrideTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPullUpTest, "T3.Policy.PullUp",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPullUpTest, "T3.Policy.PullUp")
 bool FPullUpTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -81,8 +78,7 @@ bool FPullUpTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPaintReadTest, "T3.Policy.PaintRead",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPaintReadTest, "T3.Policy.PaintRead")
 bool FPaintReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -123,8 +119,7 @@ bool FPaintReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScoringSetupTest, "T3.Policy.ScoringSetup",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScoringSetupTest, "T3.Policy.ScoringSetup")
 bool FScoringSetupTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -171,8 +166,7 @@ bool FScoringSetupTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSharedStopSetup, "T3.Policy.SharedStopSetup",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSharedStopSetup, "T3.Policy.SharedStopSetup")
 bool FSharedStopSetup::RunTest(const FString &)
 {
     for (int Size : {2, 3})
@@ -200,4 +194,3 @@ bool FSharedStopSetup::RunTest(const FString &)
         }
     return true;
 }
-#endif

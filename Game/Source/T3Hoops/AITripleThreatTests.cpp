@@ -5,8 +5,7 @@
 #include "AIHelpDefense.h"
 #include "Scouting.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -39,8 +38,7 @@ void PerimeterCatch(FMatch &M, int Size, int Team, int Seed = 42)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAITripleCatchTest, "T3.Policy.TripleThreat.Catch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAITripleCatchTest, "T3.Policy.TripleThreat.Catch")
 bool FAITripleCatchTest::RunTest(const FString &)
 {
     using TripleThreat::EMove;
@@ -149,8 +147,7 @@ bool FAITripleCatchTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIStationaryCatchTest, "T3.Policy.TripleThreat.Stationary",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIStationaryCatchTest, "T3.Policy.TripleThreat.Stationary")
 bool FAIStationaryCatchTest::RunTest(const FString &)
 {
     using TripleThreat::EMove;
@@ -329,8 +326,7 @@ bool FAIStationaryCatchTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAISetCounterTest, "T3.Policy.TripleThreat.SetCounter",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAISetCounterTest, "T3.Policy.TripleThreat.SetCounter")
 bool FAISetCounterTest::RunTest(const FString &)
 {
     using TripleThreat::EMove;
@@ -363,8 +359,7 @@ bool FAISetCounterTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAITripleSequenceTest, "T3.Policy.TripleThreat.Sequence",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAITripleSequenceTest, "T3.Policy.TripleThreat.Sequence")
 bool FAITripleSequenceTest::RunTest(const FString &)
 {
     using TripleThreat::EMove;
@@ -420,8 +415,7 @@ bool FAITripleSequenceTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAITripleExitTest, "T3.Policy.TripleThreat.Exit",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAITripleExitTest, "T3.Policy.TripleThreat.Exit")
 bool FAITripleExitTest::RunTest(const FString &)
 {
     using TripleThreat::EMove;
@@ -441,9 +435,11 @@ bool FAITripleExitTest::RunTest(const FString &)
             {
                 // Capture the real jab and pump rolls only. The scripted
                 // reactions below are separate policy assertions.
-                TGuardValue<bool> ReportSell(M.Harness, true);
+                const bool previous=M.Harness;
+                M.Harness=true;
                 for (int K = 0; K < 180 && !S.Rolled; ++K)
                     TripleThreat::Resolve(M, I, Exit, 1.f / 60);
+                M.Harness=previous;
             }
             TestTrue(TEXT("The fake reached its sell marker"), S.Rolled);
             const auto Sold = S;
@@ -496,8 +492,7 @@ bool FAITripleExitTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAITripleKickTest, "T3.Policy.TripleThreat.HelpKick",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAITripleKickTest, "T3.Policy.TripleThreat.HelpKick")
 bool FAITripleKickTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -576,8 +571,7 @@ bool FAITripleKickTest::RunTest(const FString &)
 
 // Open receivers dominate Scout. Isolate the guarded catch here and let
 // both AIs finish the outgoing possession with normal clocks and bite odds.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAITripleMatchupTest, "T3.Policy.TripleThreat.Matchup",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAITripleMatchupTest, "T3.Policy.TripleThreat.Matchup")
 bool FAITripleMatchupTest::RunTest(const FString &)
 {
     using TripleThreat::EMove;
@@ -680,4 +674,3 @@ bool FAITripleMatchupTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

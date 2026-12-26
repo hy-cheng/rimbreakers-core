@@ -1,13 +1,13 @@
 ---
 name: rimbreakers-move
-description: Turn a basketball clip, TikTok link, capture ID or motion idea into playable Rim Breakers 3v3 movement. Use for new moves, acting or transition fixes, including off-ball reactions and complaints about a specific time in a game recording. Includes source capture, hand and foot contacts, animation, input parity, gameplay footage and independent review.
+description: Private studio workspace only. Requires the art library, capture tools and playable Web client. Turn a basketball clip, TikTok link, capture ID or motion idea into playable Rim Breakers 3v3 movement. Use for new moves, acting or transition fixes, including off-ball reactions and complaints about a specific time in a game recording. Includes source capture, hand and foot contacts, animation, input parity, gameplay footage and independent review.
 ---
 
 # Rim Breakers movement
 
 Work from the T3 project root. A **clip or link and a description of what should happen** are enough. Use existing local evidence for an identified move or bug. Infer ordinary controls from the closest existing action. Ask only about a missing source or a design choice that would materially change the play. If the user requests a study alone, stop after that study.
 
-Read `AGENTS.md`, `Art/ART_REVIEW.md` and [the playbook](../../../Art/Motion/FlowReview/Capture/Moves/README.md). Use the commands there from the project root. Check active file ownership before editing.
+Read `AGENTS.md`, `Art/ART_REVIEW.md` and the playbook (studio reference `../../../Art/Motion/FlowReview/Capture/Moves/README.md`). Use the commands there from the project root. Check active file ownership before editing.
 
 ## From idea to recorded play
 
@@ -21,7 +21,7 @@ Across all moves, judge hand and ball timing at normal speed. Small gaps and sli
    python -B -X utf8 "$moves/prepare.py" '<link, file or library ID>' '<move and intent>'
    ```
 
-   Use the printed `Move.json` to hand off the exact source, clock, assignment, phases and decision record. Verify an existing capture before reuse. For a new reference follow [Tracking.md](../../../Art/Motion/FlowReview/Capture/Moves/Tracking.md) and verify paired playback. Mark obscured intervals and uncertain hands explicitly.
+   Use the printed `Move.json` to hand off the exact source, clock, assignment, phases and decision record. Verify an existing capture before reuse. For a new reference follow Tracking.md (studio reference `../../../Art/Motion/FlowReview/Capture/Moves/Tracking.md`) and verify paired playback. Mark obscured intervals and uncertain hands explicitly.
 3. Assign separate owners for animation, whole-figure review and motion/timing review. Give each the record, film, artist contacts, the prior objection, their writable files and expected deliverables. Follow the capture procedure and register real frames and matching generated keys before editing. Preserve source media outside game assets.
 4. Freeze a failing controller input plus eligibility and interruption controls. Describe approach, transfer, release, load, recovery and next action in physical hands, supporting shoes and game ticks. Note what is fixed by the controls and which poses are flexible.
 5. Fit the motion into the main 3D renderer. Keep both ends, different eligible athletes and adjacent actions working. Read `Pace` in the playbook for a successful crossover. Preserve response, defensive reactions, possession, burst and release. Only change the simulator when changing gameplay is in scope. Rebuild and retest the installed pair after any such change.

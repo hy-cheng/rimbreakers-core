@@ -16,10 +16,6 @@
 #include "AIHandle.h"
 #include "AIDriveKick.h"
 #include "CourtReport.h"
-#if WITH_EDITOR
-#include "PumpProof.inl"
-#include "OpenDecisionProof.inl"
-#endif
 
 namespace HoopsAI
 {
@@ -548,9 +544,6 @@ void FMatch::ObserveCourt(float Dt)
     }
     if (Harness)
     {
-#if WITH_EDITOR
-        PumpProof(Live);
-#endif
         Audit.ObserveDribble(*this);
         const bool Fake = Phase == EPlay::Carry && A[Owner].Pose == "PumpFake" && A[Owner].PoseTime > 0;
         if (Fake && !Audit.FakeVisible)
@@ -1382,10 +1375,6 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     {
         // A late second defender can be closing on a hip already beaten.
         [[maybe_unused]] const bool KeptDrive = I == Owner && N.Edge.Pass && KeepClearDrive(*this, Read);
-#if WITH_EDITOR
-        if (KeptDrive && OpenProof::Enabled(*this))
-            OpenProof::Report(*this, Read, Advantage(View, I), TEXT("clearDrive"));
-#endif
         return;
     }
     if (I==Owner && Phase==EPlay::Carry && P.Post.Backing() && PlayInterior(Read,N))
@@ -1611,10 +1600,6 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     }
     // Finish a clear break, preserving a safe advance or a kick against a certain counter.
     const bool Broke = Handler && !OpenPaint && HoopsAI::AttackBreakaway(*this, Read);
-#if WITH_EDITOR
-    const V2 BeforeRedirect = N.Target;
-    const bool HadPass = N.Edge.Pass;
-#endif
     if (Handler && P.Free() && !OpenPaint && !Broke && !Riding && !N.Edge.Post)
     {
         RedirectDrive(*this, Read);
@@ -1710,21 +1695,6 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         View.Choose(I,N.Edge) == EFinish::Lay)
         N.Edge.ContextFamily = SigMoves::EFamily::UpAndUnder;
     if (Handler) RecordHandle(*this, Read, N.Edge);
-#if WITH_EDITOR
-    if (Handler && P.Free() && !P.Committed && !P.Feed && OpenProof::Enabled(*this))
-    {
-        const bool Redirected = HadPass != N.Edge.Pass || BeforeRedirect != N.Target;
-        const TCHAR *DecisionSource = Broke ? TEXT("breakaway") : KeptDrive ? TEXT("clearDrive") :
-            Redirected ? TEXT("blockedDrive") :
-            Riding ? TEXT("screenRoute") : ScoringPass ? (N.Edge.Shoot ? TEXT("openThree") : TEXT("scoringOutlet")) :
-            RunningSet ? TEXT("set") :
-            PlayedEdge ? (N.Edge.Pass && N.Edge.PassTarget == Edge.Receiver ? TEXT("helpKick") :
-                OpenPaint || (HoopsAI::Driving(View) && HoopsAI::OpenFinish(View)) ? TEXT("openFinish") :
-                Edge.Beaten ? TEXT("beaten") : Edge.Continuation ? TEXT("kickCatch") : TEXT("advantage")) :
-            Interior ? TEXT("interior") : UsedSetup ? TEXT("setup") : TEXT("attack");
-        OpenProof::Report(*this, Read, Edge, DecisionSource);
-    }
-#endif
     if (Harness && Bounce.Risk > 0)
     {
         const TCHAR *Choice = N.Edge.Pass ? TEXT("pass") : N.Edge.Shoot ? TEXT("shoot") :

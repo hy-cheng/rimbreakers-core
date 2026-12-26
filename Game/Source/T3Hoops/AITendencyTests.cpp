@@ -1,8 +1,7 @@
 #include "AITendencies.h"
 #include "TrioPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -52,8 +51,7 @@ void StageTendency(FMatch &M, int Side)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioTendencyTest, "T3.Policy.Three.Tendencies",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioTendencyTest, "T3.Policy.Three.Tendencies")
 bool FTrioTendencyTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -141,7 +139,7 @@ bool FTrioTendencyTest::RunTest(const FString &)
         {
             M.Data[D].StarArchetype = Star;
             M.Plans[D] = {};
-            Guard(M,FPlanRead(M,D),Dt);
+            HoopsAI::Guard(M,FPlanRead(M,D),Dt);
             return (M.Plans[D].Target-M.A[H].P)|In;
         };
         const double Regular = Pressure(NAME_None);
@@ -196,4 +194,3 @@ bool FTrioTendencyTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

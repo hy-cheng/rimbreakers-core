@@ -1,47 +1,66 @@
 # RIMBREAKERS Core
 
-[![Core checks](https://github.com/hy-cheng/rimbreakers-core/actions/workflows/core.yml/badge.svg)](https://github.com/hy-cheng/rimbreakers-core/actions/workflows/core.yml)
+A standalone C++20 engine for seeded 3v3 basketball. Simulate a game with six CPU players, inspect a possession at 60 Hz, or backtest an AI change over the same schedule. Live and Circuit use the same match and AI code.
 
-The C++ basketball simulation behind **Live** and **Circuit**. Six players share a court, read defensive pressure and decide when to drive, screen, pass or finish. Core owns those decisions and their consequences. Each product controls how the game is presented.
+[Architecture](docs/architecture.md) | [AI lab](docs/simulation.md) | [Tests](docs/testing.md) | [Gameplay data](design/README.md) | [Contribute](CONTRIBUTING.md)
 
-[Watch Live](https://rimbreakers.com/live) ? [Architecture](docs/architecture.md) ? [Testing](docs/testing.md) ? [Contributing](CONTRIBUTING.md)
+![Offline court inspector showing six players, score, possession, coordinates and timeline](docs/inspector.png)
 
-## Simulate and backtest 3v3 AI
+*Frost vs Phantoms, seed 119, tick 13049. The offline developer view plays recorded coordinates. The production 3D client lives in a separate repository.*
 
-On Linux, run these commands from a Core checkout with Python 3.10+, GNU Make and a C++20 compiler. The first run builds the game. The [simulation guide](docs/simulation.md) explains how to match Live with Emscripten, use custom lineups and trace a changed decision.
+## Quick start
 
-```sh
-python3 -m sim list
-python3 -m sim run --seed 119 --out build/example
-python3 -m sim run --schedule build/example --set shot.minThreeP=0.60 --out build/experiment
-python3 -m sim compare build/example build/experiment
-```
+Clone the `staging` branch of `hy-cheng/rimbreakers-core` and work from its root. Only this repository is required. Use Git, CMake 3.20+, Python 3.10+ with its standard library and a C++20 compiler. No Unreal installation, private artwork, renderer or Python packages are required.
 
-## Run a rule in isolation
+**Linux** with GCC and GNU Make. Use `python3` in place of `python` on systems without the alias.
 
-How much Turbo should a player spend in the first second of a sprint? The [example](examples/first_step.cpp) uses the same [launch curve](Game/Source/T3Hoops/FirstStep.h) as gameplay. Build it with CMake 3.20+, a C++20 compiler and Python 3.10+.
+**Windows** with Visual Studio 2022 or Build Tools. Install **Desktop development with C++**, MSVC v143, the Windows SDK and C++ CMake tools for Windows. Open Developer PowerShell or the x64 Native Tools Command Prompt. Verify `cmake --version` and `python --version` there. If CMake is missing, add the VS installation's `Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin` to the current PATH or install standalone CMake. If needed, use `py -3` for Python.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
+cmake --build build --config Release --parallel 4
 ctest --test-dir build -C Release --output-on-failure --no-tests=error
+python -m sim run --engine native --home Voltage --away Riptide --seed 119 --trace --out build/game
+python -m sim inspect build/game --html build/court.html
 ```
 
-Run `./build/first_step` with a single-configuration generator or `.\build\Release\first_step.exe` with Visual Studio. The boost stays at full strength for 350 ms and fades over the next 350 ms. The first second costs **1.13125 seconds** of steady sprint fuel. Splitting the same second into shorter updates should give the same result.
+Open `build/court.html` directly. Press Space to play or pause, step with the arrow keys, change speed or scrub to a tick. Click a player to follow their movements. See `build/game/games.csv` for results and `box.csv` for player lines. Use new output paths on subsequent runs.
 
-For a data-only check, run `python tests/roster.py`. It uses the standard library.
+Example from Linux with GCC 15, native Release, seed 119. Results can differ by compiler or backend.
 
-## Explore the simulation
+```csv
+game,seed,home,away,home_pts,away_pts,home_poss,away_poss,opening,ot,seconds,ticks
+1,119,Voltage,Riptide,27,19,17,17,Riptide,0,300,18000
+```
 
-| Question | Start here |
-| --- | --- |
-| How does possession change? | [Match state](Game/Source/T3Hoops/Match.h) and [step loop](Game/Source/T3Hoops/Match.cpp) |
-| How does a ball handler decide? | [Offense](Game/Source/T3Hoops/Offense.cpp) and [AI handle](Game/Source/T3Hoops/AIHandle.cpp) |
-| What happens on contact? | [Contact](Game/Source/T3Hoops/Contact.cpp) and [post play](Game/Source/T3Hoops/PostUp.cpp) |
-| Where do player differences come from? | [Abilities](design/ABILITIES_V2.json), [ratings](design/HIDDEN_RATINGS.json) and [hero style](Game/Source/T3Hoops/HeroStyle.cpp) |
+## Change one decision
 
-## Build scope
+A small difference in pass selection can change every subsequent possession. Reuse the lineup and seed, compare events, then locate the first differing frame. A single game demonstrates the workflow. Use mirrored fixtures across seeds before drawing balance conclusions.
 
-This checkout runs portable rules and roster checks without game assets, a browser or Unreal Engine. The included headless host runs full 3v3 games from Core alone. The [studio workspace guide](REPOSITORIES.md) covers the WebAssembly bridge, renderer and product builds. Live and Circuit share the 3v3 simulation and on-court animation. Fastbreak has its own 2v2 codebase.
+```sh
+python -m sim run --schedule build/game --set shot.minThreeP=0.60 --trace --out build/trial
+python -m sim inspect build/game --against build/trial
+python -m sim compare build/game build/trial --out build/deltas
+```
 
-See [agent assignments](docs/agents.md) for parallel work and [security reporting](SECURITY.md) for private concerns. No open-source license has been granted.
+```mermaid
+flowchart LR
+  D[Core configuration and roster] --> H[Data host]
+  H --> M[FMatch at 60 Hz]
+  M <--> A[Offense, defense and set plays]
+  M --> R[Events, box score and trace]
+  R --> I[Offline court inspector]
+  R --> B[Paired backtests]
+  M --> W[WASM bridge]
+  W --> L[Live]
+  W --> C[Circuit]
+```
+
+## Where to start
+
+- Follow [a possession through the engine](docs/architecture.md) or [run a league schedule](docs/simulation.md).
+- Run a focused check with `ctest --test-dir build -C Release -R rules.launch --output-on-failure --no-tests=error`. See [testing](docs/testing.md) for the test-free build and diagnostic cases.
+- `first_step` is a small example using production movement rules. `core_match` runs the full simulation through the Python CLI.
+- Run `python check-repos.py` to verify the checkout. [Workspace setup](REPOSITORIES.md) applies to optional products.
+
+This repository is private. No open-source license has been selected. See [third-party records](THIRD_PARTY.md) and [publication review](docs/publication.md).

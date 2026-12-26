@@ -4,8 +4,7 @@
 #include "TrioPlay.h"
 #include "ShotOpenness.h"
 #include "DribbleRead.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -38,8 +37,7 @@ void AdvantageCourt(FMatch &M, int Size, int Side)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDownhillWindowTest, "T3.Policy.Advantage.DownhillWindow",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDownhillWindowTest, "T3.Policy.Advantage.DownhillWindow")
 bool FDownhillWindowTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -170,8 +168,7 @@ bool FDownhillWindowTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenMidrangeTest, "T3.Policy.Advantage.OpenMidrange",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOpenMidrangeTest, "T3.Policy.Advantage.OpenMidrange")
 bool FOpenMidrangeTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -288,8 +285,7 @@ bool FOpenMidrangeTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvantageReadTest, "T3.Policy.Advantage.Beaten",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvantageReadTest, "T3.Policy.Advantage.Beaten")
 bool FAdvantageReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -357,8 +353,7 @@ bool FAdvantageReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvantageHelpTest, "T3.Policy.Advantage.Rotation",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvantageHelpTest, "T3.Policy.Advantage.Rotation")
 bool FAdvantageHelpTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -449,8 +444,7 @@ bool FAdvantageHelpTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvantageFinishTest, "T3.Policy.Advantage.Finish",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvantageFinishTest, "T3.Policy.Advantage.Finish")
 bool FAdvantageFinishTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -485,8 +479,7 @@ bool FAdvantageFinishTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProbeBrakeTest, "T3.Policy.Advantage.ProbeBrake",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FProbeBrakeTest, "T3.Policy.Advantage.ProbeBrake")
 bool FProbeBrakeTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -551,8 +544,7 @@ bool FProbeBrakeTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvantageContactTest, "T3.Policy.Advantage.Contact",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvantageContactTest, "T3.Policy.Advantage.Contact")
 bool FAdvantageContactTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -640,8 +632,7 @@ bool FAdvantageContactTest::RunTest(const FString &)
 // Critic ce81e87b, seed 404, trip 19. Frame 45504 is Luana's pass
 // arriving after Afterburn. Frame 45628 is the last downhill step, before
 // Ji-yeon stopped for the jumper. Test each decision independently.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvantageAfterburnCatchTest, "T3.Policy.Advantage.AfterburnCatch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvantageAfterburnCatchTest, "T3.Policy.Advantage.AfterburnCatch")
 bool FAdvantageAfterburnCatchTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -735,8 +726,7 @@ bool FAdvantageAfterburnCatchTest::RunTest(const FString &)
 
 // Critic 8372910e, seed 73, race7 trip 17, frame 17242. The weak-side
 // chaser projects ahead along the diagonal to the rim, 6.63 m behind on X.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvantageWideCatchTest, "T3.Policy.Advantage.WideCatch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvantageWideCatchTest, "T3.Policy.Advantage.WideCatch")
 bool FAdvantageWideCatchTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -833,8 +823,7 @@ bool FAdvantageWideCatchTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCornerReadTest, "T3.Policy.Advantage.CornerExit",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FCornerReadTest, "T3.Policy.Advantage.CornerExit")
 bool FCornerReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -942,8 +931,7 @@ bool FCornerReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClearDriveReadTest, "T3.Policy.Advantage.ClearDrive",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FClearDriveReadTest, "T3.Policy.Advantage.ClearDrive")
 bool FClearDriveReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -1146,5 +1134,3 @@ bool FClearDriveReadTest::RunTest(const FString &)
     }
     return true;
 }
-
-#endif

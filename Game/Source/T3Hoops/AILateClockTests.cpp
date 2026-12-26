@@ -16,8 +16,7 @@
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -404,8 +403,7 @@ static void HornCourt(FMatch &M, int Side, double Range, double Cushion)
 
 // Keep the native tip, perception delay, set, screens and actual release.
 // Stop on the first attempt or change of possession, before any rebound.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateClockOpeningDriveTest, "T3.Policy.LateClock.OpeningDrive",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateClockOpeningDriveTest, "T3.Policy.LateClock.OpeningDrive")
 bool FLateClockOpeningDriveTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -444,8 +442,7 @@ bool FLateClockOpeningDriveTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateClockBranchesTest, "T3.Policy.LateClock.Branches",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateClockBranchesTest, "T3.Policy.LateClock.Branches")
 bool FLateClockBranchesTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -671,8 +668,7 @@ bool FLateClockBranchesTest::RunTest(const FString &)
 // beats the horn. Unchanged from the Branches LastStride loop; Range 98 at
 // 7.43 m. The tied row pairs with HornProtect's tied rows: a tie keeps a legal
 // look and refuses only a hopeless one.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateClockHornReleaseTest, "T3.Policy.LateClock.HornRelease",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateClockHornReleaseTest, "T3.Policy.LateClock.HornRelease")
 bool FLateClockHornReleaseTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -712,8 +708,7 @@ bool FLateClockHornReleaseTest::RunTest(const FString &)
 //   7.5136 m, contested at 0.7 m, took a 14.4 percent three (hopeless against
 //   MinThreeP .48) at the decision 0.367 s before the horn. Run at that clock
 //   and at the final read. The expiring shot clock control stays in Branches.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateClockHornProtectTest, "T3.Policy.LateClock.HornProtect",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateClockHornProtectTest, "T3.Policy.LateClock.HornProtect")
 bool FLateClockHornProtectTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -772,8 +767,7 @@ bool FLateClockHornProtectTest::RunTest(const FString &)
 // then a solo drive that met the horn at 7.3-7.7 m with a three under 30
 // percent. Actual cases use each seed's lineup on side 1 with the logged
 // inbounder and receiver; the side 0 mirror swaps the teams and is synthetic.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateClockBackcourtTest, "T3.Policy.LateClock.Backcourt",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateClockBackcourtTest, "T3.Policy.LateClock.Backcourt")
 bool FLateClockBackcourtTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -877,8 +871,7 @@ bool FLateClockBackcourtTest::RunTest(const FString &)
 // Shipping 119 r13Final id5: Amara held 41.0-53.5 against a set on-ball
 // press (gap 0.8-1.4 m) with no open kick, then heaved at 0.15 s on the shot
 // clock. A pressed handler with no viable look has to give it up in time.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateClockPressedTest, "T3.Policy.LateClock.Pressed",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateClockPressedTest, "T3.Policy.LateClock.Pressed")
 bool FLateClockPressedTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -941,4 +934,3 @@ bool FLateClockPressedTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

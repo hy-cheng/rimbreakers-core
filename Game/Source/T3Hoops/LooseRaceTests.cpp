@@ -1,11 +1,9 @@
 #include "LooseRace.h"
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLooseRaceTest,"T3.Trio.LooseRace",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLooseRaceTest, "T3.Trio.LooseRace")
 bool FLooseRaceTest::RunTest(const FString&)
 {
     FMatch Base;
@@ -137,4 +135,3 @@ bool FLooseRaceTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

@@ -1,9 +1,7 @@
 #include "Scouting.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPointPressureTest, "T3.Policy.PointPressure",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPointPressureTest, "T3.Policy.PointPressure")
 bool FPointPressureTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -59,8 +57,7 @@ bool FPointPressureTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDunkReturnTest, "T3.Policy.DunkReturn",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDunkReturnTest, "T3.Policy.DunkReturn")
 bool FDunkReturnTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -114,8 +111,7 @@ bool FDunkReturnTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpportunityTest, "T3.Policy.Opportunity",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOpportunityTest, "T3.Policy.Opportunity")
 bool FOpportunityTest::RunTest(const FString &)
 {
     FCharge Late{0, 57.533f}, Open{1, 30.f};
@@ -146,8 +142,7 @@ bool FOpportunityTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBandCounterTest, "T3.Policy.BandCounter",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBandCounterTest, "T3.Policy.BandCounter")
 bool FBandCounterTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -180,8 +175,7 @@ bool FBandCounterTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTellCloseTest, "T3.Policy.TellClose",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTellCloseTest, "T3.Policy.TellClose")
 bool FTellCloseTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -230,8 +224,7 @@ bool FTellCloseTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTellRelayTest, "T3.Policy.TellRelay",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTellRelayTest, "T3.Policy.TellRelay")
 bool FTellRelayTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -256,8 +249,7 @@ bool FTellRelayTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOutletSightTest, "T3.Policy.OutletSight",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOutletSightTest, "T3.Policy.OutletSight")
 bool FOutletSightTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -281,8 +273,7 @@ bool FOutletSightTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLastSeenCounterTest, "T3.Policy.LastSeenCounter",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLastSeenCounterTest, "T3.Policy.LastSeenCounter")
 bool FLastSeenCounterTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -309,4 +300,3 @@ bool FLastSeenCounterTest::RunTest(const FString &)
     TestTrue(TEXT("Clear finish remains available"), FPlanRead(M, 0).Look(C).EV > 0);
     return true;
 }
-#endif

@@ -1,13 +1,11 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
 #include "AIAdvantage.h"
 #include "DribbleRead.h"
 #include "RimProtection.h"
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDriveOutcomeTest,"T3.AI.DriveOutcomes",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDriveOutcomeTest, "T3.AI.DriveOutcomes")
 bool FDriveOutcomeTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -66,8 +64,7 @@ bool FDriveOutcomeTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDriveRecoveryTest,"T3.Rules.DriveRecovery",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDriveRecoveryTest, "T3.Rules.DriveRecovery")
 bool FDriveRecoveryTest::RunTest(const FString&)
 {
     const FName Names[]={"kira","val_kovacs","ari","amara_okafor","mina_takahashi","kai"};
@@ -138,8 +135,7 @@ bool FDriveRecoveryTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimMatchupTest,"T3.Block.RelativeReach",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRimMatchupTest, "T3.Block.RelativeReach")
 bool FRimMatchupTest::RunTest(const FString&)
 {
     const FName Names[]={"kira","val_kovacs","freya_lindqvist","mina_takahashi","zane","amara_okafor"};
@@ -197,4 +193,3 @@ bool FRimMatchupTest::RunTest(const FString&)
     TestTrue(TEXT("Block skill matters at fixed height and rim help"),Reach(2,4)>Weak);
     return true;
 }
-#endif

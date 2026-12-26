@@ -1,9 +1,7 @@
 #include "PassBoundary.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioPassBoundsTest,"T3.Trio.PassBounds",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioPassBoundsTest, "T3.Trio.PassBounds")
 bool FTrioPassBoundsTest::RunTest(const FString&)
 {
     for (int Side:{0,-1})
@@ -40,4 +38,3 @@ bool FTrioPassBoundsTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

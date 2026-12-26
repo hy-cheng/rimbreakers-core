@@ -1,9 +1,7 @@
 #include "Scouting.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBlockHuntTest,"T3.Policy.BlockHunt",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+#include "fixture.h"
+CORE_TEST(FBlockHuntTest, "T3.Policy.BlockHunt")
 bool FBlockHuntTest::RunTest(const FString&)
 {
     using namespace HoopsAI;
@@ -69,4 +67,3 @@ bool FBlockHuntTest::RunTest(const FString&)
         PumpMark(M,true)==3 && HuntBite(M,3,M.T.Defense.BiteMin)>M.T.Defense.BiteMin && !Read());
     return true;
 }
-#endif

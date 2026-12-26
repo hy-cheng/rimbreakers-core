@@ -1,10 +1,8 @@
 #include "Match.h"
 #include "Scouting.h"
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenPassWindowTest,"T3.Trio.ScreenPass.Window",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScreenPassWindowTest, "T3.Trio.ScreenPass.Window")
 bool FScreenPassWindowTest::RunTest(const FString&)
 {
     FMatch M;
@@ -52,8 +50,7 @@ bool FScreenPassWindowTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenPassReachTest,"T3.Trio.ScreenPass.Reach",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScreenPassReachTest, "T3.Trio.ScreenPass.Reach")
 bool FScreenPassReachTest::RunTest(const FString&)
 {
     FMatch Base;
@@ -104,4 +101,3 @@ bool FScreenPassReachTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

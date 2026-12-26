@@ -1,7 +1,6 @@
 #include "Match.h"
 #include "LightsOut.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -45,8 +44,7 @@ FMatch FinishCourt3(FName Id)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoubleTakeTest,"T3.Ultimate.DoubleTakeHuman",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDoubleTakeTest, "T3.Ultimate.DoubleTakeHuman")
 bool FDoubleTakeTest::RunTest(const FString&)
 {
     auto M=FinishCourt("dani_reyes");
@@ -139,8 +137,7 @@ bool FDoubleTakeTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUltimateApproachTest,"T3.Ultimate.ApproachSide",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FUltimateApproachTest, "T3.Ultimate.ApproachSide")
 bool FUltimateApproachTest::RunTest(const FString&)
 {
     for (const TCHAR* Id : {TEXT("ji_yeon_park"),TEXT("val_kovacs"),TEXT("dani_reyes"),
@@ -205,8 +202,7 @@ bool FUltimateApproachTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPivotFinishTest,"T3.Ultimate.PivotSpinDunk",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPivotFinishTest, "T3.Ultimate.PivotSpinDunk")
 bool FPivotFinishTest::RunTest(const FString&)
 {
     auto M=FinishCourt("ji_yeon_park");
@@ -255,8 +251,7 @@ bool FPivotFinishTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFinishStopsTest,"T3.Ultimate.FinishStops",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFinishStopsTest, "T3.Ultimate.FinishStops")
 bool FFinishStopsTest::RunTest(const FString&)
 {
     for (FName Id : {FName("dani_reyes"),FName("ji_yeon_park")})
@@ -282,8 +277,8 @@ bool FFinishStopsTest::RunTest(const FString&)
             TEXT("nadege_pierre_louis"),TEXT("saran_batbayar"),TEXT("defne_aksoy"),TEXT("soraia_vance")})
         {
             auto Counter=FinishCourt(Id);
-            const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
-            Counter.Data[2]=*Table->FindRow<FAthleteRow>(FName(Stop),TEXT("Counter"));
+            const auto* Table=RimBridge::GRosterTable.get();
+            Counter.Data[2]=*Table->FindRow(FName(Stop));
             auto& Guard=Counter.A[2];
             Guard.Meter=100;
             Guard.Plant=Guard.Pinch=1;
@@ -305,8 +300,7 @@ bool FFinishStopsTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFadeFinishTest,"T3.Ultimate.DoubleExposure",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFadeFinishTest, "T3.Ultimate.DoubleExposure")
 bool FFadeFinishTest::RunTest(const FString&)
 {
     auto M=FinishCourt3("luana_ferraz");
@@ -368,8 +362,7 @@ bool FFadeFinishTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSharedReachTest,"T3.Ultimate.SharedReach",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSharedReachTest, "T3.Ultimate.SharedReach")
 bool FSharedReachTest::RunTest(const FString&)
 {
     auto M=FinishCourt("luana_ferraz");
@@ -387,8 +380,7 @@ bool FSharedReachTest::RunTest(const FString&)
     TestTrue(TEXT("The miss ends without a second swipe"),M.A[3].FinishClip.IsNone());
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUltimateReboundTest,"T3.Ultimate.ReboundRelease",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FUltimateReboundTest, "T3.Ultimate.ReboundRelease")
 bool FUltimateReboundTest::RunTest(const FString&)
 {
     for (FName Id : {FName("luana_ferraz"),FName("ji_yeon_park")})
@@ -444,8 +436,7 @@ bool FUltimateReboundTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUltimatePokeTest,"T3.Ultimate.PokeVersusReach",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FUltimatePokeTest, "T3.Ultimate.PokeVersusReach")
 bool FUltimatePokeTest::RunTest(const FString&)
 {
     for (FName Id : {FName("dani_reyes"),FName("tala_dizon")})
@@ -481,4 +472,3 @@ bool FUltimatePokeTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

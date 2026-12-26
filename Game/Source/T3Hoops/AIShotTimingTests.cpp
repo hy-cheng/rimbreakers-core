@@ -1,10 +1,8 @@
 #include "AIShotTiming.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIJumperTimingTest, "T3.Policy.Jumper.Timing",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIJumperTimingTest, "T3.Policy.Jumper.Timing")
 
 bool FAIJumperTimingTest::RunTest(const FString &)
 {
@@ -81,8 +79,7 @@ bool FAIJumperTimingTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIJumperControlsTest, "T3.Policy.Jumper.Controls",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIJumperControlsTest, "T3.Policy.Jumper.Controls")
 
 bool FAIJumperControlsTest::RunTest(const FString &)
 {
@@ -155,8 +152,7 @@ bool FAIJumperControlsTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIJumperValueTest, "T3.Policy.Jumper.ExpectedValue",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIJumperValueTest, "T3.Policy.Jumper.ExpectedValue")
 
 bool FAIJumperValueTest::RunTest(const FString &)
 {
@@ -213,8 +209,7 @@ bool FAIJumperValueTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIJumperPressureTest, "T3.Policy.Jumper.PlayerDefense",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIJumperPressureTest, "T3.Policy.Jumper.PlayerDefense")
 
 bool FAIJumperPressureTest::RunTest(const FString &)
 {
@@ -294,4 +289,3 @@ bool FAIJumperPressureTest::RunTest(const FString &)
     TestEqual(TEXT("Human timing is untouched"), LayReleaseAim(M,0),P.LayAim);
     return true;
 }
-#endif

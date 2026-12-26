@@ -1,10 +1,8 @@
 #include "Match.h"
 #include "Scouting.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHeavyLegsTest,"T3.Rules.HeavyLegs",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHeavyLegsTest, "T3.Rules.HeavyLegs")
 bool FHeavyLegsTest::RunTest(const FString&)
 {
     FMatch M;
@@ -77,8 +75,7 @@ bool FHeavyLegsTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBlockBudgetTest,"T3.Rules.HeavyLegsPoster",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBlockBudgetTest, "T3.Rules.HeavyLegsPoster")
 bool FBlockBudgetTest::RunTest(const FString&)
 {
     FMatch M;
@@ -125,4 +122,3 @@ bool FBlockBudgetTest::RunTest(const FString&)
     TestTrue(TEXT("Paid jump turns a tie into a poster"),M.PosterLocked && M.Posters==1);
     return true;
 }
-#endif

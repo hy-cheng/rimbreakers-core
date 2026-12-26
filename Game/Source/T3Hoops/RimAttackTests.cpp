@@ -1,8 +1,7 @@
 // Turbo drive rule (design/live/CONTROLS.md, 18 Dec): a turbo drive in the paint and any
 // breakaway finish at the rim with a dunk or layup, for humans and the AI alike.
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace RimAttackFix
 {
@@ -104,8 +103,7 @@ EFinish Press(FMatch& M,const FCommands& Hold,FString& Story)
 }
 } // namespace RimAttackFix
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimAttackTurboDriveTest,"T3.Rules.RimAttack.TurboDrive",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRimAttackTurboDriveTest, "T3.Rules.RimAttack.TurboDrive")
 bool FRimAttackTurboDriveTest::RunTest(const FString&)
 {
     for (const auto& Way:RimAttackFix::Approaches)
@@ -195,8 +193,7 @@ bool FRimAttackTurboDriveTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimAttackHumanBreakawayTest,"T3.Rules.RimAttack.HumanBreakaway",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRimAttackHumanBreakawayTest, "T3.Rules.RimAttack.HumanBreakaway")
 bool FRimAttackHumanBreakawayTest::RunTest(const FString&)
 {
     for (const auto& Way:RimAttackFix::Approaches)
@@ -277,8 +274,7 @@ bool FRimAttackHumanBreakawayTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimAttackAIBreakawayTest,"T3.Rules.RimAttack.AIBreakaway",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRimAttackAIBreakawayTest, "T3.Rules.RimAttack.AIBreakaway")
 bool FRimAttackAIBreakawayTest::RunTest(const FString&)
 {
     int Finished=0, Cases=0;
@@ -336,8 +332,7 @@ bool FRimAttackAIBreakawayTest::RunTest(const FString&)
 // Critic r12 ce81 seed 404 trip 19 (Ji-yeon) and c286 seed 73 trip 13 (Luana): a catch ahead of
 // every defender with an almost empty tank stopped for a jumper. Covers the no-turbo
 // catch-and-drive path, including catches outside the 4.75 m rim-attack radius.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimAttackAICatchBreakawayTest,"T3.Rules.RimAttack.AICatchBreakaway",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRimAttackAICatchBreakawayTest, "T3.Rules.RimAttack.AICatchBreakaway")
 bool FRimAttackAICatchBreakawayTest::RunTest(const FString&)
 {
     int Finished=0, Cases=0;
@@ -392,8 +387,7 @@ bool FRimAttackAICatchBreakawayTest::RunTest(const FString&)
 // out on the far side, projected ahead of the ball on the drive line. The catch then stopped,
 // backed out to the arc and shot a three. Poses are the trace frame 17240 (pass in flight),
 // placed relative to team 1's rim so they hold on any court size.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimAttackLateralChaserCatchTest,"T3.Rules.RimAttack.LateralChaserCatch",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRimAttackLateralChaserCatchTest, "T3.Rules.RimAttack.LateralChaserCatch")
 bool FRimAttackLateralChaserCatchTest::RunTest(const FString&)
 {
     const FName Lineup[]={"ishani_menon","mina_takahashi","sina_taufa","luana_ferraz","amara_okafor","ji_yeon_park"};
@@ -459,4 +453,3 @@ bool FRimAttackLateralChaserCatchTest::RunTest(const FString&)
     RIM_CHECK(TEXT("The open catch keeps driving: no retreat"),Back<.3);
     return true;
 }
-#endif

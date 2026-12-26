@@ -1,9 +1,7 @@
 #include "OffenseView.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLayupVarietyTest,"T3.Stride.LayupVariety",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLayupVarietyTest, "T3.Stride.LayupVariety")
 
 bool FLayupVarietyTest::RunTest(const FString&)
 {
@@ -56,4 +54,3 @@ bool FLayupVarietyTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

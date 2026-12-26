@@ -1,3 +1,5 @@
+> **Historical reference.** These notes describe earlier studio builds. Commands, branches and asset locations are archival. Use the [3v3 build guide](../README.md) and [current contribution policy](../CONTRIBUTING.md).
+
 # B1 release checks for 3v3
 
 ### R11 compact HUD test build, 17 December 2026
@@ -14,7 +16,7 @@ The studio head directed the release owner on 17 December 2026 to use only two b
 
 Report score margins and pace (9.5 to 14 seconds), plus other AI diagnostics, without vetoing R10. Revisit margins and pace after this test build. This exception supersedes the general B1 release requirements below for R10 only. Preserve the full diagnostic reports and thresholds.
 
-The published build at `2bdf91296cac51d8a304c3798c2a9c1abd79ea15` passed the full original audit before the decision. No waiver or rebuild was needed. See the [release record](../Demo/latest/BUILD_INFO.txt) and the recorded Scout log `20261217-234407-342_r10ShipTrio_latest.log`.
+The published build at `2bdf91296cac51d8a304c3798c2a9c1abd79ea15` passed the full original audit before the decision. No waiver or rebuild was needed. See the release record (studio reference `../Demo/latest/BUILD_INFO.txt`) and the recorded Scout log `20261217-234407-342_r10ShipTrio_latest.log`.
 
 | Check | Observed | R10 status |
 |---|---|---|
@@ -353,7 +355,7 @@ After an outlet, allow time for a screen and read the roll before taking a guard
 
 ### First 3v3 measurements and 2v2 parity
 
-The [six-game audit](../Reviews/3v3/Balance.md#triple-fixtures) covers `691123a1` only. Run `20261217-182834-051_trioAI_sim.log` passed 226/226 tests. The 93 completed possessions averaged 10.96 seconds, 1.02 passes and 0.31 planted screens. The six games had 12 help rotations, 17 switches, no clock violations and an eight-point mean absolute margin. Six signatures and one Ultimate spent earned charge within the limits. No lob was attempted.
+The six-game audit (studio reference `../Reviews/3v3/Balance.md#triple-fixtures`) covers `691123a1` only. Run `20261217-182834-051_trioAI_sim.log` passed 226/226 tests. The 93 completed possessions averaged 10.96 seconds, 1.02 passes and 0.31 planted screens. The six games had 12 help rotations, 17 switches, no clock violations and an eight-point mean absolute margin. Six signatures and one Ultimate spent earned charge within the limits. No lob was attempted.
 
 The score check failed on 404, 42, 73 and 97. The 42 skill check failed at 1/3. One passer found both teammates on side A in 3/6 games and side B in 2/6, below four each. The missing shot on 119 and intercepted throw on 42 remain audit gaps in that batch. `c97b10a4` records both at release. The next candidate also has G2's roller query, M1's motion requests and `6d3b2e6c`. That change gives a clean earned shot an early window and reverses the previous completed feed when two open, risk-free perimeter catches are within `pass.value.open`. Mandatory feeds, cuts, Ultimate setups and pocket reads retain priority. The six games do not measure those changes.
 
@@ -414,7 +416,7 @@ The AI uses the same launch limits and pass facing as Gameplay, checks for pursu
 
 ### Match recording
 
-The editor capture from an isolated export of the published revision used seed 13, the Round6 lineup, Solstice, Broadcast and the deterministic stereo mix. It matched the 13-12 Scout score. All 10935 frames decoded at 60 fps, including 2.25 seconds of final score hold. The local 1080p master and 720p H.264 CRF 26 slow, AAC 128k faststart copy are in Demo/Recordings. Taildrop to e13thinkpad returned exit 0 for RIMBREAKERS_Broadcast_2v2_13_292cbdd2_720p.mp4. SHA-256 e46765df3e43394ba3ab77498b3a4810f2706fdc40938ab0dffc14f5356cd615.
+The editor capture from an isolated export of the published revision used seed 13, the Round6 lineup, Solstice, Broadcast and the deterministic stereo mix. It matched the 13-12 Scout score. All 10935 frames decoded at 60 fps, including 2.25 seconds of final score hold. The local 1080p master and 720p H.264 CRF 26 slow, AAC 128k faststart copy are in Demo/Recordings. Taildrop to studio laptop returned exit 0 for RIMBREAKERS_Broadcast_2v2_13_292cbdd2_720p.mp4. SHA-256 e46765df3e43394ba3ab77498b3a4810f2706fdc40938ab0dffc14f5356cd615.
 
 ## Playing the advantage, 18 December 2026
 
@@ -453,7 +455,7 @@ The before run used `6468c50a`, a measurement-only change to `5dda4dfc`. The aft
 | 3v3 before | 167 | 16/24 | 0.992 | 5.855 | 20 |
 | 3v3 after | 267–317 | 12/24 | 1.113 | 5.740 | 28 |
 
-In the original route-only measurement, 13 pair frames and six trio frames exceeded sprint speed, peaking at 7.522 m/s. All 19 were forced bowl stumbles. They accounted for two apparent pair arrivals. The holdover route made the first lateral shove look like part of the closeout. No controlled baseline step exceeded sprint speed. The after run had zero over-cap frames across 980 pair and 919 trio steps, including the paid-sprint and coasting checks. Compare runner logs `012515-499`, `020005-844` and `020005-812`. The [six-game audit](../Reviews/3v3/Balance.md#visible-help-after-r11-18-december-2026) counts all advantage possessions separately.
+In the original route-only measurement, 13 pair frames and six trio frames exceeded sprint speed, peaking at 7.522 m/s. All 19 were forced bowl stumbles. They accounted for two apparent pair arrivals. The holdover route made the first lateral shove look like part of the closeout. No controlled baseline step exceeded sprint speed. The after run had zero over-cap frames across 980 pair and 919 trio steps, including the paid-sprint and coasting checks. Compare runner logs `012515-499`, `020005-844` and `020005-812`. The six-game audit (studio reference `../Reviews/3v3/Balance.md#visible-help-after-r11-18-december-2026`) counts all advantage possessions separately.
 
 ### Earlier matched trials
 

@@ -1,8 +1,7 @@
 #include "Match.h"
 #include "Scouting.h"
 #include "PassBoundary.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace PassPressureFixture
 {
@@ -28,8 +27,7 @@ static void SetUp(FMatch& M)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureTouch,"T3.Trio.PassPressure.Touch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPassPressureTouch, "T3.Trio.PassPressure.Touch")
 bool FPassPressureTouch::RunTest(const FString&)
 {
     FMatch Base;
@@ -91,8 +89,7 @@ bool FPassPressureTouch::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureErrors,"T3.Trio.PassPressure.Errors",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPassPressureErrors, "T3.Trio.PassPressure.Errors")
 bool FPassPressureErrors::RunTest(const FString&)
 {
     FMatch M;
@@ -151,8 +148,7 @@ bool FPassPressureErrors::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureSideline,"T3.Trio.PassPressure.Sideline",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPassPressureSideline, "T3.Trio.PassPressure.Sideline")
 bool FPassPressureSideline::RunTest(const FString&)
 {
     FMatch M;
@@ -201,8 +197,7 @@ bool FPassPressureSideline::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassPressureRoll,"T3.Trio.PassPressure.Roll",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPassPressureRoll, "T3.Trio.PassPressure.Roll")
 bool FPassPressureRoll::RunTest(const FString&)
 {
     FMatch Base;
@@ -238,4 +233,3 @@ bool FPassPressureRoll::RunTest(const FString&)
     TestTrue(TEXT("Friction stops rolling"),Base.Spill.Velocity.IsNearlyZero() && FMath::IsNearlyEqual(Base.Z,.12f));
     return true;
 }
-#endif

@@ -1,6 +1,6 @@
 # Ability V2.1 · handoff after round 5
 
-**Scope.** This is an opt-in design proposal. Keep the round 5 build, live [roster](characters.json), animation files, [AI tuning](AI_TUNING.json) and [basketball rules](ROUND3_BASICS_SPEC.md) untouched. Use [cards](ABILITIES_V2.md), [framework](ABILITY_DESIGN_FRAMEWORK.md) and [matchup checks](ABILITY_BALANCE.md) together. The [expansion brief](../Inbox/characters/chars_09_16/CHARACTERS_09-16.md) predates the current contact rule. Retain identities and visual motifs only where compatible.
+**Scope.** This is an opt-in design proposal. Keep the round 5 build, live [roster](characters.json), animation files, [AI tuning](AI_TUNING.json) and [basketball rules](ROUND3_BASICS_SPEC.md) untouched. Use [cards](ABILITIES_V2.md), [framework](ABILITY_DESIGN_FRAMEWORK.md) and [matchup checks](ABILITY_BALANCE.md) together. The expansion brief (studio reference `../Inbox/characters/chars_09_16/CHARACTERS_09-16.md`) predates the current contact rule. Retain identities and visual motifs only where compatible.
 
 ## Programmer
 
@@ -34,7 +34,7 @@ Each row needs new VFX, camera and audio. Use the [timed shot lists](ABILITIES_V
 
 ## Animator and VFX
 
-Inventory checked against [22 placeholder takes](../ArtSource/Placeholder/README.md) and [26 Basics takes](../ArtSource/Animations/Basics/README.md). The 48 include two obsolete shove takes. Leave those unused. No requirement to create all-new clips for 48 actions. Reuse named takes with root locked, sides mirrored, additive upper body and event-driven socket alignment. At 30 fps let game events drive exposure, contact, catch and release between samples. Keep IK on the ball and rim. Never apply authored travel twice.
+Inventory checked against 22 placeholder takes (studio reference `../ArtSource/Placeholder/README.md`) and 26 Basics takes (studio reference `../ArtSource/Animations/Basics/README.md`). The 48 include two obsolete shove takes. Leave those unused. No requirement to create all-new clips for 48 actions. Reuse named takes with root locked, sides mirrored, additive upper body and event-driven socket alignment. At 30 fps let game events drive exposure, contact, catch and release between samples. Keep IK on the ball and rim. Never apply authored travel twice.
 
 **Retain four performances, transfer one.** Check both Guard and Forward takes under ArtSource/Animations/Signatures_v2 for existing Ultimate, partner lob, hook, skill and directional fall assets. Treat these as candidates for reuse until integrated. Keep the original four clips intact. Assign the full Corner Pocket take to Sina. For the other twelve, plan new performances from the table above. Prototype the two partner slams with Alley_Oop_Finish plus a reverse or double-clutch layer, and use Pass_Intercept into Pass_Chest for the returning outlet. Mirror or retarget for every legal partner. An off-screen receiver still needs aligned hands. Cap decorative audio and restore normal framing on interruption.
 

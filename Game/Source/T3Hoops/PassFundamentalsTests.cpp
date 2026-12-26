@@ -1,10 +1,8 @@
 #include "Match.h"
 #include "Scouting.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPassFundamentals,"T3.Rules.PassFundamentals",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPassFundamentals, "T3.Rules.PassFundamentals")
 bool FPassFundamentals::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -61,8 +59,7 @@ bool FPassFundamentals::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFramePassTest,"T3.Rules.FramePassing",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFramePassTest, "T3.Rules.FramePassing")
 bool FFramePassTest::RunTest(const FString&)
 {
     FMatch Base;
@@ -167,7 +164,6 @@ bool FFramePassTest::RunTest(const FString&)
     Base.Travel(BigPlan.ToCatch()-Guard.ToCatch());
     TestTrue(TEXT("Arrives at grip on predicted tick"),Base.AlleyCaught &&
         FMath::IsNearlyEqual(Base.Elapsed,BigPlan.Apex,.0001f) &&
-        FVector(Base.Ball,Base.Z).Equals(BigPlan.Catch,.001));
+        (FVector(Base.Ball,Base.Z)-BigPlan.Catch).Size()<=.001);
     return true;
 }
-#endif

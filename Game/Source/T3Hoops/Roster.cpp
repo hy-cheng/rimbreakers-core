@@ -114,12 +114,12 @@ bool FMatch::ValidLineup(TConstArrayView<FName> Lineup,int PerTeam,FString* Erro
     if (PerTeam!=2 && PerTeam!=MaxPlayers/2) return Reject(TEXT("CHOOSE A MATCH FORMAT"));
     if (Lineup.Num()!=PerTeam*2)
         return Reject(PerTeam==2 ? TEXT("CHOOSE FOUR ATHLETES") : TEXT("CHOOSE THREE ATHLETES FOR EACH TEAM"));
-    const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    const auto* Table=RimBridge::GRosterTable.get();
     if (!Table) return Reject(TEXT("ATHLETE ROSTER UNAVAILABLE"));
     int Roles[2]={};
     for (int I=0;I<Lineup.Num();++I)
     {
-        const auto* Row=Table->FindRow<FAthleteRow>(Lineup[I],TEXT("Quick Play"),false);
+        const auto* Row=Table->FindRow(Lineup[I]);
         if (!Row || (Row->Archetype!="Offense" && Row->Archetype!="Defense"))
             return Reject(FString::Printf(TEXT("%s   /   CHOOSE AN ATHLETE FOR SLOT %d"),
                 I<PerTeam ? TEXT("HOME") : TEXT("AWAY"),1+I%PerTeam));

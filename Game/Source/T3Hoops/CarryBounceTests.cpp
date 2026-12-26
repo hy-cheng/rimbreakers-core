@@ -1,10 +1,8 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryBounceTest,"T3.Stride.DribbleContact",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FCarryBounceTest, "T3.Stride.DribbleContact")
 
 bool FCarryBounceTest::RunTest(const FString&)
 {
@@ -84,8 +82,7 @@ bool FCarryBounceTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryTransferTest,"T3.Stride.DribbleTransfer",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FCarryTransferTest, "T3.Stride.DribbleTransfer")
 
 bool FCarryTransferTest::RunTest(const FString&)
 {
@@ -199,4 +196,3 @@ bool FCarryTransferTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

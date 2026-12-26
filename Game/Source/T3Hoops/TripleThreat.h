@@ -64,7 +64,4 @@ const TCHAR* Label(EMove Move);
 bool Guarded(const FMatch& M,int I);
 float Threat(const FMatch& M,int I);
 bool Resolve(FMatch& M,int I,FCommands& Command,float Dt);
-#if WITH_EDITOR
-void Practice(FMatch& M,int I,FCommands& Command);
-#endif
 }

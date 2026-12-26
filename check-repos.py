@@ -1,4 +1,4 @@
-"""Check the studio repositories without staging or changing the working trees."""
+"""Check Core or the optional studio repositories without staging or changing the working trees."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -15,8 +15,13 @@ def git(repo, *args):
     return subprocess.check_output(['git', *args], cwd=repo).decode('utf-8').strip()
 
 
-def verify(root):
-    for name in REPOS:
+def verify(root, studio=False):
+    required = REPOS if studio else ('.',)
+    missing = [name for name in required if not (root / name / '.git').exists()]
+    if missing:
+        raise RuntimeError('Missing checkout(s): ' + ', '.join(missing) +
+                           '. See REPOSITORIES.md or omit --studio and --restore for Core only.')
+    for name in required:
         repo = root / name
         if Path(git(repo, 'rev-parse', '--show-toplevel')).resolve() != repo.resolve():
             raise RuntimeError(f'Wrong repository at {repo}')
@@ -25,8 +30,7 @@ def verify(root):
         print(name, git(repo, 'rev-parse', '--short', 'HEAD'), len(changes.splitlines()), 'pending paths')
         if root != ROOT and changes:
             raise RuntimeError(f'Dirty checkout at {repo}')
-    web = root / 'Web'
-    for unit in json.loads((web / 'wasm/sources.json').read_text(encoding='utf-8')):
+    for unit in json.loads((root / 'sim/sources.json').read_text(encoding='utf-8')):
         path = root / 'Game/Source/T3Hoops' / unit
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -44,7 +48,7 @@ def restore():
                     'submodule', 'update', '--init', '--', 'src/render')
                 continue
             git(ROOT / name, 'clone', '--quiet', '--local', '--no-hardlinks', '.', str(root / name))
-        verify(root)
+        verify(root, studio=True)
         for name, folder in [('Web', 'public'), ('Web/circuit', 'art')]:
             repo = root / name
             tree = git(repo, 'ls-tree', '-rz', 'HEAD', '--', folder)
@@ -61,8 +65,14 @@ def restore():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--studio', action='store_true', help='require optional studio products')
     parser.add_argument('--restore', action='store_true', help='also test a disposable checkout including the pinned renderer')
     args = parser.parse_args()
-    verify(ROOT)
-    if args.restore:
-        restore()
+    try:
+        verify(ROOT, args.studio or args.restore)
+        if args.restore:
+            restore()
+        elif not args.studio:
+            print("Core verified. Optional products skipped. Use --studio in the full workspace.")
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"Repository check failed: {error}\n")

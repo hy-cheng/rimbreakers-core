@@ -1,11 +1,9 @@
 #include "ContextPicker.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // Gameplay 9 (r13): the shared B / LT+B / AI context picker (ContextPicker.h, DRIBBLE_FEEL.md
 // "AI ball handler"). 3v3: handler in slot 0, defenders in slots 3-5.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContextPickerTest,"T3.Rules.ContextPicker",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FContextPickerTest, "T3.Rules.ContextPicker")
 bool FContextPickerTest::RunTest(const FString&)
 {
     using namespace SigMoves;
@@ -161,4 +159,3 @@ bool FContextPickerTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

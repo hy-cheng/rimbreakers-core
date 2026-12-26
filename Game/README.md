@@ -1,8 +1,6 @@
-# RIMBREAKERS / Quick Match
+# Quick Match archive
 
-Open the Windows build with `Demo\round6\Windows\T3Hoops.exe` or append `-autoplay -seed=119` to watch one AI match. The executable needs its sibling folders. A 16:9 display is recommended.
-
-Quick Play defaults to 90 seconds. Play90.cmd and Watch90.cmd explicitly request this length. Test1Min.cmd, Watch1Min.cmd and Autotest.cmd keep the one-minute paths. Set [Match] RegulationS to change the game default, or pass -matchlength=N for one launch.
+This control and presentation reference describes a retired 2v2 Unreal build. Its executable, assets and import tools require an older studio workspace. See the [Core quick start](../README.md) for current 3v3 gameplay.
 
 ## Play
 
@@ -57,20 +55,6 @@ Release a shot when the two circles meet. The white ring on the floor shows who 
 
 Use design/ABILITIES_V2.json for DT_AbilitiesV2 and design/AI_TUNING.json for DT_Rules. Run the shared runner with -Tables to refresh both. Quick Play defaults to the 360-point roster with passives active. For progression checks use -tier=0 for base ratings alone, -tier=1 to raise the paired attributes, -tier=2 to enable passives on the raised ratings or -tier=3 to apply the authored Signature upgrade as well.
 
-## Local verification
-
-Run from the repository root in PowerShell. All editor, simulation and packaging jobs share the global mutex. See R6_SPLIT.md for ownership. Package only from the lead checkout.
-
-```powershell
-.\Game\Build\R6Run.ps1 sim -Batch -Agent lead -Seeds 97,119
-.\Game\Build\R6Run.ps1 sim -Agent ai -Fixtures Game\Build\Round6\Fixtures.txt
-.\Game\Build\R6Run.ps1 import -Agent lead -Scripts ImportRound6.py,ImportTakes.py
-.\Game\Build\R6Run.ps1 package -Agent lead
-.\Game\Build\R6Run.ps1 autotest -Agent lead -Seeds 119
-```
-
-Autotest.cmd runs one real AI regulation at 60 Hz with seed 119 and reports the AI and music gates in Autotest.log. Append -nullrhi -nosound for headless execution. The separate legacy regression is available with Windows\T3Hoops.exe -autotest=basics -matchlength=60 -benchmark -fps=60. It uses scripted setups, controls and recorded rolls. Look for R3 BASICS PASS and an 8-4 final score. Watch1Min supports -debughud, -unitaverage, -cameratrace and -stills=<absolute folder> for live play captures.
-
 ## CPU play
 
 Strategy.cpp samples visible court state before the players act and builds a 150 ms delayed estimate for decisions at 20 Hz. Offense.cpp and ShotSelection.cpp compare legal lanes, timed finishes, pass windows and counters. TeamPlay.cpp handles support, containment, rotations and the glass. Steering.cpp emits the same FCommands as player controls on every simulation tick. Forecast.cpp shares the motor, turning, shot grade, arc and hand geometry with gameplay. Behavior.cpp reports the regulation audit.
@@ -91,7 +75,7 @@ Each Athlete section selects mesh, material folder, base type, uniform scale and
 
 ## Content sources
 
-The game assets are checked in. ImportRound6.py builds the Cast6 material and imports the 16 source meshes, followers, textures and portraits. The runner exports Freya's coat morphs from the kit with Blender 5.3 before that import. ImportTakes.py imports both sets of signature clips and their Court markers. Run these through R6Run using the import command above. The simulation remains authoritative during slow motion and frame skips.
+The old build used studio assets. ImportRound6.py builds the Cast6 material and imports the 16 source meshes, followers, textures and portraits. The runner exports Freya's coat morphs from the kit with Blender 5.3 before that import. ImportTakes.py imports both sets of signature clips and their Court markers. Run these through R6Run using the import command above. The simulation remains authoritative during slow motion and frame skips.
 
 Game/Build/Audio/import_sounds.py reads Inbox/audio and regenerates SoundBank.inl and the SoundWaves using the original WAV names.
 

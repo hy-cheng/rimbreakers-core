@@ -1,9 +1,7 @@
 #include "AIUltimateSpot.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIUltimateSpotTest, "T3.Policy.Three.UltimateSpot",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIUltimateSpotTest, "T3.Policy.Three.UltimateSpot")
 bool FAIUltimateSpotTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -36,4 +34,3 @@ bool FAIUltimateSpotTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

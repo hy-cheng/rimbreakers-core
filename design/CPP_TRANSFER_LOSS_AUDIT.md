@@ -1,6 +1,6 @@
 # RIMBREAKERS | UE5 C++ to Web transfer audit
 
-**21 December 2026, 00:52 Eastern source cutoff · source and staged data at A:\Games\T3 · existing binary sampled separately**
+**21 December 2026, 00:52 Eastern source cutoff · source and staged data at <workspace> · existing binary sampled separately**
 
 ## Decision
 

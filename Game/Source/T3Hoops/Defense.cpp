@@ -553,52 +553,6 @@ FName FMatch::DefenseClip(int I) const
     return P.GuardState.Reaction.Clip;
 }
 
-#if WITH_EDITOR
-void FMatch::LockdownProof(int I,FCommands& C) const
-{
-    // QAShots reloads the court with a different command line for each take.
-    const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("LockdownProof"));
-    if (!Enabled || !Harness || Id!=1 || Phase!=EPlay::Carry || Live>8) return;
-    const auto& H=A[Owner];
-    const V2 In=(Rim(Team)-H.P).GetSafeNormal();
-    const bool RunDrill=FParse::Param(FCommandLine::Get(),TEXT("TurnRunProof"));
-    if (RunDrill)
-    {
-        const V2 Side(-In.Y,In.X);
-        if (I==Owner)
-        {
-            C={};
-            C.Move=Live<2.55f ? In : Live<3.2f ? V2::ZeroVector :
-                Live<4.55f ? Side : Live<5.65f ? V2::ZeroVector : In;
-            C.Turbo=Live>=3.2f && Live<4.55f;
-            if (Live>=3.2f && Live<3.24f) C.Flick=Side;
-        }
-        else if (I==H.Mark)
-        {
-            C={};
-            C.Turbo=true;
-            C.Stance=V2::Distance(A[I].P,H.P)<=DefenseRules.EngageM;
-            // Shade the wrong hip on the crossover, then recover with RT held.
-            C.Move=C.Stance ? Side*(Live<2.65f ? 1. : Live<3.85f ? -1. : 0.) :
-                (H.P-A[I].P).GetSafeNormal();
-        }
-        return;
-    }
-    if (I==Owner)
-    {
-        C={};
-        C.Move=Live<5 ? In : -In;
-    }
-    else if (I==H.Mark)
-    {
-        C={};
-        C.Turbo=Live<6;
-        C.Stance=V2::Distance(A[I].P,H.P)<=DefenseRules.EngageM;
-        const double Shade=Live<3 ? .45 : Live<4 ? 0. : -.45;
-        C.Move=C.Stance ? V2(-In.Y,In.X)*Shade : (H.P-A[I].P).GetSafeNormal();
-    }
-}
-#endif
 
 namespace HandlerMotion
 {

@@ -1,11 +1,9 @@
 #include "AIPower.h"
 #include "Scouting.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPowerChoiceTest, "T3.Policy.Power.Choice",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPowerChoiceTest, "T3.Policy.Power.Choice")
 bool FAIPowerChoiceTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -68,8 +66,7 @@ bool FAIPowerChoiceTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPowerWindowTest, "T3.Policy.Power.Overflow",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPowerWindowTest, "T3.Policy.Power.Overflow")
 bool FAIPowerWindowTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -130,4 +127,3 @@ bool FAIPowerWindowTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

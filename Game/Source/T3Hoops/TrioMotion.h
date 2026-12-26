@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "TrioMotion.generated.h"
 
 struct FCourtRules;
 struct FMatch;
@@ -9,18 +8,16 @@ enum class ERoute;
 
 // Companion to the same key in MoveTiming. The root and duration live there.
 // Off-ball markers run at authored speed, independent of HandleMoveTimeScale.
-USTRUCT()
 struct FTrioTiming
 {
-    GENERATED_BODY()
-    UPROPERTY() FName Pair;
-    UPROPERTY() float ContactS=0;
-    UPROPERTY() float HoldS=0;
-    UPROPERTY() float ReleaseS=0;
-    UPROPERTY() float BlendInS=0;
-    UPROPERTY() float BlendOutS=0;
-    UPROPERTY() bool Loop=false;
-    UPROPERTY() TArray<uint8> Plants;
+    FName Pair;
+    float ContactS=0;
+    float HoldS=0;
+    float ReleaseS=0;
+    float BlendInS=0;
+    float BlendOutS=0;
+    bool Loop=false;
+    TArray<uint8> Plants;
     static constexpr int Hz=30;
     float RecoverS() const { return float(Plants.Num()-1)/Hz; }
     uint8 PlantMaskAt(float Seconds,bool Mirror) const;
@@ -34,11 +31,6 @@ struct FTrioMotion
     static bool Enabled(const FMatch& M);
     FTrioMotion(const FMatch& Game,const FProfiles& Data) : Match(Game), Profiles(Data) {}
 
-#if WITH_EDITOR
-    static bool ReadProfiles(FCourtRules& Rules,FProfiles& Out);
-    static bool ReadProfiles(FCourtRules& Rules,FProfiles& Out,const FString& Json,
-                             TFunctionRef<bool(FName,bool)> HasBind);
-#endif
 
     // Requests are issued by the play owner. Only pass Impact from a confirmed
     // sweep and only pass a seal while Glass still owns this pair.

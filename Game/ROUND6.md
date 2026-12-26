@@ -1,3 +1,5 @@
+> **Historical reference.** These notes describe earlier studio builds. Commands, branches and asset locations are archival. Use the [3v3 build guide](../README.md) and [current contribution policy](../CONTRIBUTING.md).
+
 # RIMBREAKERS round 6
 
 ## Play

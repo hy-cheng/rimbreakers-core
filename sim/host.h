@@ -16,8 +16,6 @@
 #include "trio_loader.inl"
 namespace RimBridge {
 
-static UDataTable* GRosterTable = nullptr;
-static UDataTable* GRulesTable = nullptr;
 static bool GInitialized = false;
 
 static bool ReadJsonFile(const char* RelPath, TSharedPtr<FJsonObject>& Out) {
@@ -66,7 +64,7 @@ static bool InitDataTables(const char* tuning) {
     GConfigInstance.LoadIniString(IniText.Data);
 
     // 2. Load ABILITIES_V2.json into DT_AbilitiesV2
-    GRosterTable = new UDataTable();
+    GRosterTable = std::make_unique<RosterTable>();
     FString AbilitiesJson;
     if (!FFileHelper::LoadFileToString(AbilitiesJson, *(FPaths::ProjectDir() / TEXT("../design/ABILITIES_V2.json")))) {
         std::fprintf(stderr, "[RimBridge] Failed to load ABILITIES_V2.json\n");
@@ -88,11 +86,11 @@ static bool InitDataTables(const char* tuning) {
         if (Row.Id.IsNone()) Row.Id = RowKey;
         if (!Row.UltimateName.IsEmpty() && !Row.UltimatePrimary.IsEmpty())
             Primaries.Add(Row.UltimateName, Row.UltimatePrimary);
-        GRosterTable->AddRow<FAthleteRow>(RowKey, Row);
+        GRosterTable->AddRow(RowKey, Row);
     }
     // Resolve UltimateAnswers from card copy to UltimatePrimary (exact HoopsData.cpp logic)
     for (FName Key : GRosterTable->GetRowNames()) {
-        auto* Row = GRosterTable->FindRow<FAthleteRow>(Key);
+        auto* Row = GRosterTable->FindRow(Key);
         if (!Row || Row->UltimateAnswers.IsEmpty()) continue;
         TArray<FString> Answers;
         Row->UltimateAnswers.ParseIntoArray(Answers, TEXT("|"));
@@ -106,7 +104,6 @@ static bool InitDataTables(const char* tuning) {
     }
 
     // 3. Build FCourtRules ("QuickMatch") into DT_Rules
-    GRulesTable = new UDataTable();
     FCourtRules Rules;
 
     // ROUND3_TUNING.json
@@ -166,15 +163,15 @@ static bool InitDataTables(const char* tuning) {
     TArray<FString> Names;
     if (!Verification || !Verification->TryGetStringArrayField("lineup", Names) || Names.Num()!=4) return false;
     for (const auto& Name : Names) {
-        const auto* Athlete = GRosterTable->FindRow<FAthleteRow>(FName(Name));
+        const auto* Athlete = GRosterTable->FindRow(FName(Name));
         if (!Athlete || !Athlete->InPublicPool()) return false;
         Rules.Verification.Lineup.Add(FName(Name));
     }
 
     // The expansion kits share animation templates, but have their own ratings.
     const auto preview = [](const char* source, const char* id, const char* name, const char* number) {
-        const auto* original = GRosterTable->FindRow<FAthleteRow>(FName(source));
-        if (!original || GRosterTable->FindRow<FAthleteRow>(FName(id))) return;
+        const auto* original = GRosterTable->FindRow(FName(source));
+        if (!original || GRosterTable->FindRow(FName(id))) return;
         FAthleteRow row = *original;
         row.Id = FName(id);
         row.DisplayName = row.FullName = FString(name);
@@ -201,15 +198,11 @@ static bool InitDataTables(const char* tuning) {
         row.UltimateTellS = shooter ? .40f : .23f;
         row.UltimateTakeoffS = shooter ? .50f : .32f;
         row.UltimateFlightS = shooter ? 1.32f : 1.38f;
-        GRosterTable->AddRow<FAthleteRow>(row.Id, row);
+        GRosterTable->AddRow(row.Id, row);
     };
     preview("camille_laurent", "kira", "Kira", "30");
     preview("luana_ferraz", "roxy", "Roxy", "9");
-    GRulesTable->AddRow<FCourtRules>(FName("QuickMatch"), Rules);
-
-    RimAssetRegistry()["/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"] = GRosterTable;
-    RimAssetRegistry()["/Game/Hoops/DT_Rules.DT_Rules"] = GRulesTable;
-
+    GRules = std::make_unique<FCourtRules>(Rules);
     GInitialized = true;
     return true;
 }

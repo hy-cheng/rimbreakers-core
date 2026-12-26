@@ -1,9 +1,7 @@
 #include "Scouting.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOopPolicyTest, "T3.Policy.AlleyOop",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOopPolicyTest, "T3.Policy.AlleyOop")
 bool FOopPolicyTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -69,4 +67,3 @@ bool FOopPolicyTest::RunTest(const FString &)
              M.Plans[3].JumpAt < 0 && M.Plans[3].Urgent);
     return true;
 }
-#endif

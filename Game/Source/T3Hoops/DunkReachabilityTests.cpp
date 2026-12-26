@@ -1,10 +1,8 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDunkReachabilityTest,"T3.Rules.DunkReachability",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDunkReachabilityTest, "T3.Rules.DunkReachability")
 bool FDunkReachabilityTest::RunTest(const FString&)
 {
     FMatch Base;
@@ -103,4 +101,3 @@ bool FDunkReachabilityTest::RunTest(const FString&)
     TestEqual(TEXT("Protected contact retains stagger only"),PowerDunks::Pick(0,0,3.4,Base.FinishHistory,Seeds,true,true),3);
     return true;
 }
-#endif

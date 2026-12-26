@@ -1,10 +1,8 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCourtScaleTest, "T3.Rules.CourtScale",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FCourtScaleTest, "T3.Rules.CourtScale")
 
 bool FCourtScaleTest::RunTest(const FString&)
 {
@@ -32,4 +30,3 @@ bool FCourtScaleTest::RunTest(const FString&)
     TestEqual(TEXT("Launch unchanged"), M.T.DunkRadius, Launch);
     return true;
 }
-#endif

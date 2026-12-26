@@ -1,9 +1,7 @@
 #include "StealSkills.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStealSkillTest,"T3.Defense.StealSkills",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FStealSkillTest, "T3.Defense.StealSkills")
 bool FStealSkillTest::RunTest(const FString&)
 {
     FName Names[]={"val_kovacs","ji_yeon_park","dani_reyes","mina_takahashi","soraia_vance","sina_taufa"};
@@ -81,4 +79,3 @@ bool FStealSkillTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

@@ -1,12 +1,10 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // Defensive kits come back 30% less often (19 Dec, studio head; design/CHARGE.json defenseAvailability).
 // Defense-archetype Ultimates refill x0.7 on top of the 1.5 refill multiplier. (The defensive RB skill
 // cost retired with RB skills and team POWER on 19 Dec.)
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDefenseAvailabilityTest,"T3.Specials.DefenseAvailability",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDefenseAvailabilityTest, "T3.Specials.DefenseAvailability")
 bool FDefenseAvailabilityTest::RunTest(const FString&)
 {
     // 3v3: slots 0-2 offense kits, 3-5 Defense-archetype kits (Air Mail's Nour included).
@@ -19,14 +17,14 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
     TestTrue(TEXT("Baked availability 0.7 (re-bake DT_Rules)"),FMath::IsNearlyEqual(R.DefenseAvailability,.7,1.e-9));
 
     // Scope: exactly the Defense-archetype athletes, which are the eight defensive Ultimates.
-    const auto* Roster=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
-    const TSet<FString> Defensive={TEXT("No Fly Zone"),TEXT("Hijack"),TEXT("The Heist"),TEXT("Seat Filler"),
+    const TArray<FString> Defensive={TEXT("No Fly Zone"),TEXT("Hijack"),TEXT("The Heist"),TEXT("Seat Filler"),
         TEXT("Total Eclipse"),TEXT("Raptor Dive"),TEXT("Swipe & Send"),TEXT("Air Mail")};
     int Count=0;
-    for (const auto& Pair:Roster->GetRowMap())
+    for (const auto& Pair:Roster->GetRowNames())
     {
-        const auto& Row=*reinterpret_cast<const FAthleteRow*>(Pair.Value);
+        const auto& Row=*Roster->FindRow(Pair);
         const bool Defense=Row.Archetype=="Defense";
         Count+=Defense ? 1 : 0;
         TestTrue(Row.UltimateName,Defense==Defensive.Contains(Row.UltimateName));
@@ -61,4 +59,3 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
     TestTrue(TEXT("No defensive skill, even on a full bar"),!M.Ready(3) && !M.Ready(5));
     return true;
 }
-#endif

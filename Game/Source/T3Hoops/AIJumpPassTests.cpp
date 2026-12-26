@@ -1,11 +1,9 @@
 #include "AIJumpPass.h"
 #include "Scouting.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIJumpPassChoiceTest, "T3.Policy.DriveKick.JumpPass",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIJumpPassChoiceTest, "T3.Policy.DriveKick.JumpPass")
 bool FAIJumpPassChoiceTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -160,4 +158,3 @@ bool FAIJumpPassChoiceTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

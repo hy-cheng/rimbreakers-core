@@ -1,10 +1,8 @@
 #include "LatePress.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateFullCourtTest,"T3.Policy.LateClock.FullCourtPress",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateFullCourtTest, "T3.Policy.LateClock.FullCourtPress")
 bool FLateFullCourtTest::RunTest(const FString&)
 {
     for (int Side:{0,1})
@@ -132,4 +130,3 @@ bool FLateFullCourtTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

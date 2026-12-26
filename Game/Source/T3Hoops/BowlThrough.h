@@ -6,9 +6,6 @@ enum class EScreenResult : uint8 { Over, Under, Caught, LaidOut };
 
 struct FBowlRules
 {
-#if WITH_EDITOR
-    bool ContactDrill=false;
-#endif
     float CheckM=1.2f;
     float CheckReleaseM=1.45f;
     float CheckViewDeg=90.0f;

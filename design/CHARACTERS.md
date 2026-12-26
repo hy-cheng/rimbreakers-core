@@ -183,4 +183,4 @@ For new rows keep the [role and budget checks](GDD.md), one situational signatur
 
 ## Expansion art update · Nour El-Sayed (#13)
 
-Nour wears a cropped black-and-white panda warmup with a green-trimmed hood, round ears, paired eye patches and a short dark fringe. Her Aegis badge sits above the 13. Paw prints mark the sleeves, and a white pom tail clips to her shorts. Bamboo-green trim, court sneakers and a left-arm play card complete the kit. The [kit roster](../ArtSource/Characters/_Kit/docs/ROSTER_ASSEMBLY.md) lists the parts. Her 177 cm Guard base and v3c face are unchanged.
+Nour wears a cropped black-and-white panda warmup with a green-trimmed hood, round ears, paired eye patches and a short dark fringe. Her Aegis badge sits above the 13. Paw prints mark the sleeves, and a white pom tail clips to her shorts. Bamboo-green trim, court sneakers and a left-arm play card complete the kit. The kit roster (studio reference `../ArtSource/Characters/_Kit/docs/ROSTER_ASSEMBLY.md`) lists the parts. Her 177 cm Guard base and v3c face are unchanged.

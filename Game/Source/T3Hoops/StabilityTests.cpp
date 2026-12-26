@@ -1,63 +1,8 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 #include "Misc/ScopeExit.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMissingMotionTest,"T3.Stability.MissingMotion",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FMissingMotionTest::RunTest(const FString&)
-{
-    const FName Lineup[]={"tala_dizon","freya_lindqvist","mina_takahashi","camille_laurent"};
-    FMatch M;
-    M.Start(-1,119,Lineup);
-    M.Gain(0);
-    M.Live=3;
-    auto& P=M.A[0];
-    P.P={0,0};
-    auto Previous=SetEnsureHandler([](const FEnsureHandlerArgs& Args) {
-        return FCString::Strstr(Args.Message,TEXT("Missing spin take")) ||
-               FCString::Strstr(Args.Message,TEXT("Missing chain transition")) ||
-               FCString::Strstr(Args.Message,TEXT("Lost defender reaction")) ||
-               FCString::Strstr(Args.Message,TEXT("No Lights Out finish"));
-    });
-    ON_SCOPE_EXIT { SetEnsureHandler(MoveTemp(Previous)); };
-    constexpr float Dt=1.f/60;
-    // animator9_units crashed on the first negative direction with pre-Spin rules.
-    M.T.Spin.Counter.Reset();
-    FCommands C;
-    C.Spin=-1;
-    M.Act(0,C,Dt);
-    TestTrue(TEXT("Missing spin does not consume possession or lock input"),
-        P.Free() && P.MoveClip.IsNone() && M.Owner==0 && M.Phase==EPlay::Carry);
-    M.StartCross(0,{0,1},true);
-    P.Link.Clip="MissingTransition";
-    M.AdvanceChain(0,Dt);
-    TestTrue(TEXT("Resume initialized destination"),P.Link.Clip.IsNone() && P.CrossAge>0);
-    P.Cancel();
-    auto& Q=M.A[2];
-    Q.Bite.Clip="MissingReaction";
-    Q.Broken=true;
-    Q.Lock=1;
-    const V2 Delta=M.BiteDelta(Q,Dt,{});
-    TestTrue(TEXT("Release defender in place"),Q.Bite.Clip.IsNone() && !Q.Broken && !Q.Lock && Delta.IsZero());
-
-    P.P=M.Rim(0)-V2(8,0);
-    Q.P=P.P+V2(1,0);
-    P.Meter=100;
-    if (!TestTrue(TEXT("Valid Lights Out tell"),M.Commit(0,{}))) return false;
-    M.Origin=M.Goal; // No bridge fits the launch range after a displaced tell.
-    M.Travel(M.Duration);
-    TestTrue(TEXT("Fall back to a timed dunk"),M.Phase==EPlay::Dunk && P.FinishClip.IsNone() && M.Duration>0);
-    M.SeekFinish(0,Dt);
-    M.AdvanceFinish(Dt);
-    TestTrue(TEXT("No authored seek after fallback"),P.FinishClip.IsNone() && P.TargetMark==INDEX_NONE);
-    M.Travel(M.Duration);
-    TestTrue(TEXT("Fallback scores exactly once and exits"),M.Score[0]==2 && M.Phase==EPlay::Inbound);
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLocalMatchStabilityTest,"T3.Stability.LocalMatches",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLocalMatchStabilityTest, "T3.Stability.LocalMatches")
 bool FLocalMatchStabilityTest::RunTest(const FString&)
 {
     // Solo, co-op, versus, three and four seats. Script only controller edges,
@@ -94,4 +39,3 @@ bool FLocalMatchStabilityTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

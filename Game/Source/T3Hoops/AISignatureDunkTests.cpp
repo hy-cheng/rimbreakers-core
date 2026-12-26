@@ -1,10 +1,8 @@
 #include "Scouting.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAISignatureGather,"T3.Policy.Finish.EquippedGather",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAISignatureGather, "T3.Policy.Finish.EquippedGather")
 bool FAISignatureGather::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -64,4 +62,3 @@ bool FAISignatureGather::RunTest(const FString &)
     }
     return true;
 }
-#endif

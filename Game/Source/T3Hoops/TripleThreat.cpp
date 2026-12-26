@@ -53,40 +53,6 @@ void FRules::Load()
     RepeatScale=FMath::Clamp(RepeatScale,0.f,1.f);
 }
 
-#if WITH_EDITOR
-// Isolate a wing catch for editorcapture. Only stage the initial alignment
-// and feed. Release the entire court to the live AI on receipt, including
-// both decision and bite streams, defender movement and any help.
-void Practice(FMatch& M,int I,FCommands& Command)
-{
-    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("TripleThreatProof"));
-    if (!Enabled || !M.Harness || M.Id!=1 || M.Live>=3 ||
-        M.Owner!=M.First(M.Team) || (M.Phase!=EPlay::Carry && M.Phase!=EPlay::Pass)) return;
-    const int Handler=M.Owner, Wing=Handler+1;
-    const V2 In=M.Rim(M.Team).GetSafeNormal();
-    const V2 Spot=M.Rim(M.Team)-In*5.7+V2(0,1.6);
-    const V2 Feed=Spot-In*1.8-V2(0,4.8);
-    auto& P=M.A[I];
-    Command={};
-    if (M.Live<1.7f && M.Phase==EPlay::Carry)
-    {
-        const int Lane=I%M.TeamSize;
-        const bool Attack=M.TeamOf(I)==M.Team;
-        const V2 Spacing=Lane==0 ? Feed : Lane==1 ? Spot : Spot-In*2+V2(0,3.8);
-        const V2 At=Attack ? Spacing : Spacing+In*(Lane==0 ? 2. : 1.35);
-        M.MoveBy(I,At-P.P,V2::Distance(At,P.P));
-        P.Velocity={};
-        P.Face=I==Handler ? (Spot-Feed).GetSafeNormal() : Attack ? In : -In;
-        P.Mark=(I+M.TeamSize)%M.PlayerCount();
-    }
-    if (M.Live>=1.7f && M.Phase==EPlay::Carry && I==Handler)
-    {
-        Command.Pass=true;
-        Command.PassTarget=Wing;
-        Command.Move=(Spot-Feed).GetSafeNormal();
-    }
-}
-#endif
 
 float Threat(const FMatch& M,int I)
 {
@@ -108,10 +74,6 @@ bool Guarded(const FMatch& M,int I)
 
 static bool ReportCatch(const FMatch& M)
 {
-#if WITH_EDITOR
-    static const bool Film=FParse::Param(FCommandLine::Get(),TEXT("FullMatchProof"));
-    if (Film) return true;
-#endif
     return M.Harness;
 }
 

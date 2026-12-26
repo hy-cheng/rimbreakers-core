@@ -2,8 +2,7 @@
 #include "SetBook.h"
 #include "SetPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -18,8 +17,7 @@ void StartBringUp(FMatch &M)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBringUpReadTest, "T3.Policy.Transition.BringUp",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBringUpReadTest, "T3.Policy.Transition.BringUp")
 bool FBringUpReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -92,8 +90,7 @@ bool FBringUpReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpeningPaceTest, "T3.Policy.Transition.OpeningPace",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOpeningPaceTest, "T3.Policy.Transition.OpeningPace")
 bool FOpeningPaceTest::RunTest(const FString &)
 {
     FMatch M;
@@ -110,4 +107,3 @@ bool FOpeningPaceTest::RunTest(const FString &)
              B.Done && M.Live - B.Start <= 7.f && M.Clock > M.T.Shot.BestLookByS);
     return true;
 }
-#endif

@@ -3,8 +3,7 @@
 #include "SetPlay.h"
 #include "TrioPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -12,8 +11,7 @@ const FName InitiatorSix[] = {"amara_okafor","ji_yeon_park","val_kovacs",
                               "freya_lindqvist","ishani_menon","nadege_pierre_louis"};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInitiatorSelectionTest, "T3.Policy.Three.Initiator",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FInitiatorSelectionTest, "T3.Policy.Three.Initiator")
 bool FInitiatorSelectionTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -75,8 +73,7 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInitiatorOutletTest, "T3.Policy.Transition.InitiatorOutlet",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FInitiatorOutletTest, "T3.Policy.Transition.InitiatorOutlet")
 bool FInitiatorOutletTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -168,4 +165,3 @@ bool FInitiatorOutletTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

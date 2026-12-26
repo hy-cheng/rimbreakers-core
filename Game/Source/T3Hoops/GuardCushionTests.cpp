@@ -1,9 +1,7 @@
 #include "Scouting.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGuardCushionTest,"T3.Defense.StationaryCushion",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FGuardCushionTest, "T3.Defense.StationaryCushion")
 bool FGuardCushionTest::RunTest(const FString&)
 {
     using namespace HoopsAI;
@@ -76,4 +74,3 @@ bool FGuardCushionTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

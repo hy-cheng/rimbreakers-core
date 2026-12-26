@@ -4,11 +4,9 @@
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSetEntryTest, "T3.Policy.Three.EarlyEntry",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSetEntryTest, "T3.Policy.Three.EarlyEntry")
 bool FSetEntryTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -105,8 +103,7 @@ bool FSetEntryTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuickSetTest, "T3.Policy.Three.QuickSets",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FQuickSetTest, "T3.Policy.Three.QuickSets")
 bool FQuickSetTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -295,5 +292,3 @@ bool FQuickSetTest::RunTest(const FString &)
     }
     return true;
 }
-
-#endif

@@ -143,7 +143,7 @@ Amara's Bedrock now boosts seal bonus 60% after 0.40 s stationary until moving o
 
 ## P1 / 3D Artist handoff
 
-Use [placeholder inventory](../ArtSource/Placeholder/README.md), 30 fps, gameplay-driven travel and ball sockets. Lock root, mirror sides, warp to events above. Never apply FBX travel twice. New clips below, right column ships until ready.
+Use placeholder inventory (studio reference `../ArtSource/Placeholder/README.md`), 30 fps, gameplay-driven travel and ball sockets. Lock root, mirror sides, warp to events above. Never apply FBX travel twice. New clips below, right column ships until ready.
 
 | Read | New clips | Existing fallback |
 |---|---|---|

@@ -1,10 +1,8 @@
 #include "AICourt.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAICourtTest, "T3.Policy.Court.Boundary",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAICourtTest, "T3.Policy.Court.Boundary")
 bool FAICourtTest::RunTest(const FString&)
 {
     constexpr int Size = 3;
@@ -76,4 +74,3 @@ bool FAICourtTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

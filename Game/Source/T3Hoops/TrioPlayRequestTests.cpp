@@ -2,11 +2,9 @@
 #include "TrioPlay.h"
 #include "DriveRead.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioRequestTest, "T3.Policy.Three.PlayRequests",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioRequestTest, "T3.Policy.Three.PlayRequests")
 bool FTrioRequestTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -78,8 +76,7 @@ bool FTrioRequestTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioShoulderTest, "T3.Policy.Three.HelpShoulder",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioShoulderTest, "T3.Policy.Three.HelpShoulder")
 bool FTrioShoulderTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -117,8 +114,7 @@ bool FTrioShoulderTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioRollerReadTest, "T3.Policy.Three.RollerForecast",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioRollerReadTest, "T3.Policy.Three.RollerForecast")
 bool FTrioRollerReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -173,8 +169,7 @@ bool FTrioRollerReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioSwingTest, "T3.Policy.Three.Reversal",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioSwingTest, "T3.Policy.Three.Reversal")
 bool FTrioSwingTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -281,8 +276,7 @@ bool FTrioSwingTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioEarnedTest, "T3.Policy.Three.EarnedWindow",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioEarnedTest, "T3.Policy.Three.EarnedWindow")
 bool FTrioEarnedTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -331,8 +325,7 @@ bool FTrioEarnedTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioFinalTest, "T3.Policy.Three.FinalStride",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioFinalTest, "T3.Policy.Three.FinalStride")
 bool FTrioFinalTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -399,8 +392,7 @@ bool FTrioFinalTest::RunTest(const FString &)
         }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateLobSetupTest, "T3.Policy.Three.LateLobSetup",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateLobSetupTest, "T3.Policy.Three.LateLobSetup")
 bool FLateLobSetupTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -438,8 +430,7 @@ bool FLateLobSetupTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLateSwingTest, "T3.Policy.Three.LateSwing",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLateSwingTest, "T3.Policy.Three.LateSwing")
 bool FLateSwingTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -522,8 +513,7 @@ bool FLateSwingTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAdvanceSpacingTest, "T3.Policy.Three.AdvanceSpacing",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAdvanceSpacingTest, "T3.Policy.Three.AdvanceSpacing")
 bool FAdvanceSpacingTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -554,8 +544,7 @@ bool FAdvanceSpacingTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecoveredGatherTest, "T3.Policy.Three.RecoveredGather",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FRecoveredGatherTest, "T3.Policy.Three.RecoveredGather")
 bool FRecoveredGatherTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -633,8 +622,7 @@ bool FRecoveredGatherTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioGapTest, "T3.Policy.Three.FreeShoulder",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioGapTest, "T3.Policy.Three.FreeShoulder")
 bool FTrioGapTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -712,4 +700,3 @@ bool FTrioGapTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

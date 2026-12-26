@@ -1,12 +1,10 @@
 #include "AIScreens.h"
 #include "Scouting.h"
 #include "DriveRead.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 #include "OffenseView.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPairPickPriorityTest, "T3.Policy.PairPickPriority",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPairPickPriorityTest, "T3.Policy.PairPickPriority")
 bool FPairPickPriorityTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -45,8 +43,7 @@ bool FPairPickPriorityTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPairDriveReadTest, "T3.Policy.PairDriveRead",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPairDriveReadTest, "T3.Policy.PairDriveRead")
 bool FPairDriveReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -90,8 +87,7 @@ bool FPairDriveReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpinCountTest, "T3.Policy.SpinCount",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSpinCountTest, "T3.Policy.SpinCount")
 bool FSpinCountTest::RunTest(const FString &)
 {
     FMatch M;
@@ -119,8 +115,7 @@ bool FSpinCountTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpinReadTest, "T3.Policy.SpinRead",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSpinReadTest, "T3.Policy.SpinRead")
 bool FSpinReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -168,8 +163,7 @@ bool FSpinReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDribbleReadTest, "T3.Policy.DribbleRead",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDribbleReadTest, "T3.Policy.DribbleRead")
 bool FDribbleReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -362,8 +356,7 @@ bool FDribbleReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUltimateTimingTest, "T3.Policy.UltimateTiming",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FUltimateTimingTest, "T3.Policy.UltimateTiming")
 bool FUltimateTimingTest::RunTest(const FString &)
 {
     FBehavior Audit;
@@ -385,8 +378,7 @@ bool FUltimateTimingTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChargedCatchTest, "T3.Policy.ChargedCatch",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FChargedCatchTest, "T3.Policy.ChargedCatch")
 bool FChargedCatchTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -424,8 +416,7 @@ bool FChargedCatchTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPumpReadTest, "T3.Policy.PumpRead",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPumpReadTest, "T3.Policy.PumpRead")
 bool FPumpReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -523,8 +514,7 @@ bool FPumpReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPerceptionTest, "T3.Policy.Perception",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPerceptionTest, "T3.Policy.Perception")
 
 bool FPerceptionTest::RunTest(const FString &)
 {
@@ -554,8 +544,7 @@ bool FPerceptionTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContinuousPlayTest, "T3.Policy.ContinuousPlay",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FContinuousPlayTest, "T3.Policy.ContinuousPlay")
 
 bool FContinuousPlayTest::RunTest(const FString &)
 {
@@ -607,8 +596,7 @@ bool FContinuousPlayTest::RunTest(const FString &)
     TestTrue(TEXT("Inbound completed"), M.Phase == EPlay::Carry && M.Team == 1);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReboundTest, "T3.Policy.RecoveredBlocks",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FReboundTest, "T3.Policy.RecoveredBlocks")
 
 bool FReboundTest::RunTest(const FString &)
 {
@@ -626,8 +614,7 @@ bool FReboundTest::RunTest(const FString &)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityReads, "T3.Policy.AbilityReads",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAbilityReads, "T3.Policy.AbilityReads")
 
 bool FAbilityReads::RunTest(const FString &)
 {
@@ -726,8 +713,7 @@ bool FAbilityReads::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTellDefense, "T3.Policy.TellDefense",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTellDefense, "T3.Policy.TellDefense")
 
 bool FTellDefense::RunTest(const FString &)
 {
@@ -750,8 +736,7 @@ bool FTellDefense::RunTest(const FString &)
     TestFalse(TEXT("Do not reach late"), M.Bot(3, .05f).Reach);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClosingLooks, "T3.Policy.ClosingLooks",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FClosingLooks, "T3.Policy.ClosingLooks")
 
 bool FClosingLooks::RunTest(const FString &)
 {
@@ -785,8 +770,7 @@ bool FClosingLooks::RunTest(const FString &)
     TestEqual(TEXT("Read jumper targets the quick release"), Look.Hold, M.LeftMarginTarget());
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPreparedStop, "T3.Policy.PreparedStop",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPreparedStop, "T3.Policy.PreparedStop")
 
 bool FPreparedStop::RunTest(const FString &)
 {
@@ -814,8 +798,7 @@ bool FPreparedStop::RunTest(const FString &)
     TestTrue(TEXT("Counter perceived takeoff"), M.Bot(3, .05f).Ultimate);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOutletAfterSwat, "T3.Policy.OutletAfterSwat",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOutletAfterSwat, "T3.Policy.OutletAfterSwat")
 
 bool FOutletAfterSwat::RunTest(const FString &)
 {
@@ -854,8 +837,7 @@ bool FOutletAfterSwat::RunTest(const FString &)
              HoopsAI::Gap(M.Plans[1].Target, M.A[0].P) >= M.T.Partner.LaneClearM);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVerticalContest, "T3.Policy.VerticalContest",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FVerticalContest, "T3.Policy.VerticalContest")
 bool FVerticalContest::RunTest(const FString &)
 {
     FMatch M;
@@ -886,8 +868,7 @@ bool FVerticalContest::RunTest(const FString &)
     TestEqual(TEXT("Track blocked contested shots"), M.Audit.ContestedBlocks, 1);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBravadoRead, "T3.Policy.Bravado",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBravadoRead, "T3.Policy.Bravado")
 bool FBravadoRead::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -931,8 +912,7 @@ bool FBravadoRead::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBravadoContact, "T3.Policy.BravadoContact",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBravadoContact, "T3.Policy.BravadoContact")
 bool FBravadoContact::RunTest(const FString &)
 {
     // Swap control at the same rim. The defending controller jumps on
@@ -972,4 +952,3 @@ bool FBravadoContact::RunTest(const FString &)
     }
     return true;
 }
-#endif

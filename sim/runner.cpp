@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
     FName lineup[6];
     for (int i = 0; i < 6; ++i) {
         lineup[i] = FName(argv[4+i]);
-        auto* row = RimBridge::GRosterTable->FindRow<FAthleteRow>(lineup[i]);
+        auto* row = RimBridge::GRosterTable->FindRow(lineup[i]);
         if (!row || !row->InPublicPool()) fail("Invalid player");
         for (int j = 0; j < i; ++j)
             if (lineup[i] == lineup[j]) fail("Duplicate player");

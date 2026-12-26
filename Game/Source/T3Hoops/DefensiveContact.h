@@ -26,7 +26,4 @@ namespace DefensiveContact
     bool BlowBy(FMatch& M,int H,int D,bool Attached);
     void Cut(FMatch& M,int I,FVector2D Velocity);
     FVector2D Travel(const FMatch& M,int I,FVector2D Delta);
-#if WITH_EDITOR
-    void Proof(FMatch& M,int I,FCommands& C);
-#endif
 }

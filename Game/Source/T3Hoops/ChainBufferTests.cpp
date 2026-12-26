@@ -1,7 +1,6 @@
 #include "Match.h"
 #include "DribbleRead.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // 3v3 (Critic b0018): a human B pressed late in a dribble move is buffered and chains at the move's
 // chain point, so a follow-up press never meets a dead gap (FMatch::BufferChain).
@@ -43,8 +42,7 @@ static void Until(FMatch& M,float Age)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChainBufferTest,"T3.Rules.ChainBuffer",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FChainBufferTest, "T3.Rules.ChainBuffer")
 
 bool FChainBufferTest::RunTest(const FString&)
 {
@@ -129,4 +127,3 @@ bool FChainBufferTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

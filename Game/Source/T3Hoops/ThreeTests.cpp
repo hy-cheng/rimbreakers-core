@@ -1,11 +1,9 @@
 #include "Match.h"
 #include "Scouting.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FActiveRosterTest,"T3.Roster.ActiveSlots",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FActiveRosterTest, "T3.Roster.ActiveSlots")
 bool FActiveRosterTest::RunTest(const FString&)
 {
     FMatch M;
@@ -54,8 +52,7 @@ bool FActiveRosterTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReceiverRulesTest,"T3.Roster.ReceiverRules",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FReceiverRulesTest, "T3.Roster.ReceiverRules")
 bool FReceiverRulesTest::RunTest(const FString&)
 {
     for (int Size:{2,3})
@@ -118,8 +115,7 @@ bool FReceiverRulesTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FThreePossessionTest,"T3.Roster.ThirdAthlete",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FThreePossessionTest, "T3.Roster.ThirdAthlete")
 bool FThreePossessionTest::RunTest(const FString&)
 {
     FName Names[]={"ishani_menon","mina_takahashi","sina_taufa","ji_yeon_park","amara_okafor","luana_ferraz"};
@@ -189,4 +185,3 @@ bool FThreePossessionTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

@@ -1,6 +1,5 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace
 {
@@ -19,8 +18,7 @@ FMatch LegendaryCourt()
     return M;
 }
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLegendaryFreezeTest,"T3.Rules.LegendaryFreeze",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLegendaryFreezeTest, "T3.Rules.LegendaryFreeze")
 bool FLegendaryFreezeTest::RunTest(const FString&)
 {
     auto M=LegendaryCourt();
@@ -89,8 +87,7 @@ bool FLegendaryFreezeTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLegendaryInputTest,"T3.Rules.LegendaryInput",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLegendaryInputTest, "T3.Rules.LegendaryInput")
 bool FLegendaryInputTest::RunTest(const FString&)
 {
     auto M=LegendaryCourt();
@@ -115,4 +112,3 @@ bool FLegendaryInputTest::RunTest(const FString&)
     TestTrue(TEXT("Human seat only"),!Local.LateActions[2].Buffered && Local.LateActions[3].Buffered);
     return true;
 }
-#endif

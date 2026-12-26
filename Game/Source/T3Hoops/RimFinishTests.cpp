@@ -1,10 +1,8 @@
 #include "Match.h"
 #include "DunkFlight.h"
 #include "FrameMods.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRimFinishTest,"T3.HUD.RimFinish",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+#include "fixture.h"
+CORE_TEST(FRimFinishTest, "T3.HUD.RimFinish")
 bool FRimFinishTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -306,8 +304,7 @@ bool FRimFinishTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrafficGatherTest,"T3.HUD.TrafficGather",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrafficGatherTest, "T3.HUD.TrafficGather")
 bool FTrafficGatherTest::RunTest(const FString&)
 {
     // Critic lay3 at the X edge. Hold X beyond the release, with help
@@ -355,4 +352,3 @@ bool FTrafficGatherTest::RunTest(const FString&)
     TestTrue(TEXT("Carries forward"),H.P.X>Start.X);
     return true;
 }
-#endif

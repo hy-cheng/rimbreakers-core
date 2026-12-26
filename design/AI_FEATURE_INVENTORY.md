@@ -4,7 +4,7 @@ Quick Match | 20 December 2026 | 2v2 and 3v3
 
 **The web game runs the original C++ basketball planners.** Both formats use delayed reads, continuous movement, shot and pass forecasts, team defense and rebound assignments. The 3v3 playbook, switches and help rotations run even without the original off-ball animation library. The largest gameplay differences are in the imported rules for special abilities, ball handling and defender reactions.
 
-This audit compares [the original work order](AI_OVERHAUL_SPEC.md) and [current tuning](AI_TUNING.json) with [the C++ source](../Game/Source/T3Hoops/), [build list](../Web/wasm/build_wasm.ps1), [bridge](../Web/wasm/bridge.cpp), generated loaders and Unreal compatibility shim. Source names below refer to that C++ directory unless a path is given. The final section records runtime checks against a specific binary. Later rebuilds may change the scores.
+This audit compares [the original work order](AI_OVERHAUL_SPEC.md) and [current tuning](AI_TUNING.json) with [the C++ source](../Game/Source/T3Hoops/), build list (studio reference `../Web/wasm/build_wasm.ps1`), bridge (studio reference `../Web/wasm/bridge.cpp`), generated loaders and Unreal compatibility shim. Source names below refer to that C++ directory unless a path is given. The final section records runtime checks against a specific binary. Later rebuilds may change the scores.
 
 ## Reading the parity column
 
@@ -102,9 +102,9 @@ The bridge loads [ABILITIES_V2.json](ABILITIES_V2.json) and resolves counter nam
 
 ## 5. Seeds and reproducibility
 
-[Web entry point](../Web/src/main.ts) accepts a decimal signed 32-bit `?seed=` override, including zero. Missing, malformed and out-of-range values draw a positive 31-bit seed from Web Crypto, with a 1–1,000,000,000 fallback from `Math.random`. Restart rejects the previous seed. Switching team size retains the seed. Instant QA starts a separate 60 s match using the court seed and shows it in the report. Re-run draws again without changing the live match. Closing and reopening QA returns to the court seed.
+Web entry point (studio reference `../Web/src/main.ts`) accepts a decimal signed 32-bit `?seed=` override, including zero. Missing, malformed and out-of-range values draw a positive 31-bit seed from Web Crypto, with a 1–1,000,000,000 fallback from `Math.random`. Restart rejects the previous seed. Switching team size retains the seed. Instant QA starts a separate 60 s match using the court seed and shows it in the report. Re-run draws again without changing the live match. Closing and reopening QA returns to the court seed.
 
-[WasmSimClient](../Web/src/sim/wasmClient.ts) already forwards both seeds unchanged. `sim_start` and `sim_run_qa_60s` call `FMatch::Start`. The CLI's default 119 remains useful for regression testing. Replays require the same build, lineup, format, duration, control mode and input sequence. A 60 s QA run can make different clock and shot choices from the first minute of a 180 s match.
+WasmSimClient (studio reference `../Web/src/sim/wasmClient.ts`) already forwards both seeds unchanged. `sim_start` and `sim_run_qa_60s` call `FMatch::Start`. The CLI's default 119 remains useful for regression testing. Replays require the same build, lineup, format, duration, control mode and input sequence. A 60 s QA run can make different clock and shot choices from the first minute of a 180 s match.
 
 | WASM stream or decision | Initialization and use |
 |---|---|

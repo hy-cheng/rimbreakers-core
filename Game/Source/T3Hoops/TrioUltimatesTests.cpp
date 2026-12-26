@@ -1,8 +1,7 @@
 #include "TrioUltimates.h"
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace TrioUltimateTests
 {
@@ -92,8 +91,7 @@ static void Stage(FMatch& M,int Size,int Caster,const FCase& Case)
     A.Plant=M.T.PlantTime;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUltimateBoundary,"T3.TrioUltimates.Boundary",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FUltimateBoundary, "T3.TrioUltimates.Boundary")
 bool FUltimateBoundary::RunTest(const FString&)
 {
     for (const auto& Case:Cases)
@@ -125,22 +123,20 @@ bool FUltimateBoundary::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_COMPLEX_AUTOMATION_TEST(FK2Kit,"T3.TrioUltimates.Kits",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-void FK2Kit::GetTests(TArray<FString>& Names,TArray<FString>& Commands) const
-{
-    for (int Size:{2,3})
-        for (int N=0;N<int(UE_ARRAY_COUNT(Cases));++N)
-        {
-            Names.Add(FString::Printf(TEXT("%dv%d.%s"),Size,Size,Cases[N].Test));
-            Commands.Add(FString::FromInt(Size*100+N));
-        }
-}
+struct FK2Kit final : CoreTest {
+    FK2Kit() : CoreTest("T3.TrioUltimates.Kits") {}
+    bool RunTest(const FString&) override {
+        for (int n = 0; n < int(UE_ARRAY_COUNT(Cases)); ++n)
+            if (!CheckKit(3, n)) return false;
+        return passed;
+    }
+    bool CheckKit(int Size, int index);
+};
+static FK2Kit kits;
 
-bool FK2Kit::RunTest(const FString& Parameters)
+bool FK2Kit::CheckKit(int Size, int index)
 {
-    const int Code=FCString::Atoi(*Parameters), Size=Code/100;
-    const auto& Case=Cases[Code%100];
+    const auto& Case=Cases[index];
     for (int I=0;I<2*Size;++I)
     {
         FMatch M;
@@ -303,8 +299,7 @@ bool FK2Kit::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioUltimateWindow,"T3.Policy.Three.UltimateWindow",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioUltimateWindow, "T3.Policy.Three.UltimateWindow")
 bool FTrioUltimateWindow::RunTest(const FString&)
 {
     for (const auto& Case : Cases)
@@ -375,8 +370,7 @@ bool FTrioUltimateWindow::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FK2Counter,"T3.TrioUltimates.CounterPriority",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FK2Counter, "T3.TrioUltimates.CounterPriority")
 bool FK2Counter::RunTest(const FString&)
 {
     for (int Side:{0,1})
@@ -431,8 +425,7 @@ bool FK2Counter::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FK2Binding,"T3.TrioUltimates.Binding",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FK2Binding, "T3.TrioUltimates.Binding")
 bool FK2Binding::RunTest(const FString&)
 {
     for (int Size:{2,3})
@@ -507,8 +500,7 @@ bool FK2Binding::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FK2Lane,"T3.TrioUltimates.MovingRelay",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FK2Lane, "T3.TrioUltimates.MovingRelay")
 bool FK2Lane::RunTest(const FString&)
 {
     for (int Size:{2,3})
@@ -551,8 +543,7 @@ bool FK2Lane::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FK2Horn,"T3.TrioUltimates.FinalRelease",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FK2Horn, "T3.TrioUltimates.FinalRelease")
 bool FK2Horn::RunTest(const FString&)
 {
     for (bool Released:{false,true})
@@ -576,4 +567,3 @@ bool FK2Horn::RunTest(const FString&)
     return true;
 }
 }
-#endif

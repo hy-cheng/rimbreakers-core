@@ -1,11 +1,9 @@
 #include "AIScreens.h"
 #include "TrioPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInteriorSwitchTest, "T3.Policy.Team.InteriorSwitch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FInteriorSwitchTest, "T3.Policy.Team.InteriorSwitch")
 bool FInteriorSwitchTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -58,8 +56,7 @@ bool FInteriorSwitchTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFloorBalanceTest, "T3.Policy.Transition.FloorBalance",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFloorBalanceTest, "T3.Policy.Transition.FloorBalance")
 bool FFloorBalanceTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -115,8 +112,7 @@ bool FFloorBalanceTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTransitionCoverageTest, "T3.Policy.Transition.Coverage",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTransitionCoverageTest, "T3.Policy.Transition.Coverage")
 bool FTransitionCoverageTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -209,8 +205,7 @@ bool FTransitionCoverageTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioRolesTest, "T3.Policy.Three.RolesAndCall",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioRolesTest, "T3.Policy.Three.RolesAndCall")
 bool FTrioRolesTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -272,8 +267,7 @@ bool FTrioRolesTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioCoverageTest, "T3.Policy.Three.RotateAndRelease",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioCoverageTest, "T3.Policy.Three.RotateAndRelease")
 bool FTrioCoverageTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -332,8 +326,7 @@ bool FTrioCoverageTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioSwitchTest, "T3.Policy.Three.SwitchAndRecover",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioSwitchTest, "T3.Policy.Three.SwitchAndRecover")
 bool FTrioSwitchTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -393,8 +386,7 @@ bool FTrioSwitchTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioReadsTest, "T3.Policy.Three.TagOrStay",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioReadsTest, "T3.Policy.Three.TagOrStay")
 bool FTrioReadsTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -465,8 +457,7 @@ bool FTrioReadsTest::RunTest(const FString &)
     TestTrue(TEXT("Rotate once and close out"), Recoveries >= 16);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioCheckBackTest, "T3.Policy.Three.CheckBack",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioCheckBackTest, "T3.Policy.Three.CheckBack")
 bool FTrioCheckBackTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -517,8 +508,7 @@ bool FTrioCheckBackTest::RunTest(const FString &)
         }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioTempoTest, "T3.Policy.Three.AdvanceTempo",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioTempoTest, "T3.Policy.Three.AdvanceTempo")
 bool FTrioTempoTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -561,4 +551,3 @@ bool FTrioTempoTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

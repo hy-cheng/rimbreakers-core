@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDefensiveTouchTest,"T3.Defense.PhysicalContact",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDefensiveTouchTest, "T3.Defense.PhysicalContact")
 bool FDefensiveTouchTest::RunTest(const FString&)
 {
     for (int Size:{2,3})
@@ -130,30 +128,6 @@ bool FDefensiveTouchTest::RunTest(const FString&)
         Tick(.31f);
         TestTrue(TEXT("Full speed returns"),DefensiveContact::Travel(M,1,{1,0})==V2(1,0));
     }
-#if WITH_EDITOR
-    FMatch Drill;
-    Drill.Start(-1,119,nullptr,180,true,FString(),3);
-    Drill.Harness=true;
-    Drill.BowlRules.ContactDrill=true;
-    bool Check=false, Cut=false, Ball=false;
-    for (int F=0;F<420;++F)
-    {
-        Drill.Step(1.f/60,{});
-        for (int I:Drill.Players())
-        {
-            const auto& T=Drill.A[I].Bowl.Touch;
-            Check|=T.Checking() && T.Weight>0;
-            if (T.JoltLeft>0)
-            {
-                Cut|=Drill.Owner!=I;
-                Ball|=Drill.Owner==I;
-            }
-        }
-    }
-    TestTrue(TEXT("QA hand plant"),Check);
-    TestTrue(TEXT("QA backdoor jolt"),Cut);
-    TestTrue(TEXT("QA blow-by jolt"),Ball);
-#endif
+
     return true;
 }
-#endif

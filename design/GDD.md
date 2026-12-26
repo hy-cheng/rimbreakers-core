@@ -1,3 +1,5 @@
+> **Historical reference.** Early duo design. These notes describe earlier studio builds. Commands, branches and asset locations are archival. Use the [3v3 build guide](../README.md) and [current contribution policy](../CONTRIBUTING.md).
+
 # T3 / Game design
 
 Working rules for UE 5.9 C++. All numbers are initial playtest values. [Roster](CHARACTERS.md) · [DataTable rows](characters.json)
@@ -11,7 +13,7 @@ Working rules for UE 5.9 C++. All numbers are initial playtest values. [Roster](
 
 ## Art direction
 
-Stage-light a semi-realistic arena with a bright hardwood court, a dark seating bowl and muted materials. Reserve sharp anime cel shading and crisp outlines for characters only. Match their rim light and cast shadows to the arena. See [STYLE_NOTES.md](../Inbox/STYLE_NOTES.md).
+Stage-light a semi-realistic arena with a bright hardwood court, a dark seating bowl and muted materials. Reserve sharp anime cel shading and crisp outlines for characters only. Match their rim light and cast shadows to the arena. See STYLE_NOTES.md (studio reference `../Inbox/STYLE_NOTES.md`).
 
 ## Match (changed in round 2)
 

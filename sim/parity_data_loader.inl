@@ -144,7 +144,7 @@ inline bool Charge(const Object& Root, FChargeRules& C) {
         Flag("bankOverflow") && Flag("awardSpecialActions") && Flag("resetAtHalftime") && Flag("resetAtOvertime");
 }
 
-inline void Ultimates(UDataTable& Roster) {
+inline void Ultimates(RimBridge::RosterTable& Roster) {
     Array Athletes;
     if (!Read("../design/ABILITIES_V2.json", Athletes)) return;
     for (const auto& Item : Athletes) {
@@ -154,7 +154,7 @@ inline void Ultimates(UDataTable& Roster) {
         if (!Data) continue;
         FString Key = Athlete->GetStringField("Name");
         if (Key.IsEmpty()) Key = Athlete->GetStringField("Id");
-        auto* Row = Roster.FindRow<FAthleteRow>(FName(Key));
+        auto* Row = Roster.FindRow(FName(Key));
         if (!Row) continue;
 
         FUltimateTiming T;
@@ -603,7 +603,7 @@ inline bool Ready(const FCourtRules& Rules) {
 }
 } // namespace RimParity
 
-inline RimParity::TimingStatus LoadParityData(FCourtRules& Rules, UDataTable& Roster) {
+inline RimParity::TimingStatus LoadParityData(FCourtRules& Rules, RimBridge::RosterTable& Roster) {
     FChargeRules Charge;
     if (RimParity::Charge(RimParity::Design("CHARGE.json"), Charge)) {
         Rules.Specials = Charge;

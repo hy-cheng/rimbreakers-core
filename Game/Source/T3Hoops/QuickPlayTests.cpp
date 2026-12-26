@@ -1,20 +1,18 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuickPlayRosterTest,"T3.QuickPlay.AllUltimates",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FQuickPlayRosterTest, "T3.QuickPlay.AllUltimates")
 bool FQuickPlayRosterTest::RunTest(const FString&)
 {
-    const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    const auto* Table=RimBridge::GRosterTable.get();
     auto Ids=Table->GetRowNames();
     if (!TestEqual(TEXT("Roster size"),Ids.Num(),26)) return false;
     Ids.Remove(FName("james")); // No Ultimate to exercise.
-    Ids.Sort(FNameLexicalLess());
+    Ids.Sort([](FName a, FName b) { return a.ToString().Data < b.ToString().Data; });
     for (bool Earned:{false,true})
     for (int N=0; N<Ids.Num(); ++N)
     {
-        const bool Scorer=Table->FindRow<FAthleteRow>(Ids[N],TEXT("Ultimate"))->UltimatePoints!=0;
+        const bool Scorer=Table->FindRow(Ids[N])->UltimatePoints!=0;
         const int I=Scorer?0:2;
         FName Lineup[4];
         for (int J=0; J<4; ++J) Lineup[J]=Ids[(N+J+Ids.Num()-I)%Ids.Num()];
@@ -67,7 +65,7 @@ bool FQuickPlayRosterTest::RunTest(const FString&)
             for (int K=0; K<330 && M.Phase!=EPlay::Inbound; ++K)
             {
                 M.Travel(1.f/60);
-                if (!TestFalse(Name+TEXT(" finite flight"),M.Ball.ContainsNaN() || !FMath::IsFinite(M.Z))) return false;
+                if (!TestFalse(Name+TEXT(" finite flight"),(!std::isfinite(M.Ball.X) || !std::isfinite(M.Ball.Y)) || !FMath::IsFinite(M.Z))) return false;
             }
             TestTrue(Name+TEXT(" points and dead ball"),M.Score[0]==D.UltimatePoints && M.Phase==EPlay::Inbound);
             for (int K=0; K<600 && M.Phase==EPlay::Inbound; ++K) M.Step(1.f/60,{});
@@ -79,4 +77,3 @@ bool FQuickPlayRosterTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

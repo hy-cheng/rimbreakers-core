@@ -36,7 +36,7 @@ No new AI decisions. Both actions fire from the defender's movement and contact 
 * **Inventory first** (Reviews\Anim\ANIM_INVENTORY.md). Candidates to reuse: body-up and seal contact poses from containment, Trio_ScreenBump, the DefenderReact stumbles for the attacker's jolt.
 * **Trace what's missing from reference video** with Tools\VideoMocap: hand-check reach layers (L and R), the two-hand jam (L and R approach), a late-reach whiff, and the attacker's jolt reaction (front and side). Find good footage of off-ball hand-checking and of jamming a backdoor cutter. @kaka_animator is the preferred source, with real game footage as backup. Footage stays local in Game\Saved\RefCache.
 * Paired timing: the defender's hand contact frame lines up with the jolt start frame (±1 frame).
-* Reference-vs-ours side-by-sides go to e13thinkpad by default (never committed or shipped).
+* Reference-vs-ours side-by-sides go to studio laptop by default (never committed or shipped).
 
 ## Done when
 

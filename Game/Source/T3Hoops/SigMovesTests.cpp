@@ -1,10 +1,8 @@
 #include "Match.h"
 #include "PowerDunks.h"
 #include "HandleRhythm.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSigMovesTest,"T3.Rules.SigMoves",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+#include "fixture.h"
+CORE_TEST(FSigMovesTest, "T3.Rules.SigMoves")
 bool FSigMovesTest::RunTest(const FString&)
 {
     using E=SigMoves::ETake;
@@ -107,19 +105,18 @@ bool FSigMovesTest::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSigMovesDataTest,"T3.Rules.SigMovesData",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSigMovesDataTest, "T3.Rules.SigMovesData")
 bool FSigMovesDataTest::RunTest(const FString&)
 {
     // Every hero ships a loadout that fits its buttons and its requirements. Turbo only.
     FMatch M;
     M.Start(0,119,nullptr,180,false,FString(),3);
-    const auto* Roster=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
     int Heroes=0;
-    for (const auto& Row : Roster->GetRowMap())
+    for (const auto& Row : Roster->GetRowNames())
     {
-        const auto& D=*reinterpret_cast<const FAthleteRow*>(Row.Value);
+        const auto& D=*Roster->FindRow(Row);
         const auto L=SigMoves::Defaults(D.Id);
         ++Heroes;
         int Equipped=0;
@@ -146,8 +143,7 @@ bool FSigMovesDataTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSigMovesShammgodTest,"T3.Rules.SigMovesShammgod",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSigMovesShammgodTest, "T3.Rules.SigMovesShammgod")
 bool FSigMovesShammgodTest::RunTest(const FString&)
 {
     double RightSide=0; // The right-hand take's lateral travel, which the left hand mirrors.
@@ -192,8 +188,7 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSigMovesTracedTest,"T3.Rules.SigMovesTraced",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FSigMovesTracedTest, "T3.Rules.SigMovesTraced")
 bool FSigMovesTracedTest::RunTest(const FString&)
 {
     using E=SigMoves::ETake;
@@ -301,8 +296,7 @@ bool FSigMovesTracedTest::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStickDribbleTest,"T3.Rules.StickDribble",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FStickDribbleTest, "T3.Rules.StickDribble")
 bool FStickDribbleTest::RunTest(const FString&)
 {
     // Optional right stick on Animator 14's double-crossover take: a flick plays OB_DoubleCross
@@ -426,4 +420,3 @@ bool FStickDribbleTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

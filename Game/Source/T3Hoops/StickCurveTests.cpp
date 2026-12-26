@@ -1,9 +1,7 @@
 #include "StickCurve.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStickCurveTest,"T3.Controls.StickCurve",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FStickCurveTest, "T3.Controls.StickCurve")
 
 // The analog move stick: 20% to 100% deflection maps to 0% to 100% speed, radially, with a gentle curve.
 bool FStickCurveTest::RunTest(const FString&)
@@ -51,4 +49,3 @@ bool FStickCurveTest::RunTest(const FString&)
     TestEqual(TEXT("Exponent 1 is a straight rescale"),Linear.Speed(.6f),.5f,1e-5f);
     return true;
 }
-#endif

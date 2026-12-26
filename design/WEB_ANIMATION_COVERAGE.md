@@ -66,16 +66,16 @@ These ratings concern body animation. The simulation can still move the ball, ap
 | Family | Existing coverage and missing beats | Native reference |
 |---|---|---|
 | Double crossover and triple threat | Generic crossover and pump fake. Missing the second transfer, jab, retreat, reset and jab-to-go distinction. | [Handle selector](../Game/Source/T3Hoops/OffenseView.h), [jab tracks](../Game/Source/T3Hoops/TripleThreatMotion.h) |
-| Post scoring | Post lean exists. Missing a clear back-down bump, drop-step pivot, shoulder shield and one-arm hook. | [Post motion](../Game/Source/T3Hoops/PostMotion.h) |
+| Post scoring | Post lean exists. Missing a clear back-down bump, drop-step pivot, shoulder shield and one-arm hook. | Post motion (retired at 5b5603d, `../Game/Source/T3Hoops/PostMotion.h`) |
 | Dunk variations | Shared gather and airborne pose with some special overrides. Eight native tracks A, B, C, E, F, G, H and I lack a corresponding eight-way body selection. Prioritize takeoff, ball path, rim contact, hang and landing. | [Dunk tracks](../Game/Source/T3Hoops/DunkTracks.inl) |
-| Alley-oop, putback and jump pass | Jump-pass legs and an alley-oop cue exist. Missing clear catch-to-slam, rebound-to-tip and airborne throw transitions. | [Athlete view](../Game/Source/T3Hoops/AthleteView.cpp), [jump pass](../Game/Source/T3Hoops/JumpPassView.h) |
-| Off-ball and loose ball | Running and guarding exist. Missing call-for-ball, deny stance, cut plant, interception catch and loose-ball scoop into a turn. | [Athlete view](../Game/Source/T3Hoops/AthleteView.cpp), [secondary motion](../Game/Source/T3Hoops/SecondaryMotion.h) |
+| Alley-oop, putback and jump pass | Jump-pass legs and an alley-oop cue exist. Missing clear catch-to-slam, rebound-to-tip and airborne throw transitions. | Athlete view (retired at 5b5603d, `../Game/Source/T3Hoops/AthleteView.cpp`), jump pass (retired at 5b5603d, `../Game/Source/T3Hoops/JumpPassView.h`) |
+| Off-ball and loose ball | Running and guarding exist. Missing call-for-ball, deny stance, cut plant, interception catch and loose-ball scoop into a turn. | Athlete view (retired at 5b5603d, `../Game/Source/T3Hoops/AthleteView.cpp`), secondary motion (retired at 5b5603d, `../Game/Source/T3Hoops/SecondaryMotion.h`) |
 | Defensive contact | Reach, block, hands-up and stun exist. Missing whiff recovery, fly-by turn, hand-check recoil, two-hand jam, attacker jolt and distinct light versus hard screen impacts. | [Defense brief](DEFENSIVE_CONTACT.md), [screen study](../THIRD_PARTY.md#screen-impact-motion-study) |
-| Falls and recovery | Generic low stun and landing compression. Missing directional ankle break, backward fall, seated recovery, get-up, contested stagger and return pickup. | [Native reactions](../Game/Source/T3Hoops/AthleteView.cpp), [secondary timing](../Game/Source/T3Hoops/SecondaryMotion.h) |
+| Falls and recovery | Generic low stun and landing compression. Missing directional ankle break, backward fall, seated recovery, get-up, contested stagger and return pickup. | Native reactions (retired at 5b5603d, `../Game/Source/T3Hoops/AthleteView.cpp`), secondary timing (retired at 5b5603d, `../Game/Source/T3Hoops/SecondaryMotion.h`) |
 
 ## Signatures and ultimates
 
-The [roster](ABILITIES_V2.json) supplies the descriptions below. Six quick-match players have twelve pose hooks in [home](../Web/src/render/2d/moves/homeSpecials.ts) and [away](../Web/src/render/2d/moves/awaySpecials.ts) code. A hook can be a lean or arm adjustment. It does not prove a complete sequence. The other ten named pairs are expansion work if those players return. The boss row has no named pair in this manifest.
+The [roster](ABILITIES_V2.json) supplies the descriptions below. Six quick-match players have twelve pose hooks in home (studio reference `../Web/src/render/2d/moves/homeSpecials.ts`) and away (studio reference `../Web/src/render/2d/moves/awaySpecials.ts`) code. A hook can be a lean or arm adjustment. It does not prove a complete sequence. The other ten named pairs are expansion work if those players return. The boss row has no named pair in this manifest.
 
 | Player | Signature | Ultimate | Web |
 |---|---|---|---|
@@ -96,10 +96,10 @@ The [roster](ABILITIES_V2.json) supplies the descriptions below. Six quick-match
 | Saran | Hex Lock - Trap the dribbler in a hex zone that slows them. | Strip & Flip - Strip the dribbler and flick it to a teammate. | Outside web lineup |
 | Jade | Slingshot - Fire a fast outlet pass that gives the catcher a turbo boost. | Air Mail - A frontcourt laser to a teammate for a thunder slam. | Outside web lineup |
 
-**Integration gap.** The [rig](../Web/src/render/cartoonRig.ts) consumes the pose overrides. The separate front and behind special effects and the [move floor and VFX helpers](../Web/src/render/2d/moves/basketballMoves.ts) have definitions but no callers in the web source reviewed. Test one move at a time before adding more art. Confirm that its tell, action and recovery read without effects.
+**Integration gap.** The rig (studio reference `../Web/src/render/cartoonRig.ts`) consumes the pose overrides. The separate front and behind special effects and the move floor and VFX helpers (studio reference `../Web/src/render/2d/moves/basketballMoves.ts`) have definitions but no callers in the web source reviewed. Test one move at a time before adding more art. Confirm that its tell, action and recovery read without effects.
 
 ## Evidence and limits
 
-Six 60-second AI simulations at 60 Hz used seeds 119, 88123 and 42 in both team sizes. A temporary Node probe read the live WASM state and evaluated the web action selector and move classifier. It saw 1,156 chest-pass and 160 bounce-pass player frames choose the same base pass action with no subtype. These are frame counts, not pass counts. A pose label can persist after a play. The audit therefore checked the [selector](../Web/src/render/cartoonRig.ts) and [bridge](../Web/wasm/bridge.cpp) as well. The bridge exposes the pose string but lacks a general current move clip and normalized animation phase.
+Six 60-second AI simulations at 60 Hz used seeds 119, 88123 and 42 in both team sizes. A temporary Node probe read the live WASM state and evaluated the web action selector and move classifier. It saw 1,156 chest-pass and 160 bounce-pass player frames choose the same base pass action with no subtype. These are frame counts, not pass counts. A pose label can persist after a play. The audit therefore checked the selector (studio reference `../Web/src/render/cartoonRig.ts`) and bridge (studio reference `../Web/wasm/bridge.cpp`) as well. The bridge exposes the pose string but lacks a general current move clip and normalized animation phase.
 
 This is a source and simulation audit, not a frame-by-frame visual review. Rare moves absent from those runs were judged from source. No gameplay, artwork or timing was changed.

@@ -2,8 +2,7 @@
 #include "ShotOpenness.h"
 #include "GuardFootwork.inl"
 #include "DriveSpace.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 namespace LockdownFixture
 {
@@ -34,8 +33,7 @@ int Set(FMatch& M,int Size=2)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrapReachTest,"T3.Defense.TrapReach",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrapReachTest, "T3.Defense.TrapReach")
 bool FTrapReachTest::RunTest(const FString&)
 {
     for (int Size:{2,3})
@@ -83,8 +81,7 @@ bool FTrapReachTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContainmentRulesTest,"T3.Defense.Containment",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FContainmentRulesTest, "T3.Defense.Containment")
 bool FContainmentRulesTest::RunTest(const FString&)
 {
     FMatch M;
@@ -148,8 +145,7 @@ bool FContainmentRulesTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDefenseMoveTest,"T3.Defense.BlowBy",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDefenseMoveTest, "T3.Defense.BlowBy")
 bool FDefenseMoveTest::RunTest(const FString&)
 {
     FMatch M;
@@ -221,8 +217,7 @@ bool FDefenseMoveTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLockdownControlTest,"T3.Defense.Lockdown",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLockdownControlTest, "T3.Defense.Lockdown")
 bool FLockdownControlTest::RunTest(const FString&)
 {
     FMatch M;
@@ -296,8 +291,7 @@ bool FLockdownControlTest::RunTest(const FString&)
     TestEqual(TEXT("Handler take"),M.DefenseClip(0),M.DefenseRules.Cutoff_Decel);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHandlerMotionTest,"T3.Defense.HandlerMotion",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHandlerMotionTest, "T3.Defense.HandlerMotion")
 bool FHandlerMotionTest::RunTest(const FString&)
 {
     FMatch M;
@@ -374,8 +368,7 @@ bool FHandlerMotionTest::RunTest(const FString&)
     TestEqual(TEXT("Far hip"),M.DefenseClip(0),R.BallProtect_L);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGuardStrideTest,"T3.Defense.Stride",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FGuardStrideTest, "T3.Defense.Stride")
 bool FGuardStrideTest::RunTest(const FString&)
 {
     FMatch M;
@@ -427,8 +420,7 @@ bool FGuardStrideTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTurnRunTest,"T3.Defense.TurnAndRun",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTurnRunTest, "T3.Defense.TurnAndRun")
 bool FTurnRunTest::RunTest(const FString&)
 {
     FMatch M;
@@ -488,8 +480,7 @@ bool FTurnRunTest::RunTest(const FString&)
     TestTrue(TEXT("Run locomotion catches and re-sets"),Ran && G.RunTarget<0 && M.IsLockedDown(2));
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadeTest,"T3.Defense.Shade",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FShadeTest, "T3.Defense.Shade")
 bool FShadeTest::RunTest(const FString&)
 {
     FMatch M;
@@ -535,8 +526,7 @@ bool FShadeTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDriveSpaceTest,"T3.Defense.DriveSpace",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FDriveSpaceTest, "T3.Defense.DriveSpace")
 bool FDriveSpaceTest::RunTest(const FString&)
 {
     FMatch M;
@@ -689,8 +679,7 @@ bool FDriveSpaceTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFramePressureTest,"T3.Defense.FramePressure",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFramePressureTest, "T3.Defense.FramePressure")
 bool FFramePressureTest::RunTest(const FString&)
 {
     FMatch M;
@@ -744,8 +733,7 @@ bool FFramePressureTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLockMotorTest,"T3.Defense.LockMotor",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLockMotorTest, "T3.Defense.LockMotor")
 bool FLockMotorTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -824,8 +812,7 @@ bool FLockMotorTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrackingDrill,"T3.Defense.PacedTracking",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrackingDrill, "T3.Defense.PacedTracking")
 bool FTrackingDrill::RunTest(const FString&)
 {
     // PadSweep/human_speed.py Pace(seed).reaction() for the six official seeds.
@@ -889,4 +876,3 @@ bool FTrackingDrill::RunTest(const FString&)
     }
     return true;
 }
-#endif

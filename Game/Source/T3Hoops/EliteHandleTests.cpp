@@ -1,7 +1,6 @@
 #include "Match.h"
 #include "DribbleRead.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // 3v3 handle skill (director, 19 Dec; DribbleRead.h): clean dribble chains at a chance rising smoothly
 // with Handle, ball security and the bite on a clean chain rising from Handle 80 to 99, and the Shammgod
@@ -47,8 +46,7 @@ static void Chain(FMatch& M,TFunctionRef<void()> BetweenMoves)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEliteHandleChainTest,"T3.Rules.EliteHandleChain",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FEliteHandleChainTest, "T3.Rules.EliteHandleChain")
 bool FEliteHandleChainTest::RunTest(const FString&)
 {
     using namespace EliteHandleTest;
@@ -104,8 +102,7 @@ bool FEliteHandleChainTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEliteHandleSecurityTest,"T3.Rules.EliteHandleSecurity",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FEliteHandleSecurityTest, "T3.Rules.EliteHandleSecurity")
 bool FEliteHandleSecurityTest::RunTest(const FString&)
 {
     using namespace EliteHandleTest;
@@ -158,8 +155,7 @@ bool FEliteHandleSecurityTest::RunTest(const FString&)
 }
 
 // Legacy coverage (not a 3v3 gate): other formats keep the repeat rule and the unscaled strip chance.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEliteHandleOtherFormatsTest,"T3.Legacy.EliteHandleOtherFormats",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FEliteHandleOtherFormatsTest, "T3.Legacy.EliteHandleOtherFormats")
 bool FEliteHandleOtherFormatsTest::RunTest(const FString&)
 {
     using namespace EliteHandleTest;
@@ -174,8 +170,7 @@ bool FEliteHandleOtherFormatsTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShammgodAnyHandleTest,"T3.Rules.ShammgodAnyHandle",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FShammgodAnyHandleTest, "T3.Rules.ShammgodAnyHandle")
 bool FShammgodAnyHandleTest::RunTest(const FString&)
 {
     // LT+B fires the equipped Shammgod at any Handle, like every other Signature Move.
@@ -199,4 +194,3 @@ bool FShammgodAnyHandleTest::RunTest(const FString&)
         }
     return true;
 }
-#endif

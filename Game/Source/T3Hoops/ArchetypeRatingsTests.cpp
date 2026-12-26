@@ -1,12 +1,10 @@
 #include "HoopsData.h"
 #include "SigMoves.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // Default budgets are 420 for original heroes and 430 for expansions. Val has 442. The
 // Shammgod handlers (Ji-Yeon, Ishani, Tala) can equip it. The Shammgod has no rating gate (director, 19 Dec).
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchetypeRatingsTest,"T3.Roster.ArchetypeRatings",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FArchetypeRatingsTest, "T3.Roster.ArchetypeRatings")
 bool FArchetypeRatingsTest::RunTest(const FString&)
 {
     struct FLine { const TCHAR* Id; const TCHAR* Star; int Pace, Handle, Finish, Range, Steal, Block, Power; };
@@ -36,12 +34,12 @@ bool FArchetypeRatingsTest::RunTest(const FString&)
         {TEXT("teo"),TEXT("Rim Protector"),42,42,82,31,51,88,94},
         {TEXT("zane"),TEXT("Highflyer"),79,52,93,39,41,58,68},
         {TEXT("defne_aksoy"),TEXT("Rim Protector"),62,34,46,54,58,90,76}};
-    const auto* Roster=LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"));
+    const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
-    TestEqual(TEXT("Standard heroes plus James"),Roster->GetRowMap().Num(),int32(UE_ARRAY_COUNT(Table))+1);
+    TestEqual(TEXT("Standard heroes plus James"),Roster->GetRowNames().Num(),int32(UE_ARRAY_COUNT(Table))+1);
     for (const auto& L:Table)
     {
-        const auto* D=Roster->FindRow<FAthleteRow>(FName(L.Id),TEXT("Ratings"),false);
+        const auto* D=Roster->FindRow(FName(L.Id));
         if (!TestNotNull(L.Id,D)) continue;
         const FString Id(L.Id);
         TestEqual(Id+TEXT(" archetype"),D->StarArchetype.ToString(),FString(L.Star));
@@ -59,16 +57,16 @@ bool FArchetypeRatingsTest::RunTest(const FString&)
     struct FName2 { const TCHAR* Id; const TCHAR* Short; const TCHAR* Full; };
     for (const FName2& N:{FName2{TEXT("sina_taufa"),TEXT("Ruby"),TEXT("Ruby Taufa")},
                           FName2{TEXT("nour_el_sayed"),TEXT("Jade"),TEXT("Jade El-Sayed")}})
-        if (const auto* D=Roster->FindRow<FAthleteRow>(FName(N.Id),TEXT("Names"),false))
+        if (const auto* D=Roster->FindRow(FName(N.Id)))
         {
             TestEqual(FString(N.Id)+TEXT(" display name"),D->DisplayName,FString(N.Short));
             TestEqual(FString(N.Id)+TEXT(" full name"),D->FullName,FString(N.Full));
         }
         else AddError(FString(N.Id)+TEXT(" row missing"));
-    for (const auto& Pair:Roster->GetRowMap())
+    for (const auto& Pair:Roster->GetRowNames())
     {
-        const auto* D=reinterpret_cast<const FAthleteRow*>(Pair.Value);
-        TestFalse(Pair.Key.ToString()+TEXT(" shows no old name"),
+        const auto* D=Roster->FindRow(Pair);
+        TestFalse(Pair.ToString()+TEXT(" shows no old name"),
             D->DisplayName.Contains(TEXT("Sina"))||D->FullName.Contains(TEXT("Sina"))||
             D->DisplayName.Contains(TEXT("Nour"))||D->FullName.Contains(TEXT("Nour")));
     }
@@ -79,15 +77,14 @@ bool FArchetypeRatingsTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Shammgod move"),Move)) return false;
     TestTrue(TEXT("Shammgod has no rating gate"),Move->MinHandle<=0.f);
     TSet<FName> Handlers;
-    for (const auto& Pair:Roster->GetRowMap())
+    for (const auto& Pair:Roster->GetRowNames())
     {
-        const auto* D=reinterpret_cast<const FAthleteRow*>(Pair.Value);
-        if (SigMoves::Defaults(Pair.Key).BId!=Shammgod) continue;
-        Handlers.Add(Pair.Key);
-        TestTrue(Pair.Key.ToString()+TEXT(" can equip the Shammgod"),SigMoves::CanEquip(Shammgod,'B',float(D->Handle)));
+        const auto* D=Roster->FindRow(Pair);
+        if (SigMoves::Defaults(Pair).BId!=Shammgod) continue;
+        Handlers.Add(Pair);
+        TestTrue(Pair.ToString()+TEXT(" can equip the Shammgod"),SigMoves::CanEquip(Shammgod,'B',float(D->Handle)));
     }
     TestTrue(TEXT("Shammgod handlers are Ji-Yeon, Ishani and Tala"),Handlers.Num()==3 &&
         Handlers.Contains("ji_yeon_park") && Handlers.Contains("ishani_menon") && Handlers.Contains("tala_dizon"));
     return true;
 }
-#endif

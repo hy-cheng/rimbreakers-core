@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHornScoring,"T3.Rules.HornScoring",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHornScoring, "T3.Rules.HornScoring")
 bool FHornScoring::RunTest(const FString&)
 {
     constexpr float TickS=1.f/60;
@@ -98,4 +96,3 @@ bool FHornScoring::RunTest(const FString&)
     }
     return true;
 }
-#endif

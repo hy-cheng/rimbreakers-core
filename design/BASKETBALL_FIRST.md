@@ -4,7 +4,7 @@
 
 ## Owner decisions and release tracker
 
-The studio director owns design decisions and documentation. B1 owns pace measurement and [MeasureBasketball.py](../Tools/MeasureBasketball.py). [3v3 match production](3V3_PRODUCTION.md) proceeds alongside 2v2. Campaign work is out of scope.
+The studio director owns design decisions and documentation. B1 owns pace measurement and MeasureBasketball.py (studio reference `../Tools/MeasureBasketball.py`). [3v3 match production](3V3_PRODUCTION.md) proceeds alongside 2v2. Campaign work is out of scope.
 
 * **G2 and AI.** Ordinary paid dunks and posters start at most 3.50 m from the attacking rim. Alley-oops must **catch** within 4.50 m in horizontal rim distance. Receiver position at throw and pass length do not establish catch distance. Check the projected catch and actual catch. No long poster or long catch exemption.
 * **Dunk C and G only.** Preserve the authored long windows, C at 5.5–6.5 m and G at 5.5–7.5 m. As an initial design interpretation of “high”, require Finish ≥80 **or** Power ≥80, a legal turbo drive with full ordinary cost, and either a true breakaway or an uncontested lane. A breakaway requires both opponents behind the carrier relative to the attacking rim and a clear path. Use the existing Open test for the uncontested lane. Keep late defensive blocks legal. No long-range poster conversion, fallback to an unrelated long take, free gather or automatic score. Reserve G's outer band above 6.5 m. Initial rarity target ≤1 long C/G start per team per 180 s on average. Report both clips separately. Preserve earned Skywire's existing band. G2 owns a single eligibility query for live play and AI forecasts.
@@ -189,7 +189,7 @@ On wide cuts, verify that Behind the Play holds its centreline position, fixed s
 
 ### Reproduction and limits
 
-Run [MeasureBasketball.py](../Tools/MeasureBasketball.py) with `python -B Tools/MeasureBasketball.py` from the repository root. It calls the existing [Round 6 Balance reader](../Game/Build/Round6/Balance.py) on the two archived committed Scout logs in `Game/Build/R6Runs`, then reconciles possession events, field goals, meter income, scores and signature totals. Logs are local build products. The script accepts their paths as arguments. No new game run, table refresh, packaging or Demo changes were needed. The repository's [GDD](GDD.md) describes an earlier 180 s format. The INI, Scout timestamps and `FMatch::Step` take precedence for this snapshot.
+Run MeasureBasketball.py (studio reference `../Tools/MeasureBasketball.py`) with `python -B Tools/MeasureBasketball.py` from the repository root. It calls the existing Round 6 Balance reader (studio reference `../Game/Build/Round6/Balance.py`) on the two archived committed Scout logs in `Game/Build/R6Runs`, then reconciles possession events, field goals, meter income, scores and signature totals. Logs are local build products. The script accepts their paths as arguments. No new game run, table refresh, packaging or Demo changes were needed. The repository's [GDD](GDD.md) describes an earlier 180 s format. The INI, Scout timestamps and `FMatch::Step` take precedence for this snapshot.
 
 | Seed | Seconds | Score | IDs / completed | Passes | Signatures used / reachable | Ultimates |
 |---|---:|---|---:|---:|---:|---:|

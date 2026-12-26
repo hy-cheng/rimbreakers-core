@@ -1,10 +1,8 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLayClockTest,"T3.HUD.LayClock",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FLayClockTest, "T3.HUD.LayClock")
 
 bool FLayClockTest::RunTest(const FString&)
 {
@@ -70,4 +68,3 @@ bool FLayClockTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

@@ -1,10 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
-#include "Engine/DataTable.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenContactTest,"T3.Defense.ScreenContact",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScreenContactTest, "T3.Defense.ScreenContact")
 bool FScreenContactTest::RunTest(const FString&)
 {
     FMatch M;
@@ -65,8 +62,7 @@ bool FScreenContactTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBlindScreenTest,"T3.Defense.BlindScreen",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBlindScreenTest, "T3.Defense.BlindScreen")
 bool FBlindScreenTest::RunTest(const FString&)
 {
     FMatch M;
@@ -108,15 +104,15 @@ bool FBlindScreenTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenBalanceTest,"T3.Defense.ScreenRoster",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScreenBalanceTest, "T3.Defense.ScreenRoster")
 bool FScreenBalanceTest::RunTest(const FString&)
 {
     FMatch M;
     M.Start(-1,119,nullptr,180,true,FString(),3);
     M.Gain(0);
-    TArray<FAthleteRow*> Rows;
-    LoadObject<UDataTable>(nullptr,TEXT("/Game/Hoops/DT_AbilitiesV2.DT_AbilitiesV2"))->GetAllRows(TEXT("Screen balance"),Rows);
+    TArray<const FAthleteRow*> Rows;
+    const auto* table=RimBridge::GRosterTable.get();
+    for (auto id:table->GetRowNames()) Rows.Add(table->FindRow(id));
     int Flat=0,Total=0;
     M.A[1].P={};
     M.A[3].P={0,1};
@@ -143,8 +139,7 @@ bool FScreenBalanceTest::RunTest(const FString&)
         Total>0 && Flat*100>=5*Total && Flat*100<=9*Total);
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenImpactTest,"T3.Defense.ScreenImpactPairs",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScreenImpactTest, "T3.Defense.ScreenImpactPairs")
 bool FScreenImpactTest::RunTest(const FString&)
 {
     FMatch M;
@@ -195,4 +190,3 @@ bool FScreenImpactTest::RunTest(const FString&)
     TestEqual(TEXT("Impact choices leave gameplay randomness untouched"),M.Rand.GetCurrentSeed(),Seed);
     return true;
 }
-#endif

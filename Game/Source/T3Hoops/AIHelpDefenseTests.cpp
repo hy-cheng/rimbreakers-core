@@ -1,14 +1,12 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 #include "Scouting.h"
 #include "AIAdvantage.h"
 
 // Matched half-court starts. Establish an actual blind screen with G5, then
 // let both teams play the entire outgoing possession, including second chances.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpPossessions, "T3.Policy.Help.Possessions",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpPossessions, "T3.Policy.Help.Possessions")
 bool FHelpPossessions::RunTest(const FString &)
 {
     constexpr float Tick = 1.f / 60;
@@ -144,8 +142,7 @@ void Read(FMatch &M)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpRun, "T3.Policy.Help.VisibleRun",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpRun, "T3.Policy.Help.VisibleRun")
 bool FHelpRun::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -220,8 +217,7 @@ bool FHelpRun::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpRotations, "T3.Policy.Help.RotateAndRelease",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpRotations, "T3.Policy.Help.RotateAndRelease")
 bool FHelpRotations::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -285,8 +281,7 @@ bool FHelpRotations::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpStayHome, "T3.Policy.Help.StayHome",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpStayHome, "T3.Policy.Help.StayHome")
 bool FHelpStayHome::RunTest(const FString &)
 {
     for (int Size : {2, 3})
@@ -326,8 +321,7 @@ bool FHelpStayHome::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpScreenRead, "T3.Policy.Help.BlindAndCalled",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpScreenRead, "T3.Policy.Help.BlindAndCalled")
 bool FHelpScreenRead::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -375,8 +369,7 @@ bool FHelpScreenRead::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpApproach, "T3.Policy.Help.ApproachingPick",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpApproach, "T3.Policy.Help.ApproachingPick")
 bool FHelpApproach::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -451,8 +444,7 @@ bool FHelpApproach::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpKickRecovery, "T3.Policy.Help.KickRecovery",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpKickRecovery, "T3.Policy.Help.KickRecovery")
 bool FHelpKickRecovery::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -537,8 +529,7 @@ bool FHelpKickRecovery::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHelpMatchCoverage, "T3.Policy.Help.SharedCoverage",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHelpMatchCoverage, "T3.Policy.Help.SharedCoverage")
 bool FHelpMatchCoverage::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -603,4 +594,3 @@ bool FHelpMatchCoverage::RunTest(const FString &)
     }
     return true;
 }
-#endif

@@ -1,6 +1,6 @@
 # 3v3 AI lab
 
-From a Linux checkout of Core, run a seeded game, change one policy field for both teams, and find where the two games first differ.
+From the [configured Core checkout](../README.md), run a seeded game, change one policy field for both teams, and find where the two games first differ.
 
 ```sh
 python3 -m sim list
@@ -12,13 +12,17 @@ python3 -m sim inspect build/base --poss 1 --against build/trial
 
 Each output path must be new. Omit `--out` for a timestamped folder under `build/runs`. To read a result later, run `python3 -m sim report build/base`. None of these commands modify checked-in tuning or require Live, a renderer, Unreal Engine, a browser, npm packages or studio artwork.
 
+## Court inspector
+
+Run `python3 -m sim inspect build/base --game 1 --html build/replay.html` and open the file locally. It contains six players and every recorded frame. Space toggles playback, arrow keys step, Home and End jump, and the timeline scrubs. Click a jersey to track a player. Append `#614` to the file URL to jump to tick 614. Compare ball coordinates, shot clock, ownership and routes across a possession. For input or renderer QA use the playable client.
+
 ## Build and reproducibility
 
-Use Python 3.10+, GNU Make and GCC with C++20 support for native simulation. The first run compiles the native match translation units, and later runs rebuild affected objects. Use `--jobs 2` to reduce CPU load. Each worker launches a fresh process for each game, keeping static engine state isolated.
+Use CMake as in the quick start. Linux can also build through GNU Make and GCC if CMake is absent. The first run compiles the native match translation units, and later runs rebuild affected objects. Use `--jobs 2` to reduce CPU load. Each worker launches a fresh process for each game, keeping static engine state isolated.
 
-- **WebAssembly** ? Use `--engine wasm` for Live comparisons. Install Emscripten 7.0.5 and Node.js 22 or newer. The tool recognizes `em++` on PATH or a local emsdk installation in `~/.cache/rimbreakers/emsdk-7.0.5`. The executable reads Core files directly through Node. No Web checkout or prebuilt game module is needed.
-- **Native** ? Use `--engine native` for a GCC-only workflow. Native math can change trajectories and game outcomes relative to WebAssembly. Keep the same backend and toolchain throughout an experiment.
-- **Auto** ? On a new schedule, the default uses WebAssembly when both tools are available and GCC otherwise. Replaying a saved schedule defaults to its recorded backend. Comparison rejects different engine types and different ordered schedules.
+- **WebAssembly** Use `--engine wasm` for Live comparisons. On Linux with GNU Make, install Emscripten 7.0.5 and Node.js 22 or newer. The tool recognizes `em++` on PATH or a local emsdk installation in `~/.cache/rimbreakers/emsdk-7.0.5`. The executable reads Core files directly through Node. No Web checkout or prebuilt game module is needed.
+- **Native** Use `--engine native` for a native CMake build. Native math can change trajectories and game outcomes relative to WebAssembly. Keep the same backend and toolchain throughout an experiment.
+- **Auto** On a new schedule, the default uses WebAssembly when both tools are available and native otherwise. Replaying a saved schedule defaults to its recorded backend. Comparison rejects different engine types and different ordered schedules.
 
 To install the optional SDK for one account, with Git, Python and Node already installed, use an empty destination.
 
@@ -58,7 +62,7 @@ Use the game number in paired.csv for the exact seed and direction. Replay only 
 
 - `python3 -m sim inspect build/base --game 1 --poss 3` prints a box score and possession events. Leave out `--poss` for the whole game.
 - Add `--against build/trial` to compare the complete 60 Hz traces and print the first differing tick and fields. The possession filter only affects the printed log. An observed state difference is a starting point for investigating the cause.
-- Trace rows start at tick 0. Player slots 0?2 and 3?5 correspond to each side in lineup order. The rows include ball coordinates, position, route, defensive assignment, plan target and fuel. A target may persist while a different action is being resolved. Enable traces for specific cases to limit storage.
+- Trace rows start at tick 0. Player slots 0-2 and 3-5 correspond to each side in lineup order. The rows include ball coordinates, position, route, defensive assignment, plan target and fuel. A target may persist while a different action is being resolved. Enable traces for specific cases to limit storage.
 
 ## Saved data
 
@@ -73,7 +77,7 @@ Use the game number in paired.csv for the exact seed and direction. Replay only 
 | paired.csv | Both scores, signed home margin change, winner flip and first differing recorded event tick |
 | team_deltas.csv, player_deltas.csv | Candidate minus baseline, with percentage changes expressed in percentage points |
 
-PPP divides total points by all recorded team possession starts. Effective FG% is 100 ? (makes + 0.5 ? made threes) / attempts. Three-point rate is 100 ? three-point attempts / field-goal attempts. Empty denominators stay blank. The contested share uses graded releases. Direct dunks and other finishes can score without a graded shot event. Use the box score for official attempt totals. A scoring event belongs to the possession before the inbound reset.
+PPP divides total points by all recorded team possession starts. Effective FG% is 100 × (makes + 0.5 × made threes) / attempts. Three-point rate is 100 × three-point attempts / field-goal attempts. Empty denominators stay blank. The contested share uses graded releases. Direct dunks and other finishes can score without a graded shot event. Use the box score for official attempt totals. A scoring event belongs to the possession before the inbound reset.
 
 Use a clean commit when publishing a benchmark. The recorded list of local changes does not archive uncommitted source. Inspect the actual CSV and input hashes when comparing results. The tool runs hypothetical matchups, and does not download historical game records.
 

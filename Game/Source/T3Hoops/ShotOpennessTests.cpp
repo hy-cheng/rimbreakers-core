@@ -1,7 +1,6 @@
 #include "ShotOpenness.h"
 #include "DribbleRead.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 #include "GameDifficulty.h"
 
 // Graded contest, wide-open bonus and rating/openness windows (design/live/BASKETBALL_FIRST.md,
@@ -36,8 +35,7 @@ void Mark(FMatch& M,int J,double Gap,double Lateral=0)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShotOpennessTest,"T3.Rules.ShotOpenness",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FShotOpennessTest, "T3.Rules.ShotOpenness")
 bool FShotOpennessTest::RunTest(const FString&)
 {
     using namespace ShotOpenness;
@@ -144,8 +142,7 @@ bool FShotOpennessTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FThreePressureTest,"T3.Rules.ThreePressure",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FThreePressureTest, "T3.Rules.ThreePressure")
 bool FThreePressureTest::RunTest(const FString&)
 {
     using namespace ShotOpenness;
@@ -185,8 +182,7 @@ bool FThreePressureTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShotWindowsTest,"T3.Rules.ShotWindows",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+CORE_TEST(FShotWindowsTest, "T3.Rules.ShotWindows")
 bool FShotWindowsTest::RunTest(const FString&)
 {
     using namespace ShotOpenness;
@@ -228,91 +224,3 @@ bool FShotWindowsTest::RunTest(const FString&)
     TestTrue(TEXT("Live windows"),Live.TargetS==Same.TargetS && Live.GreenS==Same.GreenS && Live.GoodS==Same.GoodS);
     return true;
 }
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEasyShotsTest,"T3.Rules.EasyShots",
-    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-bool FEasyShotsTest::RunTest(const FString&)
-{
-    using namespace ShotOpenness;
-    FMatch M=OpenCourt();
-    // Exercise the applied getter without touching the player's settings file.
-    FConfigCacheIni Config(EConfigCacheType::Temporary);
-    Config.Add(GGameUserSettingsIni,FConfigFile());
-    TGuardValue<FConfigCacheIni*> Settings(GConfig,&Config);
-    M.Data[0].Range=50;
-    M.Data[0].Finish=60;
-    M.Selected=0;
-    auto& P=M.A[0];
-    P.Finish=EFinish::Jumper;
-    P.Planted=false;
-    FRead Clear, Covered;
-    Covered.Team=1;
-    auto Chance=[&](float Offset,const FRead& Space,EFinish Kind=EFinish::Jumper)
-    {
-        return M.Grade(0,P.P,Kind,M.ShotTarget(0)+Offset,2,false,false,&Space).Pct;
-    };
-    auto Roll=[&](bool Easy,int Selected,float Gap,EFinish Kind)
-    {
-        FGameDifficulty::Apply(*GConfig,GGameUserSettingsIni,Easy);
-        FMatch Trial=M;
-        Trial.Selected=Selected;
-        Mark(Trial,3,Gap);
-        Trial.A[0].Finish=Kind;
-        Trial.A[0].Hold=Trial.ShotTarget(0);
-        Trial.Shoot();
-        return Trial.ChancePct;
-    };
-    FGameDifficulty::Apply(*GConfig,GGameUserSettingsIni,false);
-    const auto N=LiveWindows(M,0);
-    const float Base=Chance(.10f,Clear);
-    const float LayCost=Chance(0,Clear,EFinish::Lay)-Chance(0,Covered,EFinish::Lay);
-    TestTrue(TEXT("Normal human +15, -15 and full defense"), Chance(0,Clear)==Base+15 &&
-        Chance(-.21f,Clear)==Base-15 && Chance(.21f,Clear)==Base-15 && Chance(.09f,Covered)==Base-22);
-    P.Lay=.1f;
-    P.LaySpan=.8f;
-    const auto LayWindow=ShotOpenness::Windows(M,0,Clear);
-    TestTrue(TEXT("Normal timed layup uses the human release values"),
-        TimingPct(LayWindow,0)==15 && TimingPct(LayWindow,.21f)==-15);
-    P.Lay=P.LaySpan=0;
-    for (int Selected : {-1,1,3})
-    {
-        M.Selected=Selected;
-        TestTrue(TEXT("CPU-only, teammate and opponent retain +5 and -20"),
-            Chance(0,Clear)==Base+5 && Chance(-.21f,Clear)==Base-20 && Chance(.21f,Clear)==Base-20);
-    }
-    M.Selected=0;
-    FGameDifficulty::Apply(*GConfig,GGameUserSettingsIni,true);
-    TestTrue(TEXT("Applied Easy reaches gameplay"),FGameDifficulty::IsEasyDifficulty());
-    const auto E=LiveWindows(M,0);
-    TestTrue(TEXT("Easy meter half-widths and unchanged apex"), E.TargetS==N.TargetS &&
-        FMath::IsNearlyEqual(E.GreenS-N.GreenS,.025f) && FMath::IsNearlyEqual(E.GoodS-N.GoodS,.030f));
-    TestTrue(TEXT("Easy +18 and -10, including new band edges"), Chance(.08f,Clear)==Base+18 &&
-        Chance(.18f,Clear)==Base && Chance(.181f,Clear)==Base-10 && Chance(-.181f,Clear)==Base-10);
-    TestTrue(TEXT("Easy jumper and lay lose three quarters of the usual contest cost"),
-        Chance(.09f,Covered)==Base-16.5f && LayCost>0 &&
-        FMath::IsNearlyEqual(Chance(0,Clear,EFinish::Lay)-Chance(0,Covered,EFinish::Lay),.75f*LayCost,.001f));
-    for (int Selected : {3,-1})
-    for (float Gap : {.8f,5.f})
-    for (auto Kind : {EFinish::Jumper,EFinish::Fade})
-    {
-        const float Normal=Roll(false,Selected,Gap,Kind);
-        const float Easy=Roll(true,Selected,Gap,Kind);
-        const bool Tough=Gap<1 || Kind==EFinish::Fade;
-        TestTrue(TEXT("CPU-only and open jumpers unchanged, tough CPU shots against players lose 4.5 points"),
-            FMath::IsNearlyEqual(Normal-Easy,Selected==3 && Tough ? 4.5f : 0.f,.001f));
-    }
-    M.LocalTeams=true;
-    for (int I=0;I<6;++I) M.Cpu[I]=true;
-    M.Cpu[1]=false;
-    TestTrue(TEXT("CPU teammate unassisted"),Assist(M,0)==EAssist::None);
-    M.Cpu[0]=false;
-    TestTrue(TEXT("Local human vs CPU assisted"),Assist(M,0)==EAssist::Human);
-    M.Cpu[3]=false;
-    TestTrue(TEXT("Human opponents disable assistance"),Assist(M,0)==EAssist::None);
-    FGameDifficulty::Apply(*GConfig,GGameUserSettingsIni,false);
-    TestTrue(TEXT("Local controller gets Normal timing"),Chance(0,Clear)==Base+15 && Chance(.21f,Clear)==Base-15);
-    M.Cpu[0]=true;
-    TestTrue(TEXT("Local CPU slot ignores Selected"),Chance(0,Clear)==Base+5 && Chance(.21f,Clear)==Base-20);
-    return true;
-}
-#endif

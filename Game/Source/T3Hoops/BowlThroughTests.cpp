@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBowlDriveTest,"T3.Defense.BowlThrough",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FBowlDriveTest, "T3.Defense.BowlThrough")
 bool FBowlDriveTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -106,4 +104,3 @@ bool FBowlDriveTest::RunTest(const FString&)
     TestTrue(TEXT("Off-ball cut leaves possession intact"),M.A[3].Stun>0 && M.Owner==0 && !M.A[1].Stun);
     return true;
 }
-#endif

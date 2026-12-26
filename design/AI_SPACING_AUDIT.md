@@ -5,7 +5,7 @@
 ## What the captures establish
 
 - **Boardwalk, 2:56.** In AI seed 119, ticks 255–286 had four players within 2 m of the carrier near midcourt (|carrier x| ≤ 2 m). At tick 260 the carrier was at (−0.15, −1.28), the approaching screener at (−0.74, −1.44), two defenders at (−1.84, −0.41) and (−1.55, −0.44), and the other outlet at (−4.16, 5.51). The ball was in flight by tick 290. Neither scripted human run reproduced that four-player group at 2:56.
-- **Retro Gym, 2:50.** The capture shows a fresh 18-second clock. At tick 610 the scripted runs were in loose-ball play after a dunk attempt, while AI had a controlled carry. The [QA board](../Web/QA_BOARD.md) predates this binary and supplies no exact input trace. Neither image establishes a stuck route.
+- **Retro Gym, 2:50.** The capture shows a fresh 18-second clock. At tick 610 the scripted runs were in loose-ball play after a dunk attempt, while AI had a controlled carry. The QA board (studio reference `../Web/QA_BOARD.md`) predates this binary and supplies no exact input trace. Neither image establishes a stuck route.
 
 ## Frontcourt measurements
 
@@ -43,7 +43,7 @@ Replace only the assignment at **`AIScreens.cpp:243`** inside the occupied-wing 
         {
             Pop = Spot(M, B.SpotsMTop, -Wing);
             const V2 Ball = M.A[M.Owner].P;
-            auto Clear = [&](V2 At) {
+            auto Clear = & (studio reference `V2 At`) {
                 return Gap(At, Ball) >= B.SpaceM && Gap(At, M.A[J].P) >= B.SpaceM &&
                        LineGap(At, Ball, R.Hoop) >= B.LaneClearM;
             };
@@ -58,5 +58,4 @@ The proposed substitution passed wasm32 Clang syntax checking in memory. No sour
 
 ## Replay recipe
 
-Node 24.11.1, [WASM](../Web/public/sim/rimbreakers_sim.mjs) SHA-256 prefix `3e22bb4b4f20f377` for the binary. Nine regulation games via `_sim_start(0, seed, 180, forceAI, 3)` and 1/60 s steps. Logged all six (x, y) in memory, checking WASM route and target fields using wasm32 structure offsets against snapshot positions, team, owner and live time. Frontcourt means advancing, unfrozen `Carry` time with the carrier across center. Human rows use home offense only. Defense was idle. Hold turbo + right, shoot at x ≥ 7.5 m, trip age >6.5 s or shot clock <2 s, release after 24 ticks. In the called variant tap B once at x ≥ 0 per carry and stand for 96 ticks before resuming. No arena parameter exists in the bridge.
-
+Node 24.11.1, WASM (studio reference `../Web/public/sim/rimbreakers_sim.mjs`) SHA-256 prefix `3e22bb4b4f20f377` for the binary. Nine regulation games via `_sim_start(0, seed, 180, forceAI, 3)` and 1/60 s steps. Logged all six (x, y) in memory, checking WASM route and target fields using wasm32 structure offsets against snapshot positions, team, owner and live time. Frontcourt means advancing, unfrozen `Carry` time with the carrier across center. Human rows use home offense only. Defense was idle. Hold turbo + right, shoot at x ≥ 7.5 m, trip age >6.5 s or shot clock <2 s, release after 24 ticks. In the called variant tap B once at x ≥ 0 per carry and stand for 96 ticks before resuming. No arena parameter exists in the bridge.

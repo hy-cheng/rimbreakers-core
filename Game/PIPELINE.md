@@ -1,6 +1,8 @@
+> **Historical reference.** These notes describe earlier studio builds. Commands, branches and asset locations are archival. Use the [3v3 build guide](../README.md) and [current contribution policy](../CONTRIBUTING.md).
+
 ﻿# RIMBREAKERS continuous builds
 
-From the repository root in Windows PowerShell, use `$run = '.\Game\Build\Run.ps1'`. The runner needs Python 3.12 on PATH, Git with the local LFS objects and UE 5.9 at `A:\Games\UE_5.9`. The old `R6Run.ps1` entry point forwards the same arguments. Keep using the queue for Unreal and UBT.
+From the repository root in Windows PowerShell, use `$run = '.\Game\Build\Run.ps1'`. The runner needs Python 3.12 on PATH, Git with the local LFS objects and UE 5.9 at `the former engine installation`. The old `R6Run.ps1` entry point forwards the same arguments. Keep using the queue for Unreal and UBT.
 
 ## Continuous publish checklist
 
@@ -113,7 +115,7 @@ Owners read the shared logs for dribble outcomes against 50/25/5/20, openness ba
 
 **Final r13 scope, 19 Dec 2026.** The director requires all 13 rows on the R6_SPLIT.md release board, including their integrated checks. The Xbox critic checks every applicable row on the exact packaged SHA. Keep 0bd09e29 as a baseline only.
 
-* **Zero AI out-of-bounds events.** Check both AI ball handlers and off-ball players on the sidelines and baselines, including cuts, catches, chases and defensive recovery. Report any unforced exit with seed, player, possession and clock. Require zero AI out-of-bounds turnovers in the six standard 180-second Scout games and zero in the six [transition games](../Reviews/3v3/R13Transition.md) with matching lineups and seeds increased by 1000. The release runner checks the live turnover events in each CPU-only fixture independently of the native match verdict. Keep the transition logs separate from B1 scoring and exclude human controller probes.
+* **Zero AI out-of-bounds events.** Check both AI ball handlers and off-ball players on the sidelines and baselines, including cuts, catches, chases and defensive recovery. Report any unforced exit with seed, player, possession and clock. Require zero AI out-of-bounds turnovers in the six standard 180-second Scout games and zero in the six transition games (studio reference `../Reviews/3v3/R13Transition.md`) with matching lineups and seeds increased by 1000. The release runner checks the live turnover events in each CPU-only fixture independently of the native match verdict. Keep the transition logs separate from B1 scoring and exclude human controller probes.
 
 * **Transition turbo runner vs a defender level or ahead.** On the virtual Xbox pad at human speed, test both starting positions separately. For each, run straight to the rim and at 10, 20 and 30 degrees to either side. Report angled outcomes separately from straight runs. Record the initial gap, available turbo and finish. Under [BASKETBALL_FIRST](../design/BASKETBALL_FIRST.md), the first defender sprints back with available turbo and gets ahead of the ball below the free-throw line. A lone defender holds the paint. With help, the next defender picks up the handler and the others cover perimeter threats, corners first. Verify a set rim protector triggers a contested finish or poster check. A made contested dunk can be valid. Include a genuine breakaway with everyone caught upcourt as a control.
 * **RT held within 2.5 m.** With turbo available, check immediate lockdown engagement, the pulsing red ring and LOCKDOWN portrait label. Track the 0.7-0.9 m follow gap through direction changes. Compare lateral speed with ordinary defense for the same athlete (+15-25%). Verify hounding footwork, low active hands and hard slides. Release RT and verify disengagement.
@@ -121,7 +123,7 @@ Owners read the shared logs for dribble outcomes against 50/25/5/20, openness ba
 * **Dribble move outcome mix.** On an Xbox pad, make about 20 B moves against a set AI defender at even ratings. Count each resolved move once. Report sample size, counts and percentages for neutral, bite, severe bite and turnover against 50%, 25%, 5% and 20% respectively, each within 8 percentage points. Fail if every move ends in a turnover. Verify AI and humans share the [read and steal windows](../design/CONTROLS.md) and that AI timing, fake reads and overcommitment show human-like errors. Fully test contextual B moves and check LT+B signatures separately. Exclude right-stick dribble flicks, side-to-side doubles, half-circle spins and stick strips from all r13 critic, manual and pad trials. Keep gameplay and existing passing automated units. Right-stick dribble failures do not block r13 or trigger retries. Keep lockdown, recovery, repeated moves, signatures and RT+B blow-bys out of the baseline sample.
 * **Shot meter.** Check jumpers and layups in both cameras on the packaged build. A semi-transparent halo follows the ball, stays the same size throughout the hold and fades outward over no more than one ball diameter. The glow must match the grade as it changes from red → yellow → green → yellow → red. Verify the ka-ching sounds only on your own green shots. A solid, filled or banded meter blocks release.
 * **Player rings.** Check every player ring for direction indicators. Any facing marker blocks release. Verify that the P1/P2 arrows and pass crosshair remain visible when applicable.
-* **Animation quality.** During the r13 pass, rank unrealistic or broken animations by severity in [the critic's animation notes](../Reviews/Anim/r13_critic_anim_notes.md). Only T-poses, frozen animation and a ball detached from the player block release in this review. Record unnatural stepping, sliding feet, jitter, stutter and pops as follow-up notes for the animators.
+* **Animation quality.** During the r13 pass, rank unrealistic or broken animations by severity in the critic's animation notes (studio reference `../Reviews/Anim/r13_critic_anim_notes.md`). Only T-poses, frozen animation and a ball detached from the player block release in this review. Record unnatural stepping, sliding feet, jitter, stutter and pops as follow-up notes for the animators.
 * Recheck moving layup timing in traffic and in open space on the final build. Record press, release and scoop times alongside the meter and movement.
 
 ### R12 critic review, 18 December 2026
@@ -151,7 +153,7 @@ The studio head directed the release owner on 17 December 2026 to use only two b
 
 Report score margins and pace (9.5 to 14 seconds), plus other AI diagnostics, without vetoing R10. Revisit margins and pace after this test build. This exception supersedes the general B1 release requirements below for R10 only. Preserve the full diagnostic reports and thresholds.
 
-The published build at `2bdf91296cac51d8a304c3798c2a9c1abd79ea15` passed the full original audit before the decision. No waiver or rebuild was needed. See the [release record](../Demo/latest/BUILD_INFO.txt) and the recorded Scout log `20261217-234407-342_r10ShipTrio_latest.log`.
+The published build at `2bdf91296cac51d8a304c3798c2a9c1abd79ea15` passed the full original audit before the decision. No waiver or rebuild was needed. See the release record (studio reference `../Demo/latest/BUILD_INFO.txt`) and the recorded Scout log `20261217-234407-342_r10ShipTrio_latest.log`.
 
 | Check | Observed | R10 status |
 |---|---|---|
@@ -164,13 +166,13 @@ The published build at `2bdf91296cac51d8a304c3798c2a9c1abd79ea15` passed the ful
 
 ### 3v3 candidate gate
 
-* **INFO · 3v3 finish variety.** Run `python -B Game/Build/FinishUsage.py` offline against the existing integrated logs. Record the measured SHAs, AI finishes, primary clips used / available and unused count from [FINISH_USAGE](../design/live/FINISH_USAGE.md). Flag coverage gaps or later selector changes. No separate game run or pass threshold.
+* **INFO · 3v3 finish variety.** Run `python -B Game/Build/FinishUsage.py` offline against the existing integrated logs. Record the measured SHAs, AI finishes, primary clips used / available and unused count from FINISH_USAGE (studio reference `../design/live/FINISH_USAGE.md`). Flag coverage gaps or later selector changes. No separate game run or pass threshold.
 
 **Studio-head decision, 17 December 2026.** [Basketball First](../design/BASKETBALL_FIRST.md) targets about 10 live seconds per completed possession. For 3v3 only, the pooled mean must fall within **9.5–14 s inclusive** (previously 10–14 s). All other thresholds stay unchanged.
 
 The AI owner submits one committed Scout request per candidate. Use `& $run sim -Committed -Revision $sha -Agent trioAI -Fixtures Game\Build\TrioFixtures.txt -MatchLength 180` with the full candidate SHA and matching fixture file. Reuse that request's log even if the engine reports FAIL. Do not add a second smoke for 119. The pair fixtures retain their native scoring for informational reporting only.
 
-Run `python -B Game\Build\Round6\TrioBalance.py $log` on the scoped log. This reads the six matches offline. Require exit 0 and green native gates for the candidate. A live checkout can supply diagnostics only. The [scoring contract](AI_SCORING.md#b1-release-checks-for-3v3) defines the pooled gates. Record the SHA, individual reasons and pooled counts in [Balance.md](../Reviews/3v3/Balance.md). Run `python -B Game\Build\Round6\TestTrioBalance.py` for synthetic failures.
+Run `python -B Game\Build\Round6\TrioBalance.py $log` on the scoped log. This reads the six matches offline. Require exit 0 and green native gates for the candidate. A live checkout can supply diagnostics only. The [scoring contract](AI_SCORING.md#b1-release-checks-for-3v3) defines the pooled gates. Record the SHA, individual reasons and pooled counts in Balance.md (studio reference `../Reviews/3v3/Balance.md`). Run `python -B Game\Build\Round6\TestTrioBalance.py` for synthetic failures.
 
 The runner adapter `Round6.TrioBalance.report_batch(r, selected, failed, log)` takes a single request after Scout closes its log and records native failures. It adds the report and failure to that request only. The standalone CLI uses the same `result(log)` for previously queued jobs. Neither a native PASS alone nor an unavailable sample proves the candidate passed.
 
@@ -178,7 +180,7 @@ The runner adapter `Round6.TrioBalance.report_batch(r, selected, failed, log)` t
 
 ## Laptop deliveries
 
-Laptop deliveries arrive in `A:\Games\T3\Inbox\<category>\` via `T3__` Taildrop routing. Don't look in Downloads. Send `T3__audio__MUS_Menu.wav` to deliver `Inbox\audio\MUS_Menu.wav`. Categories are audio, ui, writing, design, environments, characters, video, title and misc.
+Laptop deliveries arrive in `<workspace>\Inbox\<category>\` via `T3__` Taildrop routing. Don't look in Downloads. Send `T3__audio__MUS_Menu.wav` to deliver `Inbox\audio\MUS_Menu.wav`. Categories are audio, ui, writing, design, environments, characters, video, title and misc.
 
 The per-user T3 Inbox Router task starts at logon and catches up on missed deliveries. Check `Inbox\_router.log` for receipts and `<filename>.prev` for the previous version. Run `.\Game\Build\InboxRouter.ps1 -Install` to register and start it on this PC.
 
@@ -237,7 +239,7 @@ For critic recordings use `-FullMatchProof -ArmAudit -PadTrace=<play>/trace -Hel
 
 After release, inspect `& .\Game\Build\Prune.ps1 -DryRun` before running `& .\Game\Build\Prune.ps1`. Stop if the plan deletes anything except raw capture frames or separates movies from their logs.
 
-After each successful publication, use `git worktree list` to identify the previous release worktree and check it for local changes. Preserve any local work. Remove the clean worktree with `git worktree remove <path>`, then run `git worktree prune`. Verify the previous release branch still exists. For r12, keep `A:\Games\T3-r11` through candidate review and remove it only after publishing r12.
+After each successful publication, use `git worktree list` to identify the previous release worktree and check it for local changes. Preserve any local work. Remove the clean worktree with `git worktree remove <path>`, then run `git worktree prune`. Verify the previous release branch still exists. For r12, keep `<workspace>-r11` through candidate review and remove it only after publishing r12.
 
 
 <details>

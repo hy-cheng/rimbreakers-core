@@ -499,9 +499,6 @@ struct FMatch
     float ScreenEdge(int S,int D) const;
     EScreenResult ResolveScreen(int S,int D);
     void UpdateScreen(int I,float Dt);
-#if WITH_EDITOR
-    void ScreenProof(int I,FCommands& C);
-#endif
     float DriveChance(int I,int J) const;
     bool ResolveDrive(int I,int J,V2 Dir,float Closing);
     void BowlThrough(int I,int J,V2 Dir,float SpeedMps);

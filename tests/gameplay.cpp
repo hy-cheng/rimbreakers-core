@@ -1,9 +1,9 @@
 #include "host.h"
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 #include <string_view>
 
 // Isolate the downcourt steal from release-hand and error-roll scenarios.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(Downcourt, "Core.Downcourt", 0)
+CORE_TEST(Downcourt, "Core.Downcourt")
 bool Downcourt::RunTest(const FString&) {
     for (bool defended : {false, true}) {
         FMatch m;

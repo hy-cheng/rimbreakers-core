@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioBoundaryRoles,"T3.Trio.Inbound.BoundaryRoles",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioBoundaryRoles, "T3.Trio.Inbound.BoundaryRoles")
 bool FTrioBoundaryRoles::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -68,4 +66,3 @@ bool FTrioBoundaryRoles::RunTest(const FString&)
     }
     return true;
 }
-#endif

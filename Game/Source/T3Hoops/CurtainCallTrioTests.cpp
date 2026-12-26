@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurtainCallTrioClockTest,"T3.Rules.CurtainCallTrioClock",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FCurtainCallTrioClockTest, "T3.Rules.CurtainCallTrioClock")
 
 bool FCurtainCallTrioClockTest::RunTest(const FString&)
 {
@@ -71,4 +69,3 @@ bool FCurtainCallTrioClockTest::RunTest(const FString&)
     }
     return true;
 }
-#endif

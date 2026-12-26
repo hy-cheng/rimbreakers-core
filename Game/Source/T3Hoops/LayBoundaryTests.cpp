@@ -1,9 +1,7 @@
 #include "Match.h"
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrioLayBoundary,"T3.Trio.Layup.Boundary",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FTrioLayBoundary, "T3.Trio.Layup.Boundary")
 bool FTrioLayBoundary::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -88,4 +86,3 @@ bool FTrioLayBoundary::RunTest(const FString&)
     }
     return true;
 }
-#endif

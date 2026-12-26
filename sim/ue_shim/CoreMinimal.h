@@ -45,24 +45,6 @@ using ANSICHAR = char;
 #define LINE_TERMINATOR "\n"
 #endif
 
-#ifndef WITH_EDITOR
-#define WITH_EDITOR 0
-#endif
-
-#ifndef WITH_DEV_AUTOMATION_TESTS
-#define WITH_DEV_AUTOMATION_TESTS 0
-#endif
-
-// Empty UE reflection macros
-#define USTRUCT(...)
-#define UCLASS(...)
-#define UPROPERTY(...)
-#define UFUNCTION(...)
-#define UENUM(...)
-#define UMETA(...)
-#define GENERATED_BODY(...)
-#define GENERATED_USTRUCT_BODY(...)
-#define T3HOOPS_API
 #define FORCEINLINE inline
 #define UE_DEPRECATED(...)
 
@@ -1165,7 +1147,7 @@ public:
     auto end() const { return Items.end(); }
 };
 
-// ==================== TOptional / TSharedPtr / TObjectPtr / TFunction ====================
+// ==================== TOptional / TSharedPtr / TFunction ====================
 template <typename T>
 class TOptional {
     std::optional<T> Opt;
@@ -1233,46 +1215,6 @@ public:
 #define DECLARE_MULTICAST_DELEGATE_ThreeParams(Name, P1, P2, P3) using Name = TMulticastDelegate<void(P1, P2, P3)>;
 #define DECLARE_MULTICAST_DELEGATE_FourParams(Name, P1, P2, P3, P4) using Name = TMulticastDelegate<void(P1, P2, P3, P4)>;
 #define DECLARE_MULTICAST_DELEGATE_FiveParams(Name, P1, P2, P3, P4, P5) using Name = TMulticastDelegate<void(P1, P2, P3, P4, P5)>;
-
-template <typename T>
-class TObjectPtr {
-    T* Ptr = nullptr;
-public:
-    TObjectPtr() = default;
-    TObjectPtr(T* P) : Ptr(P) {}
-    TObjectPtr(std::nullptr_t) : Ptr(nullptr) {}
-    T* Get() const { return Ptr; }
-    operator T*() const { return Ptr; }
-    T* operator->() const { return Ptr; }
-    explicit operator bool() const { return Ptr != nullptr; }
-};
-
-// Minimal UObject / Cast / LoadObject stubs
-class UObject {
-public:
-    virtual ~UObject() = default;
-};
-class UTexture2D : public UObject {};
-
-template <typename To, typename From>
-inline To* Cast(From* Src) { return dynamic_cast<To*>(Src); }
-template <typename To, typename From>
-inline const To* Cast(const From* Src) { return dynamic_cast<const To*>(Src); }
-
-// Asset registry for UDataTable & stubs for UAnimSequence
-inline std::unordered_map<std::string, UObject*>& RimAssetRegistry() {
-    static std::unordered_map<std::string, UObject*> Reg;
-    return Reg;
-}
-
-template <typename T>
-inline T* LoadObject(UObject* /*Outer*/, const char* Name) {
-    if (!Name) return nullptr;
-    auto& Reg = RimAssetRegistry();
-    auto It = Reg.find(Name);
-    if (It != Reg.end()) return dynamic_cast<T*>(It->second);
-    return nullptr;
-}
 
 // Config stub (reads Game/Config/DefaultGame.ini)
 class FConfigCacheIni {
@@ -1358,8 +1300,6 @@ inline FString GGameIni = TEXT("DefaultGame.ini");
 inline FString GEngineIni = TEXT("DefaultEngine.ini");
 inline FString GGameUserSettingsIni = TEXT("GameUserSettings.ini");
 
-// StaticStruct dummy
-struct UScriptStruct {};
 
 struct FCommandLine {
     static const char* Get() { return ""; }

@@ -110,12 +110,7 @@ inline FName LayTake(FName Profile,double Angle,double Distance,float Speed,
 
 inline bool LayFilmProof()
 {
-#if WITH_EDITOR
-    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("FullMatchProof"));
-    return Enabled;
-#else
     return false;
-#endif
 }
 
 // Source frames at 30 Hz. Power is

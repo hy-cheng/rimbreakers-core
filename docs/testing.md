@@ -1,23 +1,30 @@
-# Verification guide
+# Gameplay verification
 
-Run the [quick start](../README.md#run-a-rule-in-isolation) from a clean checkout. CI repeats it on Windows and Linux. The C++ executable includes the production headers directly. Checks remain active in Release mode.
+Start with the [Release build](../README.md). The Windows and Linux jobs run CMake and CTest with an empty-suite failure. Rebuild after C++ changes. Use `ctest --test-dir build -C Release -N` to list checks and `-R match.gameplay -V` to see individual scenarios.
 
-| CTest case | Contract |
+| Check | Failure it should catch |
 | --- | --- |
-| rules.launch | Rearm and speed boundaries, launch curve and integrated fuel cost |
-| rules.aim | Carry direction selection and stability near a boundary |
-| rules.height | Tier thresholds and representative height round trip |
-| rules.layup | Base, reverse, hang, scoop and contact choices |
-| data.roster | Three players per lineup, unique identities and agreement between ratings and the native table |
+| match.seeded | Replay drift, incorrect slot order or score accounting, pass discontinuities, bad schedules and invalid tuning, missing inspector output |
+| match.gameplay | Pass interception, help rotations, screens and early entries, jump fuel debit, shot resolution, restart, overtime and completion |
+| rules.launch | Wrong boost at 525 ms, wrong cumulative area or cost during taper, update-rate drift |
+| rules.aim, rules.height, rules.layup | Input and height boundaries, contested finish selection |
+| data.roster, data.ratings, data.timing | Duplicate slots, invalid fields, changed table values, stale timing dependencies |
+| repository | Broken local documentation paths, trailing spaces and incorrect source endings |
 
-To isolate a failure, run `ctest --test-dir build -C Release -R rules.launch --output-on-failure --no-tests=error`. Rebuild after editing a header. The [roster test](../tests/roster.py) also runs directly with Python. It checks that court height is positive. Its exact value comes from the host.
+For a single C++ case, run `build/gameplay_tests Core.Downcourt` from the repository root. On Visual Studio builds use `build\Release\gameplay_tests.exe Core.Downcourt`. Passing no names runs all compiled diagnostic cases. The CI selection is explicit in [CMake](../CMakeLists.txt) and a missing name fails.
 
-## When the portable checks are insufficient
+To compile the larger historical gameplay collection, configure with `-DEXTENDED_FIXTURES=ON` and rebuild. Invoke individual case names from the corresponding `*Tests.cpp`. These are diagnostic scenarios outside the default CI selection. Reconfigure with `-DEXTENDED_FIXTURES=OFF` to return to the small build.
 
-- **Match logic and AI** — Extend the relevant Unreal automation test beside the implementation in [T3Hoops](../Game/Source/T3Hoops/). Run the matching host tests and a deterministic 3v3 replay. CMake does not run Unreal automation.
-- **Data or bridge** — Regenerate derived files in the [studio workspace](../REPOSITORIES.md), build the WASM pair, run replay checks and rebuild the consuming product. A passing source check cannot certify a stale binary.
-- **Visual discrepancies** — Capture the same tick through the playable renderer. Compare input, owner, action and ball coordinates before evaluating the pixels. Follow the studio review rules in [AGENTS.md](../AGENTS.md).
+## Known diagnostic differences
 
-## Regression evidence
+The broader diagnostic run reports historical expectations that fail against the current host. These cover help possessions and visible runs, screen pressure, contacts and human calls, pass tips and errors, strip, block, collision and rebound scenarios. Reproduce with `build/gameplay_tests` and inspect each failing label. Resolve whether the fixture, host or gameplay is wrong before promoting those expectations. No gameplay changes were made to force them green.
 
-Record revisions, seed, teams, starting state, input sequence and the first divergent tick. State the expected invariant before changing a fixture. Demonstrate the failure on the previous revision and a pass on the candidate. If a seed stops exercising the behavior, retain equivalent coverage and explain the replacement. A different final score alone tells very little about a possession.
+## Evidence for a change
+
+Keep the seed, six slots, revision, binary and input hashes. Capture the first divergent tick, expected invariant and a failing baseline. The launch check was challenged with a quadratic taper and a shifted cumulative area that preserves both endpoints. The old total-only check accepted both. The midpoint and numerical integral now distinguish them.
+
+Use `python sim/ratings.py` to check the hidden table and `python sim/ratings.py --write` to regenerate it. Run `python sim/stage_timing.py --check` for timing data. Only use `--write-manifest` after reviewing source changes and timing semantics. Keep the [reconstruction limits](../sim/timing_data/manifest.json) visible. For bridge changes, compare the six boxes and scoring ticks with a matching Live build, then verify the separate Circuit link.
+
+## Build options
+
+`cmake -S . -B build/runtime -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release` builds the full runtime when followed by `cmake --build build/runtime --config Release --parallel 4`. It still needs Python for the data reader. Add `-DBUILD_SIMULATION=OFF` at configure time for only the C++ example with no Python requirement. For a custom build directory, set `RIMBREAKERS_SIM_BINARY` to the full path of the built `core_match` executable before invoking the CLI. Rebuild manually after changes when using this override.

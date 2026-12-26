@@ -1,11 +1,9 @@
 #include "Match.h"
 #include "FrameMods.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrameBlockTest,"T3.Block.Frame",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFrameBlockTest, "T3.Block.Frame")
 bool FFrameBlockTest::RunTest(const FString&)
 {
     FMatch M;
@@ -64,8 +62,7 @@ bool FFrameBlockTest::RunTest(const FString&)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrameRimTest,"T3.Block.FrameRim",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FFrameRimTest, "T3.Block.FrameRim")
 bool FFrameRimTest::RunTest(const FString&)
 {
     const FName Names[]={"val_kovacs","camille_laurent","dani_reyes","amara_okafor","sina_taufa","ishani_menon"};
@@ -109,4 +106,3 @@ bool FFrameRimTest::RunTest(const FString&)
     TestTrue(TEXT("Rim sample includes contact and misses"),Hits[1]>0 && Hits[1]<20);
     return true;
 }
-#endif

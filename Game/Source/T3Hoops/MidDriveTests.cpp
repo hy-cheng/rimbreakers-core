@@ -1,10 +1,8 @@
 #include "Match.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMidDriveTest,"T3.Rules.MidDrive",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FMidDriveTest, "T3.Rules.MidDrive")
 bool FMidDriveTest::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -119,8 +117,8 @@ bool FMidDriveTest::RunTest(const FString&)
         TestTrue(TEXT("C carries approach to lift"),FMath::IsNearlyEqual(
             Track->Root(Rig,At).Y+(Shift|Direct.DunkDir),5.*At,.001));
         const FVector Held=Track->Ball(Direct.DunkStart,Direct.DunkDir,Rig,At,Direct.Origin)+FVector(Shift,0);
-        TestTrue(TEXT("C grip follows corrected root"),Held.Equals(
-            Direct.Arc(Direct.Origin,Direct.Goal,float(At/Track->Contact),true,false,false),.001));
+        TestTrue(TEXT("C grip follows corrected root"),(Held -
+            Direct.Arc(Direct.Origin,Direct.Goal,float(At/Track->Contact),true,false,false)).Size()<=.001);
     }
     TestTrue(TEXT("C reaches original pair and rim"),
         Direct.DunkEntryOffset(Track->Impact).IsZero() && Direct.DunkEntryOffset(Track->Contact).IsZero());
@@ -136,4 +134,3 @@ bool FMidDriveTest::RunTest(const FString&)
     TestTrue(TEXT("Guard resists"),Sell.BreakChance(0,Mark,false)<Even);
     return true;
 }
-#endif

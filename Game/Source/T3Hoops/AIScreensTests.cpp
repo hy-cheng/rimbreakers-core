@@ -3,12 +3,10 @@
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 #include "ScreenPass.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPressBreakTest, "T3.Policy.Screens.PressBreak",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FPressBreakTest, "T3.Policy.Screens.PressBreak")
 bool FPressBreakTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -69,8 +67,7 @@ bool FPressBreakTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHumanCallTest, "T3.Policy.Screens.HumanCall",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FHumanCallTest, "T3.Policy.Screens.HumanCall")
 bool FHumanCallTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -148,8 +145,7 @@ bool FHumanCallTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPickReadTest, "T3.Policy.Screens.PressureAndCall",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPickReadTest, "T3.Policy.Screens.PressureAndCall")
 bool FAIPickReadTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -317,8 +313,7 @@ bool FAIPickReadTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPickExitTest, "T3.Policy.Screens.ContactExits",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPickExitTest, "T3.Policy.Screens.ContactExits")
 bool FAIPickExitTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -393,8 +388,7 @@ bool FAIPickExitTest::RunTest(const FString &)
     }
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPickOutletTest, "T3.Policy.Screens.PressureOutlet",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPickOutletTest, "T3.Policy.Screens.PressureOutlet")
 bool FAIPickOutletTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -443,8 +437,7 @@ bool FAIPickOutletTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPickNearTest, "T3.Policy.Screens.NearHipOnCatch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPickNearTest, "T3.Policy.Screens.NearHipOnCatch")
 bool FAIPickNearTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -512,8 +505,7 @@ bool FAIPickNearTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAIPickSwingTest, "T3.Policy.Screens.SwingAfterEscape",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FAIPickSwingTest, "T3.Policy.Screens.SwingAfterEscape")
 bool FAIPickSwingTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -565,8 +557,7 @@ bool FAIPickSwingTest::RunTest(const FString &)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenPassHookTest,"T3.Policy.Screens.PassWindow",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FScreenPassHookTest, "T3.Policy.Screens.PassWindow")
 bool FScreenPassHookTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
@@ -629,4 +620,3 @@ bool FScreenPassHookTest::RunTest(const FString &)
     }
     return true;
 }
-#endif

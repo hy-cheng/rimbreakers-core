@@ -1,15 +1,13 @@
 #include "Match.h"
 #include "ShotOpenness.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "fixture.h"
 
 // Acceptance batch for "Shot openness: graded contest and earned space" (BASKETBALL_FIRST.md):
 // make % by openness band from free-running CPU 3v3 games at even ratings. Every athlete gets the
 // same Range, Finish, Handle and Guard, so the bands differ only by openness. Twelve 180 s games
 // (~20 s). Balance is informational: the test checks only that releases were graded, and every
 // units log carries the OPENNESS BAND table.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpennessBatch,"T3.Openness.EvenRatingsBatch",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+CORE_TEST(FOpennessBatch, "T3.Openness.EvenRatingsBatch")
 bool FOpennessBatch::RunTest(const FString&)
 {
     constexpr float Dt=1.f/60;
@@ -105,4 +103,3 @@ bool FOpennessBatch::RunTest(const FString&)
     }
     return true;
 }
-#endif
