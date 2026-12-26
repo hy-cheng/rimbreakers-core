@@ -26,42 +26,48 @@ class RosterTests(unittest.TestCase):
         for field in ("number", "id"):
             self.assertEqual(len({p[field] for p in players}), len(players), field)
 
-    def test_native_ratings(self):
+    def test_hidden_ratings(self):
+        header = (SOURCE / "HiddenRatings.h").read_text(encoding="utf-8")
+        fields = set(re.findall(r"^    int (\w+)=50;", header, re.M))
+        self.assertEqual(len(fields), 16)
         abilities = load("ABILITIES_V2.json")
-        by_number = {int(p["JerseyNumber"]): p for p in abilities}
-        self.assertEqual(len(by_number), len(abilities))
-        profiles = {p["Id"]: p for p in abilities}
-        self.assertEqual(len(profiles), len(abilities))
+        self.assertEqual(len({int(p["JerseyNumber"]) for p in abilities}), len(abilities))
+        players = {p["Id"]: (p, p["Hidden"]) for p in abilities}
+        self.assertEqual(len(players), len(abilities))
         for team in load("LEAGUE_TEAMS.json"):
-            for player in team["players"]:
-                # The league can supply a standalone profile for a guest.
-                if player["number"] not in by_number:
-                    profiles[player["id"]] = player["ratings"]
-
-        heights = load("COURT_HEIGHTS.json")
-        ratings = load("HIDDEN_RATINGS.json")
-        self.assertEqual(set(profiles), set(ratings))
-        lines = (SOURCE / "HiddenRatings.inl").read_text(encoding="utf-8").splitlines()
-        keys = lines[1].removeprefix("// ").split()[:-3]
-        self.assertEqual(len(keys), 16)
-        native = {}
-        for line in lines[2:]:
-            if not line.strip():
-                continue
-            row = re.fullmatch(r'\s*\{"(\w+)",\s*\{([\d, ]+)\}\},?', line)
-            self.assertIsNotNone(row, line)
-            self.assertNotIn(row[1], native)
-            native[row[1]] = list(map(int, row[2].split(",")))
-        self.assertEqual(set(native), set(ratings))
-        for name, values in ratings.items():
+            for p in team["players"]:
+                if "ratings" in p:
+                    self.assertNotIn(p["id"], players)
+                    players[p["id"]] = (p["ratings"], p["hidden"])
+        for name, (visible, hidden) in players.items():
             with self.subTest(player=name):
-                self.assertEqual(set(values), set(keys))
-                self.assertTrue(all(type(v) is int and 0 <= v <= 100 for v in values.values()))
-                base = profiles[name]
-                expected = [values[k] for k in keys] + [base["Finish"], base["Range"]]
-                self.assertEqual(native[name][:-1], expected)
-                # Court height is supplied by the host, independently of the ability record.
-                self.assertEqual(native[name][-1], heights[name])
+                self.assertEqual(set(hidden), fields | {"CourtInches"})
+                values = [hidden[k] for k in fields] + [visible["Finish"], visible["Range"]]
+                self.assertTrue(all(type(v) is int and 0 <= v <= 100 for v in values))
+                self.assertGreater(hidden["CourtInches"], 0)
+
+    def test_styles(self):
+        header = (SOURCE / "HeroStyle.h").read_text(encoding="utf-8")
+        enums = {name: re.findall(r"\w+", values)
+                 for name, values in re.findall(r"enum E(\w+) \{([^}]*)\}", header)}
+        numbers = set(re.findall(r"^    float (\w+)=1;", header, re.M))
+        styles = {p["Id"]: p.get("Style") for p in load("ABILITIES_V2.json")}
+        styles |= {p["id"]: p["style"] for t in load("LEAGUE_TEAMS.json") for p in t["players"] if "ratings" in p}
+        for name, style in styles.items():
+            with self.subTest(player=name):
+                self.assertEqual({k for k in style if k not in enums}, numbers)
+                self.assertTrue(all(style[k] > 0 for k in numbers))
+                self.assertTrue({"Spot", "Defense"} <= set(style))
+                for key in enums.keys() & style.keys():
+                    self.assertIn(style[key], enums[key])
+
+    def test_core_names_no_players(self):
+        # Behavior belongs to the player's row and dealt cards.
+        ids = {p["Id"] for p in load("ABILITIES_V2.json")} | {p["id"] for t in load("LEAGUE_TEAMS.json") for p in t["players"]}
+        names = "|".join(ids)
+        for path in [*SOURCE.glob("*.cpp"), *SOURCE.glob("*.h")]:
+            if not path.name.endswith("Tests.cpp"):
+                self.assertIsNone(re.search(f'"({names})"', path.read_text(encoding="utf-8")), path.name)
 
 
 if __name__ == "__main__":

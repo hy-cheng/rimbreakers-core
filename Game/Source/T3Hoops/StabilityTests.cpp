@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 #include "fixture.h"
 #include "Misc/ScopeExit.h"
@@ -11,6 +12,7 @@ bool FLocalMatchStabilityTest::RunTest(const FString&)
     {
         FMatch M;
         M.Start(-1,119,nullptr,60,false,FString(),3);
+        RimRoster::Deal(M);
         M.LocalTeams=true;
         for (int I:M.Players()) M.Cpu[I]=(Seats&(1<<I))==0;
         for (int Tick=0;Tick<60*240 && M.Phase!=EPlay::Final;++Tick)

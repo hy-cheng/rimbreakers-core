@@ -7,11 +7,6 @@
 
 namespace HoopsAI
 {
-bool ScreenSpecialist(FName Id)
-{
-    return FHiddenRatings::Get(Id).ScreenSpecialist();
-}
-
 namespace
 {
 // A specialist can travel half a metre farther for a comparable screen.
@@ -178,7 +173,7 @@ void CallPick(FMatch &G, FVector2D Request)
         {
             // Prefer strength among nearby options, but leave a spaced corner intact.
             Cost -= B.ScreenSideM * G.Data[I].Power / double(G.T.Decision.RatingScale);
-            if (ScreenSpecialist(G.Data[I].Id)) Cost -= ScreenPreferenceM;
+            if (G.Data[I].Ratings().ScreenSpecialist()) Cost -= ScreenPreferenceM;
             if (Gap(At, Spot(G, B.SpotsMCorner, At.Y < 0 ? -1 : 1)) < B.LaneClearM)
                 Cost += B.SpaceM;
         }
@@ -329,7 +324,7 @@ bool PreferNearPick(const FMatch &G, const FMatch &M, int Roller, int Wing)
     if (WingM > M.DefenseRules.EngageM || M.ScreenVisible(Wing, D)) return false;
     const double RollerM = Gap(M.A[Roller].P, Guard);
     return RollerM > M.T.Partner.SpaceM ||
-           (ScreenSpecialist(M.Data[Wing].Id) && !ScreenSpecialist(M.Data[Roller].Id) &&
+           (M.Data[Wing].Ratings().ScreenSpecialist() && !M.Data[Roller].Ratings().ScreenSpecialist() &&
             WingM <= RollerM + ScreenPreferenceM);
 }
 

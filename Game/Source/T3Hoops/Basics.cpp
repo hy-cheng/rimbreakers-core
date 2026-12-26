@@ -68,18 +68,6 @@ bool FMatch::Open(int I) const
     }
     return true;
 }
-// James commits immediately even when exhausted. Normal contact,
-// block, poster and flight resolution still run through Launch.
-bool FMatch::JamesFinish(int I)
-{
-    if (!DunkOnly(I) || Phase!=EPlay::Carry || Owner!=I || !InsideDunkPlant(A[I].P)) return false;
-    auto& P=A[I];
-    P.Cancel();
-    P.Finish=EFinish::Power;
-    Spend(I,FMath::Min(float(P.Fuel),float(T.DunkCost)));
-    Launch(I,false);
-    return true;
-}
 
 EFinish FMatch::Choose(int I, const FCommands &C) const
 {
@@ -91,8 +79,6 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
     // Turbo drive rule (design/live/CONTROLS.md): a rim attack in the paint or a breakaway is
     // a dunk or a layup, never a pull-up, fade or step-back. Humans and the AI share this.
     const bool Attack = AttackingRim(I,C);
-    if (DunkOnly(I) && (Attack || Power || D<=DunkLimits.RimAttackM || (C.Turbo && Dot>=.6)))
-        return InsideDunkPlant(P.P) ? EFinish::Power : EFinish::Jumper;
     const bool Paint=PaintDunk(I,C);
     int J = NearestOpponent(I);
     V2 Away = P.P - A[J].P;
@@ -191,7 +177,7 @@ static float PaintWallChance(const FMatch& M,int I)
     const auto& H=M.A[I];
     const V2 To=M.Rim(M.TeamOf(I))-H.P;
     const double Range=To.Size();
-    if (M.TeamSize!=3 || M.DunkOnly(I) || Range>M.T.DunkRadius || Range<UE_SMALL_NUMBER) return 0;
+    if (M.TeamSize!=3 || Range>M.T.DunkRadius || Range<UE_SMALL_NUMBER) return 0;
     const V2 In=To/Range;
     const float Momentum=FMath::Clamp(float((H.RunIn|In)/M.Speed(I,true)),0.f,1.f);
     float Best=0;
@@ -254,7 +240,7 @@ void FMatch::PrepareJumper(int I)
                 P.PullUpLocks|=1<<J;
     P.CatchJumper=P.Finish==EFinish::Jumper && IsTeammate(I,Passer) && P.Caught<.24f;
     const bool CatchPlant=TeamSize==3 && P.CatchJumper && !P.Air && P.Velocity.Size()<=T.PlantSpeed;
-    P.Planted=Passives && Data[I].Id=="camille_laurent" && (P.Stationary>=.5f || CatchPlant);
+    P.Planted=Passives && Data[I].SkillKit()=="Skill_Left_Margin" && (P.Stationary>=.5f || CatchPlant);
 }
 
 void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
@@ -284,7 +270,6 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         P.Finish = Choose(I, C);
         if ((P.Finish==EFinish::StepBack || P.Finish==EFinish::Jumper) && PullingAway())
             P.Finish=RetreatFinish();
-        if (P.Finish==EFinish::Power && JamesFinish(I)) return;
         P.MidDrive=P.Finish==EFinish::Lay ? Route : EMidDrive::None;
         P.RunIn=P.Velocity;
         P.SigBuffered=C.SigHeld;
@@ -447,11 +432,6 @@ bool FMatch::LaunchGather(int I)
 }
 void FMatch::StartLay(int I,FName Clip,bool Chained)
 {
-    if (DunkOnly(I))
-    {
-        if (!JamesFinish(I)) { A[I].Finish=EFinish::Jumper; A[I].Hold=UE_SMALL_NUMBER; }
-        return;
-    }
     auto& P=A[I];
     P.Hold=0;
     P.Post.Style=FPostState::EStyle::Base;
@@ -737,7 +717,7 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
         Goal=Aim;
     }
     Z=T.PassHeight+ReleaseLane.Lift+(JumpFlight ? JumpReleaseLift : 0.f);
-    if (Data[I].SkillKit()=="soraia_vance") P.Buff=0;
+    if (Data[I].SkillKit()=="Skill_Cut_Thread") P.Buff=0;
     Duration = FMath::Max(T.SharedReference.PassMinFlightS, float(V2::Distance(Origin, Goal)) / PassRate);
     Oop = false;
     P.Pose = Lob || Overhead ? "Pass_Lob" : BounceFlight ? "Pass_Bounce" : "Pass_Chest";
@@ -794,7 +774,7 @@ bool FMatch::StartCatchFinish(int I,const FCommands* Direct,float Dt)
     ThreatState={};
     A[I].RimPress=0;
     // Lantern Drop remains an explicit paid skill, never an automatic spend.
-    if (SkillDown && Data[I].Id=="tala_dizon" && Signature(I,Shot,Dt,true) && Signature(I,Shot,Dt))
+    if (SkillDown && Data[I].SkillKit()=="Skill_Lantern_Drop" && Signature(I,Shot,Dt,true) && Signature(I,Shot,Dt))
     {
         A[I].CatchFloater=true;
         A[I].Hold=UE_SMALL_NUMBER;
@@ -931,7 +911,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
             ++A[Owner].Turnovers;
             if (!EarnedSpecials() || !A[Win].Slide) Award(Win, Stop, T.StopAward);
             Gain(Win);
-            if(Passives && Data[Win].SkillKit()=="soraia_vance") A[Win].Buff=2;
+            if(Passives && Data[Win].SkillKit()=="Skill_Cut_Thread") A[Win].Buff=2;
         }
         // SWIPE is a credited steal. A tip is still a live, unclaimed ball.
         Event(Tip ? TEXT("PASS TIP") : TEXT("INTERCEPT"), Win, true);

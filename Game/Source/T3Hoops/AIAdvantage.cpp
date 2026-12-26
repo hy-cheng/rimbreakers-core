@@ -322,7 +322,7 @@ static bool PaintProtected(const FPlanRead &R)
 
 static bool PullUpAfterWin(FMatch &G, const FPlanRead &R, int Mark, bool Protected)
 {
-    const auto& Style=FHeroStyle::Get(R.D.Id);
+    const auto& Style=R.D.Style;
     const bool Shooter = (R.D.ArcShot() >= R.T.Defense.ShooterRange && R.D.ArcShot() > R.D.InsideShot()) ||
         Style.Pullup>=1.8f;
     if (!Protected && !Shooter) return false;

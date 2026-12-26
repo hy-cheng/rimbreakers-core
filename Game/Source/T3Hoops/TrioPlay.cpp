@@ -159,7 +159,7 @@ bool Covered(const FMatch& M, int D, int Target, int Previous)
 bool InteriorRole(const FAthleteRow& Q)
 {
     return Q.Ratings().PaintAnchor() ||
-        (FHeroStyle::Get(Q.Id).Spot==FHeroStyle::Block && Q.Ratings().RimHelp>=65);
+        (Q.Style.Spot==FHeroStyle::Block && Q.Ratings().RimHelp>=65);
 }
 
 // Same stripe as the 3D floor, measured from the baseline.
@@ -325,7 +325,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
              M.Charge(I, true) >= M.ChargeCost(I, true) * M.T.Ability.PrimeFraction);
         const bool Pressure = (Ready && (Kind == "FacingSnatch" || Kind == "BlackoutPin" ||
             Kind == "ChasePin" || Kind == "CageStrip")) ||
-            (CanTrade && M.A[I].Free() && Q.Id == "mina_takahashi" && M.Ready(I) &&
+            (CanTrade && M.A[I].Free() && Q.SkillKit() == "Skill_Needle_Rush" && M.Ready(I) &&
              Range > M.T.Shot.OrdinaryThreeMaxM &&
              ETA(M, I, H.P, M.T.RushRange) < ETA(M, M.Owner, Hoop, M.T.DunkRadius));
         for (int O = 0; O < Off.Num(); ++O)
@@ -341,7 +341,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
             }
             const float Mismatch = FMath::Max(0, A.ArcShot() >= B.ShooterRange ? A.Handle - Q.Steal : A.Power - Q.Power);
             const V2 At = M.A[J].P;
-            const auto Defense=FHeroStyle::Get(Q.Id).Defense;
+            const auto Defense=Q.Style.Defense;
             const float SwitchCost=Defense==FHeroStyle::Switch ? .38f : Defense==FHeroStyle::Drop ? 1.6f : 1.f;
             const float Fit=J==M.Owner && Defense==FHeroStyle::Press ? -.44f :
                 Defense==FHeroStyle::Deny && A.ArcShot()>=B.ShooterRange ? -.32f :
@@ -780,7 +780,7 @@ void PlanTeam(FMatch &G, FMatch &M)
         {
             const auto &D = M.Data[J];
             // Leave a comparable finisher free to cut when a specialist can screen.
-            return D.Finish + D.Power - D.Range - D.Handle + (HoopsAI::ScreenSpecialist(D.Id) ? 32 : 0);
+            return D.Finish + D.Power - D.Range - D.Handle + (D.Ratings().ScreenSpecialist() ? 32 : 0);
         };
         if (Pair.Num() > 1 && (Inside(Pair[1]) > Inside(Pair[0]) || M.A[Pair[0]].Down))
             Pair.Swap(0, 1);

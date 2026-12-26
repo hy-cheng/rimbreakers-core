@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "roster/roster.h"
 #include "fixture.h"
 
 CORE_TEST(FCurtainCallTrioClockTest, "T3.Rules.CurtainCallTrioClock")
@@ -14,6 +15,7 @@ bool FCurtainCallTrioClockTest::RunTest(const FString&)
     {
         FMatch M;
         M.Start(0,119,Six,180,false,FString(),3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         M.Gain(0);
         M.Live=5;

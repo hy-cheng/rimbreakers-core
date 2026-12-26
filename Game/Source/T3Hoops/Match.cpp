@@ -162,7 +162,7 @@ void FMatch::Load(const FName *Lineup)
     ReadThrow(TEXT("ToleranceDeg"),PassFacing.ToleranceDeg,45.f);
     ReadThrow(TEXT("ChestDeg"),PassFacing.ChestDeg,65.f);
     ReadThrow(TEXT("HipLagDeg"),PassFacing.HipLagDeg,60.f);
-    const FName Ids[] = {"val_kovacs", "mina_takahashi", "camille_laurent", "amara_okafor", "ishani_menon", "sina_taufa"};
+    const TArray<FName> Exhibition=Roster->Exhibition.Num() ? Roster->Exhibition : Roster->GetRowNames();
     // Exhibition keeps the base roster and showcases passives. Explicit tiers
     // replay the progression rules from the same immutable data table.
     int32 Level=-1;
@@ -171,11 +171,11 @@ void FMatch::Load(const FName *Lineup)
     for (int i = 0; i<PlayerCount(); i++)
     {
         auto& Row=Data[i];
-        Row=*Roster->FindRow(Lineup ? Lineup[i] : Ids[i]);
+        Row=*Roster->FindRow(Lineup ? Lineup[i] : Exhibition[i]);
         // Group by roster height for mismatch reads and contested layups.
         // The pass lane uses exact inches. Rig selection remains independent.
         const int Inches=Row.Ratings().CourtInches;
-        if (!Row.bIsBoss && Inches>0) Row.HeightInches=CourtHeight::Representative(Inches);
+        if (Inches>0) Row.HeightInches=CourtHeight::Representative(Inches);
         A[i].StrongLeft=T.LeftHanded.Contains(Row.Id);
         FString BodyType;
         GConfig->GetString(*(TEXT("Athlete.")+Row.Id.ToString()),TEXT("Base"),BodyType,GGameIni);
@@ -193,7 +193,7 @@ void FMatch::Load(const FName *Lineup)
         }
         if(Level>=3) Row.SignatureValue=Row.Tier3SignatureValue;
         // Frame tuning: a forward's effective Handle, read everywhere Handle is read (FrameMods.h).
-        if (!DunkOnly(i)) Row.Handle=EffectiveHandle(Row.Handle,Row.AppliesHandlePenalty(A[i].ForwardRig));
+        Row.Handle=EffectiveHandle(Row.Handle,Row.AppliesHandlePenalty(A[i].ForwardRig));
     }
 }
 void FMatch::ApplyCourt(const FString& ArenaName)
@@ -277,7 +277,7 @@ void FMatch::Start(int Side, int Seed, const FName *Lineup, int MatchLength, boo
         P.TurboLimit = T.MaxTurbo;
         P.SprintRecovery = false;
         P.Fuel = P.TurboLimit;
-        P.Meter = DunkOnly(I) ? 0 : T.Ability.MeterStart;
+        P.Meter = T.Ability.MeterStart; // Reads as zero without an Ultimate (Charge).
     }
     // The tip has no possession id until the catch. Local devices are
     // routed after Start, so respect the lobby on this first inbound.
@@ -670,7 +670,7 @@ void FMatch::Basket()
     if (Ultimate) OnUltimateResolved.Broadcast(Caller);
     if (Passives && Live-ControlAt<=4)
         for (int J:Teammates(Owner))
-            if (Data[J].Id=="nour_el_sayed" && !A[J].Passive && !A[J].TurboExhausted())
+            if (Data[J].SkillKit()=="Skill_Riptide_Outlet" && !A[J].Passive && !A[J].TurboExhausted())
             {
                 A[J].Passive=true;
                 A[J].Fuel=FMath::Min(TurboCapacity(J),A[J].Fuel+30);
@@ -950,10 +950,9 @@ void FMatch::Launch(int I, bool Special, int Planned, bool CuttingForLob)
         }
         return;
     }
-    if (DunkOnly(I)) A[I].Finish=EFinish::Power;
     // A long paid gather must supply its approved track. Never fall
     // through to the linear dunk when the exception pool is empty.
-    if (DunkLimits.Enabled && !DunkOnly(I) && !Special && Planned<0 && A[I].Finish==EFinish::Power &&
+    if (DunkLimits.Enabled && !Special && Planned<0 && A[I].Finish==EFinish::Power &&
         V2::Distance(A[I].P,Rim(Team))>T.DunkRadius) return;
     Alley={};
     PosterLocked=false;
@@ -1009,12 +1008,6 @@ void FMatch::Shoot()
 {
     auto &P = A[Owner];
     ClearGlass();
-    if (DunkOnly(Owner) && P.Lay)
-    {
-        if (JamesFinish(Owner)) return;
-        P.Lay=0;
-        P.Finish=EFinish::Jumper;
-    }
     Fading = !P.Margin && !P.Comet && P.Finish == EFinish::Fade;
     Scoop = P.Lay > 0;
     Origin = P.P;
@@ -1058,7 +1051,7 @@ void FMatch::Shoot()
     Floater=P.FloatShot;
     HookFlight=Scoop && P.Hook;
     P.ReadTimer=0;
-    if(Data[Owner].Id=="tala_dizon" || Data[Owner].SkillKit()=="sina_taufa") P.Buff=0;
+    if(Data[Owner].SkillKit()=="Skill_Lantern_Drop" || Data[Owner].SkillKit()=="Skill_Fault_Line") P.Buff=0;
     Points=GradeAtRelease.Points;
     Bank=GradeAtRelease.Bank;
     ShotRating=GradeAtRelease.Rating;
@@ -2113,6 +2106,7 @@ void FMatch::Step(float Delta, FCommands Input)
         Travel(Delta);
         return;
     }
+    Plugins.Each([&](FMatchPlugin& Plugin) { Plugin.Tick(*this,Dt); });
     if(Harness)
     {
         for(int I=0;I<PlayerCount();++I)
@@ -2280,17 +2274,17 @@ void FMatch::Step(float Delta, FCommands Input)
         if (P.Bite.Clip.IsNone()) Dec(P.Lock,Dt);
         Dec(P.Bowl.SlowLeft,Dt);
         if (!P.Stun) P.Bowl.StumbleSpan=P.Bowl.PushLeft=0;
-        if(Passives && Data[I].SkillKit()=="sina_taufa")
+        if(Passives && Data[I].SkillKit()=="Skill_Fault_Line")
         {
             P.Near=I==Owner && Phase==EPlay::Carry && Dist(P.P,A[NearestOpponent(I)].P)<=1.5?P.Near+Dt:0;
             if(P.Near>=1) P.Buff=2;
         }
         if(TeamOf(I)!=Team && Phase==EPlay::Carry)
         {
-            if(Passives && Data[I].SkillKit()=="saran_batbayar" && !P.Passive && Dist(P.P,A[Owner].P)<=1)
+            if(Passives && Data[I].SkillKit()=="Skill_Hex_Lock" && !P.Passive && Dist(P.P,A[Owner].P)<=1)
             {Spend(Owner,15);P.Passive=true;}
             float Y=A[Owner].Velocity.Y;
-            if(Passives && Data[I].Id=="defne_aksoy" && Dist(P.P,A[Owner].P)<=3 && FMath::Abs(Y)>.01)
+            if(Passives && Data[I].SkillKit()=="Skill_Eclipse" && Dist(P.P,A[Owner].P)<=3 && FMath::Abs(Y)>.01)
             {if(Y*P.PriorSide<0) P.Buff=2; P.PriorSide=Y;}
         }
         P.Caught += Dt;
@@ -2495,7 +2489,7 @@ void FMatch::Step(float Delta, FCommands Input)
             if (TeamReach[TeamOf(I)])
             {
                 C.Reach=Ready && (HumanControlled(I) ? C.Reach : Z<.85f);
-                if (I!=Selected && Data[I].Id=="mina_takahashi") C.Special=false;
+                if (I!=Selected && Data[I].SkillKit()=="Skill_Needle_Rush") C.Special=false;
             }
             else if (Ready && !HumanControlled(I) && Z<.85f && !CanPoke(I,A[Owner].P,T.Poke))
                 C.Reach=true;

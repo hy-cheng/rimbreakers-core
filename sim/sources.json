@@ -63,6 +63,5 @@
   "TrioMotion.cpp",
   "TrioPlay.cpp",
   "TrioSkills.cpp",
-  "TrioUltimates.cpp",
-  "HeroStyle.cpp"
+  "TrioUltimates.cpp"
 ]

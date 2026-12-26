@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 #include "fixture.h"
 
@@ -11,6 +12,7 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
     const FName Names[]={"camille_laurent","val_kovacs","luana_ferraz","amara_okafor","nour_el_sayed","mina_takahashi"};
     FMatch M;
     M.Start(-1,119,Names,180,false,FString(),3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     if (!TestTrue(TEXT("Earned specials"),M.EarnedSpecials())) return false;
     const auto& R=M.ChargeRules();
@@ -27,7 +29,8 @@ bool FDefenseAvailabilityTest::RunTest(const FString&)
         const auto& Row=*Roster->FindRow(Pair);
         const bool Defense=Row.Archetype=="Defense";
         Count+=Defense ? 1 : 0;
-        TestTrue(Row.UltimateName,Defense==Defensive.Contains(Row.UltimateName));
+        const FString& Title=RimRoster::Cards.FindRow(Pair)->UltimateName;
+        TestTrue(Title,Defense==Defensive.Contains(Title));
     }
     TestEqual(TEXT("Eight defensive kits"),Count,8);
     for (int I:M.Players())

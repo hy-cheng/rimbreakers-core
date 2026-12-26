@@ -17,6 +17,7 @@
 #include "SpinGesture.h"
 #include "PowerDunks.h"
 #include "PosterPair.h"
+#include "MatchPlugin.h"
 
 using V2 = FVector2D;
 enum class EPlay
@@ -336,6 +337,7 @@ enum class EInputDeny : int32; // PadProbe.h
 struct FMatch
 {
     static constexpr int MaxPlayers=6;
+    static constexpr uint8 AllSeats=(1<<MaxPlayers)-1;
     static bool ValidLineup(TConstArrayView<FName> Lineup,int PerTeam,FString* Error=nullptr);
     static bool ValidTriplets(TConstArrayView<FName> Lineup) { return ValidLineup(Lineup,MaxPlayers/2); }
     int TeamSize=2;
@@ -648,7 +650,7 @@ struct FMatch
     double StopDistance(int I,double SpeedMps,double EndMps=0) const;
     double Speed(int I,bool TurboRun=false) const
     {
-        const int Pace=Data[I].Pace+(A[I].Buff && Data[I].Id=="defne_aksoy" ? 10 : 0);
+        const int Pace=Data[I].Pace+(A[I].Buff && Data[I].SkillKit()=="Skill_Eclipse" ? 10 : 0);
         // Change attainable ground pace without rescaling the push or brake.
         const double PaceFactor=TeamSize==3 ? 1.10 : 1.;
         return (T.Speed+T.PaceScale*FMath::Min(Pace,MaxPace))*RunScale(I)*PaceFactor*
@@ -917,6 +919,9 @@ struct FMatch
     bool MadePossession=false;
     // The live shot is Tremor Hook. Shares the padding of the bools above; FMatch must not grow.
     bool HookFlight=false;
+    // Rows arrive without cards. Nobody holds an Ultimate until a plugin deals one, so no rule or
+    // AI read can react to one that isn't in play. See examples/roster.
+    bool HasUltimate(int I) const { return IsPlayer(I) && !Data[I].UltimatePrimary.IsEmpty(); }
     // Live time a charged Ultimate started waiting: when it filled or at its team's last live stop. -1 uncharged.
     float UltimateWaitAt[MaxPlayers]={-1.f,-1.f,-1.f,-1.f,-1.f,-1.f};
     static constexpr float PickSixFallbackS=60.f;
@@ -931,7 +936,7 @@ struct FMatch
     bool HumanControlled(int I) const { return (Basics || LocalTeams) ? !Cpu[I] : I==Selected; }
     // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
     // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
-    bool AutoUltimate(int I) const { if (DunkOnly(I)) return false; return HumanControlled(I) && TeamSize==3 ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
+    bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) && TeamSize==3 ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
     // 20 Dec (director, 3v3): a person's charged scoring Ultimate fires on the press anywhere in its rough range
     // (UltimateLaunchSpot): frontcourt for dunk drives and passes, or near or behind the
     // 3pt line for Orbital Three (OrbitalRange). No
@@ -1092,6 +1097,16 @@ struct FMatch
         return !Paused && Phase != EPlay::Inbound && Phase != EPlay::Final && Time > 0 && Live > 0;
     }
 
+    FMatchPlugins Plugins;
+    // Call after Start, which clears the previous match's plugins.
+    FMatchPlugin& Attach(std::unique_ptr<FMatchPlugin> Plugin,uint8 Seats=AllSeats)
+    {
+        auto& Added=Plugins.Add(std::move(Plugin));
+        Added.Seats=Seats;
+        Added.Begin(*this);
+        return Added;
+    }
+
     void Load(const FName *Lineup = nullptr);
     void Start(int Side, int Seed, const FName *Lineup = nullptr, int MatchLength = 0, bool ForceAI = false,
                const FString& ArenaName = FString(), int SideSize=2, int JoinedSides=0);
@@ -1101,12 +1116,10 @@ struct FMatch
     float ThreeRadiusM = 0.f, CornerThreeM = 0.f;
     float ThreeLine() const { return ThreeRadiusM > 0 ? ThreeRadiusM : T.Arc * CourtScale; }
     // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
-    bool DunkOnly(int I) const { return TeamSize==3 && IsPlayer(I) && Data[I].Id=="james"; }
     bool MayDunk(int I,bool HasContest=false) const
     {
         return TeamSize!=3 || Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
     }
-    bool JamesFinish(int I);
     bool InsideDunkArc(V2 At) const
     {
         if (TeamSize!=3) return true;

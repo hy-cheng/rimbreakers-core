@@ -23,7 +23,7 @@ namespace
         {
             const auto& P=M.A[I];
             const double Pace=FMath::Clamp((M.Data[I].Pace-80.)/25.,-1.,1.);
-            const double Burst=FHeroStyle::Get(M.Data[I].Id).Burst;
+            const double Burst=M.Data[I].Style.Burst;
             const double Build=P.ForwardRig ? -.045 : .015;
             const double Load=FMath::Clamp(1.+Build+.044*Pace+.10*(Burst-1.),.88,1.10);
             const double Effort=P.TurboExhausted() ? .63 : Turbo && P.CanSprint() ? 1. : .84;
@@ -160,7 +160,7 @@ double FMatch::Braking(int I) const
 {
     const int Inches=Data[I].CourtInches();
     const double Size=Inches>0 ? FMath::Clamp((Inches-69.)/15.,0.,1.) : .45;
-    const double Stop=FHeroStyle::Get(Data[I].Id).Stop;
+    const double Stop=Data[I].Style.Stop;
     const double Pace=FMath::Clamp((Data[I].Pace-80.)/25.,-1.,1.);
     const double Load=.185*Size+(A[I].ForwardRig ? .04 : 0.);
     // Aim for a half-second stop from a full sprint on the 3v3 court.
@@ -236,7 +236,7 @@ V2 FMatch::Motor(int I,V2 Previous,V2 Desired,float Dt,bool Turbo) const
     // Full strides follow the same curve used by the planning helpers.
     // Dampen small steering corrections and changes of stick pressure.
     const auto& S=T.SharedReference;
-    const auto& Style=FHeroStyle::Get(Data[I].Id);
+    const auto& Style=Data[I].Style;
     const double Rate=1.-FMath::Exp(-S.MovementDampingPerS*Dt*(Into>0 ? Style.Stop : Style.Burst));
     const double Damped=MaxChange*FMath::Tanh(Gap*Rate/FMath::Max(MaxChange,1.e-8));
     const double Demand=Desired.Size()/FMath::Max(.01,Speed(I,Turbo)*Pressure);
@@ -277,7 +277,7 @@ float FMatch::ShotTarget(int I, float RangeM) const
     if (P.Finish==EFinish::Jumper && Data[I].Range<50 && !P.Margin)
         return T.Perfect+.25f;
     const float Target=T.Perfect+P.PostTurnS;
-    const auto Release=FHeroStyle::Get(Data[I].Id).Release;
+    const auto Release=Data[I].Style.Release;
     if (Release==FHeroStyle::Quick) return Target-.10f;
     if (Release==FHeroStyle::Midrange)
     {
@@ -300,7 +300,7 @@ bool FMatch::InContestRange(int I,int J,V2 At,float Radius,EFinish Finish) const
 
 bool FMatch::MidrangeFade(int I,V2 From) const
 {
-    if (Ultimate || FHeroStyle::Get(Data[I].Id).Release!=FHeroStyle::Midrange) return false;
+    if (Ultimate || Data[I].Style.Release!=FHeroStyle::Midrange) return false;
     const float Range=V2::Distance(From,Rim(TeamOf(I)));
     return Range>T.Close && !BeyondThree(Range,From.Y);
 }
@@ -349,10 +349,10 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
             FMath::Clamp(Read.Team,0.f,1.f),Clock<=3.f);
         G.Rating=FMath::Clamp(Zone+(A[I].Hot ? T.RailBoost : 0)+Adjustment,0.f,100.f);
     }
-    if(Passives && I==Owner && IsTeammate(I,Passer) && Data[Passer].SkillKit()=="ishani_menon" && A[I].Caught<=1.5) G.Rating+=8;
-    if(Passives && D.Id=="dani_reyes" && Live-BoardAt<=2 && !Lay) G.Rating+=10;
-    if(Passives && D.SkillKit()=="val_kovacs" && Clock<=4 && (Lay || Range<=T.Close)) G.Rating+=12;
-    if((D.SkillKit()=="sina_taufa" || D.Id=="tala_dizon") && A[I].Buff && (Lay || Range<=T.Close || A[I].FloatShot)) G.Rating+=10;
+    if(Passives && I==Owner && IsTeammate(I,Passer) && Data[Passer].SkillKit()=="Skill_Skyline_Feed" && A[I].Caught<=1.5) G.Rating+=8;
+    if(Passives && D.SkillKit()=="Skill_Glass_Comet" && Live-BoardAt<=2 && !Lay) G.Rating+=10;
+    if(Passives && D.SkillKit()=="Skill_Skywire" && Clock<=4 && (Lay || Range<=T.Close)) G.Rating+=12;
+    if((D.SkillKit()=="Skill_Fault_Line" || D.SkillKit()=="Skill_Lantern_Drop") && A[I].Buff && (Lay || Range<=T.Close || A[I].FloatShot)) G.Rating+=10;
     // The scoring stripe determines points and shot zone. Moving it out
     // must not give every shooter another 75 cm of penalty-free range.
     const float DeepStart = TeamSize == 3 ? FMath::Min(T.Arc, ThreeLine()) : ThreeLine();

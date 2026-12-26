@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 #include "DunkFlight.h"
 #include "FrameMods.h"
@@ -8,6 +9,7 @@ bool FRimFinishTest::RunTest(const FString&)
     constexpr float Dt=1.f/60;
     FMatch M;
     M.Start(0,119,nullptr,180,false,FString(),3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     // Test releases and motor speed on completed gathers. Independent
     // Euro self-loss rolls are exercised in HandleRiskTests.
@@ -312,6 +314,7 @@ bool FTrafficGatherTest::RunTest(const FString&)
     constexpr float Dt=1.f/60;
     FMatch M;
     M.Start(0,73,nullptr,180,false,FString(),3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Data[0]=M.Data[1]; // Mina remains a layup finisher in traffic.
     M.A[0].ForwardRig=M.A[1].ForwardRig;

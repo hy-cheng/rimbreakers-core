@@ -43,8 +43,7 @@ def inputs():
 
 
 def league():
-    by_number = {int(row["JerseyNumber"]): row["Name"] for row in read(DESIGN / "ABILITIES_V2.json")
-                 if not row.get("bIsBoss")}
+    by_number = {int(row["JerseyNumber"]): row["Name"] for row in read(DESIGN / "ABILITIES_V2.json")}
     teams, ids, stamina, numbers = {}, {}, {}, {}
     for team in read(DESIGN / "LEAGUE_TEAMS.json"):
         names = []
@@ -179,10 +178,10 @@ def build(engine, jobs):
     return engine, [binary], binary
 
 
-def simulate(job, folder, ids, stamina, trace, runner):
+def simulate(job, folder, ids, stamina, cards, trace, runner):
     index, spec = job
     command = [*runner, str(spec["seed"]), str(spec["seconds"]), folder / "tuning.json",
-               *(ids[p] for p in spec["lineup"]), *(str(stamina[p]) for p in spec["lineup"])]
+               *(ids[p] for p in spec["lineup"]), *(str(stamina[p]) for p in spec["lineup"]), cards or ""]
     if trace:
         command.append(folder / f"trace-{index:04}.csv")
     p = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=300)
@@ -231,17 +230,21 @@ def run(args):
         folder = Path(temporary)
         config = folder / "tuning.json"
         config.write_text(tuning, encoding="utf-8")
+        cards = folder / "cards.json" if args.roster else None
+        if cards:
+            cards.write_bytes(args.roster.read_bytes())
         meta = dict(schema=1, utc=now.isoformat(), revision=git("rev-parse", "HEAD"),
                     changes=git("status", "--porcelain", "--", "sim", "Game/Source/T3Hoops",
                                 "Game/Config", "design", "ArtSource").splitlines(),
                     engine=engine, engine_sha256=sha(binary), inputs_sha256=inputs(), tuning_sha256=sha(config),
                     hz=60, overtime_seconds=60, first_step=False, realtime=True, authored_cinema=True,
+                    cards_sha256=sha(cards) if cards else None,
                     lineup_ids=ids, stamina=stamina, numbers=numbers)
         print(f"Simulating {len(fixtures)} games on {min(args.jobs, len(fixtures))} workers...",
               file=sys.stderr, flush=True)
         games = []
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            for game in pool.map(lambda job: simulate(job, folder, ids, stamina, args.trace, runner), enumerate(fixtures, 1)):
+            for game in pool.map(lambda job: simulate(job, folder, ids, stamina, cards, args.trace, runner), enumerate(fixtures, 1)):
                 games.append(game)
                 if len(games) % 20 == 0:
                     print(f"{len(games)}/{len(fixtures)} complete", file=sys.stderr, flush=True)
@@ -277,6 +280,9 @@ def main():
     start.add_argument("--tuning", type=Path, help="alternative full AI_TUNING.json")
     start.add_argument("--set", action="append", default=[], metavar="PATH=NUMBER",
                        help="override a policy scalar for both sides, e.g. shot.minThreeP=0.5")
+    start.add_argument("--roster", type=Path, nargs="?", const=DESIGN / "ABILITIES_V2.json", metavar="CARDS",
+                       help="deal Ultimates, skills and passives from the current roster or another card file "
+                            "(default is plain basketball)")
     start.add_argument("--trace", action="store_true", help="save 60 Hz ball and player coordinates per game")
     start.add_argument("--jobs", type=int, default=JOBS, help="parallel workers for builds and games")
     start.add_argument("--out", type=Path, help="new output directory (default build/runs/UTC timestamp)")

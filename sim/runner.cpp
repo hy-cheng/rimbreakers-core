@@ -1,5 +1,5 @@
 // One fresh process per game keeps mutable engine globals out of later fixtures.
-#include "host.h"
+#include "roster/roster.h"
 #include <charconv>
 #include <fstream>
 #include <iostream>
@@ -73,7 +73,7 @@ void frame(std::ostream& out, const FMatch& m, int tick) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 16 && argc != 17) fail("Use python3 -m sim");
+    if (argc != 17 && argc != 18) fail("Use python3 -m sim");
     int seed = parse(argv[1], std::numeric_limits<int>::max(), 0);
     int seconds = parse(argv[2], 3600);
     if (!RimBridge::InitDataTables(argv[3])) fail("Failed to load Core data");
@@ -81,7 +81,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 6; ++i) {
         lineup[i] = FName(argv[4+i]);
         auto* row = RimBridge::GRosterTable->FindRow(lineup[i]);
-        if (!row || !row->InPublicPool()) fail("Invalid player");
+        if (!row) fail("Invalid player");
         for (int j = 0; j < i; ++j)
             if (lineup[i] == lineup[j]) fail("Duplicate player");
     }
@@ -95,11 +95,15 @@ int main(int argc, char** argv) {
     for (int i : m.Players())
         if (!RimBridge::StartingStamina(m, i, parse(argv[10+i], 99, 40))) fail("Invalid starting stamina");
     m.OvertimeSeconds = 60.f;
+    if (*argv[16]) {
+        if (!RimRoster::Load(argv[16])) fail("Failed to load roster cards");
+        RimRoster::Deal(m);
+    }
     if (m.PlayerCount() != 6 || m.Human != -1) fail("Expected CPU 3v3");
 
     std::ofstream trace;
-    if (argc == 17) {
-        trace.open(argv[16]);
+    if (argc == 18) {
+        trace.open(argv[17]);
         if (!trace) fail("Cannot open trace");
         trace << std::setprecision(9)
               << "tick,ot,clock,shot_clock,poss,side,owner,phase,home,away,ball_x,ball_y,ball_z";

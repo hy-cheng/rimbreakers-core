@@ -77,7 +77,6 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         Attempt=0;
         if (Range<=R.HookM)
         {
-            if (JamesFinish(I)) return true;
             S.Active=S.Hook=true;
             if (C.ContextFamily==SigMoves::EFamily::ShoulderBump)
                 S.Style=FPostState::EStyle::Bump;

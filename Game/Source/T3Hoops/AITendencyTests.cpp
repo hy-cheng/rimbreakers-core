@@ -1,6 +1,7 @@
 #include "AITendencies.h"
 #include "TrioPlay.h"
 
+#include "recast.h"
 #include "fixture.h"
 
 namespace
@@ -67,7 +68,7 @@ bool FTrioTendencyTest::RunTest(const FString &)
         using Attack = Style::EAttack;
         auto Role = [&](FName Id, FName Star)
         {
-            M.Data[W].Id = Id;
+            Recast(M, W, Id);
             M.Data[W].StarArchetype = Star;
             return Style::Read(M,W);
         };
@@ -91,8 +92,8 @@ bool FTrioTendencyTest::RunTest(const FString &)
         const auto Start = M.A[W];
         auto MoveWing = [&](FName Star)
         {
-            M.Data[W].Id = Star == "Scorer" ? "tala_dizon" :
-                Star == "Sharpshooter" ? "camille_laurent" : "val_kovacs";
+            Recast(M, W, Star == "Scorer" ? "tala_dizon" :
+                Star == "Sharpshooter" ? "camille_laurent" : "val_kovacs");
             M.Data[W].StarArchetype = Star;
             M.A[W] = Start;
             M.Plans[W] = {};
@@ -147,7 +148,7 @@ bool FTrioTendencyTest::RunTest(const FString &)
         TestEqual(TEXT("Rim Protector retains ordinary coverage"), Pressure("Rim Protector"), Regular);
 
         StageTendency(M,Side);
-        M.Data[H].Id = "tala_dizon";
+        Recast(M, H, "tala_dizon");
         M.Data[H].Handle = 66;
         M.A[H].P = Rim-In*4.8;
         M.A[D].P = M.A[H].P+In;
@@ -176,7 +177,7 @@ bool FTrioTendencyTest::RunTest(const FString &)
         M.A[D].P = M.A[D].Prev = Rim;
         M.A[H].Face = Unit(M.A[W].P-M.A[H].P);
         M.Data[W].Range = 98;
-        M.Data[H].Id = "ishani_menon";
+        Recast(M, H, "ishani_menon");
         M.Data[H].StarArchetype = "Playmaker";
         auto Feed = FPlanRead(M,H).DeliveryTo(W);
         const auto Maker = Style::Read(M,H);

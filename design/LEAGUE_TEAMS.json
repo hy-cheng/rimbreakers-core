@@ -1,7 +1,7 @@
 [
   {"name": "Voltage", "color": "#FDD102", "mark": "M18 1L4 18H14L11 31L29 11H18L23 1Z", "players": [
     {"id": "defne", "stamina": 56, "number": 3, "role": "Rim protector", "copy": "Defne pins a shot against the backboard."},
-    {"id": "kira", "stamina": 80, "name": "Kira", "number": 30, "role": "Sharpshooter", "ult": "Shooting Star", "copy": "Kira fakes a three and takes off from the free throw line for a dunk.", "ratings": {"Pace": 77, "Handle": 82, "Finish": 54, "Range": 86, "Steal": 50, "Block": 36, "Power": 35}},
+    {"id": "kira", "stamina": 80, "name": "Kira", "number": 30, "role": "Sharpshooter", "ult": "Shooting Star", "copy": "Kira fakes a three and takes off from the free throw line for a dunk.", "hidden": {"CatchShoot": 88, "PullUp": 89, "Contact": 60, "Security": 78, "Accuracy": 53, "Vision": 46, "Screening": 31, "Navigation": 64, "Rebounding": 40, "RimHelp": 33, "Transition": 84, "Composure": 80, "Close": 57, "Mid": 88, "Long": 84, "Deep": 75, "CourtInches": 69}, "style": {"Spot": "Top", "Defense": "Switch", "Burst": 1.12, "Stop": 1.08, "Turn": 1.18, "Drive": 1.28, "Moves": 1.7, "Feed": 0.8, "Lob": 0.67, "Inside": 1.15, "Pullup": 1.84, "Arc": 2.01, "Reach": 0.68, "Cut": 1.55, "Relocate": 1.28}, "ratings": {"Pace": 77, "Handle": 82, "Finish": 54, "Range": 86, "Steal": 50, "Block": 36, "Power": 35}},
     {"id": "ari", "stamina": 85, "number": 31, "role": "Scorer", "copy": "Ari spins over his left shoulder into a short midrange fadeaway."}
   ]},
   {"name": "Riptide", "color": "#20DAB1", "mark": "M1 21Q12 1 28 9Q18 9 18 16Q20 24 31 18Q22 33 1 21", "players": [
@@ -42,6 +42,6 @@
   {"name": "Apex", "color": "#FF5260", "mark": "M16 1L31 29H23L16 15L9 29H1ZM16 21L20 29H12Z", "players": [
     {"id": "saran", "stamina": 60, "number": 55, "role": "Lockdown", "copy": "Saran steals the dribble and flicks the ball to a teammate."},
     {"id": "kenzo", "stamina": 90, "number": 6, "role": "Playmaker", "copy": "Kenzo jumps a passing lane to start a fast break."},
-    {"id": "roxy", "stamina": 84, "name": "Roxy", "number": 9, "role": "Scorer", "ult": "Tornado", "copy": "Roxy drives to the rim and spins twice before dunking.", "ratings": {"Pace": 78, "Handle": 89, "Finish": 77, "Range": 69, "Steal": 45, "Block": 25, "Power": 37}}
+    {"id": "roxy", "stamina": 84, "name": "Roxy", "number": 9, "role": "Scorer", "ult": "Tornado", "copy": "Roxy drives to the rim and spins twice before dunking.", "hidden": {"CatchShoot": 51, "PullUp": 85, "Contact": 48, "Security": 85, "Accuracy": 33, "Vision": 32, "Screening": 29, "Navigation": 68, "Rebounding": 39, "RimHelp": 23, "Transition": 75, "Composure": 56, "Close": 81, "Mid": 82, "Long": 66, "Deep": 48, "CourtInches": 68}, "style": {"Spot": "Wing", "Defense": "Press", "Burst": 1.19, "Stop": 1.26, "Turn": 1.38, "Drive": 1.55, "Moves": 2.43, "Feed": 0.57, "Lob": 0.55, "Inside": 1.74, "Pullup": 1.87, "Arc": 0.88, "Reach": 1.45, "Cut": 1.42, "Relocate": 1.42}, "ratings": {"Pace": 78, "Handle": 89, "Finish": 77, "Range": 69, "Steal": 45, "Block": 25, "Power": 37}}
   ]}
 ]

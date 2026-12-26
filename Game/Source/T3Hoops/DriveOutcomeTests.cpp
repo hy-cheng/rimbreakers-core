@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 
 #include "AIAdvantage.h"
@@ -15,6 +16,7 @@ bool FDriveOutcomeTest::RunTest(const FString&)
         if (Side) for (int I=0;I<3;++I) Swap(Names[I],Names[I+3]);
         FMatch M;
         M.Start(-1,119,Names,300,true,FString(),3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int I=M.First(Side),J=M.First(1-Side);
         M.Gain(I);
@@ -70,6 +72,7 @@ bool FDriveRecoveryTest::RunTest(const FString&)
     const FName Names[]={"kira","val_kovacs","ari","amara_okafor","mina_takahashi","kai"};
     FMatch M;
     M.Start(-1,119,Names,300,true,FString(),3);
+    RimRoster::Deal(M);
     M.Gain(0);
     auto& H=M.A[0];
     H.MoveClip="OB_Quick_L";
@@ -121,6 +124,7 @@ bool FDriveRecoveryTest::RunTest(const FString&)
     {
         FMatch Play;
         Play.Start(-1,119,Names,300,true,FString(),3);
+        RimRoster::Deal(Play);
         Play.Gain(0);
         const int J=Block ? 3 : 4;
         Play.Phase=Block ? EPlay::Shot : EPlay::Pass;
@@ -141,6 +145,7 @@ bool FRimMatchupTest::RunTest(const FString&)
     const FName Names[]={"kira","val_kovacs","freya_lindqvist","mina_takahashi","zane","amara_okafor"};
     FMatch M;
     M.Start(-1,119,Names,300,true,FString(),3);
+    RimRoster::Deal(M);
     const auto Reach=[&](int I,int J)
     {
         M.Gain(I);

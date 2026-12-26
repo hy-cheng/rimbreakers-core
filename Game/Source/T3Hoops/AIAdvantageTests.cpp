@@ -4,6 +4,7 @@
 #include "TrioPlay.h"
 #include "ShotOpenness.h"
 #include "DribbleRead.h"
+#include "recast.h"
 #include "fixture.h"
 
 namespace
@@ -228,7 +229,7 @@ bool FOpenMidrangeTest::RunTest(const FString &)
             Wing.Lock = 0;
             Wing.P = Wing.Prev = Hoop - In*3.5 + V2(0,5.8);
             // A high overall range alone can still belong to a midrange specialist.
-            Open.Data[To].Id = "kira";
+            Recast(Open, To, "kira");
             Open.Data[To].StarArchetype = "Sharpshooter";
             Open.Data[To].Range = 98;
             Open.A[I].Face = Unit(Wing.P-H.P);
@@ -919,7 +920,7 @@ bool FClearDriveReadTest::RunTest(const FString &)
 
         // After a high screen the roller is in range but the passer is
         // outside the arc. Neither shot nor the lob is available.
-        M.Data[I].Id = "tala_dizon";
+        Recast(M, I, "tala_dizon");
         M.Data[I].StarArchetype = "Scorer";
         M.Data[I].Range = 45;
         At(I, Hoop - In * 7.6 + Out * 1.7, In * 1.2 + Out * 2.7);
@@ -946,7 +947,7 @@ bool FClearDriveReadTest::RunTest(const FString &)
         At(J, Start - Way * 2.265 - Cross * 1.532, Way * 1.013 + Cross * 2.321);
         At(J + 1, Start + Way * 1.073 - Cross * 3.18, Way * 2.557 + Cross * 3.136);
         At(J + 2, Start + Way * 3.355 - Cross * 3.55, Way * .453 + Cross * 1.957);
-        M.Data[I + 1].Id = "amara_okafor";
+        Recast(M, I + 1, "amara_okafor");
         M.Data[I + 1].Range = 40;
         At(I + 1, Hoop - In * 5.7);
         At(I + 2, Hoop - In * 1.7 - Out * 6.75);
@@ -969,7 +970,7 @@ bool FClearDriveReadTest::RunTest(const FString &)
             Open.Plans[I] = {};
             Open.Live += .25f;
             Open.Data[I + 1].Range = 98;
-            Open.Data[I + 1].Id = "kira";
+            Recast(Open, I + 1, "kira");
             Open.Data[I + 1].StarArchetype = "Sharpshooter";
             Open.A[I + 1].P = Open.A[I + 1].Prev = Hoop - In * 4.5 + Out * 5.7;
             const auto Feed = FPlanRead(Open, I).DeliveryTo(I + 1);
@@ -1016,7 +1017,7 @@ bool FClearDriveReadTest::RunTest(const FString &)
             H.Face = In;
             H.Velocity = In * 3.7;
             auto &WingPlayer = Turn.A[I + 1];
-            Turn.Data[I + 1].Id = "kira";
+            Recast(Turn, I + 1, "kira");
             Turn.Data[I + 1].Range = 98;
             Turn.Data[I + 1].StarArchetype = "Sharpshooter";
             WingPlayer.P = WingPlayer.Prev = Hoop - In * 4.5 + Out * 5.7;

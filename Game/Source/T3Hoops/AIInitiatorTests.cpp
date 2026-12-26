@@ -3,6 +3,7 @@
 #include "SetPlay.h"
 #include "TrioPlay.h"
 
+#include "recast.h"
 #include "fixture.h"
 
 namespace
@@ -17,6 +18,7 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
     using namespace HoopsAI;
     FMatch M;
     M.Start(-1,119,InitiatorSix,180,true,FString(),3);
+    RimRoster::Deal(M);
     TestEqual(TEXT("Opening receiver is the playmaker"), M.PassReceiver, M.First(M.Team)+1);
     TestTrue(TEXT("Receiver never passes to herself"), M.Owner!=M.PassReceiver);
     M.Travel(M.Duration);
@@ -24,6 +26,7 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
     for (int Side : {0,1})
     {
         M.Start(-1,119,InitiatorSix,180,true,FString(),3);
+        RimRoster::Deal(M);
         const int Big=M.First(Side), Guard=Big+1, Wing=Big+2;
         M.Gain(M.First(1-Side));
         M.Restart(Side);
@@ -32,11 +35,11 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
         M.NextReceiver=Wing;
         M.Restart(Side);
         TestEqual(TEXT("Scripted receiver has priority"),M.PassReceiver,Wing);
-        M.Data[Big].Id="sina_taufa";
+        Recast(M, Big, "sina_taufa");
         M.A[Big].Meter=M.ChargeCost(Big,true);
         M.Restart(Side);
         TestTrue(TEXT("Charged Ruby keeps the throw"),M.CanAfford(Big,true) && M.Owner==Big && M.PassReceiver==Guard);
-        M.Data[Big].Id=InitiatorSix[Big];
+        Recast(M, Big, InitiatorSix[Big]);
 
         M.Data[Wing].StarArchetype="Playmaker";
         M.Data[Wing].Handle=M.Data[Guard].Handle+1;
@@ -65,10 +68,12 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
         UE_LOG(LogTemp,Display,TEXT("TRIO_INITIATOR side=%d maker=%d scorer=%d"),Side,Makers,Scores);
 
         M.Start(Side,119,InitiatorSix,180,false,FString(),3);
+        RimRoster::Deal(M);
         if (M.Team!=Side) { M.Gain(M.First(1-Side)); M.Restart(Side); }
         TestTrue(TEXT("Preserve human inbound"),M.PassReceiver==Big && M.Initiator==INDEX_NONE);
     }
     M.Start(-1,119,InitiatorSix,180,false,FString(),3,3);
+    RimRoster::Deal(M);
     TestEqual(TEXT("Lobby seats precede the first input sample"),M.PassReceiver,M.First(M.Team));
     return true;
 }
@@ -81,6 +86,7 @@ bool FInitiatorOutletTest::RunTest(const FString &)
     {
         FMatch M;
         M.Start(-1,119,InitiatorSix,180,true,FString(),3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int Big=M.First(Side), Guard=Big+1, Wing=Big+2, D=M.First(1-Side);
         M.Gain(D);

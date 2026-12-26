@@ -144,9 +144,7 @@ inline bool Charge(const Object& Root, FChargeRules& C) {
         Flag("bankOverflow") && Flag("awardSpecialActions") && Flag("resetAtHalftime") && Flag("resetAtOvertime");
 }
 
-inline void Ultimates(RimBridge::RosterTable& Roster) {
-    Array Athletes;
-    if (!Read("../design/ABILITIES_V2.json", Athletes)) return;
+inline void Ultimates(const Array& Athletes, RimBridge::RosterTable& Roster) {
     for (const auto& Item : Athletes) {
         const auto& Athlete = Item->AsObject();
         if (!Athlete) continue;
@@ -603,7 +601,7 @@ inline bool Ready(const FCourtRules& Rules) {
 }
 } // namespace RimParity
 
-inline RimParity::TimingStatus LoadParityData(FCourtRules& Rules, RimBridge::RosterTable& Roster) {
+inline RimParity::TimingStatus LoadParityData(FCourtRules& Rules) {
     FChargeRules Charge;
     if (RimParity::Charge(RimParity::Design("CHARGE.json"), Charge)) {
         Rules.Specials = Charge;
@@ -611,7 +609,6 @@ inline RimParity::TimingStatus LoadParityData(FCourtRules& Rules, RimBridge::Ros
         Rules.Specials = {};
         std::fprintf(stderr, "[RimParity] Missing or unsupported CHARGE.json policy\n");
     }
-    RimParity::Ultimates(Roster);
     const auto Reads = RimParity::Design("DEFENDER_REACT.json");
     FCourtRules Pending = Rules;
     Pending.DefenderReads = {};

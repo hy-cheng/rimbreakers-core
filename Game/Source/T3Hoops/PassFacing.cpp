@@ -22,7 +22,7 @@ float FMatch::DeliverySpeed(int I,V2 Target,bool Lob,bool Powered,bool Bonus) co
     float Rate=Powered ? (Lob ? Kit.SignatureValue : 23.f) :
         Skip || Spiral ? Kit.MoveSpeedMps : Lob ? T.LobSpeed :
         Kit.ReplacesMove=="Chest:Bounce" ? T.BounceSpeed : T.PassSpeed;
-    if (Kit.SkillKit()=="soraia_vance" && P.Buff) Rate*=1.35f;
+    if (Kit.SkillKit()=="Skill_Cut_Thread" && P.Buff) Rate*=1.35f;
     if (P.SigMove==SigMoves::EMove::Pass) Rate*=SigMoves::Edges().PassRate;
     if (!Powered) Rate*=Kit.Ratings().PassSpeed();
     return Rate*(Bonus ? FScreenPassWindow::SpeedScale : 1.f);

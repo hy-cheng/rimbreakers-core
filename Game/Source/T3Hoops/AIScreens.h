@@ -8,7 +8,6 @@ struct FTrioMotionRequests;
 namespace HoopsAI
 {
 struct FPlanRead;
-bool ScreenSpecialist(FName Id);
 // Derived solely from G5 contact visible in the delayed court. A switch
 // can move the original defender away from the handler's current mark.
 struct FScreenRead

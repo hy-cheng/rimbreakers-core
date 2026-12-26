@@ -230,7 +230,7 @@ void FBehavior::Decision(const FMatch &M, int I, FCommands C, float Hold)
         if (BreakOwner != I)
         {
             ++Chances;
-            const bool Feed = C.Special && Read.D.SkillKit() == "ishani_menon" && Pass.Lob &&
+            const bool Feed = C.Special && Read.D.SkillKit() == "Skill_Skyline_Feed" && Pass.Lob &&
                               Read.Delivery(true).Mandatory;
             if ((C.Pass && C.Lob == Pass.Lob) || Feed)
                 InFlight = Pass.Receiver;
@@ -244,8 +244,8 @@ void FBehavior::Decision(const FMatch &M, int I, FCommands C, float Hold)
     }
     else
         BreakOwner = -1;
-    if (!C.Shoot && !(C.Special && (Read.D.SkillKit() == "val_kovacs" ||
-        Read.D.Id == "dani_reyes" || Read.D.SkillKit() == "sina_taufa" || Read.D.Id == "tala_dizon")))
+    if (!C.Shoot && !(C.Special && (Read.D.SkillKit() == "Skill_Skywire" ||
+        Read.D.SkillKit() == "Skill_Glass_Comet" || Read.D.SkillKit() == "Skill_Fault_Line" || Read.D.SkillKit() == "Skill_Lantern_Drop")))
         return;
     if (C.Shoot && Hold > 0 && Hold < M.T.ReadTime)
         return; // Tap, not a field goal attempt.

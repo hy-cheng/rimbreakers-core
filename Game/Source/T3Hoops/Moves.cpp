@@ -19,7 +19,7 @@ void FMatch::TracePlay(const TCHAR* Stage,int I) const
 
 void FMatch::Award(int I, int Category, int Amount)
 {
-    if (DunkOnly(I)) return;
+    if (!HasUltimate(I)) return;
     if (EarnedSpecials()) { Earn(I,Category); return; }
     auto &P = A[I];
     if (P.Awards & Category)
@@ -108,7 +108,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         return Fail(TEXT("SKILL SPENT"));
     if (!Ready(I))
         return Fail(!EarnedSpecials() ? TEXT("NEED TURBO") : TEXT("NEED POWER"));
-    if (K == "val_kovacs")
+    if (K == "Skill_Skywire")
     {
         C.Turbo = true;
         if (!CanDunk(I, C, D.SignatureValue, SignatureTurboCost(I)))
@@ -120,7 +120,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         if (Probe) return true;
         Launch(I, true);
     }
-    else if (K == "camille_laurent")
+    else if (K == "Skill_Left_Margin")
     {
         if (!Has || R <= T.Arc || R > D.SignatureRadiusM)
             return Fail(TEXT("CARRY BEYOND ARC TO 8 M"));
@@ -130,7 +130,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Margin = true;
         P.Pending = C.SpecialUp;
     }
-    else if (K == "dani_reyes")
+    else if (K == "Skill_Glass_Comet")
     {
         if (!Has || R < T.CometMin || R > T.CometMax)
             return Fail(TEXT("OUT OF BANK RANGE"));
@@ -139,7 +139,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Comet = true;
         P.Pending = C.SpecialUp;
     }
-    else if (K == "ji_yeon_park")
+    else if (K == "Skill_False_Exit")
     {
         if (!Has || FMath::IsNearlyZero(C.Move | V2(-P.Face.Y, P.Face.X)))
             return Fail(TEXT("MOVE LATERALLY"));
@@ -153,7 +153,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Cross = true;
         P.Stride = C.Move.GetSafeNormal();
     }
-    else if (K == "amara_okafor")
+    else if (K == "Skill_Roofline")
     {
         if (!Def || R > T.RoofZone)
             return Fail(TEXT("DEFEND OWN RIM"));
@@ -163,7 +163,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Stride = V2::ZeroVector;
         ReadBlockJump(I);
     }
-    else if (K == "mina_takahashi")
+    else if (K == "Skill_Needle_Rush")
     {
         V2 To = A[Owner].P - P.P;
         if (!Def || Phase != EPlay::Carry || A[Owner].Hold || To.Size() > T.RushRange ||
@@ -177,7 +177,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Stride = To.GetSafeNormal();
         TeamReach[TeamOf(I)] = T.TeamDelay;
     }
-    else if (K == "soraia_vance")
+    else if (K == "Skill_Cut_Thread")
     {
         if (!Def || Phase != EPlay::Pass || C.Move.IsNearlyZero())
             return Fail(TEXT("MOVE INTO PASS"));
@@ -186,7 +186,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Step = D.SignatureValue;
         P.Stride = C.Move.GetSafeNormal();
     }
-    else if (K == "freya_lindqvist")
+    else if (K == "Skill_Clear_Deck")
     {
         if ((Phase != EPlay::Shot && Phase != EPlay::Dunk) ||
             FMath::Min(R, V2::Distance(P.P, Rim(1 - Team))) > T.RoofZone)
@@ -197,12 +197,12 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Step=FMath::Min(double(D.SignatureValue),V2::Distance(P.P,ReboundSpot));
         P.Stride=(ReboundSpot-P.P).GetSafeNormal();
     }
-    else if(K=="sina_taufa" && Has && R<=4.5 && V2::Distance(P.P,A[NearestOpponent(I)].P)<=2)
+    else if(K=="Skill_Fault_Line" && Has && R<=4.5 && V2::Distance(P.P,A[NearestOpponent(I)].P)<=2)
     {
         if (Probe) return true;
         P.Hook=true; P.Wind=.55f; P.Exposed=.35f; P.PressD=R; P.Finish=EFinish::Lay;
     }
-    else if(K=="ishani_menon" && Has)
+    else if(K=="Skill_Skyline_Feed" && Has)
     {
         int Target=-1;
         const int Preferred=PassChoice(I,C.Move,C.PassTarget);
@@ -217,7 +217,7 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Feed=true;
         BeginPass(I,true,C.Move,Target);
     }
-    else if(K=="luana_ferraz")
+    else if(K=="Skill_Afterburn")
     {
         if (!Has) return Fail(TEXT("NEED BALL"));
         if (!AfterLiveStop(D.SignatureWindowS)) return Fail(TEXT("AFTER A LIVE STOP"));
@@ -225,19 +225,19 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         if (Probe) return true;
         P.Step=D.SignatureValue; P.Stride=C.Move.GetSafeNormal();
     }
-    else if(K=="tala_dizon" && Has && R>=2.5 && R<=5)
+    else if(K=="Skill_Lantern_Drop" && Has && R>=2.5 && R<=5)
     {
         if (Probe) return true;
         P.FloatShot=true; P.Hold=Dt; P.Finish=EFinish::Jumper;
     }
-    else if(K=="defne_aksoy" && Def && (Phase==EPlay::Carry || Phase==EPlay::Tell) && Facing(P,A[Owner].P) && V2::Distance(P.P,A[Owner].P)<=4.5)
+    else if(K=="Skill_Eclipse" && Def && (Phase==EPlay::Carry || Phase==EPlay::Tell) && Facing(P,A[Owner].P) && V2::Distance(P.P,A[Owner].P)<=4.5)
     {
         if (Probe) return true;
         V2 Dir=A[Owner].P-P.P;
         P.Step=FMath::Clamp(Dir.Size()-.8,0.,double(D.SignatureValue));
         P.Stride=Dir.GetSafeNormal(); if(!P.Step) P.Arm=.55f;
     }
-    else if(K=="nadege_pierre_louis" && TrioSkills::TrailsRunner(*this,I) && V2::Distance(P.P,A[Owner].P)<=5 &&
+    else if(K=="Skill_Talon_Swoop" && TrioSkills::TrailsRunner(*this,I) && V2::Distance(P.P,A[Owner].P)<=5 &&
         (Phase==EPlay::Dunk || (Phase==EPlay::Shot && D.SignatureBlock.Late && Rising()) ||
             A[Owner].Committed || (A[Owner].Velocity|(Rim(Team)-A[Owner].P))>0))
     {
@@ -245,12 +245,12 @@ bool FMatch::Signature(int I, FCommands C, float Dt, bool Probe)
         P.Chasing=.45f; P.Air=Dt; P.Stride=(Rim(Team)-P.P).GetSafeNormal()*(D.SignatureValue/.45);
         ReadBlockJump(I);
     }
-    else if(K=="saran_batbayar" && Def && Phase==EPlay::Carry && V2::Distance(P.P,A[Owner].P)<=5 && Teammates(I).ContainsByPredicate([&](int J){ return V2::Distance(A[J].P,A[Owner].P)<=3; }))
+    else if(K=="Skill_Hex_Lock" && Def && Phase==EPlay::Carry && V2::Distance(P.P,A[Owner].P)<=5 && Teammates(I).ContainsByPredicate([&](int J){ return V2::Distance(A[J].P,A[Owner].P)<=3; }))
     {
         if (Probe) return true;
         Hex=A[Owner].P; HexTeam=Team; HexStart=Live+.4f; HexDuration=D.SignatureValue;
     }
-    else if(K=="nour_el_sayed")
+    else if(K=="Skill_Riptide_Outlet")
     {
         if (!Has) return Fail(TEXT("NEED BALL"));
         if (!AfterLiveStop(D.SignatureWindowS)) return Fail(TEXT("AFTER A LIVE STOP"));
@@ -371,7 +371,7 @@ const TCHAR* CounterReachBlocker(const FMatch& M,int I)
 
 bool FMatch::CanUltimate(int I, V2 Move) const
 {
-    if (DunkOnly(I)) return false;
+    if (!HasUltimate(I)) return false;
     if (!ensureMsgf(I>=0 && I<PlayerCount() && Owner>=0 && Owner<PlayerCount(),
         TEXT("Invalid Ultimate participants actor=%d owner=%d"),I,Owner)) return false;
     if (OffCourt(I) || StopLeft>0 || WaitingForInbound(I) || (PosterLocked && Phase==EPlay::Dunk) || PendingBlock.Counter) return false;
@@ -379,6 +379,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
     auto &P = A[I];
     const FString& K=D.UltimatePrimary;
     if(!LivePlay() || !P.Free() || !CanAfford(I,true) || (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected && D.Trigger!="Auto")) return false;
+    if (K==FMatchPlugin::Custom) return !Ultimate;
     V2 Hoop=Rim(Team);
     double R=V2::Distance(P.P,Hoop);
     if(TeamOf(I)==Team)
@@ -446,7 +447,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
 }
 FString FMatch::UltimateBlocker(int I, V2 Move) const
 {
-    if (DunkOnly(I)) return FString();
+    if (!HasUltimate(I)) return FString();
     if (I<0 || I>=PlayerCount() || Owner<0 || Owner>=PlayerCount()) return TEXT("dead ball");
     // CanUltimate alone decides. The rest only names the first unmet condition, with the HUD copy for the inbound exception.
     if (CanUltimate(I,Move)) return FString();
@@ -527,11 +528,21 @@ void FMatch::Knock(int Mask,float Seconds)
 }
 bool FMatch::Commit(int I, V2 Move)
 {
-    if (DunkOnly(I)) return false;
+    if (!HasUltimate(I)) return false;
     if (!CanFireUltimate(I, Move))
         return false;
     auto &P = A[I];
     auto &D = Data[I];
+    if (D.UltimatePrimary==FMatchPlugin::Custom)
+    {
+        bool Fired=false;
+        Plugins.Seat(I,[&](FMatchPlugin& Plugin) { Fired=Fired || Plugin.Ultimate(*this,I); });
+        if (!Fired) return false;
+        SpendSpecial(I,true);
+        ++BoxScore[I].Ultimates;
+        OnUltimateActivated.Broadcast(I);
+        return true;
+    }
     // The incoming relay belongs to the offense until the intercept is locked.
     // Binding our outlet replaces that target, including across a legendary hold.
     if (TeamOf(I)!=Team && !PlanStop(I,StopTrack)) return false;

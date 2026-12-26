@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 #include "fixture.h"
 
@@ -11,6 +12,7 @@ bool FDunkArcTest::RunTest(const FString&)
         const FName Lineup[]={"val_kovacs","sina_taufa","mina_takahashi",
             "amara_okafor","nadege_pierre_louis","ishani_menon"};
         Base.Start(-1,119,Lineup,180,true,FString(),3);
+        RimRoster::Deal(Base);
         Base.ConfigureQuickMatch();
         const int I=Base.First(Side), J=I+1;
         Base.Gain(I);

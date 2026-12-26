@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Scouting.h"
 #include "fixture.h"
 
@@ -13,6 +14,7 @@ bool FSharedStopSetup::RunTest(const FString &)
             Roster[Stop] = "freya_lindqvist";
             FMatch M;
             M.Start(-1, 119, Roster, 180, false, FString(), Size);
+            RimRoster::Deal(M);
             const int Handler = M.First(1 - Side);
             M.Gain(Handler);
             M.Live = 5;

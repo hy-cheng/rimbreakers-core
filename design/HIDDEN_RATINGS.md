@@ -1,6 +1,6 @@
 # Hidden ability ratings and league results
 
-The 28 rows in [HIDDEN_RATINGS.json](HIDDEN_RATINGS.json) cover 27 league players and James. These hand-tuned values are design inputs. They are separate from public ratings and from preferences such as how often a player wants to drive. Each key is an integer from 0 to 100. The common adjustment is centered on 50. Ordinary pass delivery is calibrated at 65. The match uses shared rules for all players. Existing special abilities, passive effects and authored move packages still have dedicated rules.
+Every player carries a `Hidden` block on their row in [ABILITIES_V2.json](ABILITIES_V2.json), or `hidden` for Kira and Roxy in [LEAGUE_TEAMS.json](LEAGUE_TEAMS.json). Hidden means hidden from the UI. `CourtInches` in the same block is the height used on court. These hand-tuned values are design inputs. They are separate from public ratings and from preferences such as how often a player wants to drive. Each key is an integer from 0 to 100. The common adjustment is centered on 50. Ordinary pass delivery is calibrated at 65. The match uses shared rules for all players. Existing special abilities, passive effects and authored move packages still have dedicated rules.
 
 | Attribute | Game effect |
 | --- | --- |
@@ -21,7 +21,7 @@ The 28 rows in [HIDDEN_RATINGS.json](HIDDEN_RATINGS.json) cover 27 league player
 | Transition | At 95 the AI can send a runner ahead toward the rim. |
 | Composure | Up to ±3 rating points with three seconds or less on the shot clock. |
 
-Edit the source JSON and run `python sim/ratings.py --write` to regenerate the shared C++ table. The build checks roster coverage, bounds, fields and stale generated values.
+Edit the numbers on the row. Nothing needs regenerating. `python tests/roster.py` checks roster coverage, bounds and fields.
 
 Edit team membership, stamina, roles and card copy in `design/LEAGUE_TEAMS.json`. Jersey numbers link to names, ultimates and seven ratings in `design/ABILITIES_V2.json`. Kira and Roxy keep their full profiles in the team file. In the optional private workspace, run `node Web/scripts/hidden-ratings.mjs --sync-roster` from the root to regenerate `Web/src/leagueTeams.json`. Normal builds reject drift without rewriting that file.
 
@@ -58,11 +58,10 @@ These are base ratings, not make percentages. A change in public Finish from its
 | ari | 85 | 91 | 68 | 52 |
 | teo | 95 | 43 | 14 | 7 |
 | zane | 98 | 41 | 23 | 14 |
-| james | 97 | 86 | 78 | 70 |
 
 ## Zone scoring comparison
 
-The comparison uses the previous 144-game result and repeats the same schedule on each of two 16-attribute builds. Each run covers 36 league matchups across four seeds per pairing, alternating the home team, for 32 games per player. All games finished and all team scores reconciled with their individual box scores. The 27 league players participated. James is rated separately. Player results for each build (studio reference `scoring-season.csv`) include Ultimates.
+The comparison uses the previous 144-game result and repeats the same schedule on each of two 16-attribute builds. Each run covers 36 league matchups across four seeds per pairing, alternating the home team, for 32 games per player. All games finished and all team scores reconciled with their individual box scores. The 27 league players participated. Player results for each build (studio reference `scoring-season.csv`) include Ultimates.
 
 | Combined per five minutes | 12 ratings | Initial 16 | Final 16 |
 | --- | ---: | ---: | ---: |
@@ -88,7 +87,7 @@ The following results predate zone scoring. See the scoring comparison (studio r
 
 ### Five-minute AI 3v3
 
-Each build played all 36 league matchups four times, twice per side. Seeds 721000–721143 and teams matched across builds. Each player appeared 32 times with fixed teammates. All 432 games finished and the individual scoring totals matched every team score. James is outside this schedule. See the player breakdown (studio reference `ability-season.csv`) for all three runs. A blank three-point percentage means zero attempts.
+Each build played all 36 league matchups four times, twice per side. Seeds 721000–721143 and teams matched across builds. Each player appeared 32 times with fixed teammates. All 432 games finished and the individual scoring totals matched every team score. See the player breakdown (studio reference `ability-season.csv`) for all three runs. A blank three-point percentage means zero attempts.
 
 | Both teams combined | Previous | First pass | Final |
 | --- | ---: | ---: | ---: |

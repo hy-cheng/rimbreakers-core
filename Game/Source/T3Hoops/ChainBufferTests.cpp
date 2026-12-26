@@ -1,5 +1,6 @@
 #include "Match.h"
 #include "DribbleRead.h"
+#include "roster/roster.h"
 #include "fixture.h"
 
 // 3v3 (Critic b0018): a human B pressed late in a dribble move is buffered and chains at the move's
@@ -9,6 +10,7 @@ namespace ChainBufferTest
 static void Set(FMatch& M,const FName (&Six)[6])
 {
     M.Start(0,119,Six,180,false,FString(),3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Gain(0);
     M.Live=5;

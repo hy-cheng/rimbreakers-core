@@ -123,9 +123,9 @@ FLane FPlanRead::Lane(int Index, bool FirstStep) const
     }
     float End = Gap(Self.P, Hoop);
     bool Enable =
-        M.Ready(I) && ((D.SkillKit() == "val_kovacs" && End <= D.SignatureValue && Range > D.SignatureValue) ||
-                       (D.Id == "dani_reyes" && End >= T.CometMin && End <= T.CometMax));
-    if (M.Ready(I) && D.Id == "camille_laurent" && End > T.Arc && End < T.Shot.OrdinaryThreeMaxM &&
+        M.Ready(I) && ((D.SkillKit() == "Skill_Skywire" && End <= D.SignatureValue && Range > D.SignatureValue) ||
+                       (D.SkillKit() == "Skill_Glass_Comet" && End >= T.CometMin && End <= T.CometMax));
+    if (M.Ready(I) && D.SkillKit() == "Skill_Left_Margin" && End > T.Arc && End < T.Shot.OrdinaryThreeMaxM &&
         GapMin >= T.Pass.OpenM)
         Enable = true;
     if (M.CanAfford(I,true) && D.UltimatePoints && End <= D.UltimateMaxM &&
@@ -241,7 +241,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
     Best.Receiver = Mate;
     if (!Powered && !Probe && !HighOutlet && JumpWindupS<0 && WaitForSeal(M,I,Mate))
         return Best;
-    if (Powered && (!M.CanReceive(Mate) || (D.SkillKit() == "ishani_menon" &&
+    if (Powered && (!M.CanReceive(Mate) || (D.SkillKit() == "Skill_Skyline_Feed" &&
         (Gap(Q.P, Hoop) > D.SignatureRadiusM || (Q.Velocity | Unit(Hoop - Q.P)) < T.DriveSpeed))))
         return Best;
     // Quote the vacated shooter even when the help hand will veto the
@@ -278,14 +278,14 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
     bool Previous = M.Passer == Mate && P.Caught < B.ReturnLockS;
     // A ready catch-and-shoot guard can give up the ball to reset her own catch window.
     bool Relocate = !Previous && !Transition(M) &&
-        ((D.Id == "camille_laurent" && M.Ready(I) && Gap(Hoop, P.P) > D.SignatureRadiusM) ||
+        ((D.SkillKit() == "Skill_Left_Margin" && M.Ready(I) && Gap(Hoop, P.P) > D.SignatureRadiusM) ||
          (((M.TeamSize != 3 && D.UltimatePrimary == "ApexThree") || D.UltimatePrimary == "VerticalMonsterDunk") && M.CanAfford(I,true) &&
           P.Caught > D.UltimateCatchS));
     bool SetUp = M.CanAfford(Mate,true) && M.Data[Mate].UltimatePoints &&
                  (M.Data[Mate].UltimatePrimary != "SplitLaser" || M.Live - M.Takeaway < M.Data[Mate].UltimateWindowS);
     for (bool Lob : {false, true})
     {
-        if (Powered && Lob != (D.SkillKit() == "ishani_menon"))
+        if (Powered && Lob != (D.SkillKit() == "Skill_Skyline_Feed"))
             continue;
         // A trap jump throw uses the high arc without starting an alley-oop.
         if (!Powered && Lob != HighOutlet)
@@ -552,7 +552,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         auto Shot = ReadyThree ? Pocket : Read.BestShot();
         auto Skill = Read.BestShot(true);
         bool Charged = Relay || Read.Ultimate();
-        bool Margin = Catch.Data[Mate].Id == "camille_laurent" && Skill.Utility > 0 && !Skill.Risk;
+        bool Margin = Catch.Data[Mate].SkillKit() == "Skill_Left_Margin" && Skill.Utility > 0 && !Skill.Risk;
         bool Trigger = Skill.Utility > 0 || Charged;
         // A forward pass can still cost the last shot. Compare both
         // runners at the scoring line, including the wrap and catch read.
@@ -732,7 +732,7 @@ static bool DriveToSignature(const FPlanRead &R, const FLook &Shot, FIntent &Pla
     const auto &M = R.M;
     const auto &T = R.T;
     const int I = R.I;
-    if (R.D.SkillKit() != "val_kovacs" || !M.Ready(I) || Shot.Cmd.Special || !Shot.Cmd.Turbo ||
+    if (R.D.SkillKit() != "Skill_Skywire" || !M.Ready(I) || Shot.Cmd.Special || !Shot.Cmd.Turbo ||
         M.Choose(I, Shot.Cmd) != EFinish::Power || Gap(R.P.P, R.Hoop) <= R.D.SignatureValue)
         return false;
     const float Tick = 1 / T.Verification.SimulationHz;
@@ -1089,7 +1089,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         Range <= T.Partner.SetRangeM && (Shot.Utility <= 0 || Shot.Contested || Shot.Risk);
     const bool Creative=Bias.Hero && !FreeRim && !Hurry && !Pass.Mandatory && !Pass.Risk &&
         !Pass.Unsafe && Pass.ExchangeLane && Pass.Value>0 && (Pass.OpenPoints || Pass.Cut || Pass.ArcCatch);
-    const float Price = Pass.Value * (Creative ? Bias.Hero->Feed : 1.f) +
+    const float Price = Pass.Value * (Creative ? Bias.Hero->Style.Feed : 1.f) +
         (Kick ? T.Pass.ValuePressure : !Moved && !Window ? T.Pass.ValueOpen : 0.f) +
         (Discretion ? Bias.FeedBonus(M,Pass) : 0.f);
     // Move the first clean catch before the shell can close. A planted
@@ -1213,7 +1213,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     }
     if (Pass.Mandatory && !Protect && InTime)
     {
-        if (Pass.Lob && M.Ready(I) && D.SkillKit() == "ishani_menon")
+        if (Pass.Lob && M.Ready(I) && D.SkillKit() == "Skill_Skyline_Feed")
         {
             const auto Feed = R.DeliveryTo(Pass.Receiver, true);
             if (Feed.Mandatory && Feed.Risk <= Pass.Risk && Feed.Flight <= Pass.Flight)
@@ -1543,9 +1543,9 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
             EuroLane = L;
         // Evaluate both gathers on the same clock, sprint cost and moving help.
         const double GatherRange = Gap(L.Target, R.Hoop);
-        const bool InBand = (D.SkillKit() == "val_kovacs" && GatherRange <= D.SignatureValue) ||
-                            (D.Id == "tala_dizon" && Range > 5 && GatherRange >= 2.5 && GatherRange <= 5) ||
-                            (D.SkillKit() == "sina_taufa" && Range > 4.5 && GatherRange <= 4.5);
+        const bool InBand = (D.SkillKit() == "Skill_Skywire" && GatherRange <= D.SignatureValue) ||
+                            (D.SkillKit() == "Skill_Lantern_Drop" && Range > 5 && GatherRange >= 2.5 && GatherRange <= 5) ||
+                            (D.SkillKit() == "Skill_Fault_Line" && Range > 4.5 && GatherRange <= 4.5);
         const bool PriceSkill = InBand && M.Ready(I) && Skill.Utility < 0 && L.Value > LaunchLane.Value;
         const bool PriceDunk = GatherRange <= T.DunkRadius &&
             GatherRange + T.Decision.ArrivalM < Range &&
@@ -1636,7 +1636,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     // Left Margin is a reposition, not a forced shot. A closing defender
     // can make the step useful even when the follow-up needs another read.
     bool ReadStep = false;
-    if (D.Id == "camille_laurent" && M.Ready(I) && Range > T.Arc && Range <= D.SignatureRadiusM &&
+    if (D.SkillKit() == "Skill_Left_Margin" && M.Ready(I) && Range > T.Arc && Range <= D.SignatureRadiusM &&
         Time > S.DesperationBelowS && !P.Exposed && Shot.Utility < 0 && !P.ReadTimer)
     {
         V2 End = P.P - Unit(P.Face + Across(P.Face)) * .8;
@@ -1649,12 +1649,12 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         for (int J : M.RivalOrder(I))
             ReadStep &= LineGap(M.A[J].P, P.P, End) > T.Gap;
     }
-    bool Exit = D.Id == "ji_yeon_park" && M.Ready(I) && Best.Index >= 0 &&
+    bool Exit = D.SkillKit() == "Skill_False_Exit" && M.Ready(I) && Best.Index >= 0 &&
                 Gap(P.P, M.A[P.Mark].P) < T.TargetRangeM &&
                 FMath::Abs(Unit(Best.Target - P.P) | Across(P.Face)) >= T.InputMin;
     bool NewWindow = M.TeamSize != 3 && G.Harness && A.SkillId[I] != M.Id &&
                      (Skill.Cmd.Special || Exit || ReadStep ||
-                      (D.SkillKit() == "val_kovacs" && M.Ready(I) && Best.Index >= 0 &&
+                      (D.SkillKit() == "Skill_Skywire" && M.Ready(I) && Best.Index >= 0 &&
                        Gap(Best.Target, R.Hoop) <= D.SignatureValue));
     if (G.Harness)
     {
@@ -1806,7 +1806,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     else if (RimFuel > 0 && Range <= T.DunkRadius && Shot.Cmd.Turbo && Shot.Utility > 0 &&
              !Shot.Risk && !NeedThree && !Pass.CreatesUltimate && Shot.Utility >= Skill.Utility)
         Take(Shot);
-    else if (D.SkillKit()=="val_kovacs" && Skill.Utility>0 && Skill.Risk==0 && !NeedThree)
+    else if (D.SkillKit()=="Skill_Skywire" && Skill.Utility>0 && Skill.Risk==0 && !NeedThree)
         Take(Skill);
     else if (LaunchLane.Index >= 0 && !NeedThree && !Stalled && !Pass.CreatesUltimate &&
              Time > T.Decision.RolloutS + Reserve && !M.BlockedAttempt)

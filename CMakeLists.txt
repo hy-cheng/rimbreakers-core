@@ -25,7 +25,7 @@ if(BUILD_SIMULATION)
     endforeach()
     add_library(match_engine STATIC ${gameplay})
     target_link_libraries(match_engine PUBLIC court_rules)
-    target_include_directories(match_engine PUBLIC sim/ue_shim sim "${PROJECT_BINARY_DIR}")
+    target_include_directories(match_engine PUBLIC sim/ue_shim sim examples "${PROJECT_BINARY_DIR}")
     target_precompile_headers(match_engine PRIVATE <CoreMinimal.h>)
     if(MSVC)
         target_compile_options(match_engine PUBLIC /utf-8 /bigobj /MP4)
@@ -36,11 +36,11 @@ if(BUILD_SIMULATION)
     set(loader "${PROJECT_BINARY_DIR}/generated_data_loader.inl")
     add_custom_command(OUTPUT "${loader}"
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/sim/gen_data_loader.py" "${loader}"
-        DEPENDS sim/gen_data_loader.py Game/Source/T3Hoops/HoopsData.h design/LEAGUE_TEAMS.json VERBATIM)
+        DEPENDS sim/gen_data_loader.py Game/Source/T3Hoops/HoopsData.h Game/Source/T3Hoops/HeroStyle.h Game/Source/T3Hoops/HiddenRatings.h design/LEAGUE_TEAMS.json VERBATIM)
     add_executable(core_match sim/runner.cpp "${loader}")
     target_link_libraries(core_match PRIVATE match_engine)
     if(BUILD_TESTING)
-        add_executable(gameplay_tests tests/gameplay.cpp "${loader}")
+        add_executable(gameplay_tests tests/gameplay.cpp tests/plugins.cpp "${loader}")
         add_dependencies(gameplay_tests core_match)
         foreach(suite IN ITEMS TrioIntegration PassPressure AIHelpDefense AIScreens
                                SetPlay HeavyLegs)
@@ -55,7 +55,7 @@ if(BUILD_SIMULATION)
         endif()
         target_link_libraries(gameplay_tests PRIVATE match_engine)
         add_test(NAME match.gameplay COMMAND gameplay_tests
-            Core.Downcourt
+            Core.Downcourt Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
             T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline
             T3.Trio.Integration.Regulation T3.Trio.Integration.ReleaseAndSuddenDeath
@@ -86,6 +86,5 @@ if(BUILD_TESTING)
     endforeach()
     add_test(NAME repository COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/repository.py")
     add_test(NAME data.timing COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/sim/stage_timing.py" --check)
-    add_test(NAME data.ratings COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/sim/ratings.py")
     add_test(NAME data.roster COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/roster.py")
 endif()

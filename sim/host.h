@@ -78,6 +78,37 @@ static bool LoadSectionFromRoot(const FJsonObject& Root, const char* Key, TMap<F
     return Val && FlattenNumbers(Val, TEXT(""), Out);
 }
 
+inline FString RosterPath() { return FPaths::ProjectDir() / TEXT("../design/ABILITIES_V2.json"); }
+
+// Hidden zone values are authored against these ratings.
+inline void SetRatingBase(FAthleteRow& Row) {
+    Row.Hidden.BaseFinish = Row.Finish;
+    Row.Hidden.BaseRange = Row.Range;
+}
+
+// Players and their cards share one file and are read separately.
+inline bool ReadRoster(const FString& Path, void (*Read)(FAthleteRow&, const FJsonObject&),
+                       RosterTable& Table, TArray<TSharedPtr<FJsonValue>>& Items) {
+    FString Text;
+    if (!FFileHelper::LoadFileToString(Text, *Path) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Items)) {
+        std::fprintf(stderr, "[RimBridge] Failed to load roster %s\n", *Path);
+        return false;
+    }
+    for (const auto& Item : Items) {
+        if (!Item || Item->Type != EJson::Object || !Item->ObjVal) continue;
+        FAthleteRow Row;
+        Read(Row, *Item->ObjVal);
+        FString Name = Item->ObjVal->GetStringField(TEXT("Name"));
+        if (Name.IsEmpty()) Name = Row.Id.ToString();
+        const FName Key(Name);
+        if (Row.Id.IsNone()) Row.Id = Key;
+        if (Item->ObjVal->HasField(TEXT("Hidden"))) SetRatingBase(Row);
+        Table.AddRow(Key, Row);
+    }
+    return true;
+}
+
 static bool InitDataTables(const char* tuning) {
     if (GInitialized) return true;
 
@@ -86,45 +117,10 @@ static bool InitDataTables(const char* tuning) {
     if (!FFileHelper::LoadFileToString(IniText, *(FPaths::ProjectConfigDir() / TEXT("DefaultGame.ini")))) return false;
     GConfigInstance.LoadIniString(IniText.Data);
 
-    // 2. Load ABILITIES_V2.json into DT_AbilitiesV2
+    // 2. Load every player's ratings and style. Cards stay out, see examples/roster.
     GRosterTable = std::make_unique<RosterTable>();
-    FString AbilitiesJson;
-    if (!FFileHelper::LoadFileToString(AbilitiesJson, *(FPaths::ProjectDir() / TEXT("../design/ABILITIES_V2.json")))) {
-        std::fprintf(stderr, "[RimBridge] Failed to load ABILITIES_V2.json\n");
-        return false;
-    }
-    TArray<TSharedPtr<FJsonValue>> RosterArr;
-    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(AbilitiesJson), RosterArr)) {
-        std::fprintf(stderr, "[RimBridge] Failed to parse ABILITIES_V2.json\n");
-        return false;
-    }
-    TMap<FString, FString> Primaries;
-    for (const auto& Item : RosterArr) {
-        if (!Item || Item->Type != EJson::Object || !Item->ObjVal) continue;
-        FAthleteRow Row;
-        LoadFAthleteRow(Row, *Item->ObjVal);
-        FString NameStr = Item->ObjVal->GetStringField(TEXT("Name"));
-        if (NameStr.IsEmpty()) NameStr = Row.Id.ToString();
-        FName RowKey(NameStr);
-        if (Row.Id.IsNone()) Row.Id = RowKey;
-        if (!Row.UltimateName.IsEmpty() && !Row.UltimatePrimary.IsEmpty())
-            Primaries.Add(Row.UltimateName, Row.UltimatePrimary);
-        GRosterTable->AddRow(RowKey, Row);
-    }
-    // Resolve UltimateAnswers from card copy to UltimatePrimary (exact HoopsData.cpp logic)
-    for (FName Key : GRosterTable->GetRowNames()) {
-        auto* Row = GRosterTable->FindRow(Key);
-        if (!Row || Row->UltimateAnswers.IsEmpty()) continue;
-        TArray<FString> Answers;
-        Row->UltimateAnswers.ParseIntoArray(Answers, TEXT("|"));
-        FString Joined;
-        for (int i = 0; i < Answers.Num(); ++i) {
-            if (i > 0) Joined += "|";
-            if (const FString* P = Primaries.Find(Answers[i])) Joined += *P;
-            else Joined += Answers[i];
-        }
-        Row->UltimateAnswers = Joined;
-    }
+    TArray<TSharedPtr<FJsonValue>> Items;
+    if (!ReadRoster(RosterPath(), LoadFAthleteRow, *GRosterTable, Items)) return false;
 
     // 3. Build FCourtRules ("QuickMatch") into DT_Rules
     FCourtRules Rules;
@@ -148,7 +144,7 @@ static bool InitDataTables(const char* tuning) {
         }
     } else return false;
 
-    LoadParityData(Rules, *GRosterTable);
+    LoadParityData(Rules);
     if (!RimParity::LoadTrio(Rules) || !RimParity::Ready(Rules)) return false;
 
     // AI_TUNING.json
@@ -187,7 +183,7 @@ static bool InitDataTables(const char* tuning) {
     if (!Verification || !Verification->TryGetStringArrayField("lineup", Names) || Names.Num()!=4) return false;
     for (const auto& Name : Names) {
         const auto* Athlete = GRosterTable->FindRow(FName(Name));
-        if (!Athlete || !Athlete->InPublicPool()) return false;
+        if (!Athlete) return false;
         Rules.Verification.Lineup.Add(FName(Name));
     }
 
@@ -198,20 +194,7 @@ static bool InitDataTables(const char* tuning) {
         FAthleteRow row = *original;
         row.Id = FName(id);
         LoadGuestProfile(row);
-        const bool shooter = row.Id == "kira";
-        row.UltimatePrimary = shooter ? "ShootingStar" : "Tornado";
-        row.UltimateClip = FName(shooter ? "Photo_Finish" : "Double_Helix");
-        row.UltimateTrigger = shooter ? "Just outside the three-point line (within 0.75 m)" : "Inside the three-point arc";
-        row.UltimateEffect = shooter ? "Fake a three and soar from the stripe" : "Drive into a double-spin slam";
-        row.UltimateCounterplay = "Stop the drive during the gather";
-        row.UltimatePoints = 2;
-        row.UltimateTiming = {};
-        row.UltimateMinM = 0;
-        row.UltimateMaxM = 16;
-        row.UltimateCatchS = 0;
-        row.UltimateTellS = shooter ? .40f : .23f;
-        row.UltimateTakeoffS = shooter ? .50f : .32f;
-        row.UltimateFlightS = shooter ? 1.32f : 1.38f;
+        SetRatingBase(row);
         GRosterTable->AddRow(row.Id, row);
     };
     preview("camille_laurent", "kira");

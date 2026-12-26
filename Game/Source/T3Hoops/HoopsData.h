@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "UltimateTiming.h"
 #include "HiddenRatings.h"
+#include "HeroStyle.h"
 #include "ChargeRules.h"
 #include "TrioMotion.h"
 
@@ -23,8 +24,8 @@ struct FAbilityCopy
 
 struct FAthleteRow
 {
-    bool bIsBoss=false;
-    bool InPublicPool() const { return !bIsBoss; }
+    FHeroStyle Style;
+    FHiddenRatings Hidden;
     // Unassigned for walk-ons. The bake binds both textures from this one identity.
     FName StarArchetype;
     FString JerseyNumber;
@@ -36,6 +37,7 @@ struct FAthleteRow
     float UltimatePokeStartS {};
     float UltimatePokeEndS {};
     bool UltimateGuaranteed {};
+    bool UltimateMirrored {}; // Fades to the other side.
     FString UltimatePrimary {};
     FUltimateTiming UltimateTiming;
     float Tier1Gain {};
@@ -227,9 +229,7 @@ struct FAthleteRow
     float UltimateLeadM {};
 
     FName Id {};
-    // Expansion players keep their own identity, ratings and Ultimate. Only
-    // the shared regular skill and its passive use this kit's mechanics.
-    const FHiddenRatings& Ratings() const { return FHiddenRatings::Get(Id); }
+    const FHiddenRatings& Ratings() const { return Hidden; }
     int CourtInches() const
     {
         const int Inches=Ratings().CourtInches;
@@ -240,7 +240,8 @@ struct FAthleteRow
     int ArcShot() const { const auto& R=Ratings(); return R.Zone(R.Long,Range,R.BaseRange); }
     int BestJumper() const { return FMath::Max(MidShot(),ArcShot()); }
     FName SignatureKit {};
-    const FName& SkillKit() const { return SignatureKit.IsNone() ? Id : SignatureKit; }
+    // Which regular skill and passive the player holds. Dealt like an Ultimate, so None in base play.
+    const FName& SkillKit() const { return SignatureClip; }
     bool MidrangeFade() const { return UltimatePrimary=="DoubleSpinFade" && Ratings().PullUp>=90; }
     FName Archetype {};
     FName SkillType {};
@@ -1018,6 +1019,7 @@ class RosterTable {
     std::unordered_map<int32, FAthleteRow> rows;
     TArray<FName> names;
 public:
+    TArray<FName> Exhibition; // Six slots for a Start without a lineup. Empty means the first six rows.
     void AddRow(FName name, const FAthleteRow& row) {
         if (rows.insert_or_assign(name.RawIndex(), row).second) names.Add(name);
     }

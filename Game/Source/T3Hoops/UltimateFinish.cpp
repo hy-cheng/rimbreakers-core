@@ -33,10 +33,10 @@ int Defender(const FMatch& M,int I,V2 At)
     return Pick;
 }
 
-// Mirror Ari's release, hand, paired bite and footwork as a unit.
+// Mirror the release, hand, paired bite and footwork as a unit.
 static double FadeSide(const FMatch& M,int I)
 {
-    return M.Data[I].Id=="ari" ? -1. : 1.;
+    return M.Data[I].UltimateMirrored ? -1. : 1.;
 }
 
 bool FadeFits(const FMatch& M,int I,V2 Start,V2 Rim)

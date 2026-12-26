@@ -13,7 +13,7 @@ Start with the [Release build](../README.md). The Windows and Linux jobs run CMa
 
 ## Standard gameplay tests
 
-Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. With the default configuration, all 32 cases run under `match.gameplay`. The list in [CMake](../CMakeLists.txt) rejects missing names.
+Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. With the default configuration, all 36 cases run under `match.gameplay`. The list in [CMake](../CMakeLists.txt) rejects missing names.
 
 For a new fixture, set the six slots, both current and previous positions, and who controls the ball. A manual receiver can collect a pass during flight. An automatic catch uses a different placement check. Stage a planted screen with enough stationary time, and measure defensive reaction from the read that starts it. A late closeout alone does not establish a slow decision.
 
@@ -27,7 +27,7 @@ The optional collection still contains unresolved expectations about AI decision
 
 Keep the seed, six slots, revision, binary and input hashes. Capture the first divergent tick, expected invariant and a failing baseline. The launch check was challenged with a quadratic taper and a shifted cumulative area that preserves both endpoints. The old total-only check accepted both. The midpoint and numerical integral now distinguish them.
 
-Use `python sim/ratings.py` to check the hidden table and `python sim/ratings.py --write` to regenerate it. Run `python sim/stage_timing.py --check` for timing data. Only use `--write-manifest` after reviewing source changes and timing semantics. Keep the [reconstruction limits](../sim/timing_data/manifest.json) visible. For bridge changes, compare the six boxes and scoring ticks with a matching Live build, then verify the separate Circuit link.
+Use `python tests/roster.py` to check player ratings, hidden ratings and styles. Run `python sim/stage_timing.py --check` for timing data. Only use `--write-manifest` after reviewing source changes and timing semantics. Keep the [reconstruction limits](../sim/timing_data/manifest.json) visible. For bridge changes, compare the six boxes and scoring ticks with a matching Live build, then verify the separate Circuit link.
 
 ## Build options
 

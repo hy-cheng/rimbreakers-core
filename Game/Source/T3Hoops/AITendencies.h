@@ -43,7 +43,7 @@ inline bool HasThreeRange(const FMatch &M, int I)
     const auto &D = M.Data[I];
     return M.TeamSize != 3 || M.HumanControlled(I) || D.ArcShot() >= M.T.Defense.ShooterRange ||
         (D.ArcShot() >= M.DefenseRules.PoorShooterBelow &&
-         (D.StarArchetype == "Scorer" || FHeroStyle::Get(D.Id).Spot == FHeroStyle::Corner));
+         (D.StarArchetype == "Scorer" || D.Style.Spot == FHeroStyle::Corner));
 }
 
 // A single awareness read per player and possession. A missed read keeps
@@ -66,7 +66,7 @@ struct FPlayerTendency
 {
     enum EStyle { Default, Scorer, Playmaker, Sharpshooter, Highflyer, Lockdown, RimProtector };
     EStyle Style = Default;
-    const FHeroStyle* Hero = nullptr;
+    const FAthleteRow* Hero = nullptr;
 
     // Keep defensive assignments independent of where a player wants the ball.
     // Late-clock and human reads have no style and retain the shared policy.
@@ -74,9 +74,9 @@ struct FPlayerTendency
     EAttack Attack() const
     {
         if (!Hero) return EAttack::Neutral;
-        if (Hero->Release==FHeroStyle::Midrange) return EAttack::Midrange;
-        if (Hero->Spot==FHeroStyle::Corner || Style==Sharpshooter) return EAttack::Perimeter;
-        if (ScreenSpecialist(Hero->Id)) return EAttack::Screener;
+        if (Hero->Style.Release==FHeroStyle::Midrange) return EAttack::Midrange;
+        if (Hero->Style.Spot==FHeroStyle::Corner || Style==Sharpshooter) return EAttack::Perimeter;
+        if (Hero->Ratings().ScreenSpecialist()) return EAttack::Screener;
         if (Style==Playmaker) return EAttack::Playmaker;
         if (Style==Scorer) return EAttack::Slasher;
         if (Style==Highflyer || Style==RimProtector) return EAttack::Finisher;
@@ -88,7 +88,7 @@ struct FPlayerTendency
         if (!M.IsPlayer(I) || M.HumanControlled(I) || M.Basics ||
             Deadline(M) <= M.ThreatRules.QuickClockS || ChasingMultipleScores(M) || LastTrip(M))
             return {};
-        const auto* H=&FHeroStyle::Get(M.Data[I].Id);
+        const auto* H=&M.Data[I];
         const auto Star = M.Data[I].StarArchetype;
         static const FName ScoreName("Scorer"), PassName("Playmaker"), ArcName("Sharpshooter"),
                            FlyName("Highflyer"), GuardName("Lockdown"), BigName("Rim Protector");
@@ -117,10 +117,10 @@ struct FPlayerTendency
 
     float SellChance(float Chance, double Range, const FMatch &M, int I) const
     {
-        if (!Hero || (Style != Scorer && Hero->Moves<1.5f) || Range <= M.T.DunkRadius || Range > M.T.Shot.OrdinaryThreeMaxM ||
+        if (!Hero || (Style != Scorer && Hero->Style.Moves<1.5f) || Range <= M.T.DunkRadius || Range > M.T.Shot.OrdinaryThreeMaxM ||
             M.Data[I].Handle < M.ThreatRules.HighHandle * .8f ||
             Chance <= 0 || Chance >= 1) return Chance;
-        return FMath::Lerp(Chance, 1.f, FMath::Min(.92f,Hero->Moves*.38f));
+        return FMath::Lerp(Chance, 1.f, FMath::Min(.92f,Hero->Style.Moves*.38f));
     }
 
     // Prefer high-value finishes without changing EV, the floor, or the
@@ -129,11 +129,11 @@ struct FPlayerTendency
     {
         if (Shot.Utility <= 0 || Shot.Risk || Shot.Contested || Shot.Cmd.Special) return 1.f;
         if (!Hero) return 1.f;
-        if (Shot.Points==T.Outside) return Shot.OpenThree ? Hero->Arc : 1.f;
+        if (Shot.Points==T.Outside) return Shot.OpenThree ? Hero->Style.Arc : 1.f;
         if (Shot.Finish==EFinish::Auto || Shot.Finish==EFinish::Power ||
             Shot.Finish==EFinish::Lay || Shot.Range<=T.Close)
-            return FMath::Max(1.f,Hero->Inside);
-        return Hero->Pullup;
+            return FMath::Max(1.f,Hero->Style.Inside);
+        return Hero->Style.Pullup;
     }
 
     float FeedBonus(const FMatch &M, const FDelivery &Feed) const
@@ -145,7 +145,7 @@ struct FPlayerTendency
             !Feed.ExchangeLane || Feed.Unsafe || Feed.Mandatory || Feed.Receiver == M.Passer ||
             !M.IsTeammate(M.Owner, Feed.Receiver)) return 0;
         if (Role == EAttack::Playmaker)
-            return Hero->Feed*(Feed.Cut ? M.T.Pass.ValueCut : Feed.OpenPoints ? M.T.Pass.ValueOpen : 0.f);
+            return Hero->Style.Feed*(Feed.Cut ? M.T.Pass.ValueCut : Feed.OpenPoints ? M.T.Pass.ValueOpen : 0.f);
         const auto Target = Read(M, Feed.Receiver).Attack();
         if (Feed.ArcCatch && Target == EAttack::Perimeter) return M.T.Pass.ValueOpen;
         if (Style == Highflyer) return 0.f;
@@ -156,7 +156,7 @@ struct FPlayerTendency
 
     bool CutsBehind(const FMatch &M, int I, V2 Pocket) const
     {
-        if ((Style != Highflyer && (!Hero || Hero->Cut<1.5f)) || !M.CanReceive(I) || !M.InFrontcourt(M.A[M.Owner].P) ||
+        if ((Style != Highflyer && (!Hero || Hero->Style.Cut<1.5f)) || !M.CanReceive(I) || !M.InFrontcourt(M.A[M.Owner].P) ||
             Gap(M.A[I].P, Pocket) < M.T.Partner.SpaceM) return false;
         // Keep the baseline clear for another live cutter and avoid a
         // slashing route through a planted defender.
@@ -168,14 +168,14 @@ struct FPlayerTendency
         return true;
     }
 
-    float LobScale() const { return Hero ? Hero->Lob : 1.f; }
-    float MoveScale() const { return Hero ? Hero->Moves : 1.f; }
+    float LobScale() const { return Hero ? Hero->Style.Lob : 1.f; }
+    float MoveScale() const { return Hero ? Hero->Style.Moves : 1.f; }
     float DriveBias(bool Congested) const
     {
         if (!Hero) return 0.f;
-        const float Bonus=Hero->Drive-1.f;
+        const float Bonus=Hero->Style.Drive-1.f;
         if (!Congested || Bonus<=0) return Bonus;
-        return Bonus * FMath::SmoothStep(75.f,98.f,float(FHiddenRatings::Get(Hero->Id).Contact));
+        return Bonus * FMath::SmoothStep(75.f,98.f,float(Hero->Ratings().Contact));
     }
 
     // Score only an unoccupied, catchable slot. Home and safety outlets

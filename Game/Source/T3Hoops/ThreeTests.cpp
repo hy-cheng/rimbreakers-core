@@ -1,6 +1,7 @@
 #include "Match.h"
 #include "Scouting.h"
 
+#include "recast.h"
 #include "fixture.h"
 
 CORE_TEST(FActiveRosterTest, "T3.Roster.ActiveSlots")
@@ -171,7 +172,7 @@ bool FThreePossessionTest::RunTest(const FString&)
         TestEqual(TEXT("Team mask"),M.TeamMask(1),56);
         M.Gain(H);
         M.Passives=true;
-        M.Data[H].Id="tala_dizon";
+        Recast(M, H, "tala_dizon");
         M.A[D].P=M.A[H].P;
         M.A[D].Air=M.AirTime(M.A[D]);
         M.RecordBlock(D);

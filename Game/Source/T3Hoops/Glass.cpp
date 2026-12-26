@@ -108,7 +108,7 @@ void FMatch::Glass(float Dt)
             float Bonus = T.SealBonus;
             if (Data[I].ReplacesMove == "Seal:Anchor")
                 Bonus = 30;
-            else if (Passives && Data[I].SkillKit() == "amara_okafor" && P.Stationary >= .4f)
+            else if (Passives && Data[I].SkillKit() == "Skill_Roofline" && P.Stationary >= .4f)
                 Bonus *= 1.6f;
             else if (P.Rival >= 0 && !A[P.Rival].ForwardRig)
                 Bonus += FrameMods(P.ForwardRig).SealBonus;
@@ -176,18 +176,17 @@ void FMatch::Secure(int I)
     if (!P.Air) P.NormalJump=P.Roof=false;
     if(TeamOf(I)==Team) BoardAt=Live;
     Gain(I);
-    if(Passives && Data[I].SkillKit()=="freya_lindqvist" && !P.Passive)
+    if(Passives && Data[I].SkillKit()=="Skill_Clear_Deck" && !P.Passive)
     {P.Passive=true; for (int J:Teammates(I)) if (!A[J].TurboExhausted()) A[J].Fuel=FMath::Min(TurboCapacity(J),A[J].Fuel+15);}
     P.Pose = "Rebound_Catch";
     P.PoseTime = .5f;
     Event(TEXT("REBOUND"), I);
     if (Auto)
     {
-        const bool Dunk=DunkOnly(I);
         // On a loose pickup there was no rebound jump or landing lock.
         // Pay for the plant before the automatic second effort. If the
         // stop takes us out of putback range, keep the live possession.
-        if (!Dunk && TeamSize==3 && !Basics && !HumanControlled(I) && !P.Air && P.Velocity.Size()>T.PlantSpeed)
+        if (TeamSize==3 && !Basics && !HumanControlled(I) && !P.Air && P.Velocity.Size()>T.PlantSpeed)
         {
             const double SpeedMps=P.Velocity.Size();
             const V2 Plant=P.P+P.Velocity.GetSafeNormal()*StopDistance(I,SpeedMps);
@@ -196,7 +195,6 @@ void FMatch::Secure(int I)
             P.Lock=FMath::Max(P.Lock,float(StopTime(I,SpeedMps)));
         }
         ++Audit.Automatic;
-        if (Dunk) { JamesFinish(I); return; }
         Put = true;
         P.Finish = EFinish::Putback;
         FinishHistory.Record("Putback");

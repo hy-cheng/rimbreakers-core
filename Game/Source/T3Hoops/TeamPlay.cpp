@@ -153,7 +153,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
         return;
     }
     const auto Bias = FPlayerTendency::Read(M,I);
-    const auto& Style=FHeroStyle::Get(R.D.Id);
+    const auto& Style=R.D.Style;
     const bool Personal=Bias.Hero && !Drive && !Reset && !Double && !Screening && !PrepareTell;
     // Use the weak side of the current formation, never plant in the
     // handler's driving lane or on top of the other outlet.
@@ -327,7 +327,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
         N.Target = Gap(P.P, Home) <= T.Pass.CatchReachM ? P.P : Home;
         return;
     }
-    const bool Float = R.D.Id == "tala_dizon" && M.Ready(I) && !Transition(M) &&
+    const bool Float = R.D.SkillKit() == "Skill_Lantern_Drop" && M.Ready(I) && !Transition(M) &&
                        Gap(H.P, Hoop) < T.Shot.OrdinaryThreeMaxM;
     if ((Reset || Float) && M.Phase == EPlay::Carry && P.Route != ERoute::Set)
     {
@@ -566,13 +566,13 @@ bool FPlanRead::Signature(FCommands &C) const
     if (M.TeamSize == 3 || !M.Ready(I) || !P.Free())
         return false;
     auto &H = M.A[M.Owner];
-    if (D.SkillKit() == "freya_lindqvist")
+    if (D.SkillKit() == "Skill_Clear_Deck")
         return !M.Ultimate && (M.Phase == EPlay::Shot || M.Phase == EPlay::Dunk) &&
                Gap(P.P, Hoop) <= T.RoofZone && M.Duration - M.Elapsed >= .25f &&
                Gap(P.P, M.ReboundSpot) > T.Rebound;
     if (M.TeamOf(I) == M.Team)
         return false;
-    if (D.Id == "mina_takahashi" && M.Phase == EPlay::Carry && !H.Hold && !H.Lay && !M.TeamReach[M.TeamOf(I)] &&
+    if (D.SkillKit() == "Skill_Needle_Rush" && M.Phase == EPlay::Carry && !H.Hold && !H.Lay && !M.TeamReach[M.TeamOf(I)] &&
         !P.Retreat && M.Facing(P, H.P) && Gap(P.P, H.P) <= T.RushRange)
     {
         // A lunge cannot stop an imminent opposing tell. Stay square for
@@ -594,7 +594,7 @@ bool FPlanRead::Signature(FCommands &C) const
             Covered |= Gap(M.A[J].P, Hoop) < T.Defense.HelpInM;
         return Covered && Rush.CanPoke(I, Q.P, T.RushWarn + T.RushTime, true);
     }
-    if (D.SkillKit() == "soraia_vance" && M.Phase == EPlay::Pass)
+    if (D.SkillKit() == "Skill_Cut_Thread" && M.Phase == EPlay::Pass)
     {
         for (float At = M.Elapsed; At < M.Duration; At += 1 / T.Verification.SimulationHz)
         {
@@ -857,7 +857,7 @@ static V2 GuardSpot(const FPlanRead &R, int Mark)
 {
     const auto &B = R.T.Defense;
     const V2 At = R.M.A[Mark].P, Inside = R.Hoop - At;
-    const auto Defense=FHeroStyle::Get(R.D.Id).Defense;
+    const auto Defense=R.D.Style.Defense;
     double Cushion = R.M.Data[Mark].ArcShot() >= B.ShooterRange ? B.ShooterGapM : B.LowGapM;
     if (Defense==FHeroStyle::Deny) Cushion*=.48;
     if (Defense==FHeroStyle::Drop && R.M.Data[Mark].ArcShot()<B.ShooterRange) Cushion+=1.4;
@@ -1214,7 +1214,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     // A rim runner can slip behind the pickup in transition. Get goal
     // side first, then close the passing lane once the defense is set.
     const bool SprintBack = Transition(M) && M.Data[Mark].InsideShot() > M.Data[Mark].ArcShot();
-    const auto Defense=FHeroStyle::Get(R.D.Id).Defense;
+    const auto Defense=R.D.Style.Defense;
     const bool PickUpFull=OnBall && Defense==FHeroStyle::Press && M.CanSprint(I) &&
         P.Fuel>M.TurboCapacity(I)*.20f+M.DefenseRules.CloseoutCost+M.DefenseRules.DrainPerS*M.DefenseRules.LockBankS;
     if (!PickUpFull && Range > Pickup + B.CushionM && !Transition(M) && (M.Time > M.Clock) &&
@@ -1352,7 +1352,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         bool Anchor = R.D.Ratings().PaintAnchor();
         // Protect the rim early against an inbound power approach. Stay out
         // with a spaced shooter if the kick-out itself is the larger threat.
-        bool PowerLane = M.Ready(M.Owner) && Shooter.SkillKit() == "val_kovacs" &&
+        bool PowerLane = M.Ready(M.Owner) && Shooter.SkillKit() == "Skill_Skywire" &&
                          Range <= Shooter.SignatureValue + M.Speed(M.Owner) * T.Decision.RolloutS;
         bool CanHelp = PowerLane && M.Data[Mark].ArcShot() < B.ShooterRange && Gap(Q.P, H.P) > B.HelpInM;
         if (Anchor && (M.Ready(I) || M.CanAfford(I,true)) &&

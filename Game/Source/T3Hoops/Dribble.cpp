@@ -257,7 +257,7 @@ bool Dribble(const FPlanRead &R, FIntent &N, const FLook &Shot, const FLane &Lan
         FVector2f(B.MoveMinHandle, B.ChainHandle), FVector2f(0, 1), float(D.Handle));
     // A creator accepts a smaller positive gain, but still has to pass
     // SafeFlick, the turnover cost and the open-shot check above.
-    const float Appetite=FHeroStyle::Get(D.Id).Moves;
+    const float Appetite=D.Style.Moves;
     const float Required = FMath::Lerp(B.MoveNoviceGainM, B.MoveGainM, Skill) /
         FMath::Clamp(Appetite,.55f,2.4f);
     // Do not trade a clear downhill route for a slower lateral step.

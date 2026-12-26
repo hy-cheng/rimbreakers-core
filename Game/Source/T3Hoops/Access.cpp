@@ -470,7 +470,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             // A trailer should sprint into a clean assist lane, not cross
             // through the handler to reach the opposite wing.
             const int Wing = P.P.Y > H.P.Y ? 1 : -1;
-            const bool Perimeter = D.UltimatePoints || K == "FacingSnatch";
+            const bool Perimeter = D.Archetype == "Offense" || D.UltimatePoints || K == "FacingSnatch";
             return Run(Spot(V, Perimeter ? T.Partner.SpotsMWing : T.Partner.SpotsMDunker, Wing));
         }
         if ((V.BlockedAttempt || V.Plans[V.Owner].Escapes >= 2) && !Full && !Feed)
@@ -694,7 +694,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         if (Pass.Open && Pass.Risk == 0 && Gap(Pass.End, RimAt) + T.Pass.AheadM < Gap(P.P, RimAt))
             return PoweredFeed(Pass);
     }
-    if (SkillReady && D.SkillKit() == "luana_ferraz" && V.AfterLiveStop(D.SignatureWindowS) &&
+    if (SkillReady && D.SkillKit() == "Skill_Afterburn" && V.AfterLiveStop(D.SignatureWindowS) &&
         Gap(P.P, RimAt) > D.SignatureValue)
     {
         for (double Lateral : {0., .6, -.6})

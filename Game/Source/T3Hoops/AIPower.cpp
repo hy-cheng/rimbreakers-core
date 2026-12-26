@@ -78,7 +78,7 @@ void ChoosePower(FMatch &M, FCommands *Commands, const bool *Done, float Dt)
                 if (Legal) --Left;
                 continue;
             }
-            if (!Legal || (M.TeamReach[Side] && Side != M.Team && M.Data[I].Id == "mina_takahashi"))
+            if (!Legal || (M.TeamReach[Side] && Side != M.Team && M.Data[I].SkillKit() == "Skill_Needle_Rush"))
             {
                 C.Special = false;
                 continue;

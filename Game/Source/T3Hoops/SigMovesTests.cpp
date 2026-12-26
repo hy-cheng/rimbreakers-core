@@ -1,6 +1,7 @@
 #include "Match.h"
 #include "PowerDunks.h"
 #include "HandleRhythm.h"
+#include "recast.h"
 #include "fixture.h"
 CORE_TEST(FSigMovesTest, "T3.Rules.SigMoves")
 bool FSigMovesTest::RunTest(const FString&)
@@ -39,7 +40,7 @@ bool FSigMovesTest::RunTest(const FString&)
         M.Start(0,119,nullptr,180,false,FString(),Size);
         M.Gain(0);
         M.Live=3;
-        M.Data[0].Id=Mode==1 ? "val_kovacs" : "ji_yeon_park";
+        Recast(M, 0, Mode==1 ? "val_kovacs" : "ji_yeon_park");
         M.Data[0].Handle=Mode==1 ? 55 : 90; // Rows follow the Id.
         auto& P=M.A[0];
         P.Fuel=Mode==2 ? 0.f : 80.f;
@@ -70,13 +71,13 @@ bool FSigMovesTest::RunTest(const FString&)
         constexpr float Dt=1.f/60;
         if (Expected==S::Pass)
         {
-            M.Data[0].Id="ishani_menon";
+            Recast(M, 0, "ishani_menon");
             C.Pass=true;
             C.PassTarget=1;
         }
         else if (Expected==S::Board)
         {
-            M.Data[0].Id="amara_okafor";
+            Recast(M, 0, "amara_okafor");
             M.Phase=EPlay::Loose;
             M.RimHit=true;
             P.Rank=10;
@@ -84,12 +85,12 @@ bool FSigMovesTest::RunTest(const FString&)
         }
         else if (Expected==S::Post)
         {
-            M.Data[0].Id="sina_taufa";
+            Recast(M, 0, "sina_taufa");
             C.Jump=C.Post=true;
         }
         else
         {
-            M.Data[0].Id=Expected==S::Shot ? "dani_reyes" : "val_kovacs";
+            Recast(M, 0, Expected==S::Shot ? "dani_reyes" : "val_kovacs");
             C.Shoot=true;
         }
         M.Act(0,C,Dt);
@@ -156,7 +157,7 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
         M.Gain(0);
         M.Live=3;
         const int I=Mode==3 ? M.Opponents(0)[0] : 0;
-        M.Data[0].Id="tala_dizon";
+        Recast(M, 0, "tala_dizon");
         M.Data[0].Handle=80;
         auto& P=M.A[0];
         P.Left=Mode==1;
@@ -167,7 +168,7 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
         C.SigHeld=Mode!=2;
         if (Mode==3)
         {
-            M.Data[I].Id="tala_dizon";
+            Recast(M, I, "tala_dizon");
             M.Data[I].Handle=80;
             M.A[I].Fuel=80;
         }
@@ -237,7 +238,7 @@ bool FSigMovesTracedTest::RunTest(const FString&)
         G.Start(0,119,nullptr,180,false,FString(),3);
         G.Gain(0);
         G.Live=3;
-        G.Data[0].Id="mina_takahashi";
+        Recast(G, 0, "mina_takahashi");
         G.Data[0].Handle=68;
         auto& P=G.A[0];
         P.Fuel=Mode==1 ? 0.f : 80.f;
@@ -273,7 +274,7 @@ bool FSigMovesTracedTest::RunTest(const FString&)
         D.Start(0,119,nullptr,180,false,FString(),3);
         D.Gain(0);
         D.Live=3;
-        D.Data[0].Id="ji_yeon_park";
+        Recast(D, 0, "ji_yeon_park");
         auto& P=D.A[0];
         P.P=D.Rim(0)-V2(4.,0.);
         for (int J:D.Opponents(0)) D.A[J].P=D.Rim(1);
@@ -316,7 +317,7 @@ bool FStickDribbleTest::RunTest(const FString&)
         M.Start(0,119,nullptr,180,false,FString(),3);
         M.Gain(0);
         M.Live=3;
-        M.Data[0].Id="val_kovacs";
+        Recast(M, 0, "val_kovacs");
         M.Data[0].Handle=55;
         auto& P=M.A[0];
         const V2 In=(M.Rim(0)-P.P).GetSafeNormal(), Side=In.GetRotated(90.);

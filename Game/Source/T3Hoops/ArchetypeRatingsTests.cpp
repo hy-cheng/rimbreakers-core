@@ -36,7 +36,7 @@ bool FArchetypeRatingsTest::RunTest(const FString&)
         {TEXT("defne_aksoy"),TEXT("Rim Protector"),62,34,46,54,58,90,76}};
     const auto* Roster=RimBridge::GRosterTable.get();
     if (!TestNotNull(TEXT("Roster"),Roster)) return false;
-    TestEqual(TEXT("Standard heroes plus James"),Roster->GetRowNames().Num(),int32(UE_ARRAY_COUNT(Table))+1);
+    TestEqual(TEXT("Standard heroes"),Roster->GetRowNames().Num(),int32(UE_ARRAY_COUNT(Table)));
     for (const auto& L:Table)
     {
         const auto* D=Roster->FindRow(FName(L.Id));

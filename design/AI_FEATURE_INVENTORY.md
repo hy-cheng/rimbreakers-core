@@ -98,7 +98,6 @@ The bridge loads [ABILITIES_V2.json](ABILITIES_V2.json) and resolves counter nam
 | Nadège | Outside fixed teams | Talon Swoop | Raptor Dive, pursuit of an eligible finish |
 | Saran | Outside fixed teams | Hex Lock | Strip & Flip, sustained pinch and outlet |
 | Nour | Outside fixed teams | Slingshot | Air Mail, transition or eligible fallback and receiver |
-| James | Outside fixed teams | None | Dunk-only boss, no Ultimate meter |
 
 ## 5. Seeds and reproducibility
 

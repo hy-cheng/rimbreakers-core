@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 #include "fixture.h"
 
@@ -6,6 +7,7 @@ bool FEarnedBudgetTest::RunTest(const FString&)
 {
     FMatch M;
     M.Start(-1,119,nullptr,180,false,FString(),3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     const FChargeRules Source=M.ChargeRules();
     M.Economy.Enabled=true;

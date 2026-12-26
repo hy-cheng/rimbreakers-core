@@ -876,15 +876,24 @@ void FMatch::ObserveCourt(float Dt)
         const float Interval=1 / T.Decision.Hz;
         const float ElapsedChoice=Choice.ChosenAt>=0 && Choice.Id==Id && Choice.Owner==Owner &&
             Choice.Phase==Phase ? FMath::Clamp(Live-Choice.ChosenAt,Interval,ChoiceSeconds) : Interval;
-        Decide(I, View, ElapsedChoice, I == Outlet ? &OutletSpot : nullptr);
+        // Plugins edit a private copy, so one seat's beliefs never reach a teammate.
+        std::unique_ptr<FMatch> Own;
+        if (Plugins.Any(I))
+        {
+            Own=std::make_unique<FMatch>(View);
+            Plugins.Seat(I,[&](FMatchPlugin& Plugin) { Plugin.Read(*Own,I); });
+        }
+        const FMatch& Court=Own ? *Own : View;
+        Decide(I, Court, ElapsedChoice, I == Outlet ? &OutletSpot : nullptr);
+        Plugins.Seat(I,[&](FMatchPlugin& Plugin) { Plugin.Plan(Court,I,Plans[I]); });
         if (I==Owner)
         {
             auto& Plan=Plans[I];
-            ProtectDrive(View,I,Plan);
+            ProtectDrive(Court,I,Plan);
             const auto& C=Plan.Edge;
             V2 Drift{};
             Plan.PlantJumper=C.Shoot && !C.Special && !C.Ultimate && !C.Pass && !C.Post &&
-                !Plan.FollowFake && View.Choose(I,C)==EFinish::Jumper && JumperPlant(View,I,Drift)>0;
+                !Plan.FollowFake && Court.Choose(I,C)==EFinish::Jumper && JumperPlant(Court,I,Drift)>0;
             if (Plan.PlantJumper)
             {
                 Plan.Edge={};
@@ -1222,7 +1231,7 @@ static bool MidrangeCatch(const HoopsAI::FPlanRead& R, FIntent& N)
     const auto& P=R.P;
     if (M.TeamSize!=3 || !M.IsTeammate(R.I,M.Passer) || P.Caught>R.T.Pass.ReturnLockS ||
         P.DeadDribble || P.Committed || P.Feed || P.Hold || P.Lay || P.Post.Active ||
-        R.D.MidShot()<=R.D.ArcShot() || FHeroStyle::Get(R.D.Id).Release!=FHeroStyle::Midrange ||
+        R.D.MidShot()<=R.D.ArcShot() || R.D.Style.Release!=FHeroStyle::Midrange ||
         LastTrip(M) || ChasingMultipleScores(M) || ProtectLead(M) || M.Breakaway(R.I) ||
         (M.Audit.Set.Trip==M.Id && M.Audit.Set.Phase>=0)) return false;
     const double Range=Gap(P.P,R.Hoop);

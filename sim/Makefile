@@ -1,7 +1,7 @@
 # Run from the Core root. Each ABI has its own object and dependency cache.
 SRC := Game/Source/T3Hoops
 UNITS := $(shell python3 -c 'import json; print(" ".join(json.load(open("sim/sources.json"))))')
-FLAGS := -std=c++20 -O2 -Isim/ue_shim -I$(SRC) -Isim -MMD -MP
+FLAGS := -std=c++20 -O2 -Isim/ue_shim -I$(SRC) -Isim -Iexamples -MMD -MP
 ifeq ($(ENGINE),wasm)
 OUT := build/sim-wasm
 CXX := em++
@@ -36,7 +36,7 @@ $(PCH): sim/ue_shim/CoreMinimal.h sim/Makefile | $(OUT)
 $(OUT)/%.o: $(SRC)/%.cpp $(PCH)
 	$(CXX) $(FLAGS) $(INCLUDE) -c $< -o $@
 
-$(OUT)/generated_data_loader.inl: sim/gen_data_loader.py $(SRC)/HoopsData.h design/LEAGUE_TEAMS.json | $(OUT)
+$(OUT)/generated_data_loader.inl: sim/gen_data_loader.py $(SRC)/HoopsData.h $(SRC)/HeroStyle.h $(SRC)/HiddenRatings.h design/LEAGUE_TEAMS.json | $(OUT)
 	python3 $< $@
 
 $(OUT)/runner.o: sim/runner.cpp $(PCH) $(OUT)/generated_data_loader.inl

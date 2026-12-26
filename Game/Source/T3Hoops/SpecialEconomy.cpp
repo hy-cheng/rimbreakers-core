@@ -49,13 +49,13 @@ int FMatch::RemainingUses(int I,bool Super) const
 
 int FMatch::Charge(int I,bool Super) const
 {
-    if (Super && DunkOnly(I)) return 0;
+    if (Super && !HasUltimate(I)) return 0;
     return Super ? A[I].Meter : EarnedSpecials() ? TeamPower(TeamOf(I)) : FMath::FloorToInt(A[I].Fuel);
 }
 
 bool FMatch::CanAfford(int I,bool Super) const
 {
-    if (Super && DunkOnly(I)) return false;
+    if (Super && !HasUltimate(I)) return false;
     // RB skills retired: nothing affords one, in any format (Ready() is this check).
     if (!Super && !RBSkills) return false;
     if (!Super && EarnedSpecials()) return CanSpendPower(I);
@@ -64,7 +64,7 @@ bool FMatch::CanAfford(int I,bool Super) const
 
 void FMatch::SpendSpecial(int I,bool Super)
 {
-    if (Super && DunkOnly(I)) return;
+    if (Super && !HasUltimate(I)) return;
     ++SpecialGrants[I];
     if (!Super && !RBSkills) return;
     if (!Super && EarnedSpecials() && !CanSpendPower(I)) return;
@@ -171,7 +171,7 @@ void FMatch::Earn(int I,int Category)
     for (bool Super:{false,true})
     {
         // Team POWER is retired with RB skills: awards fill Ultimate meters only (PACE EARN signature=0).
-        if (Super && DunkOnly(I)) continue;
+        if (Super && !HasUltimate(I)) continue;
         if (!Super && (Category==FirstTrioCredit || Category==PlayCredit || !RBSkills)) continue;
         int& Balance=Super ? P.Meter : Economy.Power[TeamOf(I)];
         const int Limit=Super ? ChargeCost(I,true) : ChargeRules().Signature.Cost*ChargeRules().PowerSegments;

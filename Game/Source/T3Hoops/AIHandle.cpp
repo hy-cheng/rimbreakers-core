@@ -29,7 +29,7 @@ void RecordHandle(FMatch &G, const FPlanRead &R, const FCommands &C)
         // Only a selected move starts the pause. A speculative bid cannot
         // delay a finish or consume a roll from the gameplay stream.
         const float Skill = FMath::Clamp(R.D.Handle * .01f, 0.f, 1.f);
-        const float Rhythm=FMath::Clamp(FHeroStyle::Get(R.D.Id).Moves,.65f,2.3f);
+        const float Rhythm=FMath::Clamp(R.D.Style.Moves,.65f,2.3f);
         G.Plans[R.I].NextSizeUp = G.Live + FMath::Lerp(1.8f, 1.f, Skill)/Rhythm;
     }
     SigMoves::Commit(G, R.I, C, HandleSpot(R));

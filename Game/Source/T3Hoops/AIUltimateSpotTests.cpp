@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "AIUltimateSpot.h"
 #include "fixture.h"
 
@@ -14,6 +15,7 @@ bool FAIUltimateSpotTest::RunTest(const FString &)
         for (int J=0; J<6; ++J) Lineup[(J+3*Side)%6] = Draft[J];
         FMatch M;
         M.Start(-1,119,Lineup,180,true,FString(Court),3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int H = M.First(Side);
         M.Gain(H);

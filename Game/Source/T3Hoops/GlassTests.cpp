@@ -1,5 +1,6 @@
 #include "Match.h"
 
+#include "recast.h"
 #include "fixture.h"
 
 CORE_TEST(FGlassSealTest, "T3.Glass.FrameSeal")
@@ -27,7 +28,7 @@ bool FGlassSealTest::RunTest(const FString&)
         Inside.ForwardRig=Forward;
         Outside.ForwardRig=RivalForward;
         M.Data[0].ReplacesMove=Anchor ? TEXT("Seal:Anchor") : TEXT("");
-        M.Data[0].Id=Bedrock ? TEXT("amara_okafor") : TEXT("val_kovacs");
+        Recast(M, 0, Bedrock ? TEXT("amara_okafor") : TEXT("val_kovacs"));
         Inside.Stationary=Bedrock ? .5f : 0.f;
         const float Half=Anchor ? .04f : .06f;
         M.Glass(Half);

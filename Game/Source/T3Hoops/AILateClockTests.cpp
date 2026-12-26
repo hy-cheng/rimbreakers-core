@@ -12,6 +12,7 @@
 //             gate's own FBehavior::Decision counts plus per-tick proof that the
 //             clock ran and the handler read steered the trip. Ultimates are
 //             staged spent; a turnover is told apart from a clock refusal.
+#include "roster/roster.h"
 #include "AIDriveKick.h"
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
@@ -25,6 +26,7 @@ namespace
 void LateCourt(FMatch &M, int Seed, int Side, const FName *Lineup = nullptr)
 {
     M.Start(-1, Seed, Lineup, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Harness = true;
     M.Audit.Seed = Seed;
@@ -411,6 +413,7 @@ bool FLateClockOpeningDriveTest::RunTest(const FString &)
                             "val_kovacs", "freya_lindqvist", "soraia_vance"};
     FMatch M;
     M.Start(-1, 73, Lineup, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Harness = true;
     const float Dt = 1.f / 60;

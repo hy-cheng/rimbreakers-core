@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "StealSkills.h"
 #include "fixture.h"
 
@@ -12,6 +13,7 @@ bool FStealSkillTest::RunTest(const FString&)
         {
             FMatch Base;
             Base.Start(-1,119,Names,180,false,FString(),3);
+            RimRoster::Deal(Base);
             Base.ConfigureQuickMatch();
             const int H=Base.First(Side),D=Base.First(1-Side)+Lane;
             Base.Gain(H);

@@ -104,7 +104,7 @@ bool FPlanRead::Ultimate() const
 {
     if (!M.CanUltimate(I, Unit(Hoop - P.P)))
         return false;
-    if (M.TeamOf(I) != M.Team)
+    if (M.TeamOf(I) != M.Team || D.UltimatePrimary == FMatchPlugin::Custom)
         return true;
     if (Deadline(M) < D.UltimateTellS + T.Decision.ReleaseMarginS)
         return false;
@@ -364,7 +364,7 @@ bool FPlanRead::Block(int J, bool Roof, float &Start, V2 &Move) const
         else if (LineGap(Q.P, Runner, Hoop) > T.Defense.CushionM+(Protector?.50:0.) || Gap(Q.P, Hoop) > T.Defense.HelpInM+(Protector?.40:0.))
             return false;
     }
-    if (Roof && (!M.Ready(J) || M.Data[J].SkillKit() != "amara_okafor" || Gap(Q.P, Hoop) > T.RoofZone))
+    if (Roof && (!M.Ready(J) || M.Data[J].SkillKit() != "Skill_Roofline" || Gap(Q.P, Hoop) > T.RoofZone))
         return false;
     if (Roof && !Air && M.Phase==EPlay::Shot && I==J && Q.Mark==M.Owner && M.Data[J].SignatureBlock.Late)
     {
@@ -606,9 +606,9 @@ float JumperPlant(const FMatch& M,int I,V2& Drift)
 FLook FPlanRead::Look(FCommands C, float Hold) const
 {
     FLook L;
-    bool Val = C.Special && D.SkillKit() == "val_kovacs", Step = C.Special && D.Id == "camille_laurent",
-         Comet = C.Special && D.Id == "dani_reyes",
-         Hook = C.Special && D.SkillKit() == "sina_taufa", Float = C.Special && D.Id == "tala_dizon";
+    bool Val = C.Special && D.SkillKit() == "Skill_Skywire", Step = C.Special && D.SkillKit() == "Skill_Left_Margin",
+         Comet = C.Special && D.SkillKit() == "Skill_Glass_Comet",
+         Hook = C.Special && D.SkillKit() == "Skill_Fault_Line", Float = C.Special && D.SkillKit() == "Skill_Lantern_Drop";
     float R = Gap(P.P, Hoop), Time = Deadline(M);
     if (C.Special &&
         (!M.Ready(I) || !(Val || Step || Comet || Hook || Float) ||
@@ -863,7 +863,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         const bool LowOdds = L.Probability < (Late ? T.Shot.LateMinThreeP : T.Shot.MinThreeP);
         // Slashers and midrange specialists prefer a step inside with
         // time to attack. Keep emergency and comeback threes available.
-        const auto& Style=FHeroStyle::Get(D.Id);
+        const auto& Style=D.Style;
         // Give slashers a chance to attack before settling for a pull-up
         // three. Keep wide-open catches and special moves available.
         const bool AttackFirst = M.TeamSize==3 && !(Catch && WideOpen) && !C.Special &&
@@ -962,9 +962,9 @@ FLook FPlanRead::BestShot(bool Signature) const
     for (int K = 0; K < (Signature ? 1 : 4); ++K)
     {
         FCommands C;
-        C.Move = (Signature && D.SkillKit() == "val_kovacs") || K == 1 || K == 2 ? Dir
+        C.Move = (Signature && D.SkillKit() == "Skill_Skywire") || K == 1 || K == 2 ? Dir
                  : K == 3 ? -Dir : V2::ZeroVector;
-        C.Turbo = K == 2 || (Signature && D.SkillKit() == "val_kovacs");
+        C.Turbo = K == 2 || (Signature && D.SkillKit() == "Skill_Skywire");
         C.Special = Signature;
         C.Shoot = !Signature;
         auto L = Price(C);
@@ -1020,7 +1020,7 @@ FLook FPlanRead::BestShot(bool Signature) const
     // A scorer may lean away from a closeout instead of stepping back
     // behind the arc. The ordinary picker and release forecast decide.
     if (!Signature && (Bias.Style == FPlayerTendency::Scorer ||
-        (Bias.Hero && Bias.Hero->Release == FHeroStyle::Midrange)) &&
+        (Bias.Hero && Bias.Hero->Style.Release == FHeroStyle::Midrange)) &&
         (Best.Utility <= 0 || Best.Contested) && !P.DeadDribble &&
         Gap(P.P,Hoop) > T.DunkRadius && Gap(P.P,Hoop) < M.ThreeLine() && !M.Breakaway(I))
     {

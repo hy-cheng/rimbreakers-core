@@ -515,7 +515,7 @@ void FMatch::Steal(int I)
             PokeLoose(I);
             return;
         }
-        if(Passives && Data[I].Id=="mina_takahashi" && !P.Passive && !P.TurboExhausted()) {P.Fuel=FMath::Min(TurboCapacity(I),P.Fuel+20);P.Passive=true;}
+        if(Passives && Data[I].SkillKit()=="Skill_Needle_Rush" && !P.Passive && !P.TurboExhausted()) {P.Fuel=FMath::Min(TurboCapacity(I),P.Fuel+20);P.Passive=true;}
         if(Phase==EPlay::Tell) TracePlay(TEXT("strip"),I);
         Q.Turnovers++;
         Break(Owner);
@@ -562,8 +562,8 @@ void FMatch::Advance(int I, float Dt)
         if (Dt <= 0)
             return;
     }
-    float Speed = P.Margin ? 4.f : D.SkillKit()=="luana_ferraz" ? D.SignatureValue/.42f :
-                  D.Id=="defne_aksoy" ? D.SignatureValue/.18f : D.SkillKit()=="freya_lindqvist" ? D.SignatureValue/.25f : P.Rush    ? D.SignatureValue / T.RushTime
+    float Speed = P.Margin ? 4.f : D.SkillKit()=="Skill_Afterburn" ? D.SignatureValue/.42f :
+                  D.SkillKit()=="Skill_Eclipse" ? D.SignatureValue/.18f : D.SkillKit()=="Skill_Clear_Deck" ? D.SignatureValue/.25f : P.Rush    ? D.SignatureValue / T.RushTime
                   : P.Cross ? D.SignatureValue / T.CrossTime
                   : P.Slide ? D.SignatureValue / T.SlideTime
                             : T.StepSpeed;
@@ -578,7 +578,7 @@ void FMatch::Advance(int I, float Dt)
     if (P.Rush)
         Steal(I);
     else if(P.Margin) {P.Margin=false; P.ReadTimer=D.SignatureValue; P.Pending=false;}
-    else if(D.Id=="defne_aksoy") P.Arm=.55f;
+    else if(D.SkillKit()=="Skill_Eclipse") P.Arm=.55f;
     else if (P.Slide)
     {
         P.Slide = false;
@@ -805,7 +805,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
             P.Chasing=0;
             if (Passives && !P.JumpBlocked)
                 for (int J:RivalOrder(I))
-                    if (Data[J].Id=="tala_dizon" && V2::Distance(P.P,A[J].P)<=2) A[J].Buff=1.5f;
+                    if (Data[J].SkillKit()=="Skill_Lantern_Drop" && V2::Distance(P.P,A[J].P)<=2) A[J].Buff=1.5f;
             P.JumpBlocked=false;
             P.Roof = false;
         }
@@ -1216,8 +1216,8 @@ void FMatch::Act(int I, FCommands C, float Dt)
         PaidSeconds=float(FirstStep::Cost(Live-P.LaunchAt,Dt));
     }
     if (Burn)
-        Spend(I, PaidSeconds * T.SprintCost * (Passives && D.SkillKit()=="luana_ferraz" && TeamOf(I)==Team && Live-ControlAt<=4?.5f:
-            Passives && D.Id=="nadege_pierre_louis" && TrioSkills::TrailsRunner(*this,I) && (C.Move|(Rim(Team)-P.P))>0?.7f:1.f));
+        Spend(I, PaidSeconds * T.SprintCost * (Passives && D.SkillKit()=="Skill_Afterburn" && TeamOf(I)==Team && Live-ControlAt<=4?.5f:
+            Passives && D.SkillKit()=="Skill_Talon_Swoop" && TrioSkills::TrailsRunner(*this,I) && (C.Move|(Rim(Team)-P.P))>0?.7f:1.f));
     // Every ordinary step uses the same acceleration and pace cap, even in stance.
     V2 Offset=P.P-Hex;
     bool Trapped=Has && Team==HexTeam && Live>=HexStart && Live<HexStart+HexDuration && FMath::Abs(Offset.Y)<1.429 &&

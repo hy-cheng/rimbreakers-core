@@ -340,7 +340,7 @@ void Guard(FMatch& M,int I,FCommands& C,float Dt)
         const FAnchor T=Tendency(Gp);
         const float Skill=FMath::Clamp(.5f-Gp/40.f,0.f,1.f);
         const float Read=ReadTrueChance(M,H,I);
-        const float Aggression=FHeroStyle::Get(M.Data[I].Id).Reach;
+        const float Aggression=M.Data[I].Style.Reach;
         float Try=T.Attempt*Aggression;
         if (M.IsLockedDown(I)) Try+=R.LockAttempt;
         if (Hd.Repeat) Try+=R.RepeatAttempt;

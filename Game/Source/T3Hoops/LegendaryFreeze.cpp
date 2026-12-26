@@ -6,7 +6,7 @@ bool FMatch::CanLegendaryFreeze(int I) const
         return false;
     // Same definition of a scoring kit as CanUltimate. A guest without a kit has no cut-in.
     if (TeamSize==3)
-        return !DunkOnly(I) && Data[I].UltimatePoints>0 && !Data[I].UltimatePrimary.IsEmpty() && !Data[I].UltimateName.IsEmpty();
+        return HasUltimate(I) && Data[I].UltimatePoints>0 && !Data[I].UltimatePrimary.IsEmpty() && !Data[I].UltimateName.IsEmpty();
     int32 Stars=0;
     const FString Section=TEXT("Athlete.")+Data[I].Id.ToString();
     return GConfig->GetInt(*Section,TEXT("Rarity"),Stars,GGameIni) && Stars==5;

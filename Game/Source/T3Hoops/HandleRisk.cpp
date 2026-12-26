@@ -63,7 +63,7 @@ bool FMatch::AtChainCancel(int I) const
 bool FMatch::CanChain(int I) const
 {
     const auto& P=A[I];
-    if (Phase!=EPlay::Carry || Owner!=I || !Passives || Data[I].Id!="ji_yeon_park" ||
+    if (Phase!=EPlay::Carry || Owner!=I || !Passives || Data[I].SkillKit()!="Skill_False_Exit" ||
         P.Down || P.Stun || P.Lock || (P.Link.Queued && !P.Link.Plain) || P.Link.Consumed ||
         !P.Link.Clip.IsNone() || (!P.CrossAge && !P.Lay)) return false;
     const auto& Profile=MoveTiming(P.MoveClip);

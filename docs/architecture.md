@@ -3,11 +3,13 @@
 [Core](../README.md) runs one shared basketball implementation. [The source manifest](../sim/sources.json) selects C++ translation units for CMake, the optional Node/WASM host, and the Live and Circuit builds. The former application, editor and asset import pipeline are retired.
 
 1. [The CLI](../sim/__main__.py) resolves six distinct league slots by jersey, selects the seed, validates overrides and records the effective tuning. A fresh child process owns each game. This isolates mutable global state across parallel workers.
-2. [The data host](../sim/host.h) loads the roster, configuration, timing and policy. The [reader generator](../sim/gen_data_loader.py) reads plain struct declarations from [HoopsData.h](../Game/Source/T3Hoops/HoopsData.h). Keep serialized members as individual declarations. The [portable headers](../sim/ue_shim/) supply the original math, random stream, containers and table interfaces in C++20. No engine SDK is involved.
+2. [The data host](../sim/host.h) loads the roster, configuration, timing and policy. The [reader generator](../sim/gen_data_loader.py) reads plain struct declarations from [HoopsData.h](../Game/Source/T3Hoops/HoopsData.h), [HeroStyle.h](../Game/Source/T3Hoops/HeroStyle.h) and [HiddenRatings.h](../Game/Source/T3Hoops/HiddenRatings.h). Keep serialized members as individual declarations. The [portable headers](../sim/ue_shim/) supply the original math, random stream, containers and table interfaces in C++20. No engine SDK is involved.
 3. [The runner](../sim/runner.cpp) configures CPU quick match, stamina and overtime. [FMatch](../Game/Source/T3Hoops/Match.cpp) advances in 1/60 second steps. Start with [offense](../Game/Source/T3Hoops/Offense.cpp), [defense](../Game/Source/T3Hoops/Defense.cpp), [set plays](../Game/Source/T3Hoops/SetPlay.cpp) or [steering](../Game/Source/T3Hoops/Steering.cpp) to follow a decision.
 4. [Analytics](../sim/analytics.py) aggregates the event log and final player boxes. [The inspector](../sim/inspector.py) embeds the original trace in an offline page. Playback changes the displayed tick only.
 
 ## Integration boundary
+
+Core plays without gimmicks, Ultimates, skills or passives, and its rules name no players. Products add those through [match plugins](plugins.md). The [example roster](../examples/roster/roster.h) is the one Core tests with.
 
 [Runtime data](../design/README.md) belongs to Core. Live adds input, WASM exports and production presentation. Circuit links those gameplay objects with campaign roster and progression overrides. Each product owns its branding and packaging. Fastbreak is a separate prototype. [Studio setup](../REPOSITORIES.md) is optional.
 

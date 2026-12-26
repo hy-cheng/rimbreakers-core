@@ -13,7 +13,7 @@ int ResolveTarget(const FMatch& M,FEvent Event)
     switch (Event.Type)
     {
     case EEvent::FalseExit:
-        if (D.Id!="ji_yeon_park") return INDEX_NONE;
+        if (D.SkillKit()!="Skill_False_Exit") return INDEX_NONE;
         // Lock the assigned defender on press. Advance samples that same victim
         // even if help becomes closer or a switch happens during the tell.
         if (J!=P.Mark || !M.Opponents(I).Contains(J) || M.A[J].Down ||
@@ -21,7 +21,7 @@ int ResolveTarget(const FMatch& M,FEvent Event)
             return INDEX_NONE;
         return J;
     case EEvent::OutletRelease:
-        if (D.Id!="nour_el_sayed" || !P.Feed || J!=M.PassReceiver || !M.IsTeammate(I,J))
+        if (D.SkillKit()!="Skill_Riptide_Outlet" || !P.Feed || J!=M.PassReceiver || !M.IsTeammate(I,J))
             return INDEX_NONE;
         // Revalidate the bound receiver without selecting a new outlet.
         return M.CanReceive(J) ? J : INDEX_NONE;
@@ -46,7 +46,7 @@ bool TrailsRunner(const FMatch& M,int Defender)
 float HighHands(const FMatch& M,int Defender)
 {
     if (!M.IsPlayer(Defender) || !M.A[Defender].Buff || M.TeamOf(Defender)==M.Team ||
-        M.Phase!=EPlay::Carry || M.Data[Defender].SkillKit()!="amara_okafor") return 0;
+        M.Phase!=EPlay::Carry || M.Data[Defender].SkillKit()!="Skill_Roofline") return 0;
     const auto& Q=M.A[Defender];
     return Q.Free() && !Q.Stun ? Q.Buff : 0.f;
 }
@@ -57,7 +57,7 @@ static void OnCatch(FMatch& M,int Receiver)
     const V2 Catch=M.A[Receiver].P;
     for (int J:M.Players())
     {
-        if (M.Data[J].SkillKit()!="amara_okafor") continue;
+        if (M.Data[J].SkillKit()!="Skill_Roofline") continue;
         auto& Q=M.A[J];
         // Use her own effect timer. A new ballhandler ends the previous read.
         if (Q.Buff && Q.Palm==Q.Buff) Q.Palm=0;
@@ -103,7 +103,7 @@ FRead LeftMargin(const FMatch& M)
     FRead Result;
     const int I=M.Owner;
     if (!M.IsPlayer(I) || M.Phase!=EPlay::Carry || M.A[I].ReadTimer<=0 ||
-        M.Data[I].Id!="camille_laurent") return Result;
+        M.Data[I].SkillKit()!="Skill_Left_Margin") return Result;
     for (int J:M.Opponents(I))
     {
         const auto& Q=M.A[J];

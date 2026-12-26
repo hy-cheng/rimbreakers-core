@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "AIScreenUse.h"
 #include "AIScreens.h"
 #include "TrioPlay.h"
@@ -12,6 +13,7 @@ bool FTrioRequestTest::RunTest(const FString &)
     using EAction = FTrioMotion::EAction;
     FMatch M;
     M.Start(0, 119, nullptr, 180, false, FString(), 3);
+    RimRoster::Deal(M);
     M.Gain(0);
     M.Live = 4;
     M.A[0].P = {4, 0};
@@ -86,6 +88,7 @@ bool FTrioShoulderTest::RunTest(const FString &)
     {
         FMatch M;
         M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+        RimRoster::Deal(M);
         const int H = M.First(Side) + 2;
         M.Gain(H);
         M.Live = 6;
@@ -124,6 +127,7 @@ bool FTrioRollerReadTest::RunTest(const FString &)
     const FName Lineup[] = {"ishani_menon", "mina_takahashi", "sina_taufa",
                             "ji_yeon_park", "amara_okafor", "luana_ferraz"};
     M.Start(-1, 119, Lineup, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Gain(0);
     M.Live = 8;
@@ -179,6 +183,7 @@ bool FTrioSwingTest::RunTest(const FString &)
     {
         FMatch M;
         M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         M.Gain(0);
         PlanTeam(M, M);
@@ -286,6 +291,7 @@ bool FTrioEarnedTest::RunTest(const FString &)
     const FName Roster[] = {"val_kovacs", "mina_takahashi", "sina_taufa",
                             "ji_yeon_park", "amara_okafor", "luana_ferraz"};
     M.Start(-1, 119, Roster, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Gain(0);
     M.Live = 4;
@@ -336,6 +342,7 @@ bool FTrioFinalTest::RunTest(const FString &)
         {
             FMatch M;
             M.Start(-1, 119, nullptr, 180, true, FString(), Size);
+            RimRoster::Deal(M);
             M.ConfigureQuickMatch();
             const int I = M.First(Side);
             M.Gain(I);
@@ -402,6 +409,7 @@ bool FLateLobSetupTest::RunTest(const FString &)
                             "luana_ferraz", "soraia_vance", "saran_batbayar"};
     FMatch M;
     M.Start(-1, 97, Roster, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Gain(0);
     M.Score[1] = M.T.Inside;
@@ -438,6 +446,7 @@ bool FLateSwingTest::RunTest(const FString &)
     using namespace HoopsAI;
     FMatch M;
     M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     M.Gain(0);
     M.Clock = M.T.Shot.BestLookByS;
@@ -523,6 +532,7 @@ bool FAdvanceSpacingTest::RunTest(const FString &)
     {
         FMatch M;
         M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int H = M.First(Side);
         M.Gain(H);
@@ -554,6 +564,7 @@ bool FRecoveredGatherTest::RunTest(const FString &)
                             "tala_dizon", "nadege_pierre_louis", "camille_laurent"};
     FMatch M;
     M.Start(-1, 404, Lineup, 180, true, FString(), 3);
+    RimRoster::Deal(M);
     M.ConfigureQuickMatch();
     const int I = 4;
     M.Gain(I);
@@ -633,6 +644,7 @@ bool FTrioGapTest::RunTest(const FString &)
     {
         FMatch M;
         M.Start(-1, 119, nullptr, 180, true, FString(), 3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int I = M.First(Team), J = M.First(1 - Team);
         M.Gain(I);

@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Scouting.h"
 
 #include "fixture.h"
@@ -11,6 +12,7 @@ bool FAISignatureGather::RunTest(const FString &)
     {
         FMatch M;
         M.Start(-1,404,nullptr,180,true,FString(),Size);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int I=M.First(Side);
         M.Gain(I);

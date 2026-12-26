@@ -37,7 +37,7 @@ inline FName Cross(const FMatch& M, int I, FName Previous,SigMoves::ETake Reques
     const bool Pullback=Along < -FMath::Abs(P.Stride^In);
     const bool Skilled=M.Data[I].Handle>=M.T.Drive.EliteHandle;
     if (!Skilled && Requested==SigMoves::ETake::Between) Requested=SigMoves::ETake::Quick;
-    const TCHAR* Take = Requested!=SigMoves::ETake::Auto ? SigMoves::TakeName(Requested) : M.Data[I].Id=="ji_yeon_park" ? (Pullback ? TEXT("Hesitation") : TEXT("Quick")) :
+    const TCHAR* Take = Requested!=SigMoves::ETake::Auto ? SigMoves::TakeName(Requested) : M.Data[I].SkillKit()=="Skill_False_Exit" ? (Pullback ? TEXT("Hesitation") : TEXT("Quick")) :
         Move=="Crossover:StepBack" ? TEXT("Step_Back") :
         D.Reach || D.Rush ? (Skilled ? TEXT("Between") : TEXT("Quick")) : D.Stance || D.Plant ? TEXT("Behind") :
         (D.Velocity | P.Face)>1 ? TEXT("Hesitation") : TEXT("Quick");

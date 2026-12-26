@@ -1,5 +1,6 @@
 #include "Match.h"
 #include "DribbleRead.h"
+#include "recast.h"
 #include "fixture.h"
 
 // 3v3 handle skill (director, 19 Dec; DribbleRead.h): clean dribble chains at a chance rising smoothly
@@ -165,7 +166,7 @@ bool FShammgodAnyHandleTest::RunTest(const FString&)
             M.Start(0,119,nullptr,180,false,FString(),3);
             M.Gain(0);
             M.Live=3;
-            M.Data[0].Id=Hero;
+            Recast(M, 0, Hero);
             M.Data[0].Handle=Handle;
             auto& P=M.A[0];
             P.Fuel=80;

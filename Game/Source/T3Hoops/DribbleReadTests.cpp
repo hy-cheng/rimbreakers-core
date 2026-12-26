@@ -2,6 +2,7 @@
 #include "DribbleRead.h"
 #include "FrameMods.h"
 #include "ShotOpenness.h"
+#include "recast.h"
 #include "fixture.h"
 
 // One resolution for every dribble move (DribbleRead.h), measured through the live FMatch::Step
@@ -79,7 +80,7 @@ static void Run(const FMatch& Base,const FCase& Case,int Trial,FTally& Out)
     // One handler athlete for every condition, so the LT+B row's matched control is the same
     // athlete without LT. Her SigDribble (InAndOut) plays at Handle 60, as every Signature Move
     // plays at any rating.
-    M.Data[0].Id="dani_reyes";
+    Recast(M, 0, "dani_reyes");
     M.Data[0].Handle=60+Case.Gap/2;
     M.Data[J].Steal=60-Case.Gap/2;
     M.Data[J].Pace=M.Data[0].Pace;

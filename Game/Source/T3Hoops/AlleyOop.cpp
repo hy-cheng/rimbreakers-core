@@ -315,7 +315,7 @@ void FMatch::ReleaseCutLob(int I,int J)
     }
     // A guarded, tired or low-Finish cutter can still collect a lob
     // and go up off the catch. Keep real pass sweeps and shot grading.
-    const bool Lay=!ShortPass && !DunkOnly(J) && InCatchRange(A[J].P);
+    const bool Lay=!ShortPass && InCatchRange(A[J].P);
     if (Lay) A[J].Velocity={};
     BeginPass(I,true,{},J,true);
     LayLob=Lay && Phase==EPlay::Pass && LobFlight;

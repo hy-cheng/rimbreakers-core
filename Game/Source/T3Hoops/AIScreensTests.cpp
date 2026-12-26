@@ -4,6 +4,7 @@
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
+#include "recast.h"
 #include "fixture.h"
 #include "ScreenPass.h"
 
@@ -461,21 +462,21 @@ bool FAIPickNearTest::RunTest(const FString &)
         M.Data[S].Power = M.Data[S].Finish = 99;
         M.Data[S].Range = M.Data[S].Handle = 20;
         const FName WingId = M.Data[W].Id, RollerId = M.Data[S].Id;
-        M.Data[W].Id = "ari";
-        M.Data[S].Id = "dante";
+        Recast(M, W, "ari");
+        Recast(M, S, "dante");
         TestFalse(TEXT("Keep the big in reach"), PreferNearPick(M, M, S, W));
         for (FName Id : {FName("amara_okafor"), FName("malik"), FName("bo")})
         {
-            M.Data[W].Id = Id;
+            Recast(M, W, Id);
             TestTrue(TEXT("Nearby specialist takes the blind hip"), PreferNearPick(M, M, S, W));
             M.Plans[S].CalledPick = true;
             TestFalse(TEXT("Specialist respects a called pick"), PreferNearPick(M, M, S, W));
             M.Plans[S].CalledPick = false;
         }
-        M.Data[S].Id = "malik";
+        Recast(M, S, "malik");
         TestFalse(TEXT("Keep the roller when both specialize"), PreferNearPick(M, M, S, W));
-        M.Data[W].Id = WingId;
-        M.Data[S].Id = RollerId;
+        Recast(M, W, WingId);
+        Recast(M, S, RollerId);
         M.A[S].P = At - Side * 6.;
         M.Selected = W;
         TestFalse(TEXT("Never assign the human to an automatic pick"), PreferNearPick(M, M, S, W));

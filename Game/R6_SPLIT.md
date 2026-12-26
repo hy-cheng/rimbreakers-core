@@ -2,7 +2,7 @@
 
 # Round 6 shared checkout
 
-G2 James touches the roster, shared finish and special paths, Team Select, cinematic cast, Hoops and roster tests. Approved v2 assets use Build/ImportJames.py and a DT_AbilitiesV2 bake. The James test builds a transient roster from the source JSON.
+G2 touches the roster, shared finish and special paths, Team Select, cinematic cast, Hoops and roster tests. Approved v2 assets use a DT_AbilitiesV2 bake. The test builds a transient roster from the source JSON.
 
 HUD dunk taunts 2b253eab. HUD owns Build/Banners/Taunts.py, eight Taunt_* UI textures, post-score hooks in Hoops.cpp/.h, ActionBanner.cpp texture loading, CompactHUD.cpp/.h shared bubble and T3.HUD.DunkBubble. ArcTeam 35/35 including ScreenBubble.
 

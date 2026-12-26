@@ -2,22 +2,37 @@
 #include "CoreMinimal.h"
 
 // A rating describes ability, independent of preference or the chosen Ultimate.
-// Unknown practice players receive neutral modifiers.
+// Values come from Hidden on the player's row and never reach the UI. An omitted
+// block is neutral.
 struct FHiddenRatings
 {
-    int CatchShoot=50, PullUp=50, Contact=50, Security=50, Accuracy=50, Vision=50;
-    int Screening=50, Navigation=50, Rebounding=50, RimHelp=50, Transition=50, Composure=50;
+    int CatchShoot=50;
+    int PullUp=50;
+    int Contact=50;
+    int Security=50;
+    int Accuracy=50;
+    int Vision=50;
+    int Screening=50;
+    int Navigation=50;
+    int Rebounding=50;
+    int RimHelp=50;
+    int Transition=50;
+    int Composure=50;
 
-    int Close=50, Mid=50, Long=50, Deep=50;
-    // Apply only progression changes to the authored zone values.
-    int BaseFinish=-1, BaseRange=-1, CourtInches=0;
+    int Close=50;
+    int Mid=50;
+    int Long=50;
+    int Deep=50;
+    // Finish and Range as loaded. Only later changes to them move the zone values.
+    int BaseFinish=-1;
+    int BaseRange=-1;
+    int CourtInches=0;
     int Zone(int Ability, int Current, int Base) const
     {
         return Base<0 ? Current : FMath::Clamp(Ability+Current-Base,0,100);
     }
     float DeepScale() const { return 1.f-.55f*Edge(Deep); }
 
-    static const FHiddenRatings& Get(FName Id);
     static float Edge(int Value) { return (Value-50)*.02f; }
     bool ScreenSpecialist() const { return Screening>=90; }
     bool RunsAhead() const { return Transition>=95; }

@@ -4,6 +4,7 @@
 #include "AIAdvantage.h"
 #include "TrioPlay.h"
 
+#include "recast.h"
 #include "fixture.h"
 
 CORE_TEST(FSetEntryTest, "T3.Policy.Three.EarlyEntry")
@@ -138,7 +139,7 @@ bool FQuickSetTest::RunTest(const FString &)
         Place(D+2,B,1.2,-2);
         M.Ball=M.A[H].P;
         // A better finisher without a handle cannot take the scorer's place.
-        for (int J : {H,W,B,D}) M.Data[J].Id=NAME_None;
+        for (int J : {H,W,B,D}) Recast(M, J, NAME_None);
         auto& A=M.Data[H];
         A.Finish=A.Range=84;
         A.Pace=A.Handle=90;

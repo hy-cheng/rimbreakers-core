@@ -1,4 +1,4 @@
-#include "host.h"
+#include "roster/roster.h"
 #include "fixture.h"
 #include <string_view>
 
@@ -32,7 +32,7 @@ bool Downcourt::RunTest(const FString&) {
 }
 
 int main(int argc, char** argv) {
-    if (!CoreTest::head || !RimBridge::InitDataTables("design/AI_TUNING.json")) return 2;
+    if (!CoreTest::head || !RimBridge::InitDataTables("design/AI_TUNING.json") || !RimRoster::Load()) return 2;
     int failures = 0;
     auto run = [&](CoreTest* test) {
         std::printf("%s\n", test->name);

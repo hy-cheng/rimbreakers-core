@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "ShotOpenness.h"
 #include "DribbleRead.h"
 #include "fixture.h"
@@ -13,6 +14,7 @@ FMatch OpenCourt()
     // 3v3: slots 0-2 offense (camille shoots), 3-5 defense (mina and amara mark).
     const FName Names[]={"camille_laurent","freya_lindqvist","tala_dizon","mina_takahashi","amara_okafor","sina_taufa"};
     M.Start(-1,119,Names,0,false,FString(),3);
+    RimRoster::Deal(M);
     M.Gain(0);
     M.Live=2;
     auto& H=M.A[0];

@@ -49,7 +49,7 @@ namespace
 
 double FMatch::TurnRate(int I) const
 {
-    return T.SharedReference.MovementTurnDegPerS*(I==INDEX_NONE ? 1. : FHeroStyle::Get(Data[I].Id).Turn);
+    return T.SharedReference.MovementTurnDegPerS*(I==INDEX_NONE ? 1. : Data[I].Style.Turn);
 }
 
 bool FMatch::RunReady(const FHooper& P,V2 Move,V2 Velocity) const

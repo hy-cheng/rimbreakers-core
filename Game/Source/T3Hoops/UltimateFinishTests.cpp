@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 #include "LightsOut.h"
 #include "fixture.h"
@@ -9,6 +10,7 @@ FMatch FinishCourt(FName Id)
     FMatch M;
     const FName Names[]={Id,"freya_lindqvist","camille_laurent","mina_takahashi","amara_okafor","dani_reyes"};
     M.Start(-1,119,Names,0,false,FString(),3);
+    RimRoster::Deal(M);
     M.Gain(0);
     M.Live=2;
     M.Human=1;
@@ -35,6 +37,7 @@ bool FUltimateApproachTest::RunTest(const FString&)
         const FName Lineup[]={FName(Id),"freya_lindqvist","camille_laurent",
                               "mina_takahashi","amara_okafor","soraia_vance"};
         Base.Start(-1,119,Lineup,180,true,FString(),3);
+        RimRoster::Deal(Base);
         Base.ConfigureQuickMatch();
         Base.Gain(0);
         Base.Live=Base.ControlAt=Base.Takeaway=2;
@@ -160,6 +163,7 @@ bool FUltimateReboundTest::RunTest(const FString&)
         FMatch M;
         const FName Names[]={"dani_reyes","amara_okafor","mina_takahashi",Id,"freya_lindqvist","camille_laurent"};
         M.Start(-1,119,Names,0,false,FString(),3);
+        RimRoster::Deal(M);
         M.Gain(0);
         M.Live=3;
         auto& H=M.A[3];

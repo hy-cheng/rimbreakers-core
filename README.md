@@ -2,7 +2,7 @@
 
 A standalone C++20 engine for seeded 3v3 basketball. Simulate a game with six CPU players, inspect a possession at 60 Hz, or backtest an AI change over the same schedule. Live and Circuit use the same match and AI code.
 
-[Architecture](docs/architecture.md) | [AI lab](docs/simulation.md) | [Tests](docs/testing.md) | [Gameplay data](design/README.md) | [Contribute](CONTRIBUTING.md)
+[Architecture](docs/architecture.md) | [AI lab](docs/simulation.md) | [Plugins](docs/plugins.md) | [Tests](docs/testing.md) | [Gameplay data](design/README.md) | [Contribute](CONTRIBUTING.md)
 
 ![Offline court inspector showing six players, score, possession, coordinates and timeline](docs/inspector.png)
 

@@ -1,3 +1,4 @@
+#include "roster/roster.h"
 #include "Match.h"
 
 #include "fixture.h"
@@ -273,6 +274,7 @@ bool FTrioStopFlow::RunTest(const FString&)
         if (Side) for (int I=0;I<3;++I) Swap(Lineup[I],Lineup[I+3]);
         FMatch M;
         M.Start(1-Side,119,Lineup,180,false,FString(),3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         const int H=M.First(Side)+2, D=M.First(1-Side)+2;
         HoldJumper(M,H,2.5f);
@@ -309,6 +311,7 @@ bool FTrioStopFlow::RunTest(const FString&)
             M.Last==D && M.BlockedAttempt && !M.Score[Side] && M.Id==Trip);
 
         M.Start(1-Side,119,Lineup,180,false,FString(),3);
+        RimRoster::Deal(M);
         M.ConfigureQuickMatch();
         HoldJumper(M,H,2.5f);
         M.Live=2;
