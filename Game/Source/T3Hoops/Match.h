@@ -588,6 +588,7 @@ struct FMatch
     void Turn(FHooper& P,V2 Aim,float Dt,int Slot=INDEX_NONE) const;
     double TurnRate(int I) const;
     bool RunReady(const FHooper& P,V2 Move,V2 Velocity) const;
+    bool FirstStepReady(int I,double SpeedSquared,bool WasRunning) const;
     V2 FootSpeed(V2 Face,V2 Desired,int Actor=-1) const;
     V2 RecoveryLine(int I,V2 To,V2 Guard,bool Turbo) const;
     V2 ReceiveLine(const FHooper& P,V2 Move,V2 Source,float Left) const;

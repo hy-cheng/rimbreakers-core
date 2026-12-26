@@ -767,7 +767,7 @@ FCommands FMatch::Steer(int I, float Dt)
     {
         if (!FirstStepEnabled) return T.SprintCost*Seconds;
         const double Age=Live-P.LaunchAt;
-        return float(T.SprintCost*FirstStep::Cost(!P.Sprinting && FirstStep::Ready(Age,P.Velocity.SizeSquared()) ? 0. : Age,Seconds));
+        return float(T.SprintCost*FirstStep::Cost(FirstStepReady(I,P.Velocity.SizeSquared(),P.Sprinting) ? 0. : Age,Seconds));
     };
     if (Routine && !P.Hot)
     {
