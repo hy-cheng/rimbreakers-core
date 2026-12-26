@@ -14,6 +14,11 @@ struct FSetCall
     int Previous[2] = {-1,-1};
     // Per team, +4 for a declined opening and -1 for a called play.
     int FreelanceBalance[2] = {};
+    // Off-ball spacing after a catch belongs to this matchup only.
+    struct FCatchSpacing
+    {
+        int Handler=-1, Guard=-1, Inside=-1, Side=0;
+    } Spacing;
     bool Decided = false;
     int Forced = -1; // Lab selection still uses the normal stops and reads.
     enum EBreak { Unread, Curl, PopOut, SlipInside } Break = Unread;

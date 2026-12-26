@@ -563,6 +563,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
     {
         if (S.Phase>=0) End(G,FSetCall::Broken);
         S.Trip = M.Id;
+        S.Spacing={};
         S.Manual=false;
         S.Decided=false;
         S.Break=FSetCall::Unread;
@@ -576,6 +577,9 @@ void UpdateSet(FMatch &G, const FMatch &M)
         S.Index = S.Phase = -1;
         S.Exit = FSetCall::None;
     }
+    if (S.Spacing.Handler>=0 && (M.Phase!=EPlay::Carry || M.Owner!=S.Spacing.Handler ||
+        M.A[M.Owner].Mark!=S.Spacing.Guard))
+        S.Spacing={};
     if (M.TeamSize != 3 || S.Exit != FSetCall::None) return;
     bool Manual = M.Human == M.Team || M.TeamOf(M.Selected) == M.Team;
     if (G.LocalTeams)

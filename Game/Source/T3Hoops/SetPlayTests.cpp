@@ -225,6 +225,25 @@ bool FQuickSetTest::RunTest(const FString &)
             TestTrue(TEXT("One weak side and no second play"),
                 Catch.Plans[W].Target.Y*Side<-3 && Catch.Plans[B].Target.Y*Side<0 &&
                 Prior.Index==ScissorsIndex && Prior.Phase<0 && Prior.Exit==FSetCall::Advance);
+            // Help and a changing gap can create a pass. Do not run back at
+            // the scorer on the next read while that same defender is assigned.
+            {
+                FMatch Help=Catch;
+                Help.A[H].Caught=.55f;
+                Help.A[D].P=Hoop+Out*1.7+V2(0,1.1*Side);
+                TestTrue(TEXT("A retreating defender would prevent a fresh isolation"),!IsolationEdge(Help,H));
+                for (int J : {W,B})
+                    TestTrue(TEXT("Keep clearing while help comes"),
+                        RunSet(Help,FPlanRead(Help,J)) && Help.Plans[J].Target.Y*Side<0);
+                Help.A[H].Caught=Sets[IsoIndex].Beats[0].LimitS+.01f;
+                TestTrue(TEXT("End catch spacing on time"),!RunSet(Help,FPlanRead(Help,W)));
+                Help=Catch;
+                Help.A[H].Mark=D+1;
+                TestTrue(TEXT("Respect a new defender"),!RunSet(Help,FPlanRead(Help,W)));
+                Help=Catch;
+                Help.Clock=3.f;
+                TestTrue(TEXT("Do not hold the late offense"),!RunSet(Help,FPlanRead(Help,B)));
+            }
             for (auto Route : {ERoute::Approach,ERoute::Set})
             {
                 Catch.A[B].Route=Route;
@@ -241,7 +260,7 @@ bool FQuickSetTest::RunTest(const FString &)
         M.Passer=-1;
         Big.HeightInches=72;
         TestTrue(TEXT("Two wings leave the paint empty"),
-            Gap(WeakSpot(M,S,Post),Hoop)>5 && WeakSpot(M,S,Post).Y*Side<0);
+            Gap(WeakSpot(M,S.Mirror,S.Slots[Post],Post),Hoop)>5 && WeakSpot(M,S.Mirror,S.Slots[Post],Post).Y*Side<0);
         M.A[H].CrossAge=.1f;
         TestTrue(TEXT("A live move does not itself erase the mismatch"),IsolationEdge(M,H,false));
         M.A[H].CrossAge=0;

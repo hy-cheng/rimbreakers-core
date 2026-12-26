@@ -108,15 +108,14 @@ inline bool ClearIsolation(const FMatch& M,const FSetCall& S)
 
 // On the weak side, space a big along the block and a shooter on the
 // wing. With two perimeter players, put one in the corner instead.
-inline V2 WeakSpot(const FMatch& M,const FSetCall& S,int Role)
+inline V2 WeakSpot(const FMatch& M,int Side,int B,int Role)
 {
     const V2 Hoop=M.Rim(M.Team), Out=-Unit(Hoop);
-    if (!S.Mirror) return M.Bound(Hoop+Out*1.1+V2(0,Role==Wing ? 6.65 : -6.65));
-    const int B=S.Slots[Post];
+    if (!Side) return M.Bound(Hoop+Out*1.1+V2(0,Role==Wing ? 6.65 : -6.65));
     const bool Inside=Role==Post && (CourtHeight::Large(M.Data[B].CourtInches()) || InsideFirst(M,B));
     const double Depth=Inside ? 1.35 : Role==Post ? 1. : 5.;
     const double Width=Inside ? 2.25 : Role==Post ? 6.55 : 5.1;
-    return M.Bound(Hoop+Out*Depth+V2(0,-S.Mirror*Width));
+    return M.Bound(Hoop+Out*Depth+V2(0,-Side*Width));
 }
 
 inline bool StandBy(FMatch& G,int I,V2 Spot)
@@ -149,20 +148,32 @@ inline bool SpaceCatch(FMatch& G,const FPlanRead& R)
 {
     const auto& M=R.M;
     const int H=M.Owner, I=R.I;
-    if (H==I || G.Basics || G.HumanControlled(H) || G.HumanControlled(I) ||
-        Deadline(G)<=M.T.Shot.BestLookByS+M.T.Partner.SwingS ||
-        !MidrangeCatch(M,H) || M.A[H].Lay || M.A[H].Hold || M.A[H].Committed ||
-        M.A[H].Feed || Transition(M) || !PrimaryScorer(M,H) || !IsolationEdge(M,H)) return false;
+    if (H==I) return false;
+    auto& Spot=G.Audit.Set.Spacing;
+    const auto& P=M.A[H];
     const auto& Call=M.Audit.Trio;
-    if (Call.Id!=M.Id || Call.Handler!=H || !M.IsTeammate(H,Call.Roller) || !M.IsTeammate(H,Call.Wing)) return false;
+    const auto Cancel=[&](){ Spot={}; return false; };
+    if (G.Basics || G.HumanControlled(H) || Call.Id!=M.Id || Call.Handler!=H ||
+        !M.IsTeammate(H,Call.Roller) || !M.IsTeammate(H,Call.Wing) ||
+        Deadline(G)<=M.T.Shot.BestLookByS+M.T.Partner.SwingS ||
+        P.Caught>Sets[IsoIndex].Beats[0].LimitS || P.Lay || P.Hold || P.Committed ||
+        P.Feed || P.Post.Active || Transition(M)) return Cancel();
     for (int J:M.Teammates(H))
-        if (G.HumanControlled(J) || LivePick(G,J)) return false;
-    const auto Edge=Advantage(M,H);
-    if (Edge.Receiver>=0 || Edge.Continuation || Edge.Beaten) return false;
-    FSetCall Space;
-    Space.Mirror=IsolationSide(M,H);
-    Space.Slots[Post]=M.Data[Call.Wing].CourtInches()>M.Data[Call.Roller].CourtInches() ? Call.Wing : Call.Roller;
-    return StandBy(G,I,WeakSpot(M,Space,I==Space.Slots[Post] ? Post : Wing));
+        if (G.HumanControlled(J) || LivePick(G,J)) return Cancel();
+
+    // Commit both runners on the first read. A helper crossing the lane
+    // can briefly hide the mismatch or open a kick-out during the run.
+    // The handler can always shoot, drive or pass immediately.
+    if (Spot.Handler!=H || Spot.Guard!=P.Mark)
+    {
+        if (!MidrangeCatch(M,H) || !PrimaryScorer(M,H) || !IsolationEdge(M,H)) return Cancel();
+        const auto Edge=Advantage(M,H);
+        if (Edge.Receiver>=0 || Edge.Continuation || Edge.Beaten) return Cancel();
+        const int Big=M.Data[Call.Wing].CourtInches()>M.Data[Call.Roller].CourtInches() ? Call.Wing : Call.Roller;
+        Spot={H,P.Mark,Big,IsolationSide(M,H)};
+    }
+    if (P.P.Y*Spot.Side < -M.T.Partner.LaneClearM) return Cancel();
+    return StandBy(G,I,WeakSpot(M,Spot.Side,Spot.Inside,I==Spot.Inside ? Post : Wing));
 }
 
 inline bool CanPop(const FMatch& M,int I)
@@ -271,7 +282,7 @@ inline bool RunQuick(FMatch& G,const FPlanRead& R,int Role)
     if (M.Owner!=H) return false;
     if (S.Index==IsoIndex)
     {
-        if (I!=H) return StandBy(G,I,WeakSpot(M,S,Role));
+        if (I!=H) return StandBy(G,I,WeakSpot(M,S.Mirror,Setter,Role));
         if (!S.Phase)
         {
             N.Target=IsolationSpot(M,H,S.Mirror);
