@@ -340,10 +340,26 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             return;
         }
     }
-    P.Velocity = {};
+    // Stop on the pump edge, before spending any more of the final stride.
+    const bool Pump=C.Release && P.RimPress>=0 && P.Hold+.0001f<T.ReadTime;
+    // Decelerate through one step. Use actual displacement so a collision
+    // cannot restore the incoming speed on the next gather frame.
+    constexpr float PlantS=.15f;
+    if (!Pump && Dt>0 && P.Finish==EFinish::Jumper && P.Hold<PlantS && !AtCatch && !P.CatchJumper &&
+        !P.DeadDribble && !P.PostTurnS && !C.Post && !P.Comet && !P.Margin &&
+        !P.SigBuffered && !P.Velocity.IsNearlyZero() && P.RunIn.Size()>1.5 &&
+        (P.RunIn|(Rim(Team)-P.P).GetSafeNormal())>.65*P.RunIn.Size())
+    {
+        const float Left=PlantS-P.Hold;
+        const float Step=FMath::Min(Dt,Left);
+        const V2 Before=P.P;
+        Sweep(I,P.Velocity*(Step*(1.-.5*Step/Left)),Step);
+        P.Velocity=(P.P-Before)*((Left-Step)/(Step*(Left-.5*Step)));
+    }
+    else P.Velocity={};
     if (P.Hold + .0001f < T.ReadTime)
     {
-        if (C.Release && P.RimPress>=0) PumpFake(I,false);
+        if (Pump) PumpFake(I,false);
         return;
     }
     if (!P.Committed) CommitGather(I);

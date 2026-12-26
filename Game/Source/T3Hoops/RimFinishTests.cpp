@@ -113,8 +113,40 @@ bool FRimFinishTest::RunTest(const FString&)
         }
         TestTrue(TEXT("Euro reaches takeoff"),Count>2 && Count<120 && H.Lay>0);
     }
-    // Fast, extended gathers lift earlier. Short and stationary pickups
-    // keep the original plant, and all three hit the same release frame.
+    // The press spends one stride. A tap cannot carry on sliding after release.
+    for (bool Tap:{false,true})
+    {
+        FMatch Trial=M;
+        Trial.Gain(0);
+        Trial.Selected=0;
+        Trial.Live=2;
+        Trial.LocalTeams=Trial.Basics=false;
+        for (int J:Trial.Players()) Trial.A[J].P=Trial.Rim(1)+V2(1,J-3);
+        auto& Shooter=Trial.A[0];
+        Shooter.Cancel();
+        Shooter.Face=V2(1,0);
+        Shooter.Velocity=Shooter.Face*6.;
+        const V2 Start=Trial.Rim(0)-V2(8.,0);
+        Shooter.P=Shooter.Prev=Trial.Ball=Start;
+        FCommands C;
+        C.Move=Shooter.Face;
+        C.Shoot=C.ShootHeld=true;
+        Trial.Act(0,C,Dt);
+        const V2 Edge=Shooter.P;
+        TestTrue(TEXT("Forward jumper brakes on the press"),Shooter.Hold && Shooter.Velocity.X>0 && Shooter.Velocity.X<6);
+        C.Shoot=false;
+        C.ShootHeld=!Tap;
+        C.Release=Tap;
+        for (int K=1;K<10;++K)
+        {
+            Trial.Act(0,C,Dt);
+            C.Release=false;
+        }
+        TestTrue(TEXT("One braking step or immediate pump stop"),Shooter.Velocity.IsNearlyZero() &&
+            (Tap ? !Shooter.Hold && V2::Distance(Edge,Shooter.P)<.001 :
+            Shooter.Hold && FMath::Abs(V2::Distance(Start,Shooter.P)-.45)<.001));
+    }
+    // Keep room to fly on short sprints without changing the release clock.
     {
         FMatch Trial=M;
         Trial.Phase=EPlay::Dunk;
@@ -128,9 +160,9 @@ bool FRimFinishTest::RunTest(const FString&)
             Trial.Origin=Trial.Rim(0)-V2(Range,0);
             Trial.DunkRunRate=FMath::Max(1.f,Speed*Trial.Duration/Range);
             const auto Path=DunkFlight::Path(Trial);
-            const bool Early=Range>2 && Speed>6;
-            TestTrue(TEXT("Only running long gathers advance"),
-                FMath::Abs(Path.Takeoff-(Early?.099:.9*6/26))<.001);
+            const double Expected=Speed<=3.5 ? .9*6/26 : Range>2 ? .099 : .44*Range/Speed;
+            TestTrue(TEXT("Running plant leaves space before the rim"),
+                FMath::Abs(Path.Takeoff-Expected)<.001 && Path.Distance>=Range*.559);
             TestTrue(TEXT("Keep strike and one airborne crest"),
                 Path.Contact==Trial.Duration && Path.Lift(Path.Takeoff)==0 &&
                 Path.Lift(Path.Takeoff+.05)>0 && Trial.DunkProgress(1)==1);

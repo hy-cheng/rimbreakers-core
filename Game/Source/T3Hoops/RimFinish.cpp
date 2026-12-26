@@ -41,9 +41,10 @@ float DunkFlight::RunningPlant(const FMatch& M)
     constexpr float Base=6.f/26;
     if (M.DunkIndex>=0 || M.DunkRunRate<=1 || M.Duration<=0) return Base;
     const float Speed=M.DunkRunRate*M.Distance/M.Duration;
-    // A crowded finish inside one body length keeps the compact gather.
+    // A long approach uses a quick plant. On short entries reserve at least
+    // 56% of the distance for flight so the runner lifts before the hoop.
     const float Run=FMath::SmoothStep(3.5f,6.5f,Speed)*FMath::SmoothStep(2.f,2.3f,float(M.Distance));
-    return FMath::Lerp(Base,.11f,Run);
+    return FMath::Min(FMath::Lerp(Base,.11f,Run),.44f/M.DunkRunRate);
 }
 
 float FMatch::DunkProgress(float U) const

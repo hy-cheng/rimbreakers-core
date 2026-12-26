@@ -948,7 +948,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     }
     if (Has && (P.Lay || (P.Hold && !P.Margin && !P.Comet)))
     {
-        if (P.Lay) P.Velocity=Previous;
+        if (P.Lay || P.Finish==EFinish::Jumper) P.Velocity=Previous;
         HandleShot(I, C, Dt);
         return;
     }
