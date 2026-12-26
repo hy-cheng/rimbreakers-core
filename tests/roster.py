@@ -1,15 +1,17 @@
-"""Verify the data consumed by the native match without loading the Web host."""
+"""Verify the roster a match consumes. Pass a product's roster folder to check that instead of the sample."""
 import json
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "Game/Source/T3Hoops"
+ROSTER = Path(sys.argv.pop()).resolve() if len(sys.argv) > 1 else ROOT / "examples/roster"
 
 
 def load(name):
-    return json.loads((ROOT / "examples/roster" / name).read_text(encoding="utf-8-sig"))
+    return json.loads((ROSTER / name).read_text(encoding="utf-8-sig"))
 
 
 class RosterTests(unittest.TestCase):
