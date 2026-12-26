@@ -128,6 +128,10 @@ bool FDownhillWindowTest::RunTest(const FString &)
         H.P = H.Prev = Hoop - In * 5.4;
         M.Ball = H.P;
         Q.P = Q.Prev = H.P - In * 3.;
+        // A guard still looking upcourt gives up a different, immediate pull-up.
+        TestTrue(TEXT("The trailing guard initially looks away"), TurnedGuard(M,I));
+        Q.Face = In;
+        TestFalse(TEXT("A recovering guard sees the pull-up"), TurnedGuard(M,I));
         auto &Big = M.A[J+1];
         Big.P = Big.Prev = Hoop - In * .5;
         Big.Face = -In;
@@ -226,6 +230,9 @@ bool FOpenMidrangeTest::RunTest(const FString &)
             auto &Wing = Open.A[To];
             Wing.Lock = 0;
             Wing.P = Wing.Prev = Hoop - In*3.5 + V2(0,5.8);
+            // A high overall range alone can still belong to a midrange specialist.
+            Open.Data[To].Id = "kira";
+            Open.Data[To].StarArchetype = "Sharpshooter";
             Open.Data[To].Range = 98;
             Open.A[I].Face = Unit(Wing.P-H.P);
             Open.Audit.Help.Id = Open.Id;
@@ -378,6 +385,16 @@ bool FAdvantageHelpTest::RunTest(const FString &)
         M.A[To].P = M.Rim(Side) - M.A[I].Face.GetRotated(30.) * 7;
         M.A[I].Velocity = {};
         M.T.Pass.OopAppetite = 0;
+        if (Size == 3)
+        {
+            // Exercise the cut with non-shooters. A shooter can hold the arc.
+            for (int Mate : M.Teammates(I)) M.Data[Mate].Range = 35;
+            // The help call alone leaves the defender at the opposite basket.
+            auto &First = M.A[Help.Helper];
+            First.P = First.Prev = M.A[I].P + Unit(M.Rim(Side) - M.A[I].P) * 2.;
+            M.Ball = M.A[I].P;
+            TestFalse(TEXT("The first helper closes the drive"), ClearRimRun(FPlanRead(M,I)));
+        }
         Help.Screen = To;
         TestTrue(TEXT("Show before contact keeps the mark"), Advantage(M, I).Receiver < 0);
         Help.Screen = -1;
@@ -398,6 +415,11 @@ bool FAdvantageHelpTest::RunTest(const FString &)
         TestTrue(TEXT("Immediate kick"), PlayAdvantage(M, FPlanRead(M, I), Edge) &&
                  M.Plans[I].Edge.Pass && M.Plans[I].Edge.PassTarget == To && !M.Plans[I].Edge.Lob);
         M.Owner = To;
+        if (Size == 3)
+        {
+            M.Ball = M.A[To].P;
+            M.Plans[To] = {};
+        }
         M.Passer = I;
         M.A[To].Caught = .2f;
         M.A[J].Broken = false;
@@ -410,6 +432,10 @@ bool FAdvantageHelpTest::RunTest(const FString &)
         {
             Help.Handler = To;
             Help.Vacated = I + 3 - Slot;
+            Help.Helper = J + 3 - Slot;
+            auto &Next = M.A[Help.Helper];
+            Next.P = Next.Prev = M.A[To].P + Unit(M.Rim(Side) - M.A[To].P) * 2.;
+            TestFalse(TEXT("The next helper closes the new lane"), ClearRimRun(FPlanRead(M,To)));
             M.A[Help.Vacated].P = M.A[To].P + M.A[I].Face * 4;
             Edge = Advantage(M, To);
             CheckCut(Help.Vacated);
@@ -490,14 +516,31 @@ bool FProbeBrakeTest::RunTest(const FString &)
         // the handler straight into the defender on the next step.
         H.Velocity = In * M.Speed(I);
         TestTrue(TEXT("Brake into the turn"), M.Steer(I, Dt).Move.IsNearlyZero());
+        auto CheckStride = [&](const TCHAR *Label, bool Attack) {
+            const V2 Blocked = Guard.P;
+            if (Size == 3)
+            {
+                // The early stride can use daylight, but cannot run through a body.
+                TestTrue(TEXT("Brake if the stopping path still crosses a defender"),
+                    M.Steer(I, Dt).Move.IsNearlyZero());
+                Guard.P = Blocked - Out * (M.T.Gap + .5 * M.T.Drive.HipRoomM);
+                if (Attack)
+                    TestTrue(TEXT("An attack can use the gap beside the defender"), (M.Steer(I, Dt).Move | Out) > 0);
+                else
+                    TestTrue(TEXT("A probe leaves hip clearance"), M.Steer(I, Dt).Move.IsNearlyZero());
+                Guard.P = Blocked - Out * (M.T.Gap + M.T.Drive.HipRoomM);
+            }
+            TestTrue(Label, (M.Steer(I, Dt).Move | Out) > 0);
+            Guard.P = Blocked;
+        };
         N.AdvantageUntil = M.Live + M.T.Partner.HipTimeS;
-        TestTrue(TEXT("Keep an earned turn of the corner"), (M.Steer(I, Dt).Move | Out) > 0);
+        CheckStride(TEXT("Keep an earned turn of the corner"), true);
         N.AdvantageUntil = -1;
         M.Clock = M.T.Possession;
-        TestTrue(TEXT("Keep the opening outlet stride"), (M.Steer(I, Dt).Move | Out) > 0);
+        CheckStride(TEXT("Keep the opening outlet stride"), false);
         M.Clock -= M.T.Partner.ProbeS - M.T.Partner.HoldS;
         H.Caught = 0;
-        TestTrue(TEXT("Use an immediate catch lane"), (M.Steer(I, Dt).Move | Out) > 0);
+        CheckStride(TEXT("Use an immediate catch lane"), true);
         H.Caught = M.T.Partner.SwingS;
         H.Velocity = {};
         TestTrue(TEXT("Resume the lateral dribble from a stop"), (M.Steer(I, Dt).Move | Out) > 0);
