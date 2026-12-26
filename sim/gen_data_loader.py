@@ -1,4 +1,5 @@
 """Generate the Core table reader from native row definitions at build time."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -99,6 +100,25 @@ for ftype, fname in structs.get("FCourtRules", []):
 out.append("    return false;")
 out.append("}")
 out.append("")
+
+# League guests inherit a kit, but own their identities and visible ratings.
+teams = json.loads((root / "design/LEAGUE_TEAMS.json").read_text(encoding="utf-8-sig"))
+guests = {p["id"]: p for team in teams for p in team["players"] if "ratings" in p}
+if set(guests) != {"kira", "roxy"}:
+    raise ValueError("Update the guest kit mappings in sim/host.h")
+out.append("inline void LoadGuestProfile(FAthleteRow& row) {")
+for key, guest in guests.items():
+    out.append(f'    if (row.Id == "{key}") {{')
+    out.append(f'        row.DisplayName = row.FullName = {json.dumps(guest["name"])};')
+    out.append(f'        row.UltimateName = {json.dumps(guest["ult"])};')
+    out.append(f'        row.JerseyNumber = {json.dumps(str(guest["number"]))};')
+    for field in ("Pace", "Handle", "Finish", "Range", "Steal", "Block", "Power"):
+        value = guest["ratings"][field]
+        if type(value) is not int or not 0 <= value <= 100:
+            raise ValueError(f"Invalid {field} for {key}")
+        out.append(f'        row.{field} = {value};')
+    out.append("    }")
+out.append("}")
 
 dest = Path(sys.argv[1])
 dest.write_text("\n".join(out), encoding="utf-8")

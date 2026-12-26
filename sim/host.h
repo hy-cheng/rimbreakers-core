@@ -192,22 +192,13 @@ static bool InitDataTables(const char* tuning) {
     }
 
     // The expansion kits share animation templates, but have their own ratings.
-    const auto preview = [](const char* source, const char* id, const char* name, const char* number) {
+    const auto preview = [](const char* source, const char* id) {
         const auto* original = GRosterTable->FindRow(FName(source));
         if (!original || GRosterTable->FindRow(FName(id))) return;
         FAthleteRow row = *original;
         row.Id = FName(id);
-        row.DisplayName = row.FullName = FString(name);
-        row.JerseyNumber = FString(number);
+        LoadGuestProfile(row);
         const bool shooter = row.Id == "kira";
-        if (shooter) {
-            row.Pace=77; row.Handle=82; row.Range=86; row.Finish=54;
-            row.Power=35; row.Steal=50; row.Block=36;
-        } else {
-            row.Pace=78; row.Handle=89; row.Range=69; row.Finish=77;
-            row.Power=37; row.Steal=45; row.Block=25;
-        }
-        row.UltimateName = shooter ? "Shooting Star" : "Tornado";
         row.UltimatePrimary = shooter ? "ShootingStar" : "Tornado";
         row.UltimateClip = FName(shooter ? "Photo_Finish" : "Double_Helix");
         row.UltimateTrigger = shooter ? "Just outside the three-point line (within 0.75 m)" : "Inside the three-point arc";
@@ -223,8 +214,8 @@ static bool InitDataTables(const char* tuning) {
         row.UltimateFlightS = shooter ? 1.32f : 1.38f;
         GRosterTable->AddRow(row.Id, row);
     };
-    preview("camille_laurent", "kira", "Kira", "30");
-    preview("luana_ferraz", "roxy", "Roxy", "9");
+    preview("camille_laurent", "kira");
+    preview("luana_ferraz", "roxy");
     GRules = std::make_unique<FCourtRules>(Rules);
     GInitialized = true;
     return true;
