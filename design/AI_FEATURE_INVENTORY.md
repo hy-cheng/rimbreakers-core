@@ -78,7 +78,7 @@ The build lists 66 simulation translation units plus the bridge, including all t
 
 ### Roster coverage
 
-The bridge loads [ABILITIES_V2.json](ABILITIES_V2.json) and resolves counter names to primary keys. The table separates implemented kit logic from roster availability. RB applies only to 2v2. Other kits require a lineup selection path to exercise in web play.
+The bridge loads [ABILITIES_V2.json](../examples/roster/players.json) and resolves counter names to primary keys. The table separates implemented kit logic from roster availability. RB applies only to 2v2. Other kits require a lineup selection path to exercise in web play.
 
 | Athlete | Web lineup | RB skill | Ultimate and tactical trigger |
 |---|---|---|---|

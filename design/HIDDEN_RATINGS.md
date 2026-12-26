@@ -1,6 +1,6 @@
 # Hidden ability ratings and league results
 
-Every player carries a `Hidden` block on their row in [ABILITIES_V2.json](ABILITIES_V2.json), or `hidden` for Kira and Roxy in [LEAGUE_TEAMS.json](LEAGUE_TEAMS.json). Hidden means hidden from the UI. `CourtInches` in the same block is the height used on court. These hand-tuned values are design inputs. They are separate from public ratings and from preferences such as how often a player wants to drive. Each key is an integer from 0 to 100. The common adjustment is centered on 50. Ordinary pass delivery is calibrated at 65. The match uses shared rules for all players. Existing special abilities, passive effects and authored move packages still have dedicated rules.
+Every player carries a `Hidden` block on their row in [ABILITIES_V2.json](../examples/roster/players.json). Hidden means hidden from the UI. `CourtInches` in the same block is the height used on court. These hand-tuned values are design inputs. They are separate from public ratings and from preferences such as how often a player wants to drive. Each key is an integer from 0 to 100. The common adjustment is centered on 50. Ordinary pass delivery is calibrated at 65. The match uses shared rules for all players. Existing special abilities, passive effects and authored move packages still have dedicated rules.
 
 | Attribute | Game effect |
 | --- | --- |
@@ -23,7 +23,7 @@ Every player carries a `Hidden` block on their row in [ABILITIES_V2.json](ABILIT
 
 Edit the numbers on the row. Nothing needs regenerating. `python tests/roster.py` checks roster coverage, bounds and fields.
 
-Edit team membership, stamina, roles and card copy in `design/LEAGUE_TEAMS.json`. Jersey numbers link to names, ultimates and seven ratings in `design/ABILITIES_V2.json`. Kira and Roxy keep their full profiles in the team file. In the optional private workspace, run `node Web/scripts/hidden-ratings.mjs --sync-roster` from the root to regenerate `Web/src/leagueTeams.json`. Normal builds reject drift without rewriting that file.
+The rows here are Core's test sample. Live and Circuit each own a `roster/` folder with the same two files, so balance a shipping player there. In Live, run `node Web/scripts/hidden-ratings.mjs --sync-roster` from the root afterwards to regenerate `Web/src/leagueTeams.json`. Normal builds reject drift without rewriting that file.
 
 ## Scoring profiles
 

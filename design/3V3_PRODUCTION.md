@@ -72,7 +72,7 @@ The participant helpers landed in `b3d11b5`. Six-slot start, pass, switch and Ul
 
 ### K1 · Skills and passives
 
-**Files** — `TrioSkills.h/.cpp`, `TrioSkillsTests.cpp`. Test the existing bindings first. Only for uncovered effects, expose `TrioSkills::ResolveTarget` and `OnBasketballEvent` with source, committed target, team, possession ID and event type. Use the Lead's selectors and actual receiver, passer, rebounder and defender. Return a single recipient or an explicit active mask. G4 invokes the signature hook. Lead connects the existing gain, catch, board, shot and scoring events. Preserve per-athlete effect state and G4 spend checks. Compare live skill names and values with [the 16 ability rows](ABILITIES_V2.json).
+**Files** — `TrioSkills.h/.cpp`, `TrioSkillsTests.cpp`. Test the existing bindings first. Only for uncovered effects, expose `TrioSkills::ResolveTarget` and `OnBasketballEvent` with source, committed target, team, possession ID and event type. Use the Lead's selectors and actual receiver, passer, rebounder and defender. Return a single recipient or an explicit active mask. G4 invokes the signature hook. Lead connects the existing gain, catch, board, shot and scoring events. Preserve per-athlete effect state and G4 spend checks. Compare live skill names and values with [the 16 ability rows](../examples/roster/players.json).
 
 **Pass** — Exercise all 16 signatures and 16 passives on both sides, with the hero in every slot. For each include one valid and one ineligible case. Test both teammates, all three opponents and simultaneous triggers wherever relevant. No duplicated buff, stale target, friendly fire, extra spend or change to an uninvolved player. Force a same-side recovery, overtime and new match to check duration resets.
 

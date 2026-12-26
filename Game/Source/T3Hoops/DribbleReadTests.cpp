@@ -25,7 +25,6 @@ bool FFrameModsHandleTest::RunTest(const FString&)
         if (Row && !M.Data[I].Id.IsNone())
             TestEqual(*FString::Printf(TEXT("%s plays at effective Handle"),*M.Data[I].Id.ToString()),
                 M.Data[I].Handle,EffectiveHandle(Row->Handle,Row->AppliesHandlePenalty(M.A[I].ForwardRig)));
-        TestEqual(TEXT("Card frame matches the rig"),IsForwardHero(M.Data[I].Id),M.A[I].ForwardRig);
     }
     // Plain dribble under lockdown: a forward is exposed for PlainWindowS after each bounce, a guard never.
     M.Gain(0);

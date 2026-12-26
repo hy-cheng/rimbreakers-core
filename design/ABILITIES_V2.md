@@ -2,7 +2,7 @@
 
 **Change from V2.** Val, Amara and Mina retain their showcases. Camille takes the apex jumper Orbital Three. Sina inherits Camille’s entire vertical slam as Landslide with a new palette and voice line. Every LB now settles a score or a stop on this play. Left Margin opens with a diagonal step-back, Clear Deck steps to the carom, Afterburn commits to three strides and Eclipse steps into a planted contest. Tier-two passives are unchanged.
 
-Use the [shared rules](ABILITY_DESIGN_FRAMEWORK.md) and [answer matrix](ABILITY_BALANCE.md) with the [flat rows](ABILITIES_V2.json). For production see the [four showcase moves](#four-showcase-ultimates--gameplay-and-shot-list), [twelve new shot lists](#twelve-new-ultimates--shot-list) and [asset handoff](ABILITY_MIGRATION.md).
+Use the [shared rules](ABILITY_DESIGN_FRAMEWORK.md) and [answer matrix](ABILITY_BALANCE.md) with the [flat rows](../examples/roster/players.json). For production see the [four showcase moves](#four-showcase-ultimates--gameplay-and-shot-list), [twelve new shot lists](#twelve-new-ultimates--shot-list) and [asset handoff](ABILITY_MIGRATION.md).
 
 **Read a card.** RB/R costs 30 turbo once per athlete per possession. LB/T costs 100 personal meter. Nine scoring calls, including Nour’s, fix the caller for 0.75 live s. Ordinary facing poke contact at +0.30–0.55 s inclusive strips. Mina can answer every tell. Amara covers rim finishes. Specialists can answer only the named tells in their gates. At +0.75 the score locks if both clocks permit. Seven stops show their legal geometry before the press and resolve immediately on a valid press. After a real knockdown, [scoring calls reopen one live second after everyone stands](ABILITY_DESIGN_FRAMEWORK.md#falls-and-the-next-play). No shove.
 

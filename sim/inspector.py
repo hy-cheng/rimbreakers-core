@@ -41,7 +41,7 @@ def render(directory: Path, game_number: int, output: Path):
         raise ValueError(f"Missing {trace.name}. Replay this game with run --trace.")
     numbers = run.get("numbers")
     if numbers is None:  # Runs predating the saved jersey map.
-        league = Path(__file__).resolve().parents[1] / "design/LEAGUE_TEAMS.json"
+        league = Path(__file__).resolve().parents[1] / "examples/roster/teams.json"
         numbers = {p["id"]: p["number"] for team in json.loads(league.read_text(encoding="utf-8"))
                    for p in team["players"]}
     meta = dict(teams=game["teams"], lineup=game["lineup"], seed=game["seed"],

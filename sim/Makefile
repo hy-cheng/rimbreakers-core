@@ -36,7 +36,7 @@ $(PCH): sim/ue_shim/CoreMinimal.h sim/Makefile | $(OUT)
 $(OUT)/%.o: $(SRC)/%.cpp $(PCH)
 	$(CXX) $(FLAGS) $(INCLUDE) -c $< -o $@
 
-$(OUT)/generated_data_loader.inl: sim/gen_data_loader.py $(SRC)/HoopsData.h $(SRC)/HeroStyle.h $(SRC)/HiddenRatings.h design/LEAGUE_TEAMS.json | $(OUT)
+$(OUT)/generated_data_loader.inl: sim/gen_data_loader.py $(SRC)/HoopsData.h $(SRC)/HeroStyle.h $(SRC)/HiddenRatings.h | $(OUT)
 	python3 $< $@
 
 $(OUT)/runner.o: sim/runner.cpp $(PCH) $(OUT)/generated_data_loader.inl

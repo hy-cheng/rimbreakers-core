@@ -68,7 +68,7 @@ static bool FlattenNumbers(const TSharedPtr<FJsonValue>& Value, FString Key, TMa
     else if (Value->Type == EJson::Number && FMath::IsFinite(Value->AsNumber()))
         Out.FindOrAdd(FName(Key)).Add(static_cast<float>(Value->AsNumber()));
     else
-        return Key.Equals(TEXT("lineup"), ESearchCase::IgnoreCase);
+        return false;
     return true;
 }
 
@@ -78,7 +78,8 @@ static bool LoadSectionFromRoot(const FJsonObject& Root, const char* Key, TMap<F
     return Val && FlattenNumbers(Val, TEXT(""), Out);
 }
 
-inline FString RosterPath() { return FPaths::ProjectDir() / TEXT("../design/ABILITIES_V2.json"); }
+// The sample Core tests with. A product passes its own.
+inline FString RosterPath() { return FPaths::ProjectDir() / TEXT("../examples/roster/players.json"); }
 
 // Hidden zone values are authored against these ratings.
 inline void SetRatingBase(FAthleteRow& Row) {
@@ -109,7 +110,7 @@ inline bool ReadRoster(const FString& Path, void (*Read)(FAthleteRow&, const FJs
     return true;
 }
 
-static bool InitDataTables(const char* tuning) {
+static bool InitDataTables(const char* tuning, const FString& roster = RosterPath()) {
     if (GInitialized) return true;
 
     // 1. Load DefaultGame.ini
@@ -117,10 +118,10 @@ static bool InitDataTables(const char* tuning) {
     if (!FFileHelper::LoadFileToString(IniText, *(FPaths::ProjectConfigDir() / TEXT("DefaultGame.ini")))) return false;
     GConfigInstance.LoadIniString(IniText.Data);
 
-    // 2. Load every player's ratings and style. Cards stay out, see examples/roster.
+    // 2. Load every player's ratings, style and body. Cards stay out, see examples/roster.
     GRosterTable = std::make_unique<RosterTable>();
     TArray<TSharedPtr<FJsonValue>> Items;
-    if (!ReadRoster(RosterPath(), LoadFAthleteRow, *GRosterTable, Items)) return false;
+    if (!ReadRoster(roster, LoadFAthleteRow, *GRosterTable, Items)) return false;
 
     // 3. Build FCourtRules ("QuickMatch") into DT_Rules
     FCourtRules Rules;
@@ -178,27 +179,6 @@ static bool InitDataTables(const char* tuning) {
         return false;
     }
 
-    const auto Verification = AiRoot->GetObjectField("verification");
-    TArray<FString> Names;
-    if (!Verification || !Verification->TryGetStringArrayField("lineup", Names) || Names.Num()!=4) return false;
-    for (const auto& Name : Names) {
-        const auto* Athlete = GRosterTable->FindRow(FName(Name));
-        if (!Athlete) return false;
-        Rules.Verification.Lineup.Add(FName(Name));
-    }
-
-    // The expansion kits share animation templates, but have their own ratings.
-    const auto preview = [](const char* source, const char* id) {
-        const auto* original = GRosterTable->FindRow(FName(source));
-        if (!original || GRosterTable->FindRow(FName(id))) return;
-        FAthleteRow row = *original;
-        row.Id = FName(id);
-        LoadGuestProfile(row);
-        SetRatingBase(row);
-        GRosterTable->AddRow(row.Id, row);
-    };
-    preview("camille_laurent", "kira");
-    preview("luana_ferraz", "roxy");
     GRules = std::make_unique<FCourtRules>(Rules);
     GInitialized = true;
     return true;

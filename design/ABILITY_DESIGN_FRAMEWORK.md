@@ -1,6 +1,6 @@
 # Ability design framework · V2.1
 
-**Design target for the pass after round 5.** Every LB buys a single decisive play. Vary the physical action, framing and answer before adding power. Read [kits and showcase direction](ABILITIES_V2.md), [matchups](ABILITY_BALANCE.md), [tuning](ABILITIES_V2.json) and [migration](ABILITY_MIGRATION.md) together. No live roster replacement in this pass.
+**Design target for the pass after round 5.** Every LB buys a single decisive play. Vary the physical action, framing and answer before adding power. Read [kits and showcase direction](ABILITIES_V2.md), [matchups](ABILITY_BALANCE.md), [tuning](../examples/roster/players.json) and [migration](ABILITY_MIGRATION.md) together. No live roster replacement in this pass.
 
 ## Draft rules
 

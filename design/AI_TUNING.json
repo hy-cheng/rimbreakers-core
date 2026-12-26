@@ -81,7 +81,6 @@
   },
   "verification": {
     "lengthS": 60, "simulationHz": 60, "seed": 119,
-    "lineup": ["val_kovacs","mina_takahashi","camille_laurent","amara_okafor"],
     "snapToleranceM": 0.001
   },
   "sharedReference": {

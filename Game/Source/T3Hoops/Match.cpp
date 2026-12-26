@@ -159,7 +159,7 @@ void FMatch::Load(const FName *Lineup)
     ReadThrow(TEXT("ToleranceDeg"),PassFacing.ToleranceDeg,45.f);
     ReadThrow(TEXT("ChestDeg"),PassFacing.ChestDeg,65.f);
     ReadThrow(TEXT("HipLagDeg"),PassFacing.HipLagDeg,60.f);
-    const TArray<FName> Exhibition=Roster->Exhibition.Num() ? Roster->Exhibition : Roster->GetRowNames();
+    const TArray<FName> Exhibition=Roster->GetRowNames();
     // Exhibition keeps the base roster and showcases passives. Explicit tiers
     // replay the progression rules from the same immutable data table.
     int32 Level=-1;
@@ -173,10 +173,8 @@ void FMatch::Load(const FName *Lineup)
         // The pass lane uses exact inches. Rig selection remains independent.
         const int Inches=Row.Ratings().CourtInches;
         if (Inches>0) Row.HeightInches=CourtHeight::Representative(Inches);
-        A[i].StrongLeft=T.LeftHanded.Contains(Row.Id);
-        FString BodyType;
-        GConfig->GetString(*(TEXT("Athlete.")+Row.Id.ToString()),TEXT("Base"),BodyType,GGameIni);
-        A[i].ForwardRig=BodyType.Equals(TEXT("Forward"),ESearchCase::IgnoreCase);
+        A[i].StrongLeft=Row.LeftHanded;
+        A[i].ForwardRig=Row.ForwardRig;
         if(Level>=1)
         {
             auto Raise=[&](FName Stat,int32& Rating)

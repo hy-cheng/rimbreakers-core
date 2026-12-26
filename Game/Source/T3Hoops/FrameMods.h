@@ -80,11 +80,3 @@ inline int32 RatedHandle(int32 Effective,bool ForwardRig)
 {
     return Effective-FrameMods(ForwardRig).HandleDelta;
 }
-
-// A hero's frame outside a match (draft and card screens): [Athlete.<Id>] Base=Forward.
-inline bool IsForwardHero(FName HeroId)
-{
-    FString Body;
-    return GConfig && GConfig->GetString(*(TEXT("Athlete.")+HeroId.ToString()),TEXT("Base"),Body,GGameIni) &&
-        Body.Equals(TEXT("Forward"),ESearchCase::IgnoreCase);
-}

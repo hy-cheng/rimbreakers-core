@@ -73,10 +73,10 @@ void frame(std::ostream& out, const FMatch& m, int tick) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 17 && argc != 18) fail("Use python3 -m sim");
+    if (argc != 18 && argc != 19) fail("Use python3 -m sim");
     int seed = parse(argv[1], std::numeric_limits<int>::max(), 0);
     int seconds = parse(argv[2], 3600);
-    if (!RimBridge::InitDataTables(argv[3])) fail("Failed to load Core data");
+    if (!RimBridge::InitDataTables(argv[3], argv[16])) fail("Failed to load Core data");
     FName lineup[6];
     for (int i = 0; i < 6; ++i) {
         lineup[i] = FName(argv[4+i]);
@@ -95,15 +95,15 @@ int main(int argc, char** argv) {
     for (int i : m.Players())
         if (!RimBridge::StartingStamina(m, i, parse(argv[10+i], 99, 40))) fail("Invalid starting stamina");
     m.OvertimeSeconds = 60.f;
-    if (*argv[16]) {
+    if (*argv[17]) {
         if (!RimRoster::Load(argv[16])) fail("Failed to load roster cards");
         RimRoster::Deal(m);
     }
     if (m.PlayerCount() != 6 || m.Human != -1) fail("Expected CPU 3v3");
 
     std::ofstream trace;
-    if (argc == 18) {
-        trace.open(argv[17]);
+    if (argc == 19) {
+        trace.open(argv[18]);
         if (!trace) fail("Cannot open trace");
         trace << std::setprecision(9)
               << "tick,ot,clock,shot_clock,poss,side,owner,phase,home,away,ball_x,ball_y,ball_z";

@@ -36,7 +36,7 @@ if(BUILD_SIMULATION)
     set(loader "${PROJECT_BINARY_DIR}/generated_data_loader.inl")
     add_custom_command(OUTPUT "${loader}"
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/sim/gen_data_loader.py" "${loader}"
-        DEPENDS sim/gen_data_loader.py Game/Source/T3Hoops/HoopsData.h Game/Source/T3Hoops/HeroStyle.h Game/Source/T3Hoops/HiddenRatings.h design/LEAGUE_TEAMS.json VERBATIM)
+        DEPENDS sim/gen_data_loader.py Game/Source/T3Hoops/HoopsData.h Game/Source/T3Hoops/HeroStyle.h Game/Source/T3Hoops/HiddenRatings.h VERBATIM)
     add_executable(core_match sim/runner.cpp "${loader}")
     target_link_libraries(core_match PRIVATE match_engine)
     if(BUILD_TESTING)

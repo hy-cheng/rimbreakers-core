@@ -1,0 +1,182 @@
+[
+  {
+    "name": "Voltage",
+    "players": [
+      {
+        "id": "defne",
+        "stamina": 56,
+        "number": 3
+      },
+      {
+        "id": "kira",
+        "stamina": 80,
+        "number": 30
+      },
+      {
+        "id": "ari",
+        "stamina": 85,
+        "number": 31
+      }
+    ]
+  },
+  {
+    "name": "Riptide",
+    "players": [
+      {
+        "id": "amara",
+        "stamina": 46,
+        "number": 21
+      },
+      {
+        "id": "kai",
+        "stamina": 93,
+        "number": 20
+      },
+      {
+        "id": "tala",
+        "stamina": 81,
+        "number": 12
+      }
+    ]
+  },
+  {
+    "name": "Wildfire",
+    "players": [
+      {
+        "id": "zane",
+        "stamina": 64,
+        "number": 26
+      },
+      {
+        "id": "jade",
+        "stamina": 83,
+        "number": 13
+      },
+      {
+        "id": "mina",
+        "stamina": 91,
+        "number": 8
+      }
+    ]
+  },
+  {
+    "name": "Phantoms",
+    "players": [
+      {
+        "id": "rio",
+        "stamina": 87,
+        "number": 4
+      },
+      {
+        "id": "camille",
+        "stamina": 74,
+        "number": 11
+      },
+      {
+        "id": "soraia",
+        "stamina": 95,
+        "number": 24
+      }
+    ]
+  },
+  {
+    "name": "Venom",
+    "players": [
+      {
+        "id": "val",
+        "stamina": 90,
+        "number": 10
+      },
+      {
+        "id": "teo",
+        "stamina": 40,
+        "number": 41
+      },
+      {
+        "id": "luana",
+        "stamina": 99,
+        "number": 2
+      }
+    ]
+  },
+  {
+    "name": "Rebels",
+    "players": [
+      {
+        "id": "malik",
+        "stamina": 42,
+        "number": 50
+      },
+      {
+        "id": "ruby",
+        "stamina": 48,
+        "number": 44
+      },
+      {
+        "id": "jiyeon",
+        "stamina": 97,
+        "number": 1
+      }
+    ]
+  },
+  {
+    "name": "Eclipse",
+    "players": [
+      {
+        "id": "freya",
+        "stamina": 44,
+        "number": 33
+      },
+      {
+        "id": "dante",
+        "stamina": 76,
+        "number": 27
+      },
+      {
+        "id": "nadege",
+        "stamina": 72,
+        "number": 32
+      }
+    ]
+  },
+  {
+    "name": "Frost",
+    "players": [
+      {
+        "id": "dani",
+        "stamina": 86,
+        "number": 7
+      },
+      {
+        "id": "bo",
+        "stamina": 54,
+        "number": 40
+      },
+      {
+        "id": "ish",
+        "stamina": 82,
+        "number": 5
+      }
+    ]
+  },
+  {
+    "name": "Apex",
+    "players": [
+      {
+        "id": "saran",
+        "stamina": 60,
+        "number": 55
+      },
+      {
+        "id": "kenzo",
+        "stamina": 90,
+        "number": 6
+      },
+      {
+        "id": "roxy",
+        "stamina": 84,
+        "number": 9
+      }
+    ]
+  }
+]

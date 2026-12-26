@@ -1,16 +1,16 @@
 #pragma once
 // Who holds what. Core ships the mechanics but deals nobody an Ultimate, a skill or a passive.
-// This is the current roster doing that as a plugin. Copy it to build a different one.
+// This deals the cards in a players.json. The one beside it is Core's test sample.
+// Live and Circuit keep their own players.json and use this same plugin.
 #include "../../sim/host.h"
 namespace RimRoster {
 
 // Card fields only, by player. Ratings and style stay on RimBridge::GRosterTable.
 inline RimBridge::RosterTable Cards;
 
-// Reads the card fields of any file shaped like design/ABILITIES_V2.json, which is the default.
-// A player it leaves out simply holds nothing. Call after RimBridge::InitDataTables.
-inline bool Load(FString path = {}) {
-    if (path.IsEmpty()) path = RimBridge::RosterPath();
+// Reads the card fields from the same file as RimBridge::InitDataTables. Call it after that.
+// A player it leaves out simply holds nothing.
+inline bool Load(const FString& path = RimBridge::RosterPath()) {
     Cards = {};
     TArray<TSharedPtr<FJsonValue>> items;
     if (!RimBridge::ReadRoster(path, LoadCard, Cards, items)) return false;
@@ -36,35 +36,6 @@ inline bool Load(FString path = {}) {
         card->UltimateAnswers = joined;
     }
 
-    // League guests borrow a card's costs and copy, but fly their own dunk and have no skill.
-    const auto guest = [](const char* source, const char* id) {
-        const auto* original = Cards.FindRow(FName(source));
-        if (!original || Cards.FindRow(FName(id))) return;
-        FAthleteRow card = *original;
-        card.Id = FName(id);
-        card.SignatureClip = NAME_None;
-        card.UltimateName = GuestUltimateName(card.Id);
-        const bool shooter = card.Id == "kira";
-        card.UltimatePrimary = shooter ? "ShootingStar" : "Tornado";
-        card.UltimateClip = FName(shooter ? "Photo_Finish" : "Double_Helix");
-        card.UltimateTrigger = shooter ? "Just outside the three-point line (within 0.75 m)" : "Inside the three-point arc";
-        card.UltimateEffect = shooter ? "Fake a three and soar from the stripe" : "Drive into a double-spin slam";
-        card.UltimateCounterplay = "Stop the drive during the gather";
-        card.UltimatePoints = 2;
-        card.UltimateTiming = {};
-        card.UltimateMinM = 0;
-        card.UltimateMaxM = 16;
-        card.UltimateCatchS = 0;
-        card.UltimateTellS = shooter ? .40f : .23f;
-        card.UltimateTakeoffS = shooter ? .50f : .32f;
-        card.UltimateFlightS = shooter ? 1.32f : 1.38f;
-        Cards.AddRow(card.Id, card);
-    };
-    guest("camille_laurent", "kira");
-    guest("luana_ferraz", "roxy");
-
-    RimBridge::GRosterTable->Exhibition = {"val_kovacs", "mina_takahashi", "camille_laurent",
-                                           "amara_okafor", "ishani_menon", "sina_taufa"};
     return true;
 }
 

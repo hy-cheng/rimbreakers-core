@@ -36,13 +36,13 @@ Tick skips inbounds, pauses and dead balls. Read and Plan run for the seats in t
 
 A card is a player's Ultimate plus their regular skill and passive. Core knows how each mechanic works but deals nobody one. A player without a card simply plays basketball, and the AI never aims, passes, positions or defends around an Ultimate that was not dealt.
 
-[examples/roster](../examples/roster/roster.h) is the current roster as a plugin. It is also where Core gets cards when testing on its own.
+[examples/roster](../examples/roster/roster.h) deals the cards. The `players.json` and `teams.json` beside it are a frozen sample that Core tests with. They do not ship. Live and Circuit each own a `roster/` folder with the same two files and balance their players there.
 
 ```cpp
 #include "roster/roster.h"
 
-RimBridge::InitDataTables("design/AI_TUNING.json");   // ratings and styles
-RimRoster::Load();                                    // cards, and the default exhibition lineup
+RimBridge::InitDataTables("design/AI_TUNING.json", "roster/players.json"); // ratings, styles, bodies
+RimRoster::Load("roster/players.json");                                    // cards
 
 match.Start(...);
 RimRoster::Deal(match);                               // everyone gets their own card
@@ -52,13 +52,15 @@ RimRoster::GrantUltimate(match, 0, "tala_dizon");     // or hand someone else's 
 
 | To change | Edit |
 | --- | --- |
-| How good a player is, including ratings the UI never shows | `Finish` and the rest, and `Hidden`, on the same row |
-| How a player likes to play | `Style` on their row in `design/ABILITIES_V2.json`, or `style` for a guest in `design/LEAGUE_TEAMS.json` |
+| How good a player is, including ratings the UI never shows | `Finish` and the rest, and `Hidden`, on their row in `players.json` |
+| How a player likes to play | `Style` on the same row |
+| Their body, strong hand and LT moves | `ForwardRig`, `LeftHanded`, `SigX`, `SigA`, `SigB` and `SigY` on the same row |
 | An Ultimate's numbers, or who owns it | The `Ultimate` fields on the same row |
 | Which skill and passive a player has | `SignatureClip` on the same row |
-| Who plays when Start gets no lineup | `Exhibition` in `roster.h` |
+| Who plays when Start gets no lineup | The first six rows |
+| Teams and starting stamina | `teams.json` |
 
-In the simulator, `python3 -m sim run --roster` deals this roster. To try cards without touching it, copy the JSON, edit the copy and pass its path: `--roster my_cards.json`. A player missing from the file holds nothing. The file changes cards only. Ratings and styles still come from `design/`.
+In the simulator, `python3 -m sim run --roster DIR` plays any folder with those two files, for example `--roster Web/roster` for Live. Add `--cards` to deal its cards too. To try a change without touching a roster, copy the folder and pass the copy.
 
 For an entirely new Ultimate, set `match.Data[slot].UltimatePrimary = FMatchPlugin::Custom` in Begin and implement `Ultimate`. It is offered on every live step once charged for a CPU player, and on the button for a person. Return false to wait and keep the charge.
 

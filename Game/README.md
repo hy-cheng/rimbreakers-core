@@ -53,7 +53,7 @@ Release a shot when the two circles meet. The white ring on the floor shows who 
 
 ## Tuning
 
-Use design/ABILITIES_V2.json for DT_AbilitiesV2 and design/AI_TUNING.json for DT_Rules. Run the shared runner with -Tables to refresh both. Quick Play defaults to the 360-point roster with passives active. For progression checks use -tier=0 for base ratings alone, -tier=1 to raise the paired attributes, -tier=2 to enable passives on the raised ratings or -tier=3 to apply the authored Signature upgrade as well.
+Use examples/roster/players.json for DT_AbilitiesV2 and design/AI_TUNING.json for DT_Rules. Run the shared runner with -Tables to refresh both. Quick Play defaults to the 360-point roster with passives active. For progression checks use -tier=0 for base ratings alone, -tier=1 to raise the paired attributes, -tier=2 to enable passives on the raised ratings or -tier=3 to apply the authored Signature upgrade as well.
 
 ## CPU play
 

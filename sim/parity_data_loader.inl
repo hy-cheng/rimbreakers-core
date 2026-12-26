@@ -317,17 +317,13 @@ inline bool StepTracks(const Object& Meta, const Object& Guard, const Object& Fo
 
 inline void Steps(FCourtRules& Rules) {
     const auto Tune = Design("STEP_BACK.json");
-    TArray<FString> Left;
     float Stick, Away, Side, Speed;
     if (!Fields(Tune, {{"StickMinimum", &Stick}, {"AwayDot", &Away}, {"SideDeadZone", &Side},
-                       {"StaggeredSpeedMps", &Speed}}) || Speed <= 0 ||
-        !Tune->TryGetStringArrayField("LeftHanded", Left)) return;
+                       {"StaggeredSpeedMps", &Speed}}) || Speed <= 0) return;
     Rules.StepStickMinimum = Stick;
     Rules.StepAwayDot = Away;
     Rules.StepSideDeadZone = Side;
     Rules.StaggeredSpeedMps = Speed;
-    Rules.LeftHanded.Reset();
-    for (const auto& Id : Left) Rules.LeftHanded.Add(FName(Id));
     Rules.StepBacks.Reset();
     if (const auto Meta = Art("TimingV2/StepBack/profiles.json")) {
         if (!StepTracks(Meta, Art("TimingV2/StepBack/Guard/shots.json"),

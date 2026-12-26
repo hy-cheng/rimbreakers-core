@@ -92,7 +92,7 @@ class Simulation(unittest.TestCase):
             self.cli("run", "--schedule", a, "--game", 2, "--set", "shot.minThreeP=0.6", "--out", b)
             self.assertEqual(read(b / "run.json")["games"][0]["seed"], 120)
             self.assertEqual(read(b / "tuning.json")["shot"]["minThreeP"], .6)
-            for name, flags in (("plain", ()), ("powered", ("--roster",))):
+            for name, flags in (("plain", ()), ("powered", ("--cards",))):
                 self.cli("run", "--seconds", 180, *flags, "--out", root / name)
                 used = sum(p["ults"] for g in read(root / name / "run.json")["games"] for p in g["box"])
                 self.assertEqual(used > 0, bool(flags), name)

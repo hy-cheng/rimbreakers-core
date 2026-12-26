@@ -75,7 +75,7 @@ These ratings concern body animation. The simulation can still move the ball, ap
 
 ## Signatures and ultimates
 
-The [roster](ABILITIES_V2.json) supplies the descriptions below. Six quick-match players have twelve pose hooks in home (studio reference `../Web/src/render/2d/moves/homeSpecials.ts`) and away (studio reference `../Web/src/render/2d/moves/awaySpecials.ts`) code. A hook can be a lean or arm adjustment. It does not prove a complete sequence. The other ten named pairs are expansion work if those players return. The boss row has no named pair in this manifest.
+The [roster](../examples/roster/players.json) supplies the descriptions below. Six quick-match players have twelve pose hooks in home (studio reference `../Web/src/render/2d/moves/homeSpecials.ts`) and away (studio reference `../Web/src/render/2d/moves/awaySpecials.ts`) code. A hook can be a lean or arm adjustment. It does not prove a complete sequence. The other ten named pairs are expansion work if those players return. The boss row has no named pair in this manifest.
 
 | Player | Signature | Ultimate | Web |
 |---|---|---|---|

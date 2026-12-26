@@ -33,7 +33,7 @@ git clone --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk.git 
 "$sdk/emsdk" activate 7.0.5
 ```
 
-Games are plain basketball. Add `--roster` to deal the current roster's Ultimates, skills and passives, which reproduces results recorded before plugins. `--roster my_cards.json` deals from another file, and the run keeps a copy. Games use the production `FMatch` and CPU players at 60 Hz. Default regulation is 300 seconds, with 60-second overtime periods until a winner. Live league settings apply the normal 0.60 s jumper, authored ultimate slow motion, starting stamina by player, no first-step boost and no Legendary presentation freeze. The shot clock and possession changes come from the game. The final shot can resolve after time expires. Runs predating the saved jersey map use current jersey numbers for display.
+Games are plain basketball. Add `--cards` to deal the roster's Ultimates, skills and passives. Players come from the sample in `examples/roster`. `--roster DIR` plays another folder with a `players.json` and `teams.json`, such as Live's `Web/roster`, and the run keeps a copy of its players. Games use the production `FMatch` and CPU players at 60 Hz. Default regulation is 300 seconds, with 60-second overtime periods until a winner. Live league settings apply the normal 0.60 s jumper, authored ultimate slow motion, starting stamina by player, no first-step boost and no Legendary presentation freeze. The shot clock and possession changes come from the game. The final shot can resolve after time expires. Runs predating the saved jersey map use current jersey numbers for display.
 
 ## Backtest a change
 

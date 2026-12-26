@@ -1,11 +1,12 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Misc/ConfigCacheIni.h"
+#include "HoopsData.h"
 #include "TravelBands.h"
 
 // Gameplay 9 (r13). Two offense-only systems, both data in DefaultGame.ini:
 //  * [ContextDribble] picks the B dribble move from speed band and stick direction.
-//  * [SigMoves] is the LT + face button Signature Move catalogue, default loadouts and edges.
+//  * [SigMoves] is the LT + face button Signature Move catalogue and edges. Loadouts are on the player rows.
 namespace SigMoves
 {
 enum class EMove : uint8 { Empty, Shot, Dunk, Pass, Handle, Post, Board };
@@ -329,7 +330,6 @@ struct FCatalogue
 {
     FEdges Edges;
     TArray<FMove> Moves;
-    TMap<FName,FSlots> Loadouts;
     const FMove* Find(FName Id) const { return Moves.FindByPredicate([Id](const FMove& M){ return M.Id==Id; }); }
 };
 
@@ -365,23 +365,6 @@ inline const FCatalogue& Catalogue()
             M.Take=ParseTake(R.FindRef(TEXT("Take")));
             if (!M.Id.IsNone() && M.Kind!=EMove::Empty) C.Moves.Add(M);
         }
-        for (const FString& Line : Detail::Lines(TEXT("SigMoves"),TEXT("Loadout")))
-        {
-            const auto R=Detail::Row(Line);
-            FSlots L;
-            L.Cost=C.Edges.Cost;
-            auto Fill=[&](const TCHAR* Key,EMove& Kind,FName& Id)
-            {
-                const FMove* M=C.Find(FName(*R.FindRef(Key)));
-                if (M) { Kind=M->Kind; Id=M->Id; }
-            };
-            Fill(TEXT("X"),L.X,L.XId);
-            Fill(TEXT("A"),L.A,L.AId);
-            Fill(TEXT("B"),L.B,L.BId);
-            Fill(TEXT("Y"),L.Y,L.YId);
-            const FName Hero(*R.FindRef(TEXT("Hero")));
-            if (!Hero.IsNone()) C.Loadouts.Add(Hero,L);
-        }
         return C;
     }();
     return Data;
@@ -396,13 +379,20 @@ inline FName ClipFor(FName Id,FName Fallback)
     return M && !M->Clip.IsNone() ? M->Clip : Fallback;
 }
 
-// Each hero's default loadout. Equipping later overrides it per seat (FMatch::SigEquip).
-inline FSlots Defaults(FName Id)
+// A player's own loadout. Equipping later overrides it per seat (FMatch::SigEquip).
+inline FSlots Defaults(const FAthleteRow& Row)
 {
-    if (const FSlots* L=Catalogue().Loadouts.Find(Id)) return *L;
-    FSlots Empty;
-    Empty.Cost=Edges().Cost;
-    return Empty;
+    FSlots L;
+    L.Cost=Edges().Cost;
+    auto Fill=[](FName Key,EMove& Kind,FName& Id)
+    {
+        if (const FMove* M=FindMove(Key)) { Kind=M->Kind; Id=M->Id; }
+    };
+    Fill(Row.SigX,L.X,L.XId);
+    Fill(Row.SigA,L.A,L.AId);
+    Fill(Row.SigB,L.B,L.BId);
+    Fill(Row.SigY,L.Y,L.YId);
+    return L;
 }
 // A take only a Handle Signature Move requests (InAndOut): unpaid, it is the crossover.
 inline bool SignatureOnly(ETake Take)

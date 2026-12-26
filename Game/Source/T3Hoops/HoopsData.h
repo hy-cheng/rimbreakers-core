@@ -19,6 +19,13 @@ struct FAthleteRow
 {
     FHeroStyle Style;
     FHiddenRatings Hidden;
+    // The body, strong hand and LT signature moves (ids from [SigMoves] in DefaultGame.ini).
+    bool ForwardRig = false;
+    bool LeftHanded = false;
+    FName SigX;
+    FName SigA;
+    FName SigB;
+    FName SigY;
     // Unassigned for walk-ons. The bake binds both textures from this one identity.
     FName StarArchetype;
     FString JerseyNumber;
@@ -342,7 +349,6 @@ struct FHoopsVerification
     float LengthS{};
     float SimulationHz{};
     float Seed{};
-    TArray<FName> Lineup{};
     float SnapToleranceM{};
 };
 
@@ -537,7 +543,6 @@ struct FCourtRules
     float HandleMoveTimeScale=1;
     void InitializeMoveTiming();
     TMap<FName,FStepBackProfile> StepBacks;
-    TSet<FName> LeftHanded;
     float StepStickMinimum=0;
     float StepAwayDot=0;
     float StepSideDeadZone=0;
@@ -718,7 +723,6 @@ class RosterTable {
     std::unordered_map<int32, FAthleteRow> rows;
     TArray<FName> names;
 public:
-    TArray<FName> Exhibition; // Six slots for a Start without a lineup. Empty means the first six rows.
     void AddRow(FName name, const FAthleteRow& row) {
         if (rows.insert_or_assign(name.RawIndex(), row).second) names.Add(name);
     }
@@ -730,6 +734,7 @@ public:
         auto it = rows.find(name.RawIndex());
         return it == rows.end() ? nullptr : &it->second;
     }
+    // File order. A Start without a lineup plays the first six.
     TArray<FName> GetRowNames() const { return names; }
 };
 inline std::unique_ptr<RosterTable> GRosterTable;

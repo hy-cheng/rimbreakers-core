@@ -19,6 +19,7 @@ from .analytics import compare, export, fixture, inspect, read_run, report
 ROOT = Path(__file__).resolve().parents[1]
 SDK = Path.home() / ".cache/rimbreakers/emsdk-7.0.5/upstream/emscripten"
 DESIGN = ROOT / "design"
+ROSTER = ROOT / "examples/roster"
 JOBS = min(4, os.cpu_count() or 1)
 
 
@@ -42,14 +43,14 @@ def inputs():
     return digest.hexdigest()
 
 
-def league():
-    by_number = {int(row["JerseyNumber"]): row["Name"] for row in read(DESIGN / "ABILITIES_V2.json")}
+def league(roster=ROSTER):
+    by_number = {int(row["JerseyNumber"]): row["Name"] for row in read(roster / "players.json")}
     teams, ids, stamina, numbers = {}, {}, {}, {}
-    for team in read(DESIGN / "LEAGUE_TEAMS.json"):
+    for team in read(roster / "teams.json"):
         names = []
         for p in team["players"]:
             alias = p["id"]
-            native = by_number.get(p["number"], alias)
+            native = by_number[p["number"]]
             if alias in ids or native in ids.values():
                 raise ValueError(f"Duplicate league player {alias}")
             ids[alias] = native
@@ -181,7 +182,8 @@ def build(engine, jobs):
 def simulate(job, folder, ids, stamina, cards, trace, runner):
     index, spec = job
     command = [*runner, str(spec["seed"]), str(spec["seconds"]), folder / "tuning.json",
-               *(ids[p] for p in spec["lineup"]), *(str(stamina[p]) for p in spec["lineup"]), cards or ""]
+               *(ids[p] for p in spec["lineup"]), *(str(stamina[p]) for p in spec["lineup"]),
+               folder / "players.json", "cards" if cards else ""]
     if trace:
         command.append(folder / f"trace-{index:04}.csv")
     p = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=300)
@@ -209,7 +211,7 @@ def git(*args):
 
 
 def run(args):
-    teams, ids, stamina, numbers = league()
+    teams, ids, stamina, numbers = league(args.roster)
     fixtures = schedule(args, teams, ids)
     for f in fixtures:
         if not (0 <= f["seed"] <= 2147483647 and 1 <= f["seconds"] <= 3600):
@@ -230,21 +232,20 @@ def run(args):
         folder = Path(temporary)
         config = folder / "tuning.json"
         config.write_text(tuning, encoding="utf-8")
-        cards = folder / "cards.json" if args.roster else None
-        if cards:
-            cards.write_bytes(args.roster.read_bytes())
+        players = folder / "players.json"
+        players.write_bytes((args.roster / "players.json").read_bytes())
         meta = dict(schema=1, utc=now.isoformat(), revision=git("rev-parse", "HEAD"),
                     changes=git("status", "--porcelain", "--", "sim", "Game/Source/T3Hoops",
-                                "Game/Config", "design", "ArtSource").splitlines(),
+                                "Game/Config", "design", "examples", "ArtSource").splitlines(),
                     engine=engine, engine_sha256=sha(binary), inputs_sha256=inputs(), tuning_sha256=sha(config),
                     hz=60, overtime_seconds=60, first_step=False, realtime=True, authored_cinema=True,
-                    cards_sha256=sha(cards) if cards else None,
+                    players_sha256=sha(players), cards=args.cards,
                     lineup_ids=ids, stamina=stamina, numbers=numbers)
         print(f"Simulating {len(fixtures)} games on {min(args.jobs, len(fixtures))} workers...",
               file=sys.stderr, flush=True)
         games = []
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            for game in pool.map(lambda job: simulate(job, folder, ids, stamina, cards, args.trace, runner), enumerate(fixtures, 1)):
+            for game in pool.map(lambda job: simulate(job, folder, ids, stamina, args.cards, args.trace, runner), enumerate(fixtures, 1)):
                 games.append(game)
                 if len(games) % 20 == 0:
                     print(f"{len(games)}/{len(fixtures)} complete", file=sys.stderr, flush=True)
@@ -280,9 +281,10 @@ def main():
     start.add_argument("--tuning", type=Path, help="alternative full AI_TUNING.json")
     start.add_argument("--set", action="append", default=[], metavar="PATH=NUMBER",
                        help="override a policy scalar for both sides, e.g. shot.minThreeP=0.5")
-    start.add_argument("--roster", type=Path, nargs="?", const=DESIGN / "ABILITIES_V2.json", metavar="CARDS",
-                       help="deal Ultimates, skills and passives from the current roster or another card file "
-                            "(default is plain basketball)")
+    start.add_argument("--roster", type=Path, default=ROSTER, metavar="DIR",
+                       help="directory with players.json and teams.json (default examples/roster)")
+    start.add_argument("--cards", action="store_true",
+                       help="deal that roster's Ultimates, skills and passives (default is plain basketball)")
     start.add_argument("--trace", action="store_true", help="save 60 Hz ball and player coordinates per game")
     start.add_argument("--jobs", type=int, default=JOBS, help="parallel workers for builds and games")
     start.add_argument("--out", type=Path, help="new output directory (default build/runs/UTC timestamp)")

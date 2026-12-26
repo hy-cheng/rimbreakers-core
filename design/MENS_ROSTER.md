@@ -31,7 +31,7 @@ Both fadeaways reuse Luana's timing. The defender can poke 0.30 to 0.55 seconds 
 - **Kenzo, Read Ahead** intercepts a passing lane and starts a break. Use short passes or drive.
 - **Teo, Hard Stop** swats a shot while facing the shooter. Cut behind his stance.
 
-Ratings and ability data live in [ABILITIES_V2.json](ABILITIES_V2.json). Body frames and move loadouts live in [DefaultGame.ini](../Game/Config/DefaultGame.ini).
+Ratings and ability data live in [ABILITIES_V2.json](../examples/roster/players.json). `ForwardRig`, `LeftHanded` and the `Sig` move slots are on the same rows.
 
 ## Initial balance check
 

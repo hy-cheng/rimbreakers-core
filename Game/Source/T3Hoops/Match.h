@@ -1001,7 +1001,7 @@ struct FMatch
     // Signature Move loadout: an equipped override (future loadout or unlock), else the hero's default.
     SigMoves::FSlots SigEquip[MaxPlayers];
     bool SigEquipped[MaxPlayers]{};
-    SigMoves::FSlots SigSlots(int I) const { return SigEquipped[I] ? SigEquip[I] : SigMoves::Defaults(Data[I].Id); }
+    SigMoves::FSlots SigSlots(int I) const { return SigEquipped[I] ? SigEquip[I] : SigMoves::Defaults(Data[I]); }
     // The authored dribble behind player I's Signature handle, if it can start from the current hand.
     const SigMoves::FMove* SigDribble(int I) const;
     void AddSigTimings();
