@@ -1,6 +1,7 @@
 #include "AICourt.h"
 #include "AITravel.h"
 #include "DriveRead.h"
+#include "PostEntry.h"
 #include "HeightGroups.h"
 #include "SetBook.h"
 #include "QuickSets.h"
@@ -380,6 +381,7 @@ bool FMatch::ContinueChoice(const FMatch& View,int I) const
             (P.P-G.Rim(G.Team)).Size()<=G.DunkLimits.RimAttackM) return false;
         for (int S:G.Teammates(I))
             if (G.A[S].Route==ERoute::Set) return false;
+        if (HoopsAI::DriveKickAvailable(View, I)) return false;
     }
     return (N.Target-P.P).Size()>.2 || N.Stance;
 }
@@ -1258,6 +1260,51 @@ static bool MidrangeCatch(const HoopsAI::FPlanRead& R, FIntent& N)
     return true;
 }
 
+// Two defenders in outlet range can both be outside the driving lane.
+// Keep the stride through a short rollout target or a non-scoring reset,
+// then read the help again on the next decision.
+static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
+{
+    using namespace HoopsAI;
+    auto &N = G.Plans[R.I];
+    const auto &C = N.Edge;
+    const auto &M = R.M;
+    const auto &P = R.P;
+    if (M.TeamSize != 3 || G.HumanControlled(R.I) || M.Ultimate ||
+        C.Shoot || C.Jump || C.Lob || C.TrapOutlet || C.Special || C.Ultimate ||
+        P.DeadDribble || P.Post.Active || P.Committed ||
+        P.Feed || P.Hold || P.Lay || !P.Free() || LastTrip(M) ||
+        (M.Audit.Set.Trip == M.Id && M.Audit.Set.Manual) ||
+        Deadline(M) <= R.T.Shot.DesperationBelowS || !Driving(M) ||
+        (P.Velocity | Unit(R.Hoop - P.P)) < R.T.Cone * P.Velocity.Size())
+        return false;
+
+    if (C.Pass)
+    {
+        // Price this receiver, even if a different teammate leads the outlet list.
+        const int To = M.PassChoice(R.I, C.Move, C.PassTarget);
+        if (!M.IsTeammate(R.I, To)) return false;
+        const auto Feed = R.DeliveryTo(To);
+        if (Feed.Mandatory || Feed.CreatesUltimate || Feed.OpenPoints || Feed.KickEV > 0 ||
+            Feed.PowerValue > 0 || (Feed.Open && Gap(Feed.End, R.Hoop) < R.T.Defense.HelpInM) ||
+            (Feed.ExchangeLane && !Feed.Unsafe && Feed.Value >= 0 && ForwardSeal(R, To, Feed.End, Feed.Risk)))
+            return false;
+    }
+    else if (!MovingPlan(G, R.I) || N.Bait || N.Target == R.Hoop ||
+        Gap(P.P, R.Hoop) <= R.T.DunkRadius ||
+        Gap(N.Target, R.Hoop) > R.T.DunkRadius + R.T.Decision.ArrivalM)
+        return false;
+
+    if (!ClearRimRun(R) || !DriveToRim(R, N, R.T.DriveSpeed)) return false;
+    // A cancelled help kick must not prime a catch on the next real pass.
+    if (C.Pass && G.Audit.KickId == G.Id && G.Audit.KickFrom == R.I && G.Audit.KickAt == G.Live)
+        G.Audit.KickId = -1;
+    N.Edge = {};
+    N.Hold = 0;
+    N.RimRunUntil = FMath::Max(N.RimRunUntil, M.Live + ChoiceSeconds + 1 / R.T.Decision.Hz);
+    return true;
+}
+
 void FMatch::Decide(int I, const FMatch &View, float Dt)
 {
     V2 Spot{};
@@ -1330,7 +1377,17 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
             return;
         }
     }
-    if (AdvanceAgainstPressure(*this,Read) || BreakDouble(*this,Read)) return;
+    if (AdvanceAgainstPressure(*this,Read)) return;
+    if (BreakDouble(*this,Read))
+    {
+        // A late second defender can be closing on a hip already beaten.
+        [[maybe_unused]] const bool KeptDrive = I == Owner && N.Edge.Pass && KeepClearDrive(*this, Read);
+#if WITH_EDITOR
+        if (KeptDrive && OpenProof::Enabled(*this))
+            OpenProof::Report(*this, Read, Advantage(View, I), TEXT("clearDrive"));
+#endif
+        return;
+    }
     if (I==Owner && Phase==EPlay::Carry && P.Post.Backing() && PlayInterior(Read,N))
     {
         RecordHandle(*this,Read,N.Edge);
@@ -1563,6 +1620,8 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         RedirectDrive(*this, Read);
         ExitSideline(*this, Read);
     }
+    [[maybe_unused]] const bool KeptDrive = Handler && !Broke && !RunningSet && KeepClearDrive(*this, Read);
+
     // An open catch can disappear during the gather. Keep dribbling to
     // the clearer shoulder if the projected release is already covered.
     const auto &Pick=View.Audit.Trio;
@@ -1655,7 +1714,8 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     if (Handler && P.Free() && !P.Committed && !P.Feed && OpenProof::Enabled(*this))
     {
         const bool Redirected = HadPass != N.Edge.Pass || BeforeRedirect != N.Target;
-        const TCHAR *DecisionSource = Broke ? TEXT("breakaway") : Redirected ? TEXT("blockedDrive") :
+        const TCHAR *DecisionSource = Broke ? TEXT("breakaway") : KeptDrive ? TEXT("clearDrive") :
+            Redirected ? TEXT("blockedDrive") :
             Riding ? TEXT("screenRoute") : ScoringPass ? (N.Edge.Shoot ? TEXT("openThree") : TEXT("scoringOutlet")) :
             RunningSet ? TEXT("set") :
             PlayedEdge ? (N.Edge.Pass && N.Edge.PassTarget == Edge.Receiver ? TEXT("helpKick") :

@@ -282,6 +282,28 @@ static bool HelpInLane(const FPlanRead &R, int Mark, bool &SetAtRim)
     return Help;
 }
 
+// The weak side can open and close during a movement commitment.
+// Reconsider the play on a real help step and a clean catch-and-shoot.
+// The normal finish vs pass comparison still makes the decision.
+bool DriveKickAvailable(const FMatch &M, int I)
+{
+    if (!ClearForDrive(M) || LastTrip(M) || (M.Audit.Set.Trip == M.Id && M.Audit.Set.Manual))
+        return false;
+    const auto Edge = Advantage(M, I);
+    if (!Driving(M) && Edge.Receiver < 0) return false;
+    const FPlanRead R(M, I);
+    bool AtRim = false;
+    if (!HelpInLane(R, Edge.Defender, AtRim)) return false;
+    for (int To : M.Teammates(I))
+    {
+        if (!M.A[To].Free() || !OpenOutlet(M, To)) continue;
+        const auto Feed = R.DeliveryTo(To);
+        if (Feed.ExchangeLane && !Feed.Unsafe && Feed.ArcCatch && Feed.KickEV > 0)
+            return true;
+    }
+    return false;
+}
+
 // A shooter can stop short of a shading protector. A rim runner needs
 // a body directly in the driving lane. Both must clear the normal EV floor.
 static bool PaintProtected(const FPlanRead &R)

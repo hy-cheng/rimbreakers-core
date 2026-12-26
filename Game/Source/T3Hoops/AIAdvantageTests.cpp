@@ -899,4 +899,209 @@ bool FCornerReadTest::RunTest(const FString &)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClearDriveReadTest, "T3.Policy.Advantage.ClearDrive",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FClearDriveReadTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Side : {0, 1})
+    for (double Wing : {-1., 1.})
+    {
+        FMatch M;
+        AdvantageCourt(M, 3, Side);
+        const int I = M.Owner, J = M.First(1 - Side);
+        const V2 Hoop = M.Rim(Side), In = Unit(Hoop), Out(0, Wing);
+        auto At = [&](int Slot, V2 Spot, V2 V = V2{})
+        {
+            auto &P = M.A[Slot];
+            P.P = P.Prev = Spot;
+            P.Velocity = V;
+            if (Slot == I)
+            {
+                P.Caught = 4.f;
+                P.Face = Unit(Hoop - Spot);
+                M.Ball = Spot;
+            }
+        };
+        auto Read = [&]() { M.Decide(I, M, 1.f / M.T.Decision.Hz); };
+
+        // After a high screen the roller is in range but the passer is
+        // outside the arc. Neither shot nor the lob is available.
+        M.Data[I].Id = "tala_dizon";
+        M.Data[I].StarArchetype = "Scorer";
+        M.Data[I].Range = 45;
+        At(I, Hoop - In * 7.6 + Out * 1.7, In * 1.2 + Out * 2.7);
+        At(I + 1, Hoop - In * 6.4 - Out * .4);
+        At(I + 2, Hoop - In * 2 - Out * 6.3);
+        At(J, Hoop - In * 6.55 + Out * .42);
+        At(J + 1, Hoop - In * 5.2 - Out * .5);
+        At(J + 2, Hoop - In * 5.8 - Out * 1.8);
+        const FPlanRead High(M, I);
+        auto Preview = M.Audit;
+        TestTrue(TEXT("Unavailable finishes and lob"), High.BestShot().Utility < 0 &&
+            High.BestShot(true).Utility < 0 && OopValue(High, Preview, I + 1) < 0);
+        Attack(M, High);
+        TestFalse(TEXT("A low lob preference cannot revive an unavailable lob"), M.Plans[I].Edge.Lob ||
+            (M.Plans[I].Edge.Pass && M.Plans[I].Edge.PassTarget == I + 1));
+
+        // A trailing guard and a defender well to the side of the drive
+        // are both close enough to trigger the old two-body outlet.
+        AdvantageCourt(M, 3, Side);
+        const V2 Start = Hoop - In * 2.53 + Out * 2.44;
+        const V2 Way = Unit(Hoop - Start);
+        const V2 Cross = Out * (Way | In) - In * (Way | Out);
+        At(I, Start, In * 1.89 - Out * .54);
+        At(J, Start - Way * 2.265 - Cross * 1.532, Way * 1.013 + Cross * 2.321);
+        At(J + 1, Start + Way * 1.073 - Cross * 3.18, Way * 2.557 + Cross * 3.136);
+        At(J + 2, Start + Way * 3.355 - Cross * 3.55, Way * .453 + Cross * 1.957);
+        M.Data[I + 1].Id = "amara_okafor";
+        M.Data[I + 1].Range = 40;
+        At(I + 1, Hoop - In * 5.7);
+        At(I + 2, Hoop - In * 1.7 - Out * 6.75);
+        M.A[I + 2].Down = 2;
+        M.Clock = 7;
+        M.Passer = I + 1;
+        const FPlanRead Lane(M, I);
+        TestTrue(TEXT("Drive just outside gather range is clear despite two nearby defenders"),
+            Gap(Start, Hoop) > M.T.DunkRadius && Driving(M) && ClearRimRun(Lane));
+        const auto Reset = Lane.DeliveryTo(I + 1);
+        TestTrue(TEXT("The screener is available but has no immediate shot"),
+            Reset.Open && !Reset.OpenPoints);
+        Read();
+        const auto &N = M.Plans[I];
+        TestTrue(TEXT("Continue instead of passing back to the screener"),
+            !N.Edge.Pass && N.Run && N.Urgent && N.Target == Hoop);
+        // A safe catch and release remains a scoring pass.
+        {
+            FMatch Open = M;
+            Open.Plans[I] = {};
+            Open.Live += .25f;
+            Open.Data[I + 1].Range = 98;
+            Open.Data[I + 1].Id = "kira";
+            Open.Data[I + 1].StarArchetype = "Sharpshooter";
+            Open.A[I + 1].P = Open.A[I + 1].Prev = Hoop - In * 4.5 + Out * 5.7;
+            const auto Feed = FPlanRead(Open, I).DeliveryTo(I + 1);
+            Open.Decide(I, Open, 1.f / Open.T.Decision.Hz);
+            TestTrue(TEXT("Keep an open shooting window"), Feed.OpenPoints == 3 &&
+                Open.Plans[I].Edge.Pass && Open.Plans[I].Edge.PassTarget == I + 1);
+        }
+        // A true post seal is an advantage even without a catch-and-shoot grade.
+        {
+            FMatch Post = M;
+            Post.Plans[I] = {};
+            Post.Live += .25f;
+            auto &H = Post.A[I];
+            H.P = H.Prev = Post.Ball = Hoop - In * 6.;
+            H.Face = In;
+            H.Velocity = In * 3.;
+            auto &Roll = Post.A[I + 1];
+            Roll.Route = ERoute::PostSeal;
+            Roll.RouteTime = 1;
+            Roll.P = Roll.Prev = Hoop - In * 1.9 + Out * 2.;
+            Post.Passer = -1;
+            for (int K : Post.RivalOrder(I))
+            {
+                Post.A[K].P = Post.A[K].Prev = H.P - In * 3. + Out * (K == J ? 2.5 : -2.5);
+                Post.A[K].Velocity = {};
+            }
+            auto &Mark = Post.A[Roll.Mark];
+            Mark.P = Mark.Prev = Roll.P + Unit(Roll.P - H.P) * 1.5;
+            const FPlanRead Entry(Post, I);
+            const auto Feed = Entry.DeliveryTo(I + 1);
+            Post.Decide(I, Post, 1.f / Post.T.Decision.Hz);
+            TestTrue(TEXT("Open stride and a guarded receiver with inside position"),
+                ClearRimRun(Entry) && Feed.ExchangeLane && Feed.Value >= 0 && !Feed.Open && !Feed.OpenPoints);
+            TestTrue(TEXT("Preserve the forward entry pass to a seal"),
+                Post.Plans[I].Edge.Pass && Post.Plans[I].Edge.PassTarget == I + 1);
+        }
+        // A wing defender rotates during the handler's normal movement
+        // commitment. Re-read the open catch without waiting out that choice.
+        {
+            FMatch Turn = M;
+            Turn.Live += .25f;
+            auto &H = Turn.A[I];
+            H.P = H.Prev = Turn.Ball = Hoop - In * 5.9;
+            H.Face = In;
+            H.Velocity = In * 3.7;
+            auto &WingPlayer = Turn.A[I + 1];
+            Turn.Data[I + 1].Id = "kira";
+            Turn.Data[I + 1].Range = 98;
+            Turn.Data[I + 1].StarArchetype = "Sharpshooter";
+            WingPlayer.P = WingPlayer.Prev = Hoop - In * 4.5 + Out * 5.7;
+            Turn.Passer = -1;
+            for (int K : Turn.RivalOrder(I))
+            {
+                Turn.A[K].P = Turn.A[K].Prev = H.P - In * 2.4 - Out * (K == J ? 0. : 3.);
+                Turn.A[K].Velocity = {};
+            }
+            auto &Helper = Turn.A[J + 1];
+            Helper.P = Helper.Prev = WingPlayer.P - Out;
+            auto &Plan = Turn.Plans[I];
+            Plan.ChoiceRoute = H.Route;
+            Plan.ChoiceMark = H.Mark;
+            Plan.ChosenAt = Turn.Live;
+            Plan.RimRunUntil = Turn.Live + .25f;
+            Turn.Live += .05f;
+            TestTrue(TEXT("Keep the stride while the wing is covered"), Turn.ContinueChoice(Turn, I));
+            Helper.P = Helper.Prev = H.P - In * 1.8 + Out * 2.;
+            TestTrue(TEXT("Keep attacking an open rim when the helper trails"), Turn.ContinueChoice(Turn, I));
+            Helper.P = Helper.Prev = H.P + In * 2.3 + Out * .55;
+            Helper.Velocity = -Out * 3.;
+            auto &Help = Turn.Audit.Help;
+            Help.Id = Turn.Id;
+            Help.Handler = I;
+            Help.Point = J;
+            Help.Helper = J + 1;
+            Help.Vacated = I + 1;
+            Help.Until = Turn.Live + 1;
+            auto &Guard = Turn.A[J];
+            const V2 Trail = Guard.P;
+            Guard.P = Guard.Prev = WingPlayer.P - Out * .7;
+            TestTrue(TEXT("A defender covering the vacated wing cancels the window"), Turn.ContinueChoice(Turn, I));
+            Guard.P = Guard.Prev = Trail;
+            const FPlanRead Rotated(Turn, I);
+            const auto Feed = Rotated.DeliveryTo(I + 1);
+            TestTrue(TEXT("The helper shuts the lane and exposes the three"), !ClearRimRun(Rotated) &&
+                Feed.ExchangeLane && !Feed.Unsafe && Feed.ArcCatch && Feed.KickEV > 0);
+            TestFalse(TEXT("Read the kick on the first observation of help"), Turn.ContinueChoice(Turn, I));
+            Turn.Decide(I, Turn, 1.f / Turn.T.Decision.Hz);
+            TestTrue(TEXT("Pass out to the open shooter after drawing help"),
+                Plan.Edge.Pass && Plan.Edge.PassTarget == I + 1);
+        }
+        M.Live += .05f;
+        At(J + 1, Start + Way * 1.4);
+        Read();
+        TestTrue(TEXT("A rotation inside the lane ends the free run"),
+            !ClearRimRun(FPlanRead(M, I)) && N.RimRunUntil <= M.Live);
+
+        // One defender trails a beaten hip. The other is closing from
+        // outside. Both trigger the double read before either can stop us.
+        AdvantageCourt(M, 3, Side);
+        const V2 Cut = Hoop - In * 4.45 - Out * 1.84;
+        At(I, Cut, In * 4.33 + Out * 1.07);
+        At(I + 1, Hoop - In * 5.9 + Out * 1.2, In * 2.44 + Out * 2.34);
+        M.Data[I + 1].Range = 40;
+        M.A[I + 2].Down = 2;
+        At(J, Cut + In * 1.51 - Out * 1.56, -In * 1.35 + Out * 2.11);
+        At(J + 1, Cut - In * 1.97 + Out * .76, In * .14 - Out * 1.44);
+        At(J + 2, Cut - In * .8 + Out * .1, In * 2.12 - Out);
+        for (int K : M.RivalOrder(I)) M.A[K].Face = Unit(Cut - M.A[K].P);
+        const FPlanRead Early(M, I);
+        const auto Bail = Early.DeliveryTo(I + 1);
+        TestTrue(TEXT("The double has a reset but no body in the lane"), ClearRimRun(Early) &&
+            Bail.Open && Bail.ExchangeLane && !Bail.Unsafe && !Bail.OpenPoints);
+        Read();
+        TestTrue(TEXT("Run through the early double before it closes the lane"),
+            !N.Edge.Pass && N.Run && N.Urgent && N.Target == Hoop);
+        At(J, Cut + Unit(Hoop - Cut) * 1.05);
+        M.Containment.Handler = I;
+        M.Containment.Age = 1.f;
+        M.Containment.GapS = 0;
+        Read();
+        TestTrue(TEXT("Pass to the same outlet when the double closes"),
+            !ClearRimRun(FPlanRead(M, I)) && N.Edge.Pass && N.Edge.PassTarget == I + 1);
+    }
+    return true;
+}
+
 #endif

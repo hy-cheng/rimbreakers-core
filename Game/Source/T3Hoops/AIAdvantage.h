@@ -24,6 +24,7 @@ void CommitKick(FMatch &Game, int From, FCommands &Pass);
 bool TurnCorner(const FPlanRead &Read, FIntent &Plan, bool Attack, int Receiver = -1);
 bool DriveToRim(const FPlanRead &Read, FIntent &Plan, double Wanted);
 bool ClearRimRun(const FPlanRead &Read);
+bool DriveKickAvailable(const FMatch &View, int Handler);
 // Use the same open finish on receipt and at each subsequent handler read.
 bool TakeOpenPaint(const FPlanRead &Read, FCommands &Cmd, float &Hold);
 bool PlayAdvantage(FMatch &Game, const FPlanRead &Read, FAdvantage Edge);

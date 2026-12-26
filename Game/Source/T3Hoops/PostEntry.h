@@ -3,6 +3,18 @@
 
 namespace HoopsAI
 {
+// A planted seal can earn a safe catch in the paint without an open
+// jumper. Use the same inside position and gain for passing and driving.
+inline bool ForwardSeal(const FPlanRead &R, int J, V2 Catch, float Risk)
+{
+    const auto &Q = R.M.A[J];
+    if (Q.Route != ERoute::PostSeal || Q.RouteTime <= 0 || !R.M.IsPlayer(Q.Mark) ||
+        Risk > R.T.Pass.MaxRisk * .5f) return false;
+    const double Range = Gap(Catch, R.Hoop);
+    return Range < 4.5 && Gap(R.P.P, R.Hoop) > Range + 1.5 &&
+        (Unit(Q.P - R.M.A[Q.Mark].P) | Unit(R.P.P - Q.P)) > .35;
+}
+
 // Read the defender from the ball, not from the rim. A high-side
 // defender can win the pass even while conceding the inside shoulder.
 inline bool WaitForSeal(const FMatch &M,int I,int J)

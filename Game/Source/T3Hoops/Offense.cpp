@@ -476,9 +476,7 @@ FDelivery FPlanRead::DeliveryTo(int Mate, bool Powered, FOutletProbe *Probe, flo
         }
         // A smaller mark behind the receiver can contest a shot without
         // having a hand in the entry lane. Price that catch independently.
-        if (!Probe && !Powered && !Previous && Q.Route==ERoute::PostSeal && Q.RouteTime>0 &&
-            Best.ExchangeLane && Risk<=B.MaxRisk*.5f && Advance.Size()<4.5 &&
-            Gap(P.P,Hoop)>Advance.Size()+1.5 && (Unit(Q.P-M.A[Q.Mark].P)|Unit(P.P-Q.P))>.35)
+        if (!Probe && !Powered && !Previous && Best.ExchangeLane && ForwardSeal(*this, Mate, To, Risk))
         {
             Best.Value=B.ValueOpen+B.ValueCut-Risk;
             Best.End=To;
@@ -1192,12 +1190,14 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
     }
     // The same target query serves a neutral rolling feed and an aimed cut.
     // Price only the receiver who will actually jump.
-    if (!Hurry && !Protect && !NeedThree && Roll.Free() && Gap(Roll.P, R.Hoop) < T.Partner.SetRangeM)
+    if (!FreeRim && !Hurry && !Protect && !NeedThree && Roll.Free() && Gap(Roll.P, R.Hoop) < T.Partner.SetRangeM)
     {
         const V2 Aim = Unit(Roll.P - P.P);
         const int To = M.AlleyOopTarget(I, Roll.Route == ERoute::Roll ? V2::ZeroVector : Aim);
-        if (To == Roller && !FreeRim && OopValue(R, A, To) * Bias.LobScale() >
-            FMath::Max(Shot.Utility, Skill.Utility))
+        // Price only a legal lob. Multiplying the rejection value (-1) by
+        // a low lob tendency can otherwise beat two unavailable shots.
+        const float Lob = To == Roller ? OopValue(R, A, To) : -1.f;
+        if (Lob > 0 && Lob * Bias.LobScale() > FMath::Max(Shot.Utility, Skill.Utility))
         {
             N.Edge.Pass = N.Edge.Lob = true;
             N.Edge.PassTarget = To;
