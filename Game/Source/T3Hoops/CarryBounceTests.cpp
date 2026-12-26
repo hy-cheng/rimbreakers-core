@@ -82,6 +82,58 @@ bool FCarryBounceTest::RunTest(const FString&)
         TestTrue(TEXT("Split received before next low"),ReturnAt==11 && LowAt==28);
         TestTrue(TEXT("High pickup at plant"),FMath::Abs(Beat.Phase-.5f)<.0001f);
     }
+    // Only restore a frame penalty when Load actually applied it.
+    {
+        FMatch M;
+        const FName Lineup[]={"james","mina_takahashi","camille_laurent","amara_okafor","ishani_menon","sina_taufa"};
+        M.Start(-1,119,Lineup,180,false,FString(),3);
+        M.Gain(0);
+        M.A[0].P={};
+        M.A[3].P={1.65,0};
+        M.Dribbling=true;
+        M.DribbleBeat={.5f,false,false,2.f};
+        auto Splits=[&]()
+        {
+            M.CarryTurn={};
+            FCommands C;
+            C.Move={1,0};
+            M.ReadCarryTurn(0,C,1.f/60);
+            C.Move={0,1};
+            M.ReadCarryTurn(0,C,1.f/60);
+            return M.CarryTurn.Move==FTurn::Split;
+        };
+        TestTrue(TEXT("Unpenalized forward starts at 75"),M.DunkOnly(0) && M.A[0].ForwardRig && M.Data[0].Handle==75);
+        TestFalse(TEXT("No artificial Handle bonus on the pressure cut"),Splits());
+        M.Data[0].Handle=80;
+        TestTrue(TEXT("Rated 80 still earns the cut on this frame"),Splits());
+    }
+    // A won Quick can keep driving after its last authored frame. The
+    // rising stroke still has to reach the hand during that extra stride.
+    for (bool Left : {false,true})
+    {
+        FMatch M;
+        M.Start(-1,119,nullptr,0,false,FString(),3);
+        M.Gain(0);
+        auto& H=M.A[0];
+        H.Face={1,0};
+        H.Extra=.14f;
+        H.Left=Left;
+        H.MoveClip=Left ? TEXT("OB_Quick_L") : TEXT("OB_Quick_R");
+        auto& Move=M.HandleBeat;
+        Move.Tick(H.MoveClip,.88f,.5f,1.7f,0,!Left,Left);
+        Move.At=HandleRhythm::Takes[Move.Row].Last()-.02f;
+        M.Travel(1.f/60);
+        const float Arrival=M.DribbleBeat.Phase;
+        TestTrue(TEXT("Quick completes its returning stroke"),FMath::IsNearlyEqual(Arrival,.32f,.001f));
+        for (int K=0;K<7;++K)
+        {
+            const float Before=M.DribbleBeat.Phase;
+            M.Travel(1.f/60);
+            TestTrue(TEXT("Bonus stride rolls forward from the final key"),
+                M.DribbleBeat.Phase>Before && M.DribbleBeat.Phase<Before+.04f && H.Left==Left);
+        }
+        TestTrue(TEXT("Won drive receives in time"),M.DribbleBeat.Phase>=.5f);
+    }
     struct FBand { float Speed, Min, Max; };
     for (const FBand Band : {FBand{0,1.1f,1.4f},FBand{1.5f,1.15f,1.4f},
                              FBand{4,1.4f,1.7f},FBand{7,1.75f,2.05f}})

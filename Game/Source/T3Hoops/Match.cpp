@@ -1399,11 +1399,14 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                     Move ? P.MoveClip : HandleBeat.Clip;
                 const bool Stick=Visual=="OB_DoubleCross_L" || Visual=="OB_DoubleCross_R";
                 const float Age=Move ? P.CrossAge : HandleBeat.LastAge;
+                // Sample the final key once. A won stride can outlast the
+                // clip. Tick continues the live stroke during that extra time.
+                const bool SampleTake=Move || HandleBeat.Playing();
                 HandleBeat.Tick(Visual,Age,DribbleBeat.Phase,Stick ? DoubleCrossTiming::Hz() : Rate,Dt,
                     Stick ? Visual=="OB_DoubleCross_L" : Entry,P.Left,T.HandleMoveTimeScale);
                 if (Stick && Move)
                     HandleBeat.At=HandleRhythm::Takes[HandleBeat.Row].First()+Age*HandleBeat.Hz;
-                else if (TeamSize==3 && (T.Spin.Clockwise.Contains(Visual) || T.Spin.Counter.Contains(Visual)))
+                else if (SampleTake && TeamSize==3 && (T.Spin.Clockwise.Contains(Visual) || T.Spin.Counter.Contains(Visual)))
                 {
                     // Unwind over the actual spin. A very late dribble used to
                     // complete the turn up to 16 ticks before steering returned.
@@ -1413,7 +1416,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                     HandleBeat.Lead=-Take.First();
                     HandleBeat.At=Take.EntryBeat(Take.Keys[Take.Count-1].Frame*Fraction);
                 }
-                else if (TeamSize==3 && QuickDrive::Uses(Visual))
+                else if (SampleTake && TeamSize==3 && QuickDrive::Uses(Visual))
                 {
                     const auto& Take=HandleRhythm::Takes[HandleBeat.Row];
                     HandleBeat.StartBeat=Take.First();
