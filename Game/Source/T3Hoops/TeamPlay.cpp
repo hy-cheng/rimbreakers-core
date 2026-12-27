@@ -37,6 +37,113 @@ V2 OutletSpot(const FMatch &M, const FTrioCall &Call)
     return M.Bound(Level + Unit(Hoop) * B.LaneClearM);
 }
 
+// Read the runner's path, not the passing lane. A cut can draw a tag
+// even when the passer has no lob, no angle or no free hand yet.
+int OpenRimCutter(const FMatch &G, const FMatch &M)
+{
+    const auto &T = M.T;
+    const auto &B = T.Partner;
+    const auto &Set = G.Audit.Set;
+    if (M.Phase != EPlay::Carry || M.Ultimate || M.BlockedAttempt ||
+        (Set.Trip == M.Id && Set.Phase >= 0 && Set.Exit == FSetCall::None) ||
+        Transition(M) || NeedAdvanceTarget(M) || Deadline(M) <= T.Shot.BestLookByS ||
+        (LastTrip(M) && M.Score[1 - M.Team] - M.Score[M.Team] == T.Outside))
+        return INDEX_NONE;
+
+    const auto &H = M.A[M.Owner];
+    const V2 Rim = M.Rim(M.Team);
+    const auto Mates = M.Teammates(M.Owner);
+    const double Range = Gap(H.P, Rim);
+    if (H.Hold || H.Committed || H.Lay || H.Post.Active || !M.InFrontcourt(H.P) ||
+        Range > B.SetRangeM || Range <= T.Defense.HelpInM || Driving(M))
+        return INDEX_NONE;
+    for (int J : Mates)
+        if (ScreenInProgress(G.A[J], G.Plans[J])) return INDEX_NONE;
+
+    // The defense closing the window is a successful rotation. Finish the
+    // run and let the handler re-evaluate, instead of reversing into a pick.
+    const int Active = G.Audit.RimCutter;
+    if (M.IsTeammate(M.Owner, Active) && !G.HumanControlled(Active) &&
+        G.Plans[Active].Id == M.Id && G.Plans[Active].Owner == M.Owner &&
+        G.A[Active].Route == ERoute::Backdoor && G.A[Active].Cut > 0 &&
+        M.CanReceive(Active) && !M.A[Active].Stun)
+        return Active;
+    if (ClearForDrive(M)) return INDEX_NONE;
+
+    // Leave the first step to the handler, even before it reaches drive
+    // speed. A stationary dribble move still gives the cutter a head start.
+    const double Advance = (H.Velocity | Unit(Rim - H.P)) * T.Decision.MinHoldS;
+    if (!H.DeadDribble && (Advance > T.Decision.ArrivalM || (H.Free() && M.Open(M.Owner))))
+        return INDEX_NONE;
+
+    int Best = INDEX_NONE;
+    for (int I : Mates)
+    {
+        const auto &P = M.A[I];
+        const auto &D = M.Data[I];
+        const auto &Role = G.A[I];
+        const auto &Other = M.A[Mates[0] == I ? Mates[1] : Mates[0]];
+        if (Role.Cut || (Role.RouteTime > 0 && Role.Route != ERoute::Space && Role.Route != ERoute::Leak) ||
+            Gap(P.P, Rim) < B.SpaceM) return INDEX_NONE;
+        if (G.HumanControlled(I) || !P.Free() || P.Stun || P.Sealed || Role.Cool ||
+            !M.CanReceive(I) || !M.InFrontcourt(P.P) || Gap(P.P, Rim) > M.ThreeLine() + B.LaneClearM ||
+            P.Velocity.Size() > T.DriveSpeed || D.InsideShot() < 75 || D.ArcShot() >= T.Defense.ShooterRange ||
+            Gap(P.P, H.P) < B.SpaceM || LineGap(H.P, P.P, Rim) < B.LaneClearM ||
+            LineGap(Other.P, P.P, Rim) < B.LaneClearM ||
+            !M.Open(I) || Gap(P.P, M.A[ClosestRival(M, I, P.P)].P) < T.Defense.LowGapM ||
+            G.ContinueChoice(M, I))
+            continue;
+        if (Best < 0 || D.InsideShot() > M.Data[Best].InsideShot()) Best = I;
+    }
+    return Best;
+}
+
+bool RunRimCut(FMatch &G, const FPlanRead &R)
+{
+    const auto &M = R.M;
+    const int I = R.I, Cutter = G.Audit.RimCutter;
+    if (Cutter < 0 || M.Phase != EPlay::Carry || !M.IsTeammate(M.Owner, I) ||
+        !M.IsTeammate(M.Owner, Cutter) || !R.P.Free() || R.P.Stun || G.HumanControlled(I))
+        return false;
+    auto &P = G.A[I];
+    auto &N = G.Plans[I];
+    const auto &B = R.T.Partner;
+    const auto &H = M.A[M.Owner];
+    if (I != Cutter)
+    {
+        // Keep a spaced outlet available. Don't arrest another player's run.
+        if (Gap(P.P, R.Hoop) < B.SpaceM || Gap(P.P, H.P) < B.SpaceM ||
+            P.Velocity.Size() > R.T.DriveSpeed) return false;
+        N.Target = P.P;
+        N.FeedFacing = Unit(H.P - P.P);
+        return true;
+    }
+    if (P.Route != ERoute::Backdoor || !P.Cut)
+    {
+        // Time the entry to the visible end of a dribble move, including a
+        // read by the passer. Recheck the opening until the first real step.
+        const V2 To = Unit(R.Hoop - P.P);
+        if (H.CrossAge > 0)
+        {
+            const double Run = TravelTime(M, I, P.Velocity | To, Gap(P.P, R.Hoop) - B.SpaceM, P.Fuel);
+            const double Ready = M.MoveTiming(H.MoveClip).BreakResolveS - H.CrossAge;
+            if (Ready + R.T.Decision.PerceptionS > Run)
+            {
+                N.Target = P.P;
+                N.FeedFacing = Unit(H.P - P.P);
+                return true;
+            }
+        }
+        P.Route = ERoute::Backdoor;
+        P.Destination = R.Hoop - To * B.LaneClearM;
+        P.RouteTime = P.Cut = FMath::Max(B.CutS, ETA(M, I, P.Destination) + R.T.Decision.PerceptionS);
+        P.Cool = P.Cut + B.CutCooldownS;
+    }
+    N.Target = P.Destination;
+    N.Urgent = N.Run = true;
+    return true;
+}
+
 void Support(FMatch &G, const FPlanRead &R, float Dt)
 {
     auto &M = R.M;

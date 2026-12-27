@@ -202,6 +202,8 @@ struct FBehavior
     HoopsAI::FHelpRead Help;
     HoopsAI::FJumpPassRead JumpRead;
     FTrioCall Trio;
+    // Offensive assignment only. The defense sees the runner's delayed pose.
+    int RimCutter = -1;
     // Pending drive-and-kick belongs to a particular throw and possession.
     int KickId = -1, KickFrom = -1, KickTo = -1;
     float KickAt = -100;

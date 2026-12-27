@@ -1107,15 +1107,20 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         }
         if (!P.DeadDribble && DriveToRim(R,N,T.DriveSpeed)) return;
     }
-    // The same target query serves a neutral rolling feed and an aimed cut.
-    // Price only the receiver who will actually jump.
-    if (!FreeRim && !Hurry && !Protect && !NeedThree && Roll.Free() && Gap(Roll.P, R.Hoop) < T.Partner.SetRangeM)
+    // A wing can be the cutter. Wait for a visible downhill step before
+    // considering the lob, then price the actual target against this cover.
+    const bool Offered = M.IsTeammate(I, A.RimCutter);
+    const int Runner = Offered ? A.RimCutter : Roller;
+    const auto &Target = M.A[Runner];
+    const bool Moving = (Target.Velocity | Unit(R.Hoop - Target.P)) >= T.DriveSpeed;
+    if (!FreeRim && !Hurry && !Protect && !NeedThree && (!Offered || Moving) &&
+        Target.Free() && Gap(Target.P, R.Hoop) < T.Partner.SetRangeM)
     {
-        const V2 Aim = Unit(Roll.P - P.P);
-        const int To = M.AlleyOopTarget(I, Roll.Route == ERoute::Roll ? V2::ZeroVector : Aim);
+        const V2 Aim = Unit(Target.P - P.P);
+        const int To = M.AlleyOopTarget(I, Target.Route == ERoute::Roll ? V2::ZeroVector : Aim);
         // Price only a legal lob. Multiplying the rejection value (-1) by
         // a low lob tendency can otherwise beat two unavailable shots.
-        const float Lob = To == Roller ? OopValue(R, A, To) : -1.f;
+        const float Lob = To == Runner ? OopValue(R, A, To) : -1.f;
         if (Lob > 0 && Lob * Bias.LobScale() > Shot.Utility)
         {
             N.Edge.Pass = N.Edge.Lob = true;
