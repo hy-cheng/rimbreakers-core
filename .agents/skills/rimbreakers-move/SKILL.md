@@ -17,6 +17,8 @@ Apply [animation QA storage](../../../STUDIO.md#animation-qa-storage) to every a
 
 ## From idea to recorded play
 
+For gait, make the smallest and largest playable bodies the two acceptance cases. Confirm their sizes in the current roster. Follow each athlete through the same route on and off the ball, at a matched jog and at their own sprint speed. Compare torso, hips, knees, shoe support, heel recovery and ball against the source by movement phase. Let cadence vary with travel and body size. Include a true plant and turn into a new drive as well as a retreat. Keep the six-slot match for context and show the two extremes side by side.
+
 Across all moves, judge hand and ball timing at normal speed. Small gaps and slight finger overlap are fine. Literal contact is optional. Check the impression of control, release or deflection before asking for a correction.
 
 1. Open the weakest existing play first. Resolve a reported time against the first **movie** frame. Inspect all six players through the next step, including anyone off the ball. Record the version and symptom before changing code.
