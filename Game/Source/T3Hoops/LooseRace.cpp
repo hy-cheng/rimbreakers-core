@@ -46,7 +46,7 @@ static void Hardware(const FMatch& M,FVector& V,V2& Ball,float& Z)
     Z=float(Center.Z);
 }
 
-void Advance(const FMatch& M,FPassSpill& Flight,V2& Ball,float& Z,float Dt)
+bool Advance(const FMatch& M,FPassSpill& Flight,V2& Ball,float& Z,float Dt)
 {
     // Bound the distance per collision sample, including long forecast ticks.
     // Away from either basket the analytic floor solver can take the whole step.
@@ -55,11 +55,15 @@ void Advance(const FMatch& M,FPassSpill& Flight,V2& Ball,float& Z,float Dt)
     while (Dt>UE_SMALL_NUMBER)
     {
         const float Step=NearHoop ? FMath::Min(Dt,1.f/180) : Dt;
-        Flight.Step(Ball,Z,M.T.FumbleGravity,Step);
+        // A finisher can land off court while the rebound is still playable.
+        // Judge the ball at its own floor contact, independent of the shooter.
+        if (Flight.Step(Ball,Z,M.T.FumbleGravity,Step,M.ReboundAvailable ? M.T.Length*.5 : 0.)) return true;
         if (NearHoop) Hardware(M,Flight.Velocity,Ball,Z);
         Dt-=Step;
-        if (Ball!=M.Bound(Ball)) break;
+        if (FMath::Abs(Ball.Y)>M.T.Width*.5 || (!M.ReboundAvailable && FMath::Abs(Ball.X)>M.T.Length*.5))
+            return true;
     }
+    return false;
 }
 
 V2 Pursuit(const FMatch& M)

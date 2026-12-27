@@ -137,7 +137,7 @@ void FMatch::SpillPass(int Touch,V2 Normal,bool Tip)
     LooseRace::Launch(*this,Spill.Velocity);
 }
 
-void FPassSpill::Step(FVector2D& Position,float& Height,float Gravity,float Dt)
+bool FPassSpill::Step(FVector2D& Position,float& Height,float Gravity,float Dt,double Baseline)
 {
     constexpr double Radius=.12;
     // Split at ground contact so a long tick cannot tunnel through the floor.
@@ -148,6 +148,7 @@ void FPassSpill::Step(FVector2D& Position,float& Height,float Gravity,float Dt)
         const double H=FMath::Max(0.,Height-Radius);
         if (H<1.e-5 && FMath::Abs(Velocity.Z)<.45)
         {
+            if (Baseline>0 && FMath::Abs(Position.X)>Baseline) return true;
             Velocity.Z=0;
             Height=float(Radius);
             const double Speed=Velocity.Size2D();
@@ -157,7 +158,7 @@ void FPassSpill::Step(FVector2D& Position,float& Height,float Gravity,float Dt)
             Position+=Dir*Distance;
             RollRadians+=float(Distance/Radius); // No slip once the final bounce settles.
             Velocity=FVector(Dir*FMath::Max(0.,Speed-RollDecel*Time),0);
-            break;
+            return Baseline>0 && FMath::Abs(Position.X)>Baseline;
         }
         const double Hit=(Velocity.Z+FMath::Sqrt(Velocity.Z*Velocity.Z+2*Gravity*H))/Gravity;
         const double StepS=FMath::Min(Left,Hit);
@@ -171,5 +172,7 @@ void FPassSpill::Step(FVector2D& Position,float& Height,float Gravity,float Dt)
         Velocity.X*=Retention;
         Velocity.Y*=Retention;
         Bounced=true;
+        if (Baseline>0 && FMath::Abs(Position.X)>Baseline) return true;
     }
+    return false;
 }

@@ -1,6 +1,59 @@
 #include "roster/roster.h"
 #include "fixture.h"
 #include <string_view>
+#include "LooseRace.h"
+
+CORE_TEST(BaselineRebound, "Core.BaselineRebound")
+bool BaselineRebound::RunTest(const FString&) {
+    FMatch Base;
+    Base.Start(-1,119,nullptr,180,false);
+    Base.Gain(0);
+    Base.Live=3;
+    for (auto& P:Base.ActiveAthletes()) P.Lock=10;
+    for (int Sign : {-1,1})
+    for (auto Finish : {EPlay::Shot,EPlay::Dunk})
+    for (int Saver : {-1,1,3})
+    {
+        FMatch M=Base;
+        M.Phase=Finish;
+        const V2 Line(Sign*M.T.Length*.5,1.8);
+        M.A[0].P=Line+V2(Sign*.5,0);
+        M.A[0].Lock=0;
+        M.Ball=Line-V2(Sign*.04,0);
+        M.Z=1.2f;
+        M.ReboundSpot=Line;
+        M.Loose(0,true);
+        LooseRace::Launch(M,FVector(Sign*1.5,0,0));
+        M.Travel(.08f);
+        TestTrue(TEXT("Airborne rebound stays live past the baseline, scorer cannot recover outside"),
+            M.Phase==EPlay::Loose && M.OffCourt(0) && M.Ball!=M.Bound(M.Ball));
+        if (Saver>=0)
+        {
+            M.A[Saver].P=Line-V2(Sign*.1,0);
+            M.A[Saver].Lock=0;
+            M.Travel(.01f);
+            TestTrue(TEXT("Inbounds rebounder can rescue the ball"),M.Phase==EPlay::Carry && M.Owner==Saver);
+        }
+        else
+        {
+            for (int Tick=0;Tick<60 && M.Phase==EPlay::Loose;++Tick) M.Travel(1.f/60);
+            TestTrue(TEXT("Landing beyond the line gives the other team possession"),M.Phase==EPlay::Inbound && M.Team==1);
+        }
+    }
+    // A bounce just inside may cross the plane on its way back up.
+    FMatch M=Base;
+    M.Phase=EPlay::Shot;
+    M.Ball={M.T.Length*.5-.025,1.8};
+    M.Z=.13f;
+    M.Loose(0,true);
+    LooseRace::Launch(M,FVector(1,0,-2));
+    M.Travel(.05f);
+    TestTrue(TEXT("Inbounds bounce remains playable in the air"),
+        M.Spill.Bounced && M.Phase==EPlay::Loose && M.Ball!=M.Bound(M.Ball));
+    M.Travel(.4f);
+    TestTrue(TEXT("Next floor contact is out"),M.Phase==EPlay::Inbound);
+    return passed;
+}
 
 CORE_TEST(PostSize, "Core.PostSize")
 bool PostSize::RunTest(const FString&) {

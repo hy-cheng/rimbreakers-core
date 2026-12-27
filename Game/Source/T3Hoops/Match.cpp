@@ -1532,7 +1532,6 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             if (GatheringLoose)
                 GatheringLoose=!Target.Equals(Ball,.001) || FMath::Abs(Z-HandZ)>.001f;
         }
-        if (!HumanControlled(Owner)) Ball=Bound(Ball);
     }
     else if (Phase == EPlay::Pass)
     {
@@ -1733,7 +1732,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
     }
     else if (Phase == EPlay::Loose)
     {
-        LooseRace::Advance(*this,Spill,Ball,Z,Dt);
+        const bool BallOut=LooseRace::Advance(*this,Spill,Ball,Z,Dt);
         LooseVelocityZ=float(Spill.Velocity.Z);
         ReboundSpot=Goal=LooseRace::Pursuit(*this);
         if (!LooseMove.IsNone()) A[Last].LastFumble.LastBall=Ball;
@@ -1743,7 +1742,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             COURT_REPORT(TEXT("BLOCK DEFLECT id=%d actor=%d live=%.5f alignment=%.5f dx=%.4f dy=%.4f dz=%.4f"),
                 Id,Swat.Player,Live,Delta.GetSafeNormal()|Swat.Swing,Delta.X,Delta.Y,Delta.Z);
         }
-        if (Ball != Bound(Ball))
+        if (BallOut)
         {
             if (Spill.Active() && Last==Spill.Passer) ++A[Last].Turnovers;
             Event(TEXT("LAST TOUCH"), Last);

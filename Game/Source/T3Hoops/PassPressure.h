@@ -61,5 +61,6 @@ struct FPassSpill
     float RollDecel=3.2f, RollRadians=0;
     bool Moving() const { return Footrace || Active(); }
     bool Active() const { return Passer>=0; }
-    void Step(FVector2D& Position,float& Height,float Gravity,float Dt);
+    // True on floor contact beyond an enabled baseline, including a bounce within the tick.
+    bool Step(FVector2D& Position,float& Height,float Gravity,float Dt,double Baseline=0);
 };

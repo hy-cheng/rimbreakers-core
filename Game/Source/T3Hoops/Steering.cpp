@@ -94,23 +94,7 @@ void FMatch::FinishRun(int I,V2 Entry)
         if ((Entry|In)<=T.DriveSpeed) return;
     }
     auto& R=Runout[I];
-    // Reserve the flight, braking stride and landing foot at release.
-    // Keep the speed along the baseline when only its normal runs out of room.
-    const double Air=FHooper::LayLandingS(Phase==EPlay::Dunk ? P.LandingSpan : P.LayFollowSpan);
-    auto Fit=[&](double At,double Speed,double Half)
-    {
-        const double Room=FMath::Max(0.,Half-.35-FMath::Sign(Speed)*At);
-        double Low=0,High=FMath::Abs(Speed);
-        if (High*Air+StopDistance(I,High)<=Room) return Speed;
-        for (int Step=0;Step<12;++Step)
-        {
-            const double Trial=(Low+High)*.5;
-            if (Trial*Air+StopDistance(I,Trial)<=Room) Low=Trial;
-            else High=Trial;
-        }
-        return FMath::Sign(Speed)*Low;
-    };
-    R.Travel={Fit(P.P.X,Entry.X,T.Length*.5),Fit(P.P.Y,Entry.Y,T.Width*.5)};
+    R.Travel=Entry;
     R.Kind=FRunout::Finish;
 }
 
@@ -199,17 +183,10 @@ void FMatch::MoveBy(int I, V2 Delta, double Cap)
 {
     // Catch steps, contact slides and authored strides can bypass the motor.
     // Keep the same inset without snapping a pickup already closer to the line.
-    const bool Protected=ProtectCarrier(I);
-    const bool CpuDrive=I==Owner && !HumanControlled(I) &&
-        (Phase==EPlay::Carry || (Phase==EPlay::Dunk && !Ultimate));
-    if (Protected || CpuDrive)
+    if (ProtectCarrier(I))
     {
         const V2 At=A[I].P;
-        // Authored drives and shoulder slides can bypass steering. Leave
-        // room for the planted foot, including during the final dunk step.
-        const double X=T.Length*.5-.45, Y=T.Width*.5-.35;
-        const V2 Safe=Protected ? HoopsAI::CourtTarget(*this,At+Delta) :
-            V2(FMath::Clamp(At.X+Delta.X,-X,X),FMath::Clamp(At.Y+Delta.Y,-Y,Y));
+        const V2 Safe=HoopsAI::CourtTarget(*this,At+Delta);
         auto Slide=[](double From,double Limit,double& Step,double& Speed)
         {
             if (Step>0 && From+Step>Limit)
@@ -226,9 +203,7 @@ void FMatch::MoveBy(int I, V2 Delta, double Cap)
         Slide(At.X,Safe.X,Delta.X,A[I].Velocity.X);
         Slide(At.Y,Safe.Y,Delta.Y,A[I].Velocity.Y);
     }
-    // A player already outside must still plant and re-enter normally.
-    const bool RunPast=Runout[I].Kind!=FRunout::None && !(Phase==EPlay::Carry && Owner==I) &&
-        (Runout[I].Kind!=FRunout::Finish || OffCourt(I));
+    const bool RunPast=Runout[I].Kind!=FRunout::None && !(Phase==EPlay::Carry && Owner==I);
     auto Limit=[&](V2 At)
     {
         const V2 Court=Bound(At);
