@@ -271,7 +271,8 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     {
         if (Owner!=I) return TEXT("needs ball");
         if (Phase!=EPlay::Carry || Grace>0 || Victims) return TEXT("wait");
-        if (D.MidrangeFade() && !UltimateLaunchSpot(I))
+        if (ShotSetup[I] && BeyondThree(R,P.P.Y)) return TEXT("beyond the arc");
+        if ((ShotSetup[I] || D.MidrangeFade()) && !UltimateLaunchSpot(I))
             return R<D.UltimateMinM ? TEXT("too close") : R>D.UltimateMaxM ? TEXT("too far") : TEXT("no fade room");
         if (K=="ShootingStar" && !UltimateLaunchSpot(I))
             return P.P.X*Hoop.X<=0 ? TEXT("backcourt") : BeyondThree(R,P.P.Y) ? TEXT("too far") : TEXT("too close");
@@ -688,6 +689,7 @@ bool FMatch::UltimateLaunchSpot(int I) const
     {
         const V2 Hoop=Rim(Team);
         const double Range=V2::Distance(A[I].P,Hoop);
+        if (ShotSetup[I] && BeyondThree(Range,A[I].P.Y)) return false;
         return Range>=Data[I].UltimateMinM && Range<=Data[I].UltimateMaxM &&
             UltimateTracks::FadeFits(*this,I,A[I].P,Hoop);
     }
@@ -848,6 +850,8 @@ FString FMatch::UltHint(int I) const
     if (!P.Free())
         return TEXT("FINISH CURRENT MOVE");
     if(D.UltimatePoints && (Victims || Grace>0)) return TEXT("WAIT FOR RECOVERY");
+    if (ShotSetup[I] && BeyondThree(V2::Distance(P.P,Rim(Team)),P.P.Y))
+        return TEXT("MOVE INSIDE THE ARC");
     if (D.MidrangeFade() && !UltimateLaunchSpot(I))
         return D.UltimateTrigger.ToUpper();
     if(D.UltimatePrimary=="ShootingStar" && !UltimateLaunchSpot(I))

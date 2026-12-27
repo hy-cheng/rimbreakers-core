@@ -21,6 +21,7 @@ inline V2 InsideArcTarget(const FMatch &M, V2 At, double Inset)
 inline V2 UltimatePocket(const FMatch &M, int I, V2 At)
 {
     const auto &K = M.Data[I].UltimatePrimary;
+    if (M.ShotSetup[I]) return InsideArcTarget(M,At,M.T.Decision.ArrivalM);
     if (!M.UltimateDunks(K) || K == "SplitLaser") return At;
     if (K != "ShammgodDunk") return InsideArcTarget(M, At, M.T.Decision.ArrivalM);
     // The ordinary arrival margin can consume Tala's entire launch band.
