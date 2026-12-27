@@ -21,6 +21,8 @@ Check the shared reference manifest at `../../../../RimBreakers-References/Manif
 
 Apply [animation QA storage](../../../STUDIO.md#animation-qa-storage) to every artist, reviewer and remote worker. Use a unique OS temporary folder outside Art for intermediate frames, renders and test takes. Set `FLOW_SCRATCH` or direct outputs there explicitly. Remove frames after each verified encode. Between revisions, verify the new takes, check references and clear your superseded recordings, renders and duplicate traces. Track removals throughout the job. At review close retain the final review videos and necessary evidence and clean the remaining scratch. End substantial QA reports with measured retained, removed and remaining scratch sizes by machine, plus paths and reasons for leftovers.
 
+When the owner approves a replacement, remove superseded before/after videos for that motion during the same closeout. Verify the approved film, check references and update affected links first. Keep the approved final and necessary evidence. Report any comparison still required by another review.
+
 ## From idea to recorded play
 
 For gait, make the smallest and largest playable bodies the two acceptance cases. Confirm their sizes in the current roster. Follow each athlete through the same route on and off the ball, at a matched jog and at their own sprint speed. Compare torso, hips, knees, shoe support, heel recovery and ball against the source by movement phase. Let cadence vary with travel and body size. Include a true plant and turn into a new drive as well as a retreat. Keep the six-slot match for context and show the two extremes side by side.
