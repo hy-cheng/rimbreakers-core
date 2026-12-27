@@ -1101,6 +1101,14 @@ struct FMatch
     // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
     bool MayDunk(int I,bool HasContest=false) const
     {
+        const int Preference=Data[I].Style.Dunk;
+        if (Preference<=0) return false;
+        if (Preference<100)
+        {
+            // Same choice for forecasts, the gather and contact. Never advance match RNG.
+            const uint32 Key=HashCombineFast(uint32(Audit.Seed)^0x44554e4bu,uint32(Id)*8u+uint32(I));
+            if (FRandomStream(int32(Key)).FRand()*100.f>=Preference) return false;
+        }
         return Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
     }
     bool InsideDunkArc(V2 At) const

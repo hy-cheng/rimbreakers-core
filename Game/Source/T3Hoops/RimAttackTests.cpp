@@ -401,3 +401,34 @@ bool FRimAttackAIBreakawayTest::RunTest(const FString&)
     UE_LOG(LogTemp,Display,TEXT("RIMTEST ai breakaways at the rim %d/%d"),Finished,Cases);
     return true;
 }
+
+CORE_TEST(FDunkPreferenceTest, "T3.Rules.RimAttack.DunkPreference")
+bool FDunkPreferenceTest::RunTest(const FString&)
+{
+    for (int Human:{0,-1})
+    {
+        auto M=RimAttackFix::Court(Human,119);
+        const int I=M.Owner;
+        RimAttackFix::Place(M,V2(-1,0),1.2,false,5.);
+        auto& D=M.Data[I];
+        D.Finish=110;
+        D.Hidden.Close=100;
+        FCommands C;
+        C.Move=V2(1,0);
+        C.Turbo=C.Shoot=true;
+        const auto Before=M.Choose(I,C);
+        TestTrue(TEXT("Default open dunk"),Before==EFinish::Power || Before==EFinish::Auto);
+        D.Style.Dunk=0;
+        TestTrue(TEXT("Max finish still lays it in"),M.Choose(I,C)==EFinish::Lay && !M.MayDunk(I,true));
+        D.Style.Dunk=50;
+        int Allowed=0;
+        for (M.Id=1;M.Id<=512;++M.Id)
+        {
+            const bool Can=M.MayDunk(I);
+            Allowed+=Can;
+            TestTrue(TEXT("Forecast and launch agree"),Can==M.MayDunk(I,true) && Can==(M.Choose(I,C)!=EFinish::Lay));
+        }
+        TestTrue(TEXT("Half preference produces both choices"),Allowed>200 && Allowed<312);
+    }
+    return true;
+}

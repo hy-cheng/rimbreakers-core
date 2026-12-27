@@ -29,6 +29,12 @@ The rows here are Core's test sample. Live and Circuit each own a `roster/` fold
 
 These are base ratings, not make percentages. A change in public Finish from its roster value carries into Close. A change in public Range carries into Mid and Long. Deep only affects additional distance. Ordinary jumpers then receive catch or pull-up modifiers. Contests, timing and late-clock composure still apply. The same zone lookup drives the release window, AI timing and shot grade. The AI uses Long for screen targets and perimeter coverage, compares Close and Long for rolls, and can move a wing toward the elbow when Mid is at least 15 points better than Long and exceeds Close. Tendencies remain in HeroStyle.
 
+### Dunk preference
+
+Set `Style.Dunk` on a product roster row to an integer from 0 to 100. Omission means 100 and preserves the original eligibility checks. Zero rules out ordinary dunks, including alley-oop dunk catches, even at maximum Finish and Close. Scripted Ultimate finishes keep their own rules.
+
+A value of 40 allows the player to consider a dunk on roughly 40% of possessions. Match seed, possession and player slot fix the decision for human controls, AI and previews. A favorable decision still requires a legal takeoff. The preference changes neither layup accuracy nor shot timing.
+
 | Profile | Close | Mid | Long | Deep |
 | --- | ---: | ---: | ---: | ---: |
 | val_kovacs | 95 | 52 | 30 | 15 |

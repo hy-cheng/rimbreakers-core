@@ -20,6 +20,8 @@ struct FHeroStyle
     float Feed=1;
     float Lob=1;
     // Shot choices
+    // Percent of possessions allowing ordinary dunks when physically eligible.
+    int Dunk=100;
     float Inside=1;
     float Pullup=1;
     float Arc=1;
