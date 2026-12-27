@@ -424,6 +424,14 @@ static int SidelineOutlet(const FMatch &G, const FMatch &M, V2 &At)
     return Show;
 }
 
+// Both off-ball players read the same opening, before the per-seat plans.
+static int PlanOutlets(FMatch &G, const FMatch &M, V2 &Spot)
+{
+    const int Outlet = SidelineOutlet(G, M, Spot);
+    G.Audit.RimCutter = Outlet < 0 ? HoopsAI::OpenRimCutter(G, M) : INDEX_NONE;
+    return Outlet;
+}
+
 static void ExitSideline(FMatch &G, const HoopsAI::FPlanRead &R)
 {
     using namespace HoopsAI;
@@ -827,7 +835,7 @@ void FMatch::ObserveCourt(float Dt)
     HoopsAI::UpdateSet(*this, View);
     HoopsAI::Book::MatchScreenRoles(View,Audit.Set);
     V2 OutletSpot{};
-    const int Outlet = SidelineOutlet(*this, View, OutletSpot);
+    const int Outlet = PlanOutlets(*this, View, OutletSpot);
     if (Harness) ReportDriveKick(*this, View);
     for (int I : Players())
     {
@@ -1314,7 +1322,7 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
 void FMatch::Decide(int I, const FMatch &View, float Dt)
 {
     V2 Spot{};
-    const int Outlet = SidelineOutlet(*this, View, Spot);
+    const int Outlet = PlanOutlets(*this, View, Spot);
     Decide(I, View, Dt, I == Outlet ? &Spot : nullptr);
 }
 
@@ -1557,7 +1565,10 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     const bool PlayedEdge = PlayedHelp || (!RunningSet && !HelpFirst && Handler && PlayAdvantage(*this, Read, Edge));
     const bool Interior = Handler && !P.Post.Backing() && !RunningSet && !PlayedEdge && Edge.Receiver < 0 && !Edge.Beaten &&
         !Edge.Continuation && PlayInterior(Read, N);
-    const bool UsedSetup = !Downhill && !RunningSet && !PlayedEdge && !Interior && Setup(I, View);
+    // The open cutter and the weak-side outlet move together, before an
+    // automatic pick or a second pressure release can fill the same lane.
+    const bool UsedSetup = !Downhill && !RunningSet && !PlayedEdge && !Interior &&
+        (RunRimCut(*this, Read) || Setup(I, View));
     if (!RunningSet && !PlayedEdge && !Interior && !UsedSetup)
     {
         if (Phase == EPlay::Dunk || Phase == EPlay::Shot || Phase == EPlay::Loose)

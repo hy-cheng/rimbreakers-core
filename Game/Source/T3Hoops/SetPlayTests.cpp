@@ -7,6 +7,167 @@
 #include "recast.h"
 #include "fixture.h"
 
+CORE_TEST(FOpenBackcutTest, "T3.Policy.Three.OpenBackcut")
+bool FOpenBackcutTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    // Live 276601974, first free spacing read at 11031. Two defenders on
+    // the wing, an uncovered finisher at the top, one weak-side shooter.
+    const FName Players[] = {"zane", "nour_el_sayed", "mina_takahashi", "saran_batbayar", "kenzo", "roxy"};
+    for (int Side : {0, 1})
+    for (int Flank : {-1, 1})
+    {
+        FMatch M;
+        FName Lineup[6];
+        for (int J : M.Players()) Lineup[J] = Players[(J + 3 * Side) % 6];
+        M.Start(-1, 276601974, Lineup, 300, true);
+        M.ConfigureQuickMatch();
+        const int C = M.First(Side), H = C + 1, W = C + 2, D = M.First(1 - Side);
+        M.Phase = EPlay::Loose;
+        M.Gain(H);
+        M.Live = 184;
+        M.Clock = 8.2f;
+        M.Transition = -1;
+        const V2 Rim = M.Rim(Side), In = Unit(Rim);
+        auto Place = [&](int I, double Depth, double Width, int Mark) {
+            auto &P = M.A[I];
+            P.Cancel();
+            P.P = P.Prev = Rim - In * Depth + V2(0, Flank * Width);
+            P.Velocity = {};
+            P.Mark = Mark;
+            P.Route = ERoute::Space;
+            P.Fuel = M.TurboCapacity(I);
+            M.Plans[I] = {};
+        };
+        Place(C, 7.3, 0, D + 1);
+        Place(H, 1.43, 3.58, D);
+        Place(W, 1.14, -7.21, D + 2);
+        Place(D, 2.42, 1.91, H);
+        Place(D + 1, 1.89, 2.35, C);
+        Place(D + 2, .53, -5.18, W);
+        M.Ball = M.A[H].P;
+        auto &Call = M.Audit.Trio;
+        Call.Id = M.Id;
+        Call.Roller = C;
+        Call.Wing = W;
+        Call.Handler = H;
+        auto &P = M.A[C];
+        auto &Ball = M.A[H];
+        auto &Guard = M.A[D + 1];
+        const V2 Original = Guard.P;
+        const auto Read = [&]() { return OpenRimCutter(M, M); };
+        TestEqual(TEXT("An unmarked finisher beats an automatic pick"), Read(), C);
+        Guard.P = Rim - In * 3.;
+        TestEqual(TEXT("A defender in the seam takes away the run"), Read(), INDEX_NONE);
+        Guard.P = Original;
+        const V2 Corner = M.A[W].P;
+        M.A[W].P = Rim - In * 5.5;
+        TestEqual(TEXT("A teammate standing in the seam also blocks the run"), Read(), INDEX_NONE);
+        M.A[W].P = Corner;
+        const int Selected = M.Selected;
+        M.Selected = C;
+        TestEqual(TEXT("Never move the player's own receiver"), Read(), INDEX_NONE);
+        M.Selected = Selected;
+        M.Plans[C].CalledPick = true;
+        TestEqual(TEXT("A requested screen keeps its screener"), Read(), INDEX_NONE);
+        M.Plans[C].CalledPick = false;
+        Ball.Velocity = Unit(Rim - Ball.P) * 4.;
+        TestEqual(TEXT("Leave the handler's downhill lane clear"), Read(), INDEX_NONE);
+        Ball.Velocity = Unit(Rim - Ball.P) * 1.1;
+        TestEqual(TEXT("Protect the start of the drive before full speed"), Read(), INDEX_NONE);
+        Ball.Velocity = {};
+        const V2 OnBall = M.A[D].P;
+        Guard.P = M.A[D].P = Rim - In * 7. + V2(0, -Flank * 6.);
+        TestEqual(TEXT("A clean path for the handler takes priority"), Read(), INDEX_NONE);
+        Ball.DeadDribble = true;
+        TestEqual(TEXT("After pickup the cutter can use the open lane"), Read(), C);
+        Ball.DeadDribble = false;
+        M.A[D].P = OnBall;
+        Guard.P = Original;
+        M.A[W].Cut = .4f;
+        TestEqual(TEXT("Do not send a second cutter"), Read(), INDEX_NONE);
+        M.A[W].Cut = 0;
+        M.Audit.Set.Trip = M.Id;
+        M.Audit.Set.Phase = 0;
+        TestEqual(TEXT("A live set keeps its jobs"), Read(), INDEX_NONE);
+        M.Audit.Set.Phase = -1;
+        M.Audit.RimCutter = Read();
+        Ball.CrossAge = .18f;
+        M.T.DefaultTiming.BreakResolveS = 1.44f;
+        TestTrue(TEXT("Time the run off a visible move without starting the screen"),
+            RunRimCut(M, {M, C}) && P.Route == ERoute::Space && M.Plans[C].Target == P.P);
+        TestTrue(TEXT("Keep the far corner out of the lane"),
+            RunRimCut(M, {M, W}) && M.Plans[W].Target == M.A[W].P);
+        Ball.CrossAge = .90f;
+        M.Decide(C, M, 1.f / M.T.Decision.Hz);
+        TestTrue(TEXT("Break on the last dribble before the passer is free"),
+            !Ball.Free() && P.Route == ERoute::Backdoor && M.Plans[C].Run && P.Cut > 0 &&
+            Gap(M.Plans[C].Target, Rim) <= M.T.Partner.LaneClearM + .001);
+        Guard.P = Rim - In * 3.;
+        TestEqual(TEXT("A late tag cannot turn a live cut back into a screen"), Read(), C);
+        P.Cut = P.RouteTime = 0;
+        Guard.P = Original;
+        TestEqual(TEXT("No immediate repeat when the run ends"), Read(), INDEX_NONE);
+    }
+    return passed;
+}
+
+CORE_TEST(FBackcutDeliveryTest, "T3.Policy.Three.BackcutDelivery")
+bool FBackcutDeliveryTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    // The wing, rather than the usual roller, is running. The handler is
+    // under pressure and the other two defenders can still take away the lob.
+    const FName Lineup[] = {"ishani_menon", "mina_takahashi", "sina_taufa",
+                            "ji_yeon_park", "amara_okafor", "luana_ferraz"};
+    FMatch M;
+    M.Start(-1, 119, Lineup, 180, true);
+    M.ConfigureQuickMatch();
+    M.Gain(0);
+    M.Live = 8;
+    M.Clock = 10;
+    for (int I : M.Players())
+    {
+        M.A[I].Cancel();
+        M.A[I].Fuel = M.T.MaxTurbo;
+        M.A[I].Velocity = {};
+        M.A[I].P = M.Rim(1) + V2(1, (I % 3 - 1) * 4.);
+    }
+    M.A[0].P = M.Rim(0) - V2(4.8, 3);
+    M.A[0].DeadDribble = true;
+    M.A[3].P = M.A[0].P + V2(.70, .35);
+    M.A[3].Face = Unit(M.A[0].P - M.A[3].P);
+    M.A[3].Fuel = M.Legs.TurboCost;
+    M.BeginJump(3, M.A[3].Face, 1.f / 60, false);
+    M.A[1].P = M.Rim(0) - V2(1, 6);
+    M.A[2].P = M.Rim(0) - V2(4.2, 0);
+    PlanTeam(M, M);
+    M.Audit.Trio.Roller = 1;
+    M.Audit.Trio.Wing = M.Audit.RimCutter = 2;
+    const int Seed = M.DunkRolls.GetCurrentSeed();
+    auto ThrowsLob = [&]() {
+        M.Plans[0] = {};
+        M.Live += 1;
+        Attack(M, FPlanRead(M, 0));
+        const auto &C = M.Plans[0].Edge;
+        return C.Pass && C.Lob && C.PassTarget == 2;
+    };
+    TestFalse(TEXT("A call alone is not a moving target"), ThrowsLob());
+    M.A[2].Velocity = V2(M.Speed(2, true), 0);
+    TestTrue(TEXT("The handler sees the uncovered wing running"), ThrowsLob());
+    const float Floor = M.T.Pass.OopMinForecast;
+    M.T.Pass.OopMinForecast = 1.f;
+    TestFalse(TEXT("The same run cannot bypass a higher forecast requirement"), ThrowsLob());
+    M.T.Pass.OopMinForecast = Floor;
+    M.A[2].Fuel = M.AlleyRules.TurboCost - 1;
+    TestFalse(TEXT("A tired cutter cannot receive a dunk lob"), ThrowsLob());
+    M.A[2].Fuel = M.T.MaxTurbo;
+    M.A[5].P = V2(M.SolveAlleyOop(0, {}, 2).Catch);
+    TestFalse(TEXT("A live help rotation cancels the lob"), ThrowsLob());
+    TestEqual(TEXT("Reads do not spend a dunk roll"), M.DunkRolls.GetCurrentSeed(), Seed);
+    return passed;
+}
+
 CORE_TEST(FSetEntryTest, "T3.Policy.Three.EarlyEntry")
 bool FSetEntryTest::RunTest(const FString &)
 {
