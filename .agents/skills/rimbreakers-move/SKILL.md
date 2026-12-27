@@ -11,6 +11,8 @@ Read `AGENTS.md`, `Art/ART_REVIEW.md` and the playbook (studio reference `../../
 
 ## Storage for every assignment
 
+Check the shared [reference manifest](../../../../RimBreakers-References/Manifest.md) before research. Log every downloaded video immediately, even an unused candidate, with a label, specific animation purpose, source URL or ID, library path and date. Add the useful time range and decision after viewing. Reuse existing originals and record additional purposes. Include the manifest entry in the handoff.
+
 Apply [animation QA storage](../../../STUDIO.md#animation-qa-storage) to every artist, reviewer and remote worker. Use a unique OS temporary folder outside Art for intermediate frames, renders and test takes. Set `FLOW_SCRATCH` or direct outputs there explicitly. Keep final review videos and necessary evidence. At review close clean intermediate renders and remove owned, superseded test recordings after verifying replacements and checking references. End substantial QA reports with measured retained, removed and remaining scratch sizes by machine, plus paths and reasons for leftovers.
 
 ## From idea to recorded play
