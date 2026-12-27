@@ -21,7 +21,7 @@ For gait, make the smallest and largest playable bodies the two acceptance cases
 
 Across all moves, judge hand and ball timing at normal speed. Small gaps and slight finger overlap are fine. Literal contact is optional. Check the impression of control, release or deflection before asking for a correction.
 
-1. Open the weakest existing play first. Resolve a reported time against the first **movie** frame. Inspect all six players through the next step, including anyone off the ball. Record the version and symptom before changing code.
+1. Open the weakest existing play first. Resolve a reported time against the first **movie** frame. Follow the affected player and any interacting opponent through recovery. Save all six simulation slots for replay. Use the two size extremes as the visual acceptance cases for shared movement. Record the version and symptom before changing code.
 2. For a link or local clip run the command below. In PowerShell keep URLs inside single quotes. Inspect the survey and original at full speed. Identify the continuous action and rerun with `--frames FIRST LAST` for that interval. Use `--offline` to require the library.
 
    ```powershell
@@ -37,3 +37,10 @@ Across all moves, judge hand and ball timing at normal speed. Small gaps and sli
 7. Update the movement library, transition cases, lessons and decisions. Run the refresh and tests in the playbook. Give the user a short normal-speed main-game film linked by absolute path, controls or trigger, time cues, what changed and what remains unverified. Identify a work in progress clearly. Keep local builds separate from deployments.
 
 Leave the next agent a reproducible starting point. Store the source ID and exact frame range, gameplay input file and member, simulator and renderer hashes, film path, two reviewer decisions, unchanged controls and any unresolved issue beside the review. Avoid relying on chat history.
+
+## Repeatable two-player review
+
+- Warm the installed game from tip-off when earlier steps, turns or support history can affect the pose. Re-find the action after a simulation change. Save a failing replay before editing and keep a passing control. Run both sizes through the same trigger. If the CPU takes a different route, identify the equivalent event and record its own clock.
+- Compare the source, authored pose and final render at matching phases from entry through recovery. Trace the whole body, both soles, contact and ball at 60 Hz. Measure in the player's facing or travel frame as appropriate. Check what the camera actually shows. For an intermittent fault, identify the first stage that introduces it.
+- Iterate on the weakest phase. Check the assembled revision against the original miss and the unchanged controls. Recheck both ends and cameras. Distinguish footage inspected by eye from automated checks and record any hidden or uncertain intervals.
+- Lead with a short normal-speed side-by-side film of the two sizes with names, action, camera and tick. Include a synchronized source or before/after comparison where useful. Keep the input recipes, compact joint traces, build pins, decisions and viewing cues together. Verify playback and archive hashes before cleanup.
