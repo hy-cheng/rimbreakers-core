@@ -2338,9 +2338,13 @@ void FMatch::Step(float Delta, FCommands Input)
                 Cmd[I].Pass=true;
                 Cmd[I].Move=InputEdge.Move;
                 Cmd[I].PassTarget=InputEdge.PassTarget;
+                Cmd[I].Lob=InputEdge.Lob;
+                Cmd[I].OopHeld=InputEdge.OopHeld;
+                Cmd[I].PlainLob=InputEdge.PlainLob;
             }
             else
             {
+                if (InputEdge.Shoot || InputEdge.ShootHeld) Cmd[I].Move=InputEdge.Move;
                 Cmd[I].Shoot=InputEdge.Shoot;
                 Cmd[I].ShootHeld=InputEdge.ShootHeld;
                 Cmd[I].Release=InputEdge.Release;

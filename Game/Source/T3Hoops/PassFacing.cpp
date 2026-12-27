@@ -97,7 +97,10 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
         TurnState.Cut=HumanControlled(I) && Input.Pass && Input.OopHeld &&
             Input.Lob && !Input.PlainLob && InFrontcourt(P.P) && CutOutlet(PassReceiver);
         TurnState.Lob=Input.Lob && (TurnState.Cut || Input.PlainLob || Receiver.Down || OopDecision(I,PassReceiver,nullptr,Input.Move)!=EOopDecision::Pass);
-        TurnState.PlainLob=Input.PlainLob;
+        // With the dribble picked up, Y still requests a high pass even
+        // when the selected teammate cannot finish an alley-oop.
+        TurnState.PlainLob=Input.PlainLob || (Input.Lob && P.DeadDribble && HumanControlled(I) && !TurnState.Lob);
+        TurnState.Lob|=TurnState.PlainLob;
         TurnState.Aim=Input.Move;
         TurnState.Wrap=FMath::Abs(Angle)>R.WrapDeg;
         TurnState.Left=FMath::Abs(Angle)<=R.ToleranceDeg ? 0 : TurnState.Wrap ? R.WrapS : R.BlendS;

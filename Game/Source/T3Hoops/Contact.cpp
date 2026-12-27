@@ -866,6 +866,11 @@ void FMatch::Act(int I, FCommands C, float Dt)
         }
         return;
     }
+    // A second press can branch out of the fake's recovery. Retain the
+    // dead dribble and stick direction for the planted jumper or fade.
+    if (Has && P.DeadDribble && (C.Shoot || C.Pass) && HumanControlled(I) && P.Pose=="PumpFake" &&
+        P.Lock && !P.Stun && !P.Broken && !P.Whiff && !P.Bowl.StumbleSpan)
+        P.Lock=P.PoseTime=0;
     if (P.Lock)
     {
         if (P.Bowl.StumbleSpan>0) { BowlStep(I,Dt); return; }
