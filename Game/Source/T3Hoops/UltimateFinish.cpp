@@ -39,11 +39,29 @@ static double FadeSide(const FMatch& M,int I)
     return M.Data[I].UltimateMirrored ? -1. : 1.;
 }
 
+static FVector FadeTravel(const FMatch& M,int I,float Age)
+{
+    FVector Root=Sample(FadeRoot,Age);
+    if (const auto* Setup=M.ShotSetup[I])
+    {
+        constexpr int Frames[]={12,24,36,54,73};
+        int K=0;
+        const float At=Age*30;
+        while (K<4 && Frames[K]<At) ++K;
+        const float U=FMath::SmoothStep(K ? float(Frames[K-1]) : 0.f,float(Frames[K]),At);
+        const V2 Step=FMath::Lerp(K ? Setup->Travel[K-1] : V2::ZeroVector,Setup->Travel[K],U);
+        Root.X=Step.X;
+        Root.Y=Step.Y;
+    }
+    return Root;
+}
+
 bool FadeFits(const FMatch& M,int I,V2 Start,V2 Rim)
 {
     const V2 Axis=(Rim-Start).GetSafeNormal(),Right(Axis.Y,-Axis.X);
-    for (const auto& Root : FadeRoot)
+    for (int Frame=0; Frame<int(sizeof(FadeRoot)/sizeof(*FadeRoot)); ++Frame)
     {
+        const FVector Root=M.ShotSetup[I] ? FadeTravel(M,I,Frame/30.f) : FadeRoot[Frame];
         const V2 At=Start+Axis*Root.Y+Right*(Root.X*FadeSide(M,I));
         if (FMath::Abs(At.X)>(M.T.Length-M.T.Body)*.5 || FMath::Abs(At.Y)>(M.T.Width-M.T.Body)*.5) return false;
     }
@@ -64,6 +82,7 @@ static bool InsideArc(const FMatch& M,V2 At,V2 Rim)
 
 double FadeScale(const FMatch& M,int I,V2 Origin,V2 Axis,V2 Rim)
 {
+    if (M.ShotSetup[I]) return 1;
     // Scale the release frame's root offset; the whole take scales by the same share.
     const FVector Root=Sample(FadeRoot,M.Data[I].UltimateTiming.BallRelease);
     const V2 Right(Axis.Y,-Axis.X), Offset=Right*(Root.X*FadeSide(M,I))+Axis*Root.Y;
@@ -80,7 +99,7 @@ double FadeScale(const FMatch& M,int I,V2 Origin,V2 Axis,V2 Rim)
 V2 FadeRelease(const FMatch& M,int I,V2 Start,V2 Rim)
 {
     const V2 Axis=(Rim-Start).GetSafeNormal(), Right(Axis.Y,-Axis.X);
-    const FVector Root=Sample(FadeRoot,M.Data[I].UltimateTiming.BallRelease);
+    const FVector Root=FadeTravel(M,I,M.Data[I].UltimateTiming.BallRelease);
     return Start+(Right*(Root.X*FadeSide(M,I))+Axis*Root.Y)*FadeScale(M,I,Start,Axis,Rim);
 }
 
@@ -115,6 +134,11 @@ void FMatch::SeekFinish(int I,float Age)
     if (P.FinishClip=="DefBite_Luana")
     {
         auto Root=Sample(FadeBite,Age);
+        if (IsPlayer(Caller) && ShotSetup[Caller])
+        {
+            const double U=FMath::SmoothStep(0.f,.42f,Age)-.2*FMath::SmoothStep(.42f,P.FinishLand,Age);
+            Root=FVector(ShotSetup[Caller]->Bite*U,0);
+        }
         if (IsPlayer(Caller)) Root.X*=FadeSide(*this,Caller);
         P.FinishAge=Age;
         P.FinishLift=Root.Z;
@@ -131,7 +155,7 @@ void FMatch::SeekFinish(int I,float Age)
         return;
     }
     FVector Root=Bit ? Sample(BiteRoot,Age) :
-        Data[I].UltimatePrimary=="PivotSpinDunk" ? Sample(PivotRoot,Age) : Sample(FadeRoot,Age);
+        Data[I].UltimatePrimary=="PivotSpinDunk" ? Sample(PivotRoot,Age) : FadeTravel(*this,I,Age);
     const bool Pivot=!Bit && Data[I].UltimatePrimary=="PivotSpinDunk";
     if (!Bit && Data[I].UltimatePrimary=="DoubleSpinFade")
     {
@@ -287,9 +311,8 @@ void FMatch::AdvanceFinish(float Dt)
     {
         if (Release)
         {
-            // Double Helix is mid-range only and always scores two (studio head, 18 Dec).
-            // FadeScale keeps the release inside the arc; the feet are logged as evidence.
-            Points=D.UltimatePoints;
+            // Classic fades are scaled inside the arc. Free step-backs score from the plant.
+            Points=ShotSetup[Owner] ? Value(V2::Distance(P.P,Goal),false,P.P.Y) : D.UltimatePoints;
             if (Harness) UE_LOG(LogTemp,Display,TEXT("ULT FADE release=%.3f,%.3f range=%.3f arc=%.3f corner=%.3f keep=%.3f points=%d"),
                 P.P.X,P.P.Y,V2::Distance(P.P,Goal),ThreeLine(),CornerThreeM,
                 UltimateTracks::FadeScale(*this,Owner,P.FinishOrigin,P.FinishAxis,Goal),Points);
@@ -353,6 +376,18 @@ void FMatch::AdvanceFinish(float Dt)
         const FVector Root=Sample(FadeRoot,At);
         Hand.X=(Hand.X-Root.X*Cut)*FadeSide(*this,Owner);
         Hand.Y-=Root.Y*Cut;
+        if (const auto* Setup=ShotSetup[Owner])
+        {
+            const float Frame=At*30;
+            int K=1;
+            while (K<11 && Setup->Hand[K].Frame<Frame && Setup->Hand[K+1].Frame) ++K;
+            const auto& A0=Setup->Hand[K-1];
+            const auto& A1=Setup->Hand[K];
+            const float Mix=FMath::Clamp((Frame-A0.Frame)/(A1.Frame-A0.Frame),0.f,1.f);
+            const FVector Socket=FMath::Lerp(A0.Position,A1.Position,Mix);
+            const FVector Feet=FadeTravel(*this,Owner,At);
+            Hand=FVector(Feet.X+Socket.X,Feet.Y+Socket.Y,Socket.Z+Feet.Z);
+        }
         const float Fly=FMath::Clamp((Age-U.BallRelease)/(U.ScoreTime-U.BallRelease),0.f,1.f);
         // After the authored release the ball flies the shared shot arc, lifted to at least
         // the jumper's peak from the release spot. Release frame and score time stay authored.

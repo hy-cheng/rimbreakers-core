@@ -225,3 +225,45 @@ bool PluginUltimates::RunTest(const FString&) {
     }
     return passed;
 }
+
+CORE_TEST(FShotSetupClock, "Core.Plugins.ShotSetup")
+bool FShotSetupClock::RunTest(const FString&)
+{
+    const FMatch::FShotSetup Track={
+        {{.1,.1},{.3,.2},{.2,.1},{-.9,-1},{-1,-1.2}}, {-.8,.2},
+        {{0,{.4,.3,1}}, {62,{.1,.3,2.18}}}
+    };
+    for (const int I:{0,3})
+    for (const bool Released:{false,true})
+    {
+        FMatch M;
+        FName Names[]={"mina_takahashi","val_kovacs","dani_reyes","malik","amara_okafor","soraia_vance"};
+        M.Start(-1,119,Names,180,true);
+        RimRoster::Deal(M);
+        M.ConfigureQuickMatch();
+        M.Gain(I);
+        M.Live=M.ControlAt=2;
+        RimRoster::GrantUltimate(M,I,"luana_ferraz");
+        M.ShotSetup[I]=&Track;
+        M.Data[I].UltimateMaxM=8;
+        M.A[I].Meter=M.ChargeCost(I);
+        const V2 Hoop=M.Rim(M.Team),Axis=Hoop.GetSafeNormal();
+        const int J=M.Opponents(I).Last();
+        M.Ball=M.A[I].P=Hoop-Axis*(M.ThreeLine()-.4);
+        M.A[I].Face=Axis;
+        M.A[J].P=M.Ball+Axis;
+        if (!TestTrue(TEXT("Can start inside the arc"),M.Commit(I,{}))) return false;
+        TestTrue(TEXT("No counter or ordinary steal during the sell"),!M.AnswersTell(J) && !M.Window(I));
+        for (int N=0;N<65;++N) M.Travel(1.f/60);
+        if (!TestTrue(TEXT("Setup continues into the shot clock"),M.Phase==EPlay::Shot)) return false;
+        if (Released)
+        {
+            for (int N=0;N<65;++N) M.Travel(1.f/60);
+            TestTrue(TEXT("Plant outside the arc counts for three"),M.Points==M.T.Outside);
+        }
+        M.Clock=0;
+        TestTrue(TEXT("The shot clock only stops a held ball"),M.ShotClockExpired()!=Released &&
+            M.Phase==(Released ? EPlay::Shot : EPlay::Inbound));
+    }
+    return passed;
+}
