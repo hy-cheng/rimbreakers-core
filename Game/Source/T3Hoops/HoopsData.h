@@ -38,6 +38,7 @@ struct FAthleteRow
     float Tier1Gain {};
     float UltimateMinM {};
     float UltimateMaxM {};
+    float UltimatePlantExtraM {}; // Additional gather and takeoff radius for the caller only.
     float UltimateRelayS {};
     float UltimateCatchS {};
     float CinemaRate {};

@@ -933,6 +933,14 @@ struct FMatch
     static constexpr double DunkPlantM=3.0;
     static constexpr double DunkGatherM=2.8;
     bool InsideDunkPlant(V2 At) const { return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM; }
+    double UltimatePlantExtra(int I) const
+    {
+        return FMath::Clamp(double(Data[I].UltimatePlantExtraM),0.,FMath::Max(0.,double(ThreeLine())-DunkPlantM));
+    }
+    bool InsideUltimatePlant(int I,V2 At) const
+    {
+        return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM+UltimatePlantExtra(I);
+    }
     float DunkRunDuration=0, DunkRunAge=0;
     // Accelerate into a running dunk from the incoming catch or stride.
     float DunkRunRamp=0, DunkRunAlong=0;
