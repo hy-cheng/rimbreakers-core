@@ -35,10 +35,10 @@ bool FAIUltimateSpotTest::RunTest(const FString &)
         TestTrue(TEXT("Lob runner clears the corner line"),M.InsideDunkArc(Catch));
 
         const FMatch::FShotSetup Setup{};
-        M.ShotSetup[H]=&Setup;
-        M.Data[H].UltimatePrimary="DoubleSpinFade";
-        M.Data[H].UltimateMinM=2.5f;
-        M.Data[H].UltimateMaxM=8.f;
+        auto Card=*RimRoster::Card(M,H,"luana_ferraz");
+        using A=FUltimateActivation;
+        Card.UltimateActivation={A::EPossession::Offense,A::ERole::Ballhandler,A::EZone::InsideArc,2.5f,8.f};
+        if (!TestTrue(TEXT("Equip shot setup"),RimRoster::Equip(M,H,&Card,&Setup))) return false;
         for (V2 Ray : {-Unit(Hoop), V2(0,1), V2(0,-1)})
         {
             const double Limit=Ray.Y && M.CornerThreeM>0 ? M.CornerThreeM : M.ThreeLine();

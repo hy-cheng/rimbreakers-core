@@ -576,10 +576,11 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             bool Found = false;
             auto Consider = [&](V2 At, bool Top = false) {
                 bool Charged = M.CanAfford(I);
-                if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Charged && Top)
-                    At = M.Bound(Hoop + Unit(At - Hoop) * (R.D.UltimateMaxM - T.Decision.ArrivalM));
-                bool ArcCatch = Charged && R.D.UltimatePrimary == "ApexThree" && Lane(At) > T.Gap &&
-                    M.InFrontcourt(At);
+                const auto Rule = M.ActivationFor(I);
+                if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Charged && Top && Rule.MaxM>0)
+                    At = M.Bound(Hoop + Unit(At - Hoop) * (Rule.MaxM - T.Decision.ArrivalM));
+                bool ArcCatch = Charged && Rule.Zone==FUltimateActivation::EZone::OutsideArc && Lane(At)>T.Gap &&
+                    M.UltimateLocationBlock(I,At)==FMatch::EActivationBlock::None;
                 double Separation = Gap(H.P, At);
                 for (int J : Mates)
                     if (J != I)
@@ -1254,9 +1255,10 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     if (M.CanAfford(I) && (M.Human != M.TeamOf(I) || M.Selected == I))
     {
         // Build the actual stop geometry while the gather is still developing.
-        const double Zone = R.D.UltimateRadiusM - T.Decision.ArrivalM;
         if (R.D.UltimatePrimary == "RimCatch")
         {
+            const auto Rule=M.ActivationFor(I);
+            const double Zone=Rule.MaxM>0 ? FMath::Max(0.f,Rule.MaxM-T.Decision.ArrivalM) : Range;
             // Cover the ball-side shoulder of the paint. CanUltimate decides
             // whether the specific attempt can be stopped from here.
             N.Target = R.Hoop - Dir * FMath::Clamp(Range - B.CushionM, 0., Zone);

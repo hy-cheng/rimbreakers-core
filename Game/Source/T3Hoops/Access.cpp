@@ -19,6 +19,9 @@ bool FMatch::Setup(int I,const FMatch& V)
     auto& D=V.Data[I];
     auto& H=V.A[V.Owner];
     auto& K=D.UltimatePrimary;
+    const auto Rule=V.ActivationFor(I);
+    const bool Outside=Rule.Zone==FUltimateActivation::EZone::OutsideArc;
+    const float MaxRange=Rule.MaxM>0 ? Rule.MaxM : V.T.Length;
     V2 RimAt=V.Rim(V.Team), Axis(FMath::Sign(RimAt.X),0);
     auto Run=[&](V2 At) {
         N.Target=V.Bound(At); N.Urgent=true;
@@ -53,13 +56,13 @@ bool FMatch::Setup(int I,const FMatch& V)
         return true;
     if (Delivery.Mandatory)
         return false;
-    if (Carrying && Full && K=="ShootingStar" && !V.Grace && !V.Victims &&
+    if (Carrying && Full && Outside && Rule.MaxBeyondM>0 && !V.Grace && !V.Victims &&
         !H.Hold && !H.Lay && !V.UltimateLaunchSpot(I) &&
         Deadline(V)>T.Shot.BestLookByS && (P.Caught<T.Partner.HoldS || Gap(P.P,RimAt)>V.ThreeLine()+1.))
     {
         // Aim halfway through the legal band, with room for the delayed read
         // on either side. Preserve the handler's lane on the way up court.
-        const double Radius=V.ThreeLine()+.375;
+        const double Radius=V.ThreeLine()+Rule.MaxBeyondM*.5;
         const double Wide=V.CornerThreeM>0 ? FMath::Min(Radius*.9,double(V.CornerThreeM)) : Radius*.9;
         const double Y=FMath::Clamp(double(P.P.Y),-Wide,Wide);
         return Run(RimAt-Axis*FMath::Sqrt(Radius*Radius-Y*Y)+V2(0,Y));
@@ -91,9 +94,9 @@ bool FMatch::Setup(int I,const FMatch& V)
             const auto Cover = GateCoverage(V, I);
             const bool Flight = V.Phase == EPlay::Dunk || V.Phase == EPlay::Shot;
             const double Range = Gap(Flight ? V.Origin : H.P, RimAt);
-            const double Depth = Gap(P.P, RimAt);
+            const bool InZone = V.UltimateLaunchSpot(I);
             const bool Close = Range <= D.UltimateThreatM;
-            if (Full && Flight && Close && Depth <= D.UltimateRadiusM && V.Rising() &&
+            if (Full && Flight && Close && InZone && V.Rising() &&
                 (P.Plant > 0 || P.Velocity.Size() <= T.PlantSpeed))
             {
                 N.Stance = N.Palm = true;
@@ -111,7 +114,7 @@ bool FMatch::Setup(int I,const FMatch& V)
                 N.Palm = true;
                 return true;
             }
-            if (Close && Depth <= D.UltimateRadiusM && V.Phase == EPlay::Carry)
+            if (Close && InZone && V.Phase == EPlay::Carry)
             {
                 N.Stance = N.Palm = true;
                 N.JumpAt = -1;
@@ -151,8 +154,8 @@ bool FMatch::Setup(int I,const FMatch& V)
         // Keep ordinary contests available until the charge actually lands.
         if (Primed && !Full && !H.Hold && !H.Committed && V.Phase == EPlay::Carry)
         {
-            if ((K == "GateSwat" || K == "RimCatch") && Gap(P.P, RimAt) > D.UltimateRadiusM)
-                return Run(RimAt + Unit(H.P - RimAt) * T.Defense.HelpDepthM);
+            if ((K == "GateSwat" || K == "RimCatch") && !V.UltimateLaunchSpot(I))
+                return Run(UltimatePocket(V,I,RimAt + Unit(H.P - RimAt) * T.Defense.HelpDepthM));
             if (K == "FacingSnatch" && P.Mark == V.Owner)
                 return Run(H.P + (RimAt-H.P).GetClampedToMaxSize(T.HandRange-T.Decision.ArrivalM));
             if (K == "LaneCutOutlet" && Gap(H.P, V.A[Receiver].P) >= D.UltimateMinLengthM)
@@ -165,8 +168,8 @@ bool FMatch::Setup(int I,const FMatch& V)
             // inside on the perceived gather, with a short recovery step.
             const bool High = K == "RimCatch" && V.Phase == EPlay::Carry && !H.Hold &&
                 !H.Committed && !H.Lay && Gap(H.P, RimAt) > T.Arc;
-            const double Depth = High ? D.UltimateRadiusM - T.Decision.ArrivalM : T.Defense.HelpDepthM;
-            V2 At = RimAt + Unit(H.P - RimAt) * Depth;
+            const double Depth = High && Rule.MaxM>0 ? Rule.MaxM - T.Decision.ArrivalM : T.Defense.HelpDepthM;
+            const V2 At = UltimatePocket(V,I,RimAt + Unit(H.P - RimAt) * Depth);
             if (Gap(P.P, At) < (High ? T.Decision.ArrivalM : .85) ||
                 (K == "GateSwat" && Gap(P.P, RimAt) < 2.8))
             { N.Stance=true; N.Palm=true; return true; }
@@ -265,8 +268,10 @@ bool FMatch::Setup(int I,const FMatch& V)
         Probe.Audit.SampleAge = 0;
         Probe.Owner = I;
         Probe.A[I].Meter = V.ChargeCost(I);
-        const double Near = D.UltimateMinM + T.Decision.ArrivalM;
-        const double Far = D.UltimateMaxM - T.Decision.ArrivalM;
+        // Round the authored distances together before projecting a target.
+        const float Margin = FMath::Min(T.Decision.ArrivalM,(MaxRange-Rule.MinM)*.5f);
+        const double Near = Rule.MinM + Margin;
+        const double Far = MaxRange - Margin;
         double Cost = UE_BIG_NUMBER;
         V2 Pocket = P.P;
         auto Consider = [&](V2 SpotAt)
@@ -354,7 +359,7 @@ bool FMatch::Setup(int I,const FMatch& V)
         }
     }
     if (!Carrying && Stage && D.UltimatePoints && !H.Hold && !H.Lay &&
-        (K == "VerticalMonsterDunk" || K == "ApexThree"))
+        (K == "VerticalMonsterDunk" || (Outside && !Rule.MaxBeyondM)))
     {
         // Work off the handler's shoulder toward a legal catch point.
         double Best = UE_BIG_NUMBER;
@@ -363,10 +368,10 @@ bool FMatch::Setup(int I,const FMatch& V)
             for (const auto *Pair : {&T.Partner.SpotsMWing, &T.Partner.SpotsMCorner, &T.Partner.SpotsMDunker})
             {
                 V2 At = Spot(V, *Pair, Side);
-                if (K == "ApexThree" && (!V.OrbitalRange(At)))
+                if (Outside && V.UltimateLocationBlock(I,At)!=EActivationBlock::None)
                     continue;
                 if (K == "VerticalMonsterDunk")
-                    At = RimAt + Unit(At - RimAt) * FMath::Min(Gap(At, RimAt), double(D.UltimateMaxM - T.Decision.ArrivalM));
+                    At = RimAt + Unit(At - RimAt) * FMath::Min(Gap(At, RimAt), double(MaxRange - T.Decision.ArrivalM));
                 const double PassM = Gap(At, H.P);
                 if (PassM <= T.Pass.OpenM || V.Bound(At) != At)
                     continue;
@@ -492,7 +497,7 @@ bool FMatch::Setup(int I,const FMatch& V)
             // Receive in the live scoring band on the weak side. The
             // carrier still checks pressure and exposure on the catch.
             const V2 Wing = Spot(V, T.Partner.SpotsMWing, int(Weak));
-            return Run(UltimatePocket(V, I, RimAt + Unit(Wing - RimAt) * (D.UltimateMaxM - T.Decision.ArrivalM)));
+            return Run(UltimatePocket(V, I, RimAt + Unit(Wing - RimAt) * (MaxRange - T.Decision.ArrivalM)));
         }
         return false;
     }
@@ -549,7 +554,7 @@ bool FMatch::Setup(int I,const FMatch& V)
     if (Feed && Waiting && Delivery.Open &&
         (Other.UltimatePrimary != "SplitLaser" ||
          V.Live - V.Takeaway + Delivery.Flight + T.Decision.PerceptionS < Other.UltimateWindowS) &&
-        (Other.UltimatePrimary != "VerticalMonsterDunk" || Gap(Delivery.End, RimAt) <= Other.UltimateMaxM))
+        (Other.UltimatePrimary != "VerticalMonsterDunk" || V.UltimateLocationBlock(Partner,Delivery.End)==EActivationBlock::None))
     {
         return PassToPartner();
     }
@@ -644,9 +649,9 @@ bool FMatch::Setup(int I,const FMatch& V)
         // Preserve the minimum pass length. Space away from the lane
         // defender while the roller gets inside the catch radius.
         const V2 Wing = Unit(P.P - RimAt);
-        const double Depth = FMath::Max(double(D.UltimateMinM + T.Decision.ArrivalM),
+        const double Depth = FMath::Max(double(Rule.MinM + T.Decision.ArrivalM),
             Gap(Mate.P, RimAt) + D.UltimateMinLengthM);
-        const double TargetDepth = FMath::Clamp(Gap(P.P, RimAt), double(D.UltimateMinM + T.Decision.ArrivalM), Depth);
+        const double TargetDepth = FMath::Clamp(Gap(P.P, RimAt), double(Rule.MinM + T.Decision.ArrivalM), Depth);
         return Run(UltimatePocket(V, I, RimAt + Wing * TargetDepth));
     }
     if(K=="SplitLaser" && V.Live-V.Takeaway<D.UltimateWindowS && P.P.X*Axis.X<0)
@@ -659,15 +664,17 @@ bool FMatch::Setup(int I,const FMatch& V)
         // wing behind a defender. Stop searching if no swept route improves it.
         auto BandGap = [&](V2 At) {
             const double Range = Gap(At, RimAt);
-            if (V.UltimateDunks(K) &&
-                (!V.InsideDunkArc(At) || !V.UltimateNear(I, Range)))
+            const auto Why = V.UltimateLocationBlock(I,At);
+            if (Why==EActivationBlock::TooFar) return Range-MaxRange;
+            if (Why==EActivationBlock::TooClose && Rule.Zone!=FUltimateActivation::EZone::StrictInsideArc)
+                return Rule.MinM-Range;
+            if (Why!=EActivationBlock::None || !V.UltimateNear(I,Range))
             {
                 const V2 Goal = UltimatePocket(V, I, RimAt + Unit(At - RimAt) *
-                    FMath::Max(double(Range), double(D.UltimateMinM + T.Decision.ArrivalM)));
+                    FMath::Max(double(Range), double(Rule.MinM + T.Decision.ArrivalM)));
                 return double(Gap(At, Goal));
             }
-            if (K == "ShammgodDunk") return 0.;
-            return FMath::Max3(double(D.UltimateMinM) - Range, Range - D.UltimateMaxM, 0.);
+            return 0.;
         };
         double Best = BandGap(P.P);
         V2 Target = P.P;

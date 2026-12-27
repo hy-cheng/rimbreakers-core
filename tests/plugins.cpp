@@ -226,6 +226,172 @@ bool PluginUltimates::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(PluginActivation, "Core.Plugins.Activation")
+bool PluginActivation::RunTest(const FString&) {
+    using A = FUltimateActivation;
+    using Side = A::EPossession;
+    using Role = A::ERole;
+    using Zone = A::EZone;
+    using Basket = A::EBasket;
+    using Block = FMatch::EActivationBlock;
+    struct Count : FMatchPlugin {
+        int calls = 0;
+        bool Ultimate(FMatch&, int) override { ++calls; return true; }
+    };
+    for (const char* court : {"", "Court_Scale85_Test"})
+    for (int side : {0,1}) {
+        FMatch m;
+        m.Start(-1,119,nullptr,180,true,court,3);
+        m.ConfigureQuickMatch();
+        const int i=m.First(side), j=m.First(1-side);
+        m.Gain(i);
+        m.Live=m.ControlAt=2;
+        auto& counter=static_cast<Count&>(m.Attach(std::make_unique<Count>(),1<<i));
+        FAthleteRow card;
+        card.UltimatePrimary=FMatchPlugin::Custom;
+        card.UltimatePoints=2;
+        card.UltimateActivation={Side::Offense,Role::Ballhandler,Zone::InsideArc,2.5f,8.f};
+        if (!TestTrue("A card with no special-cased mechanic can use a zone",RimRoster::Equip(m,i,&card))) return false;
+        auto& rule=m.Data[i].UltimateActivation;
+        auto& p=m.A[i];
+        p.Meter=m.ChargeCost(i);
+        const V2 hoop=m.Rim(side),axis=hoop.GetSafeNormal();
+        const double radius=m.ThreeLine();
+        p.P=hoop-axis*radius;
+        TestTrue("On the three-point line counts as inside",m.CanFireUltimate(i,{}));
+        m.Phase=EPlay::Pass;
+        TestFalse("An airborne pass leaves no ballhandler",m.CanFireUltimate(i,{}));
+        m.Phase=EPlay::Carry;
+        p.P-=axis*.01;
+        TestFalse("No callback past the line",m.Commit(i,{}));
+        TestTrue("Blocked attempts preserve the full charge",counter.calls==0 && m.CanAfford(i));
+        TestEqual("HUD reason and hint share the same rejection",m.UltimateBlocker(i,{}),FString("beyond the arc"));
+        TestEqual("HUD direction",m.UltHint(i),FString("MOVE INSIDE THE ARC"));
+        p.P=hoop-axis*2.49;
+        TestEqual("The range is measured from the basket",m.UltimateStartBlock(i),Block::TooClose);
+        p.P=hoop-axis*2.5;
+        TestTrue("Inclusive minimum",m.CanFireUltimate(i,{}));
+        rule.Zone=Zone::StrictInsideArc;
+        p.P=hoop-axis*radius;
+        TestEqual("Strictly inside excludes the stripe",m.UltimateStartBlock(i),Block::OutsideArc);
+        if (m.CornerThreeM>0 && m.CornerThreeM<radius) {
+            for (double wing : {-1.,1.}) {
+                p.P=hoop+V2(0,wing*m.CornerThreeM);
+                TestFalse("Strict corner edge",m.UltimateLaunchSpot(i));
+                rule.Zone=Zone::InsideArc;
+                TestTrue("Ordinary corner edge",m.UltimateLaunchSpot(i));
+                p.P.Y+=wing*.01;
+                TestFalse("The cut corner is outside even inside the full circle",m.UltimateLaunchSpot(i));
+                rule={Side::Offense,Role::Ballhandler,Zone::OutsideArc};
+                rule.MaxBeyondM=.50f;
+                p.P.Y=wing*(m.CornerThreeM+.51);
+                TestEqual("Depth uses the painted straight corner",m.UltimateStartBlock(i),Block::PastBand);
+                rule={Side::Offense,Role::Ballhandler,Zone::StrictInsideArc};
+            }
+        }
+        rule={Side::Offense,Role::Ballhandler,Zone::OutsideArc};
+        p.P=hoop-axis*radius;
+        TestFalse("Outside does not include the stripe",m.UltimateLaunchSpot(i));
+        rule.ArcMarginM=1;
+        p.P=hoop-axis*(radius-1);
+        TestTrue("The optional inner margin includes its endpoint",m.UltimateLaunchSpot(i));
+        p.P+=axis*.01;
+        TestFalse("Beyond the inner margin",m.UltimateLaunchSpot(i));
+        rule={Side::Offense,Role::Ballhandler,Zone::Anywhere,0,2};
+        p.P=hoop-axis*2;
+        TestTrue("Inclusive maximum",m.UltimateLaunchSpot(i));
+        p.P-=axis*.01;
+        TestEqual("Outside the range",m.UltimateStartBlock(i),Block::TooFar);
+        rule.ManualZone=Zone::Frontcourt;
+        TestFalse("CPU keeps its band",m.CanFireUltimate(i,{}));
+        m.Human=side; m.Selected=i; m.Cpu[i]=false;
+        TestTrue("An explicit press exception replaces the band",m.CanFireUltimate(i,{}));
+        p.P={};
+        TestEqual("Half court is still short",m.UltimateStartBlock(i),Block::Backcourt);
+        p.P=axis*.01;
+        TestTrue("First step over half court",m.CanFireUltimate(i,{}));
+        m.Gain(i+1);
+        TestEqual("A manual override cannot change roles",m.UltimateStartBlock(i),Block::NeedsBall);
+        rule={Side::Offense,Role::OffBall,Zone::Frontcourt};
+        TestTrue("Off-ball teammate",m.CanFireUltimate(i,{}));
+        m.Gain(i);
+        TestEqual("Off-ball excludes the handler",m.UltimateStartBlock(i),Block::HasBall);
+        m.Gain(j);
+        TestEqual("Possession follows the team with the ball",m.UltimateStartBlock(i),Block::OnDefense);
+        rule={Side::Defense,Role::Any,Zone::Paint,0,0,Basket::Own};
+        p.P=-hoop;
+        TestTrue("Defensive paint at either end",m.CanFireUltimate(i,{}));
+        p.P.Y=m.KeyHalfWidthM+.01;
+        TestEqual("Beside the key",m.UltimateStartBlock(i),Block::OutsidePaint);
+        p.P=-axis*(m.T.Length*.5-m.KeyLengthM-.01);
+        TestEqual("Beyond the foul line",m.UltimateStartBlock(i),Block::OutsidePaint);
+        p.P=-hoop;
+        rule.Basket=Basket::Opponent;
+        TestFalse("Actor's scoring end differs from the ball team's basket",m.CanFireUltimate(i,{}));
+        rule.Basket=Basket::Attacking;
+        TestTrue("Attacking rim is the defended hoop on defense",m.CanFireUltimate(i,{}));
+        m.Gain(i);
+        TestEqual("Defensive trigger on offense",m.UltimateStartBlock(i),Block::OnOffense);
+        rule.Possession=Side::Either;
+        TestFalse("The attacking hoop changed ends",m.CanFireUltimate(i,{}));
+        p.P=hoop;
+        TestTrue("A legal press spends once",m.Commit(i,{}) && counter.calls==1 && m.Charge(i)==0);
+    }
+    return passed;
+}
+
+CORE_TEST(PluginEquip, "Core.Plugins.Equip")
+bool PluginEquip::RunTest(const FString&) {
+    using A=FUltimateActivation;
+    FMatch m;
+    Open(m);
+    auto card=*RimRoster::Card(m,0,"luana_ferraz");
+    card.UltimateActivation={A::EPossession::Offense,A::ERole::Ballhandler,A::EZone::InsideArc,2.5f,8.f};
+    const FMatch::FShotSetup setup{};
+    const auto athlete=m.Data[0].Id;
+    if (!TestTrue("Combo",RimRoster::Equip(m,0,&card,&setup))) return false;
+    struct DealProbe : FMatchPlugin {
+        const FMatch::FShotSetup* track = nullptr;
+        float maxM = 0;
+        void Read(FMatch& view,int i) override {
+            track=view.ShotSetup[i];
+            maxM=view.Data[i].UltimateActivation.MaxM;
+        }
+    };
+    auto& probe=static_cast<DealProbe&>(m.Attach(std::make_unique<DealProbe>(),1));
+    Run(m,3);
+    TestTrue("Delayed CPU court sees the same track and rule",probe.track==&setup && probe.maxM==8);
+    card.UltimateActivation={};
+    TestFalse("Missing rule on a stock move",RimRoster::Equip(m,0,&card));
+    card.UltimateActivation=m.Data[0].UltimateActivation;
+    card.UltimateActivation.MaxM=1;
+    TestFalse("Reject a reversed band",RimRoster::Equip(m,0,&card));
+    TestFalse("Unknown donor",RimRoster::GrantUltimate(m,0,"missing"));
+    TestTrue("Rejected swap is atomic",m.Data[0].UltimateActivation.MaxM==8 && m.ShotSetup[0]==&setup);
+    TestTrue("Donor swap",RimRoster::GrantUltimate(m,0,"amara_okafor"));
+    TestTrue("Grant replaces restrictions and removes the setup",m.Data[0].Id==athlete && !m.ShotSetup[0] &&
+        m.Data[0].UltimateActivation.Possession==A::EPossession::Defense &&
+        m.Data[0].UltimateActivation.Basket==A::EBasket::Own && m.Data[0].UltimateActivation.MaxM==7);
+    card.UltimateActivation.MaxM=8;
+    TestTrue("Re-equip",RimRoster::Equip(m,0,&card,&setup));
+    TestFalse("Orphan setup",RimRoster::Equip(m,0,nullptr,&setup));
+    TestTrue("Lock clears every field",RimRoster::Equip(m,0,nullptr) && !m.HasUltimate(0) &&
+        !m.Data[0].UltimateActivation.Configured() && !m.ShotSetup[0] && m.Data[0].Id==athlete);
+    TestFalse("Invalid slot",RimRoster::Equip(m,-1,&card));
+    for (const char* json : {"null","{}",R"({"Possession":"Defense","Role":"Ballhandler"})",
+        R"({"Possession":"Offense","Zone":"Inherit"})",R"({"Possession":"Offense","Zone":"Unknown"})",
+        R"({"Possession":"Offense","Max":8})",R"({"Possession":"Defense","MaxM":"8"})",
+        R"({"Possession":"Either","ArcMarginM":1})",R"({"Possession":"Either","MinM":-1})"}) {
+        FAthleteRow bad;
+        TSharedPtr<FJsonObject> row;
+        if (!TestTrue("Parse test row",FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(
+                FString::Printf(TEXT("{\"UltimateActivation\":%s}"),json)),row))) return false;
+        LoadCard(bad,*row);
+        TestFalse("Malformed card does not grant a wider rule",bad.UltimateActivation.Valid());
+    }
+    return passed;
+}
+
 CORE_TEST(FShotSetupClock, "Core.Plugins.ShotSetup")
 bool FShotSetupClock::RunTest(const FString&)
 {
@@ -243,9 +409,10 @@ bool FShotSetupClock::RunTest(const FString&)
         M.ConfigureQuickMatch();
         M.Gain(I);
         M.Live=M.ControlAt=2;
-        RimRoster::GrantUltimate(M,I,"luana_ferraz");
-        M.ShotSetup[I]=&Track;
-        M.Data[I].UltimateMaxM=8;
+        auto Card=*RimRoster::Card(M,I,"luana_ferraz");
+        using A=FUltimateActivation;
+        Card.UltimateActivation={A::EPossession::Offense,A::ERole::Ballhandler,A::EZone::InsideArc,2.5f,8.f};
+        if (!TestTrue("Equip setup on a different player",RimRoster::Equip(M,I,&Card,&Track))) return false;
         M.A[I].Meter=M.ChargeCost(I);
         const V2 Hoop=M.Rim(M.Team),Axis=Hoop.GetSafeNormal();
         const int J=M.Opponents(I).Last();

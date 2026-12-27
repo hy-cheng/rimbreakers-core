@@ -11,6 +11,52 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "TrioMotion.h"
+
+namespace RimBridge {
+// Reject an explicit, malformed restriction instead of silently widening the card.
+inline bool ReadActivation(FUltimateActivation& Rule, const FJsonValue& Value) {
+    if (Value.Type != EJson::Object || !Value.ObjVal) return false;
+    using A = FUltimateActivation;
+    Rule = {};
+    for (const auto& Field : Value.ObjVal->Values) {
+        if (!Field.Value) return false;
+        const auto& Name = Field.Key;
+        const auto& V = *Field.Value;
+        if (Name == "MinM") { if (!V.TryGetNumber(Rule.MinM)) return false; }
+        else if (Name == "MaxM") { if (!V.TryGetNumber(Rule.MaxM)) return false; }
+        else if (Name == "ArcMarginM") { if (!V.TryGetNumber(Rule.ArcMarginM)) return false; }
+        else if (Name == "MaxBeyondM") { if (!V.TryGetNumber(Rule.MaxBeyondM)) return false; }
+        else if (V.Type != EJson::String) return false;
+        else if (Name == "Possession") {
+            if (V.StrVal == "Offense") Rule.Possession = A::EPossession::Offense;
+            else if (V.StrVal == "Defense") Rule.Possession = A::EPossession::Defense;
+            else if (V.StrVal == "Either") Rule.Possession = A::EPossession::Either;
+            else return false;
+        } else if (Name == "Role") {
+            if (V.StrVal == "Any") Rule.Role = A::ERole::Any;
+            else if (V.StrVal == "Ballhandler") Rule.Role = A::ERole::Ballhandler;
+            else if (V.StrVal == "OffBall") Rule.Role = A::ERole::OffBall;
+            else return false;
+        } else if (Name == "Basket") {
+            if (V.StrVal == "Attacking") Rule.Basket = A::EBasket::Attacking;
+            else if (V.StrVal == "Opponent") Rule.Basket = A::EBasket::Opponent;
+            else if (V.StrVal == "Own") Rule.Basket = A::EBasket::Own;
+            else return false;
+        } else if (Name == "Zone" || Name == "ManualZone") {
+            auto& Zone = Name == "Zone" ? Rule.Zone : Rule.ManualZone;
+            if (V.StrVal == "Anywhere") Zone = A::EZone::Anywhere;
+            else if (V.StrVal == "Frontcourt") Zone = A::EZone::Frontcourt;
+            else if (V.StrVal == "Paint") Zone = A::EZone::Paint;
+            else if (V.StrVal == "InsideArc") Zone = A::EZone::InsideArc;
+            else if (V.StrVal == "StrictInsideArc") Zone = A::EZone::StrictInsideArc;
+            else if (V.StrVal == "OutsideArc") Zone = A::EZone::OutsideArc;
+            else if (V.StrVal == "Inherit") Zone = A::EZone::Inherit;
+            else return false;
+        } else return false;
+    }
+    return Rule.Configured() && Rule.Valid();
+}
+}
 #include "generated_data_loader.inl"
 #include "parity_data_loader.inl"
 #include "trio_loader.inl"
@@ -103,6 +149,10 @@ inline bool ReadRoster(const FString& Path, void (*Read)(FAthleteRow&, const FJs
         Read(Row, *Item->ObjVal);
         FString Name = Item->ObjVal->GetStringField(TEXT("Name"));
         if (Name.IsEmpty()) Name = Row.Id.ToString();
+        if (!Row.UltimateActivation.Valid()) {
+            std::fprintf(stderr, "[RimBridge] Invalid UltimateActivation for %s in %s\n", *Name, *Path);
+            return false;
+        }
         const FName Key(Name);
         if (Row.Id.IsNone()) Row.Id = Key;
         if (Item->ObjVal->HasField(TEXT("Hidden"))) SetRatingBase(Row);

@@ -42,7 +42,7 @@ if(BUILD_SIMULATION)
     if(BUILD_TESTING)
         add_executable(gameplay_tests tests/gameplay.cpp tests/plugins.cpp "${loader}")
         add_dependencies(gameplay_tests core_match)
-        foreach(suite IN ITEMS TrioIntegration PassPressure AIHelpDefense AIScreens
+        foreach(suite IN ITEMS TrioIntegration PassPressure AIHelpDefense AIScreens AIUltimateSpot
                                SetPlay HeavyLegs RimAttack DriveRace)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
@@ -56,6 +56,7 @@ if(BUILD_SIMULATION)
         target_link_libraries(gameplay_tests PRIVATE match_engine)
         add_test(NAME match.gameplay COMMAND gameplay_tests
             Core.Downcourt Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
+            Core.Plugins.Activation Core.Plugins.Equip Core.Plugins.ShotSetup T3.Policy.Three.UltimateSpot
             T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline
             T3.Trio.Integration.Regulation T3.Trio.Integration.ReleaseAndSuddenDeath
