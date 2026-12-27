@@ -13,6 +13,6 @@ For studio work also follow the [workspace rules](STUDIO.md) and [repository gui
 
 ## Animation storage
 
-For every animation research video you download, immediately label it in the shared [reference manifest](../RimBreakers-References/Manifest.md) with its source, saved path and the specific movement or question it was collected for. Follow the studio rules below for reuse and review.
+For every animation research video you download, immediately label it in the shared reference manifest at `../RimBreakers-References/Manifest.md` with its source, saved path and the specific movement or question it was collected for. Follow the studio rules below for reuse and review.
 
 Every animation lead, artist, reviewer and delegated worker on every machine must follow [animation cleanup](STUDIO.md#animation-qa-storage). Include it in each assignment. Generate intermediate frames and test takes in unique OS temporary storage outside Art. Keep final review videos and necessary evidence. Clean up intermediate renders when review ends and remove superseded test recordings after verifying replacements and references. Report storage used, removed and left behind after substantial QA runs.
