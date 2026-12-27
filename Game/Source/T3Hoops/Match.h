@@ -621,7 +621,7 @@ struct FMatch
     EShotShape LiveShape() const { return Fading ? EShotShape::Fade : EShotShape::Plain; }
     FVector ShotPoint(float U) const { return ShotArc(Owner,Origin,Goal,U,Scoop,Bank,LiveShape(),ShotSocketOffset); }
     // Orbital Three: the ball in her hands through the leap, then the shot arc from the release.
-    static constexpr float OrbitalJumpM = 2.f;
+    static constexpr float OrbitalJumpM = 1.5f;
     float OrbitalLift(float At) const;
     FVector OrbitalBall(float At) const;
     float HandGap(int J,const FHooper& Q,FVector Before,FVector AfterBall,bool Fade,float& Gap) const;
