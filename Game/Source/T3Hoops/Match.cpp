@@ -1296,6 +1296,18 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
     else if (Phase == EPlay::Carry)
     {
         auto &P = A[Owner];
+        if (P.CrossShot.Side)
+        {
+            const auto& X=P.CrossShot;
+            const float U=X.Age/X.Span;
+            Dribbling=true;
+            DribbleBeat={FMath::Frac(.5f+U),X.Side>0,X.Side<0,1.f/X.Span};
+            if (U>=.5f) P.Left=X.Side<0;
+            const V2 Across(-P.Face.Y,P.Face.X);
+            Ball=Bound(P.P+P.Face*.38+Across*(X.Side*.42*(2*U-1)));
+            Z=.12f+FMath::Square(2*U-1);
+            return;
+        }
         const V2 CatchPoint=Ball;
         const float CatchZ=Z;
         if (ReactionBall(Owner,Dt,Direct)) { HandleBeat={}; Dribbling=false; return; }
@@ -2314,6 +2326,25 @@ void FMatch::Step(float Delta, FCommands Input)
         {
             if (!Cpu[I]) Cmd[I]=LateActions[I].Edge;
             LateActions[I]={};
+        }
+        // A cancelled crossover has spent the dribble. Preserve pass aim
+        // and shot edges, but never replay movement or a second skill.
+        if (P.CrossShot.Released && !P.CrossShot.Side && I==Owner && Phase==EPlay::Carry)
+        {
+            const auto InputEdge=Cmd[I];
+            Cmd[I]={};
+            if (InputEdge.Pass)
+            {
+                Cmd[I].Pass=true;
+                Cmd[I].Move=InputEdge.Move;
+                Cmd[I].PassTarget=InputEdge.PassTarget;
+            }
+            else
+            {
+                Cmd[I].Shoot=InputEdge.Shoot;
+                Cmd[I].ShootHeld=InputEdge.ShootHeld;
+                Cmd[I].Release=InputEdge.Release;
+            }
         }
         CommitSprint(I,Cmd[I],Dt);
         // The dribble read judges every defender by the stick and turbo it was given, before

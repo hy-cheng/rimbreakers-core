@@ -295,7 +295,7 @@ FCommands FMatch::Steer(int I, float Dt)
     auto &P = A[I];
     auto &Plan = Plans[I];
     FCommands C;
-    if (I == Selected && !Basics)
+    if (P.CrossShot.Side || (I == Selected && !Basics))
         return C;
     if (OffCourt(I) || (I==Owner && Phase==EPlay::Carry && Plan.PlantJumper &&
         Plan.Id==Id && Plan.Owner==I && P.Free())) return C;

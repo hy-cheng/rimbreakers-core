@@ -103,6 +103,14 @@ struct FHandleLoss
 enum class EMidDrive : uint8 { None, Euro, Running, Contact };
 struct FHooper
 {
+    struct FCrossShot
+    {
+        static constexpr float Span=.40f;
+        V2 Step{};
+        float Age=0;
+        int Side=0;
+        bool Released=false;
+    } CrossShot;
     FGuardState GuardState;
     struct FResponse
     {
@@ -250,13 +258,14 @@ struct FHooper
     }
     bool Free() const
     {
-        return !Post.Drop && !Post.Hook && !Throw.Left && !Down && !CrossAge && !Extra && !Lay && !Swipe &&
+        return !CrossShot.Side && !Post.Drop && !Post.Hook && !Throw.Left && !Down && !CrossAge && !Extra && !Lay && !Swipe &&
             Lock <= 0 && Air <= 0 && Reach <= 0 &&
                Hold <= 0;
     }
     void Cancel()
     {
         SigMove={}; SigId=NAME_None; SigBuffered=false;
+        CrossShot={};
         StickCross=DoubleSide=0;
         DrivingCross=false;
         CrossEntryMps={};
@@ -1027,6 +1036,8 @@ struct FMatch
     V2 Lead(const FHooper &Q) const;
     const TArray<float>& PickWindows(bool Lob,bool Bounce,bool Jump) const;
     FPostRules PostRules;
+    float PostEdge(int I,int Defender) const;
+    float PostYield(int I,int Defender) const;
     bool PostUp(int I,const FCommands& C,float Dt);
     struct FPassFacing
     {

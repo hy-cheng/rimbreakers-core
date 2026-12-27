@@ -681,6 +681,7 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
             Goal=PassBoundary::Target(*this,Q.P+Q.Velocity.GetSafeNormal()*LeadM);
     }
     ReleaseLane=ReadRelease(I,Goal,Overhead,Jump && HighOutlet); // Capture lockdown while still carrying.
+    ReleaseLane.ToSeal=Q.Route==ERoute::PostSeal && Q.RouteTime>0;
     if (Jump && HighOutlet) ReleaseLane.Lift=FPassRelease::OverheadLift;
     Origin=Ball=ReleaseLane.Hand;
     Phase=EPlay::Pass;

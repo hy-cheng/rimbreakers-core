@@ -16,6 +16,7 @@ struct FPassRelease
     static constexpr float StandingWindup=.20f;
     static constexpr int MismatchInches=8;
     bool Standing=false;
+    bool ToSeal=false; // Receiver's route is consumed when the ball leaves the passer.
     float Arc(float U) const { return Standing ? .43f*FMath::Sin(PI*U) : 0.f; }
     static constexpr bool Mismatch(int Passer,int Defender)
     {

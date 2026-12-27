@@ -2,6 +2,89 @@
 #include "fixture.h"
 #include <string_view>
 
+CORE_TEST(PostSize, "Core.PostSize")
+bool PostSize::RunTest(const FString&) {
+    for (int team : {0,1}) {
+        auto station = [&](int height, int guard, int power, bool blocked=false) {
+            FMatch m;
+            m.Start(0, 1, nullptr, 300, false);
+            const int i = team * 3, j = 3 - i;
+            m.Live = 3;
+            m.Gain(i);
+            const V2 in = m.Rim(team).GetSafeNormal();
+            for (int k : m.Players()) m.A[k].P = {0, double(k)};
+            auto& p = m.A[i];
+            p.P = p.Prev = m.Ball = m.Rim(team) - in * 3.6;
+            p.Face = -in;
+            p.Mark = j;
+            const V2 start = m.A[j].P = p.P + in * m.T.Gap;
+            if (blocked) m.A[j+1].P = start + in * m.T.Body;
+            m.Data[i].Hidden.CourtInches = height;
+            m.Data[j].Hidden.CourtInches = guard;
+            m.Data[i].Power = power;
+            m.Data[j].Power = 70;
+            FCommands c;
+            c.Post = true;
+            for (int tick=0; tick<72; ++tick)
+                TestTrue("Hold for two bumps", m.PostUp(i,c,1.f/60));
+            TestTrue("Still in contact", p.Post.Contact == j);
+            return (m.A[j].P - start) | in;
+        };
+        const double big=station(81,70,70), same=station(76,76,70), small=station(70,81,70);
+        const double strong=station(70,81,85), weak=station(81,70,55), wall=station(81,70,85,true);
+        std::printf("Post team %d, two bumps (m): big %.4f same %.4f small %.4f strong %.4f weak %.4f wall %.4f\n",
+                    team,big,same,small,strong,weak,wall);
+        TestTrue("Size affects actual displacement", big > same && same > small && small > 0);
+        TestTrue("Same class is neutral", station(79,84,70) == same && station(72,69,70) == same);
+        TestTrue("Power dominates size", strong > big && weak == 0);
+        TestTrue("Cannot push through another player", wall == 0);
+    }
+    return passed;
+}
+
+CORE_TEST(CrossShot, "Core.CrossShot")
+bool CrossShot::RunTest(const FString&) {
+    constexpr float dt = 1.f / 60;
+    for (int side : {-1, 1}) for (bool tap : {false, true}) {
+        FMatch m;
+        m.Start(0, 1, nullptr, 300, false);
+        m.Live = 3;
+        m.Gain(0);
+        m.Selected = 0;
+        auto& p = m.A[0];
+        for (int j : m.Players()) m.A[j].P = {-6, double(j)};
+        p.P = p.Prev = m.Ball = m.Rim(0) - V2(6, 0);
+        p.Face = {1, 0};
+        m.Dribbling = true;
+        FCommands c;
+        c.Shoot = c.ShootHeld = true;
+        c.Move = {0, double(side)};
+        for (int i = 0; i < 24; ++i) {
+            c.Shoot = i == 0;
+            c.Release = tap && i == 3;
+            c.ShootHeld = !tap || i < 3;
+            m.Act(0, c, dt);
+            m.Travel(dt);
+            TestTrue("Bounce precedes the meter", p.CrossShot.Side == side && !p.Hold &&
+                     p.ShotCue() == EShotCue::None);
+        }
+        TestTrue("Plant on requested side", p.P.Y * side > .8 && p.Left == (side < 0));
+        m.Act(0, c, dt);
+        TestTrue("Release selects pickup", !p.CrossShot.Side && p.DeadDribble &&
+                 (tap ? p.Hold == 0 : p.ShotCue() == EShotCue::Jumper));
+        if (tap) {
+            const auto plant = p.P;
+            m.Act(0, c, dt);
+            TestTrue("No restart from pickup", p.P == plant && !p.Hold);
+            c.Shoot = c.ShootHeld = true;
+            c.Move = {};
+            m.Act(0, c, dt);
+            TestTrue("Can shoot after pickup", p.Hold && !p.CrossShot.Side);
+        }
+    }
+    return passed;
+}
+
 // Isolate the downcourt steal from release-hand and error-roll scenarios.
 CORE_TEST(Downcourt, "Core.Downcourt")
 bool Downcourt::RunTest(const FString&) {

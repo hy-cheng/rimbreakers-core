@@ -200,8 +200,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
         !Q.Air && (Dir|N)<-.65 && !Q.Broken)
     {
         P.Post.Contact=Hit;
-        const float Edge=Data[I].Power-Data[Hit].Power;
-        const double Yield=FMath::Clamp(.22f+.028f*Edge,0.f,1.f);
+        const double Yield=PostYield(I,Hit);
         const double Push=(Len-Near)*Yield*FMath::Min(1.f,3.f*P.Post.Impact());
         const V2 To=Bound(Q.P+Dir*Push);
         bool Room=Push>0 && V2::Distance(To,Q.P+Dir*Push)<.0001;
@@ -693,6 +692,94 @@ void FMatch::ReadCarryTurn(int I,FCommands& C,float Dt)
     }
 }
 
+// A lateral shot is one last live bounce. No shot clock or grade starts
+// until the ball is picked up, and a released button never auto-fires.
+static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
+{
+    auto& P=M.A[I];
+    auto& X=P.CrossShot;
+    if (!X.Side)
+    {
+        if (!C.Shoot || !M.Dribbling || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
+            C.Post || C.Pass || C.Pick || C.Ultimate || C.SigHeld || C.Stance || P.RimPress>0 ||
+            M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin) return false;
+        const V2 To=M.Rim(M.Team)-P.P;
+        if (To.Size()<=M.DunkLimits.RimAttackM) return false;
+        const V2 Forward=To.GetSafeNormal(), Across(-Forward.Y,Forward.X);
+        const double Width=FMath::Clamp(M.Speed(I,true)*.18, .85, 1.25);
+        int Side=0;
+        if (M.HumanControlled(I))
+        {
+            const double Lateral=C.Move|Across;
+            if (FMath::Abs(Lateral)<.55 || FMath::Abs(C.Move|Forward)>.55) return false;
+            Side=Lateral<0 ? -1 : 1;
+        }
+        else
+        {
+            const auto& Plan=M.Plans[I];
+            if (Plan.FollowFake || Plan.Hold<M.T.ReadTime || M.Choose(I,C)!=EFinish::Jumper ||
+                FMath::Min(M.Time,M.Clock)<Plan.Hold+X.Span+.2f || P.Caught<.45f ||
+                M.Live-P.LastCross<M.T.CooldownS) return false;
+            // Only spend a dribble on a committed jumper if the new shoulder
+            // actually opens separation, including the second defender.
+            auto Space=[&](V2 At)
+            {
+                double Gap=4;
+                for (int J:M.Opponents(I))
+                    if (!M.A[J].Down) Gap=FMath::Min(Gap,V2::Distance(M.A[J].P,At));
+                return Gap;
+            };
+            double Best=Space(P.P)+.28;
+            if (Best>2.1) return false;
+            for (int Sign:{-1,1})
+            {
+                const V2 End=M.Bound(P.P+Across*(Sign*Width));
+                const double Gap=Space(End);
+                if (Gap>Best && V2::Distance(End,M.Rim(M.Team))<=M.T.Shot.OrdinaryThreeMaxM)
+                {
+                    Best=Gap;
+                    Side=Sign;
+                }
+            }
+            if (!Side) return false;
+        }
+        X.Step=M.Bound(P.P+Across*(Side*Width))-P.P;
+        if (X.Step.Size()<.55) return false;
+        X.Side=Side;
+        P.Face=Forward;
+        P.LastCross=M.Live;
+        P.Sprinting=false;
+        M.CatchDribbleAvailable=false;
+        M.HandleBeat={};
+        M.ShieldBounce={};
+        M.CarryTurn={};
+    }
+    X.Released|=C.Release;
+    if (X.Age>=X.Span-UE_KINDA_SMALL_NUMBER)
+    {
+        const bool Pickup=X.Released;
+        X={};
+        X.Released=Pickup;
+        P.Velocity={};
+        P.DeadDribble=true;
+        P.RimPress=0;
+        if (!Pickup)
+        {
+            FCommands Shot;
+            Shot.Shoot=Shot.ShootHeld=true;
+            M.HandleShot(I,Shot,Dt);
+        }
+        return true;
+    }
+    const float Next=FMath::Min(X.Span,X.Age+Dt);
+    const double Progress=FMath::SmoothStep(0.f,X.Span,Next)-FMath::SmoothStep(0.f,X.Span,X.Age);
+    const V2 Before=P.P;
+    X.Age=Next;
+    M.Sweep(I,X.Step*Progress,Dt);
+    if (X.Side && Dt>0) P.Velocity=(P.P-Before)/Dt;
+    return true;
+}
+
 void FMatch::Act(int I, FCommands C, float Dt)
 {
     auto &P = A[I];
@@ -707,6 +794,8 @@ void FMatch::Act(int I, FCommands C, float Dt)
     // The passer advances the cut once per tick, independent of slot order.
     if (Phase==EPlay::Carry && I==PassReceiver && IsTeammate(I,Owner) &&
         A[Owner].Throw.Cut && A[Owner].Throw.Left>0 && P.Free()) return;
+    if (P.CrossShot.Side && (!Has || P.Down || P.Stun || P.Lock)) P.CrossShot={};
+    if (Has && LivePlay() && CrossIntoShot(*this,I,C,Dt)) return;
     if (C.Pass && TryJumpPass(I,C)) return;
     if (P.JumpPassAge>=0 && (P.Throw.Left>0 || P.JumpPassAge<P.JumpPassLandS)) return;
     if (!P.Air) P.JumpBlocked=false;

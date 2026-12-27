@@ -1,6 +1,23 @@
 #include "PostUp.h"
+#include "HeightGroups.h"
 #include "Match.h"
 #include "Misc/ConfigCacheIni.h"
+
+// Each height tier is worth three Power, so strength still wins a
+// seven-point mismatch even across the full small-to-large range.
+float FMatch::PostEdge(int I,int Defender) const
+{
+    const auto& ARow=Data[I];
+    const auto& DRow=Data[Defender];
+    const int AHeight=ARow.CourtInches(), DHeight=DRow.CourtInches();
+    const int Tiers=AHeight>0 && DHeight>0 ? CourtHeight::Tier(AHeight)-CourtHeight::Tier(DHeight) : 0;
+    return ARow.Power-DRow.Power+3.f*Tiers;
+}
+
+float FMatch::PostYield(int I,int Defender) const
+{
+    return FMath::Clamp(.22f+.028f*PostEdge(I,Defender),0.f,1.f);
+}
 
 void FPostRules::Load()
 {
@@ -149,7 +166,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
             { Mark=J; Best=Gap.Size(); }
         }
     }
-    const float Advantage=Mark<0 ? 0.f : Data[I].Power-Data[Mark].Power;
+    const float Advantage=Mark<0 ? 0.f : PostEdge(I,Mark);
     const float Rate=FMath::Clamp(R.BaseMps+R.PerPowerMps*(Advantage+(P.SigMove==SigMoves::EMove::Post ? SigMoves::Edges().PostPower : 0.f)),R.MinMps,R.MaxMps);
     // Load, drive the hips through contact, then recover before the next bounce.
     if (Mark>=0 && V2::Distance(A[Mark].P,P.P)<=T.Gap+.18 &&

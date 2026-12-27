@@ -93,6 +93,7 @@ static FHooper PublicPose(const FHooper &P)
         Q.GroundRate=P.GroundRate; Q.RunIn=P.RunIn;
         Q.LayLeft=P.LayLeft; Q.LeadTurbo=P.LeadTurbo;
     }
+    Q.CrossShot=P.CrossShot;
     Q.Hold = P.Hold;
     Q.Committed = P.Committed;
     Q.Broken = P.Broken;
