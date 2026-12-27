@@ -66,7 +66,7 @@ if(BUILD_SIMULATION)
             T3.Policy.Help.Possessions T3.Policy.Help.VisibleRun
             T3.Policy.Help.RotateAndRelease T3.Policy.Help.StayHome T3.Policy.Help.KickRecovery
             T3.Policy.Help.SharedCoverage T3.Policy.Help.BlindAndCalled T3.Policy.Help.ApproachingPick
-            T3.Policy.Screens.PressBreak T3.Policy.Screens.PressureOutlet
+            T3.Policy.Screens.PressBreak T3.Policy.Screens.PressureOutlet T3.Policy.Screens.SinglePressure
             T3.Policy.Screens.SwingAfterEscape T3.Policy.Screens.PassWindow
             T3.Policy.Screens.HumanCall T3.Policy.Screens.ContactExits
             T3.Policy.Screens.PressureAndCall T3.Policy.Screens.NearHipOnCatch

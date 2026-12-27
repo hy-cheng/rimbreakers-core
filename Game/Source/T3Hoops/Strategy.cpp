@@ -937,7 +937,11 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
         G.Containment.Age>=M.T.Decision.PerceptionS;
     // On a live recovery the short outlet can move while the rebounder
     // lands. The handler still has to come down and regain control.
-    const bool Relief=!Late && !Double;
+    const bool Press=M.Audit.Trio.BackcourtPress && !Double;
+    // Keep one teammate on the pick and one in a passing lane. The late
+    // advance routes would otherwise pull the screener off the approach.
+    if (Press && I!=H) return false;
+    const bool Relief=!Late && !Double && !Press;
     if (Ball.Air && (!Relief || I==H)) return false;
     if (Relief && !OutletPressure(M)) return false;
     // The advance timer is advisory. A pinned guard still needs a short
@@ -1013,7 +1017,9 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
         if (!M.CanReceive(J) || !M.A[J].Free() || Gap(M.A[J].P,Ball.P)<2.) continue;
         for (bool Jump:{false,true})
         {
-            if (Jump && !Double) break;
+            // A single defender can take away the low release at the
+            // sideline. Price the high flight with the same safety checks.
+            if (Jump && !Double && !Press) break;
             const auto Pass=R.DeliveryTo(J, nullptr,Jump ? G.JumpPassReleaseS() : -1.f,Jump);
             if (!Pass.Open || !Pass.LiveLane || Pass.Unsafe || Pass.Value<0 ||
                 (!Jump && !Pass.ExchangeLane) || Pass.Risk>M.T.Pass.MaxRisk) continue;
