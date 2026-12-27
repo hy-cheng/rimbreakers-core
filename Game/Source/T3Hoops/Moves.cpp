@@ -384,12 +384,12 @@ bool FMatch::Commit(int I, V2 Move)
         DunkRunRamp=DunkRunAlong=0;
         DunkRunBend=V2::ZeroVector;
         const auto& Kind=D.UltimatePrimary;
-        if (UltimateDunks(Kind) && Kind!="BlindGlassLob" && Kind!="SplitLaser" && !InsideDunkPlant(P.P))
+        if (UltimateDunks(Kind) && Kind!="BlindGlassLob" && Kind!="SplitLaser" && !InsideUltimatePlant(I,P.P))
         {
             // A running pickup just outside the circle can finish the live
             // bounce. Requiring a fresh full dribble for the last few
             // centimetres would brake a sprint to walking pace.
-            const double Run=V2::Distance(P.P,Goal)-DunkGatherM;
+            const double Run=V2::Distance(P.P,Goal)-(DunkGatherM+UltimatePlantExtra(I));
             const V2 Forward=(Goal-P.P).GetSafeNormal();
             const float Closing=float(Entry|Forward),SpeedIn=float(Entry.Size());
             const float Short=Kind=="PivotSpinDunk" || Kind=="UpAndUnder" ? 0.f :

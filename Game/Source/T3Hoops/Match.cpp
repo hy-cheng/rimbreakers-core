@@ -1133,7 +1133,8 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             DunkRunAge=DunkRunDuration;
         const float U=DunkRunAge/DunkRunDuration;
         P.Face=(Goal-Origin).GetSafeNormal();
-        V2 Target=FMath::Lerp(Origin,Goal-P.Face*DunkGatherM,double(U));
+        const double Gather=DunkGatherM+UltimatePlantExtra(Owner);
+        V2 Target=FMath::Lerp(Origin,Goal-P.Face*Gather,double(U));
         if (DunkRunPickup)
         {
             const double Radius=V2::Distance(Target,Goal);
@@ -1144,7 +1145,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         {
             // Integrate a constant change in speed, then cruise. Recompute
             // from the rounded travel time so the last step stays full.
-            const double Travel=V2::Distance(Origin,Goal)-DunkGatherM;
+            const double Travel=V2::Distance(Origin,Goal)-Gather;
             const double Cruise=(Travel-.5*DunkRunAlong*DunkRunRamp)/(DunkRunDuration-.5*DunkRunRamp);
             const double RampTime=FMath::Min(DunkRunAge,DunkRunRamp);
             const double Weight=RampTime*(1.-.5*RampTime/DunkRunRamp);
@@ -1198,7 +1199,8 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
     auto RejectPlant=[&]()
     {
         if (!GroundedDunk || (InsideDunkArc(A[Owner].P) &&
-            (Elapsed<DunkFlight::Path(*this).Takeoff || InsideDunkPlant(A[Owner].P)))) return false;
+            (Elapsed<DunkFlight::Path(*this).Takeoff ||
+             (Ultimate && Caller==Owner ? InsideUltimatePlant(Owner,A[Owner].P) : InsideDunkPlant(A[Owner].P))))) return false;
         if (AlleyProbe!=EAlleyProbe::Off) AlleyProbe=EAlleyProbe::Ripped;
         else
         {
@@ -1237,7 +1239,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             const V2 Step=AutoDrive && !Swing ? Carrier.Velocity*(Dt*(1.+Ratio+Ratio*Ratio)/3.) :
                 (Carrier.Velocity+Next)*(.5*Dt);
             const V2 At=Carrier.P+Step;
-            if ((Drive && InsideDunkPlant(At) && V2::Distance(At,Goal)>=.55) ||
+            if ((Drive && InsideUltimatePlant(Owner,At) && V2::Distance(At,Goal)>=.55) ||
                 (Pass && InFrontcourt(At)) || (K=="ApexThree" && OrbitalRange(At)))
             {
                 Carrier.Velocity=Next;

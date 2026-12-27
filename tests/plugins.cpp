@@ -189,5 +189,39 @@ bool PluginUltimates::RunTest(const FString&) {
     }
     TestFalse("A dealt deck has nothing left to run", solo.Plugins.Any(3));
     TestFalse("An unknown card grants nothing", RimRoster::GrantUltimate(m, 1, "nobody") || m.HasUltimate(1));
+    // Same six seats and approach with a stock or extended Ultimate card.
+    for (const char* Kit:{"val_kovacs","sina_taufa"})
+    for (int Side:{0,1})
+    for (float Extra:{0.f,1.4f})
+    {
+        FMatch M;
+        const int I=3*Side;
+        Open(M,119);
+        M.Gain(I);
+        M.Live=M.ControlAt=M.Takeaway=2;
+        if (!RimRoster::GrantUltimate(M,I,Kit)) return false;
+        M.A[I].Meter=M.ChargeCost(I);
+        M.Human=Side;
+        M.Selected=I;
+        M.Cpu[I]=false;
+        M.Data[I].UltimatePlantExtraM=Extra;
+        const V2 Hoop=M.Rim(Side),Axis=Hoop.GetSafeNormal();
+        M.Ball=M.A[I].P=M.A[I].Prev=Hoop-Axis*5.5;
+        M.A[I].Face=Axis;
+        M.A[I].Velocity={};
+        for(int J:M.Teammates(I)) M.A[J].P=Hoop-Axis*1.5+V2(0,J==I+1?-2:2);
+        for(int J:M.Opponents(I)) M.A[J].P=-Hoop+Axis*2+V2(0,(J%3-1)*2);
+        TestFalse(TEXT("Ordinary dunks retain the normal plant"),M.InsideDunkPlant(Hoop-Axis*4.));
+        TestFalse(TEXT("No teammate inherits reach"),M.InsideUltimatePlant(I+1,Hoop-Axis*4.));
+        TestFalse(TEXT("Card limit applies beyond the gather"),M.InsideUltimatePlant(I,Hoop-Axis*(3.1+Extra)));
+        if (!TestTrue(TEXT("Long approach commits"),M.Commit(I,{}))) return false;
+        for (int Tick=0;Tick<240 && M.Phase!=EPlay::Dunk;++Tick) M.Travel(1.f/60);
+        // The last planted stride carries the player inward after the gather.
+        const double Launch=V2::Distance(M.Origin,Hoop);
+        TestTrue(TEXT("Launch reflects the extra reach"),M.Phase==EPlay::Dunk &&
+            Launch>1.8+Extra && Launch<2.3+Extra);
+        for (int Tick=0;Tick<240 && M.Phase==EPlay::Dunk;++Tick) M.Travel(1.f/60);
+        TestTrue(TEXT("Plant survives until the finish"),M.Score[Side]==2);
+    }
     return passed;
 }
