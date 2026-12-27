@@ -1532,6 +1532,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             if (GatheringLoose)
                 GatheringLoose=!Target.Equals(Ball,.001) || FMath::Abs(Z-HandZ)>.001f;
         }
+        if (!HumanControlled(Owner)) Ball=Bound(Ball);
     }
     else if (Phase == EPlay::Pass)
     {
