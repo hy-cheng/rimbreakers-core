@@ -48,7 +48,7 @@ Leave the next agent a reproducible starting point. Store the source ID and exac
 
 - Warm the installed game from tip-off when earlier steps, turns or support history can affect the pose. Re-find the action after a simulation change. Save a failing replay before editing and keep a passing control. Run both sizes through the same trigger. If the CPU takes a different route, identify the equivalent event and record its own clock.
 - Compare the source, authored pose and final render at matching phases from entry through recovery. Trace the whole body, both soles, contact and ball at 60 Hz. Measure in the player's facing or travel frame as appropriate. Check what the camera actually shows. For an intermittent fault, identify the first stage that introduces it.
-- Iterate on the weakest phase. Check the assembled revision against the original miss and the unchanged controls. Recheck both ends and cameras. Distinguish footage inspected by eye from automated checks and record any hidden or uncertain intervals.
+- Keep verification short. Use the saved inputs and joint traces to isolate the weakest phase. Reuse one focused set of clips for both reviewers, covering the original miss, its recovery and an unchanged control on both ends and cameras. Expand the set only for a specific visible issue. Record what was seen, what was measured and which moments were hidden.
 - Lead with a short normal-speed side-by-side film of the two sizes with names, action, camera and tick. Include a synchronized source or before/after comparison where useful. Keep the input recipes, compact joint traces, build pins, decisions and viewing cues together. Verify playback and archive hashes before cleanup.
 
 ## Driving out of a move
