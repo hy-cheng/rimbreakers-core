@@ -229,7 +229,7 @@ bool FSetEntryTest::RunTest(const FString &)
             const auto Pass=Read.Delivery();
             TestTrue(TEXT("Wing is available for a safe exchange only"),
                 Pass.Receiver==Wing && Pass.Open && Pass.ExchangeLane && !Pass.Unsafe &&
-                !Pass.Mandatory && !Pass.Cut && !Pass.CreatesUltimate &&
+                !Pass.Mandatory && !Pass.Cut &&
                 !Pass.OpenPoints && Pass.OpenEV<=0 && Pass.KickEV<=0);
             RunSet(Other,Read);
             TestTrue(TEXT("Keep the post entry instead of swinging away from it"),

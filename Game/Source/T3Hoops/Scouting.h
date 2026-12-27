@@ -225,7 +225,6 @@ struct FDelivery
     float Risk = 1, Flight = 0, Value = -1;
     bool Lob = false, Mandatory = false, Unsafe = false, Open = false, Cut = false;
     V2 End{};
-    bool CreatesUltimate = false;
     int Receiver = -1;
     int OpenPoints = 0; // Safe ordinary catch and release before the deadline.
     bool LiveLane = false; // Reachable catch clear of the observed defensive motion.

@@ -520,8 +520,11 @@ void PlanPressBreak(FMatch &G, const FMatch &M)
 {
     auto &Call = G.Audit.Trio;
     Call.BackcourtPress = false;
-    if (!G.MadePossession || M.Phase != EPlay::Carry ||
-        (M.A[M.Owner].P | M.Rim(M.Team)) >= 0) return;
+    if (M.Phase != EPlay::Carry || M.InFrontcourt(M.A[M.Owner].P)) return;
+    // The tip and a stalled recovery need the same help as an inbound.
+    // Give a live run its outlet window before recalling the screener.
+    if (!G.MadePossession && (G.BackcourtLeft < 0 || G.BackcourtLeft > FMatch::AdvanceLimitS - 2 ||
+        Transition(M))) return;
     const int D = PickGuard(M);
     if (D < 0 || !Pressed(M, D, M.T.Pass.OpenM + M.T.Pass.RiskBufferM)) return;
     Call.BackcourtPress = true;

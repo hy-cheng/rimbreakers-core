@@ -231,11 +231,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             return;
         }
     }
-    const auto &Kit = M.Data[M.Owner];
-    const bool PrepareTell = Kit.UltimatePoints &&
-        M.Charge(M.Owner) >= M.ChargeCost(M.Owner) * T.Ability.PrimeFraction;
-    const bool ShowPick = !Drive && !Transition(M) && ((!Call.Screens && Range <= B.SetRangeM &&
-        Range > T.Defense.HelpInM) || (PrepareTell && Gap(M.A[H.Mark].P, H.P) <= T.HandRange));
+    const bool ShowPick = !Drive && !Transition(M) && !Call.Screens && Range <= B.SetRangeM && Range > T.Defense.HelpInM;
     // A failed advance still needs a short outlet and another screen.
     // Flash to the rim only after the ball has reached the frontcourt.
     const bool Deep = Range > B.SetRangeM + B.SpaceM;
@@ -261,7 +257,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     }
     const auto Bias = FPlayerTendency::Read(M,I);
     const auto& Style=R.D.Style;
-    const bool Personal=Bias.Hero && !Drive && !Reset && !Double && !Screening && !PrepareTell;
+    const bool Personal=Bias.Hero && !Drive && !Reset && !Double && !Screening;
     // Use the weak side of the current formation, never plant in the
     // handler's driving lane or on top of the other outlet.
     V2 Pocket=Home;
@@ -289,7 +285,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
         M.Live-Call.Started>=B.SwingS && M.InFrontcourt(H.P) &&
         Range>T.Defense.HelpInM && Range<=B.SetRangeM+B.LaneClearM &&
         H.Velocity.Size()<T.DriveSpeed && Gap(M.A[H.Mark].P,H.P)<=M.DefenseRules.EngageM;
-    const bool ReadyPick = Stalled || Call.Passes || M.Live - Call.Started >= B.ProbeS || PrepareTell || Bias.EarlyPick(M,I);
+    const bool ReadyPick = Stalled || Call.Passes || M.Live - Call.Started >= B.ProbeS || Bias.EarlyPick(M,I);
     const bool NeedOutlet = Reset || Double;
     const bool CanHelp = Roller && (!NeedOutlet || (!M.BlockedAttempt && HasScreenOutlet(M, I)));
     // If the ball is stalled, let the designated roller help before
@@ -419,7 +415,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     }
     // Give both outlets a chance to separate before pulling the high
     // receiver back to the ball. A call or live pressure needs help now.
-    const bool Spread = High && !Screening && !Reset && !PrepareTell && !Drive &&
+    const bool Spread = High && !Screening && !Reset && !Drive &&
         !Transition(M) && Call.Id == M.Id && !Call.Passes && M.Live - Call.Started < B.ProbeS &&
         Deadline(M) > T.Shot.BestLookByS && Gap(M.A[H.Mark].P,H.P) > T.Pass.PressureM;
     if (Spread)
@@ -499,7 +495,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
                     // Score the actual left-handed shooting pocket as well as the catch.
                     V2 Facing = Unit(Hoop - At);
                     V2 Left = At - Unit(Across(Facing) + Facing) * .8;
-                    if (!M.CanAfford(I) && M.Bound(Left) == Left &&
+                    if (M.Bound(Left) == Left &&
                         FMath::Min(LineGap(Q.P, At, Left), LineGap(M.A[H.Mark].P, At, Left)) > T.Gap)
                     {
                         const float EV = CatchShotPoints(M, I, Left);
@@ -574,13 +570,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             P.Side = Weak;
             double Best = -UE_BIG_NUMBER;
             bool Found = false;
-            auto Consider = [&](V2 At, bool Top = false) {
-                bool Charged = M.CanAfford(I);
-                const auto Rule = M.ActivationFor(I);
-                if ((R.D.UltimatePrimary == "UpAndUnder" || R.D.UltimatePrimary == "BreakawaySwing") && Charged && Top && Rule.MaxM>0)
-                    At = M.Bound(Hoop + Unit(At - Hoop) * (Rule.MaxM - T.Decision.ArrivalM));
-                bool ArcCatch = Charged && Rule.Zone==FUltimateActivation::EZone::OutsideArc && Lane(At)>T.Gap &&
-                    M.UltimateLocationBlock(I,At)==FMatch::EActivationBlock::None;
+            auto Consider = [&](V2 At) {
                 double Separation = Gap(H.P, At);
                 for (int J : Mates)
                     if (J != I)
@@ -601,8 +591,6 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
                     Merit += T.Pass.ValueOpen;
                 if (Available && At==Pocket && ClearLane && Free>T.Gap)
                     Merit += 1.35;
-                if (Space && ArcCatch)
-                    Merit += Charged ? R.D.UltimatePoints : T.Pass.ValueCreateSkill;
                 if ((!Found && Space) || Merit > Best)
                 {
                     Found = Space;
@@ -613,7 +601,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             Consider(Home);
             if (Available && Pocket!=Home) Consider(Pocket);
             Consider(Spot(M,B.SpotsMWing,Weak));
-            Consider(Spot(M,B.SpotsMTop,Weak),true);
+            Consider(Spot(M,B.SpotsMTop,Weak));
             Consider(Far);
             if (RelocateArc)
             {
@@ -793,11 +781,6 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
     float At = 0, Other = 0;
     V2 Move, Partner;
     N.JumpAt = -1;
-    if (R.Ultimate())
-    {
-        N.Edge.Ultimate = true;
-        return true;
-    }
     // Show a hand even if a teammate owns the leap or a swat is out of reach.
     const auto& Shooter=M.A[M.Owner];
     if (R.P.Free() && Gap(R.P.P,Shooter.P)<=M.T.HandRange+M.T.Decision.ArrivalM &&
@@ -1077,7 +1060,6 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     auto &P = G.A[I];
     auto &N = G.Plans[I];
     auto &H = M.A[M.Owner];
-    const auto Mates = M.Teammates(I);
     int Mark = P.Mark;
     const auto &Call = M.Audit.Trio;
     if (P.Free())
@@ -1252,29 +1234,6 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     double Range = Gap(H.P, R.Hoop), Error = Gap(P.P, R.Hoop);
     V2 Dir = Unit(R.Hoop - H.P);
     bool OnBall = Mark == M.Owner;
-    if (M.CanAfford(I) && (M.Human != M.TeamOf(I) || M.Selected == I))
-    {
-        // Build the actual stop geometry while the gather is still developing.
-        if (R.D.UltimatePrimary == "RimCatch")
-        {
-            const auto Rule=M.ActivationFor(I);
-            const double Zone=Rule.MaxM>0 ? FMath::Max(0.f,Rule.MaxM-T.Decision.ArrivalM) : Range;
-            // Cover the ball-side shoulder of the paint. CanUltimate decides
-            // whether the specific attempt can be stopped from here.
-            N.Target = R.Hoop - Dir * FMath::Clamp(Range - B.CushionM, 0., Zone);
-            N.Urgent = Error > Zone;
-            N.Palm = true;
-            P.Route = ERoute::Recover;
-            return;
-        }
-        if (R.D.UltimatePrimary == "LaneCutOutlet" && !OnBall && Range < B.HelpOutM)
-        {
-            N.Target = (R.Hoop + H.P) * .5;
-            N.Urgent = true;
-            N.Palm = true;
-            return;
-        }
-    }
     // A committed gather can be visible before a jump is reachable.
     // Protect the near side without abandoning a spaced shooter on a live dribble.
     if (M.Phase==EPlay::Carry && Range<4.2 && Error<4.4 && RimProtection::Elite(M,I) &&
@@ -1334,14 +1293,6 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         if (Outside || Sag)
             Cushion=FMath::Max(Cushion,double(B.CushionM)-B.ShooterTrimM*Threat);
         N.PullUpRisk=Threat;
-        for (int J : Mates)
-        {
-            const auto &Anchor = M.Data[J];
-            if (Anchor.UltimatePrimary == "GateSwat" &&
-                M.Charge(J) >= M.ChargeCost(J) * T.Ability.PrimeFraction &&
-                Range > Anchor.UltimateThreatM && Gap(M.A[J].P, R.Hoop) < Anchor.UltimateThreatM)
-                Cushion = FMath::Min(Cushion, GateCoverage(M, J).PressureM);
-        }
         // Close the gap to create legal steal opportunities without changing reach.
         if (Lead >= 4 && M.Time <= 90 && Range >= M.DunkLimits.RimAttackM)
             Cushion = FMath::Min(Cushion, double(Profile.LockSpotM));
@@ -1436,14 +1387,6 @@ void Guard(FMatch &G, const FPlanRead &R, float)
             const V2 Lane = FMath::ClosestPointOnSegment2D(N.Target,H.P,Q.P);
             N.Target += (Lane-N.Target).GetClampedToMaxSize(LaneShade);
         }
-        bool Anchor = R.D.Ratings().PaintAnchor();
-        // Protect the rim early against an inbound power approach. Stay out
-        // with a spaced shooter if the kick-out itself is the larger threat.
-        const bool PowerLane = false;
-        const bool CanHelp = PowerLane && M.Data[Mark].ArcShot() < B.ShooterRange && Gap(Q.P, H.P) > B.HelpInM;
-        if (Anchor && (M.CanAfford(I)) &&
-            (Gap(Q.P, R.Hoop) < T.Partner.SpaceM || CanHelp))
-            N.Target = R.Hoop + (N.Target - R.Hoop).GetClampedToMaxSize(T.RoofZone - T.Decision.ArrivalM);
         N.Stance = Gap(P.P, N.Target) <= B.RecoveredM;
         if (Gap(P.P, Q.P) > B.CloseoutDistanceM)
         {
@@ -1529,20 +1472,7 @@ void Board(FMatch &G, const FPlanRead &R)
         (First < M.Duration - M.Elapsed + T.Decision.PerceptionS || M.Reserved == Best) &&
         M.Human != M.TeamOf(I) && !M.Ultimate)
     {
-        const auto &Kit = M.Data[I];
-        const auto &Other = M.Data[Best];
-        const bool Primed = M.Charge(I) >= M.ChargeCost(I) * T.Ability.PrimeFraction;
-        V2 Next = M.Rim(1 - M.Team);
-        if (Attack && Primed && (Kit.UltimatePrimary == "GateSwat" || Kit.UltimatePrimary == "RimCatch"))
-        {
-            P.Route = ERoute::Outlet;
-            N.Target = Next + Unit(S - Next) * T.Defense.HelpDepthM;
-            N.Run = true;
-            return;
-        }
-        if (!Attack && (Kit.Ratings().RunsAhead() || (Primed && (Kit.UltimatePrimary == "DoubleSpinFade" || Kit.UltimatePrimary == "ShammgodDunk")) ||
-            (Other.UltimatePrimary == "BlindGlassLob" && M.Charge(Best) >= M.ChargeCost(Best) * T.Ability.PrimeFraction) ||
-            (Other.UltimatePrimary == "SplitLaser" && M.Charge(Best) >= M.ChargeCost(Best) * T.Ability.PrimeFraction)))
+        if (!Attack && M.Data[I].Ratings().RunsAhead())
         {
             P.Route = ERoute::Outlet;
             N.Target = V2(0, P.P.Y < 0 ? -T.Partner.LeakWidthM : T.Partner.LeakWidthM);

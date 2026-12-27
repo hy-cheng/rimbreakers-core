@@ -7,6 +7,66 @@
 #include "fixture.h"
 #include "ScreenPass.h"
 
+// Live 213429436 around tick 450. Mirror the sideline and basket together.
+CORE_TEST(FSinglePressureTest, "T3.Policy.Screens.SinglePressure")
+bool FSinglePressureTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Team : {0, 1})
+    {
+        FMatch M;
+        M.Start(-1, 213429436, nullptr, 300, true);
+        const int S=M.First(Team), H=S+1, W=S+2, D=M.First(1-Team);
+        M.Gain(H);
+        M.Live=7;
+        M.Clock=8;
+        M.BackcourtLeft=1.5f;
+        M.Transition=-1;
+        M.MadePossession=false;
+        const auto Place=[&](int J, int Mark, V2 At) {
+            auto &P=M.A[J];
+            P.Cancel();
+            P.P=P.Prev=Team ? At : -At;
+            P.Velocity={};
+            P.Face=Unit(M.Rim(M.TeamOf(J)));
+            P.Mark=Mark;
+            P.Route=ERoute::Space;
+            P.Meter=0;
+            M.Plans[J]={};
+        };
+        Place(S,D+1,{-.6,3.});
+        Place(H,D+2,{2.8,5.2});
+        Place(W,D,{-8.1,-5.3});
+        Place(D,W,{-8.7,-3.6});
+        Place(D+1,S,{-.9,4.6});
+        Place(D+2,H,{2.,4.7});
+        M.Ball=M.A[H].P;
+        PlanTeam(M,M);
+        TestTrue(TEXT("Single press on the tip recalls the closer teammate"),
+            M.Audit.Trio.BackcourtPress && M.Audit.Trio.Roller==S);
+        M.Decide(S,M,1.f/60);
+        TestTrue(TEXT("Late advance does not override the screen"),
+            M.A[S].Route==ERoute::Approach && M.Plans[S].Urgent);
+        // Once the far teammate separates up the sideline, the defender
+        // blocks a direct feed but the high release clears her hands.
+        Place(W,D,{-3.,5.2});
+        Place(D+1,S,{-6.,-4.});
+        Place(D,W,{-7.,-2.});
+        Place(D+2,H,{1.9,5.2});
+        PlanTeam(M,M);
+        const FPlanRead R(M,H);
+        const auto Low=R.DeliveryTo(W);
+        const auto High=R.DeliveryTo(W,nullptr,M.JumpPassReleaseS(),true);
+        TestTrue(TEXT("Only the high pass has an open lane"),
+            Low.Value<0 && High.Open && High.LiveLane && !High.Unsafe &&
+            High.Risk<=M.T.Pass.MaxRisk && High.Value>=0);
+        M.Decide(H,M,1.f/60);
+        const auto &C=M.Plans[H].Edge;
+        TestTrue(TEXT("Go over a single pressing defender"),C.Pass && C.PassTarget==W && C.TrapOutlet);
+    }
+    return true;
+}
+
 CORE_TEST(FPressBreakTest, "T3.Policy.Screens.PressBreak")
 bool FPressBreakTest::RunTest(const FString &)
 {

@@ -25,9 +25,14 @@ bool FSharedStopSetup::RunTest(const FString &)
             P.Meter = FMath::CeilToInt(M.ChargeCost(Stop) * M.T.Ability.PrimeFraction);
             P.P = Hoop - Axis * (M.Data[Stop].UltimateRadiusM + 1);
             M.A[Handler].P = Hoop - Axis * 4.;
+            FMatch Empty=M;
+            Empty.A[Stop].Meter=0;
             M.Bot(Stop, 1 / M.T.Decision.Hz);
-            TestTrue(TEXT("Last defender anticipates the gather on either basket"),
-                     M.Plans[Stop].Urgent && M.Plans[Stop].Target.Equals(Hoop - Axis * M.T.Defense.HelpDepthM));
+            Empty.Bot(Stop, 1 / M.T.Decision.Hz);
+            TestTrue(TEXT("A nearly charged counter does not pull the defender off the assignment"),
+                     M.Plans[Stop].Urgent==Empty.Plans[Stop].Urgent &&
+                     M.Plans[Stop].Target.Equals(Empty.Plans[Stop].Target) &&
+                     M.A[Stop].Mark==Empty.A[Stop].Mark);
         }
     return true;
 }

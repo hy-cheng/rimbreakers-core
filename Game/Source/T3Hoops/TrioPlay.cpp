@@ -304,22 +304,12 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
         G.Audit.Help.Vacated<0 && G.Trap.Handler<0;
     const bool CanCall=Settled && M.Live-Call.InteriorAt>=1.2f;
     bool Interior[3]{};
-    const double Range = Gap(H.P, Hoop);
     float Cost[3][3]{};
     for (int D = 0; D < Def.Num(); ++D)
     {
         const int I = Def[D];
         const auto &Q = M.Data[I];
         Interior[D]=Settled && InteriorRole(Q);
-        // A rim counter is best used against the roll. A perimeter
-        // counter needs time to square up before the dribble is committed.
-        const bool Ready = CanTrade && M.A[I].Free() && M.CanAfford(I);
-        const auto &Kind = Q.UltimatePrimary;
-        const bool Anchor = (Ready && (Kind == "RimCatch" || Kind == "GateSwat")) ||
-            (CanTrade && Kind == "GateSwat" && Range > Q.UltimateThreatM &&
-             M.Charge(I) >= M.ChargeCost(I) * M.T.Ability.PrimeFraction);
-        const bool Pressure = (Ready && (Kind == "FacingSnatch" || Kind == "BlackoutPin" ||
-            Kind == "ChasePin" || Kind == "CageStrip"));
         for (int O = 0; O < Off.Num(); ++O)
         {
             const int J = Off[O];
@@ -339,7 +329,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
                 Defense==FHeroStyle::Deny && A.ArcShot()>=B.ShooterRange ? -.32f :
                 Defense==FHeroStyle::Drop && A.Power>=75 ? -.42f : 0.f;
             Cost[D][O] = Fit - (Pair ? B.MatchWeightS : 0.f) + ETA(M, I, At + (Hoop - At).GetClampedToMaxSize(B.CushionM)) +
-                B.MatchWeightS * (Mismatch / M.T.Decision.RatingScale + (J == M.Owner ? Anchor : Pressure)) +
+                B.MatchWeightS * Mismatch / M.T.Decision.RatingScale +
                 (G.A[I].Mark == J ? 0.f : M.T.Decision.SwitchGain*SwitchCost);
             // Preserve a good interior matchup against marginal perimeter
             // fit gains. A visible pass or a genuine closeout still wins.
@@ -723,7 +713,7 @@ bool ComparableTrioFeeds(const FPlanRead &Read, const FDelivery &A, const FDeliv
     const auto &Call = M.Audit.Trio;
     auto Available = [](const FDelivery &Pass)
     {
-        return Pass.Value >= 0 && Pass.Open && !Pass.Risk && !Pass.Mandatory && !Pass.CreatesUltimate && !Pass.Cut;
+        return Pass.Value >= 0 && Pass.Open && !Pass.Risk && !Pass.Mandatory && !Pass.Cut;
     };
     return Call.Handler == Read.I && Call.PreviousOutlet >= 0 && Available(A) && Available(B) &&
         Gap(M.A[Call.Roller].P, Read.Hoop) > M.T.Defense.HelpOutM &&

@@ -43,7 +43,7 @@ if(BUILD_SIMULATION)
         add_executable(gameplay_tests tests/gameplay.cpp tests/plugins.cpp "${loader}")
         add_dependencies(gameplay_tests core_match)
         foreach(suite IN ITEMS TrioIntegration PassPressure AIHelpDefense AIScreens AIUltimateSpot
-                               SetPlay HeavyLegs RimAttack DriveRace)
+                               SetPlay HeavyLegs RimAttack DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -66,7 +66,7 @@ if(BUILD_SIMULATION)
             T3.Policy.Help.Possessions T3.Policy.Help.VisibleRun
             T3.Policy.Help.RotateAndRelease T3.Policy.Help.StayHome T3.Policy.Help.KickRecovery
             T3.Policy.Help.SharedCoverage T3.Policy.Help.BlindAndCalled T3.Policy.Help.ApproachingPick
-            T3.Policy.Screens.PressBreak T3.Policy.Screens.PressureOutlet
+            T3.Policy.Screens.PressBreak T3.Policy.Screens.PressureOutlet T3.Policy.Screens.SinglePressure
             T3.Policy.Screens.SwingAfterEscape T3.Policy.Screens.PassWindow
             T3.Policy.Screens.HumanCall T3.Policy.Screens.ContactExits
             T3.Policy.Screens.PressureAndCall T3.Policy.Screens.NearHipOnCatch
@@ -76,7 +76,9 @@ if(BUILD_SIMULATION)
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference
             T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
             T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
-            T3.Policy.Transition.ShowForRecovery)
+            T3.Policy.Transition.ShowForRecovery T3.Policy.Three.Initiator
+            T3.Policy.Transition.InitiatorOutlet T3.Policy.Transition.BringUp
+            T3.Policy.Three.UltimateWindow T3.Policy.Three.ChargeIndependent T3.Policy.SharedStopSetup)
         set_tests_properties(match.gameplay PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
         add_test(NAME match.seeded COMMAND "${CMAKE_COMMAND}" -E env
             "RIMBREAKERS_SIM_BINARY=$<TARGET_FILE:core_match>"

@@ -5,6 +5,7 @@
 #include "AITravel.h"
 #include "DriveRead.h"
 #include "FirstStep.h"
+#include "RimProtection.h"
 #include "TrioPlay.h"
 #include "CourtReport.h"
 #include "ShotOpenness.h"
@@ -439,17 +440,54 @@ static bool PullUpAfterWin(FMatch &G, const FPlanRead &R, int Mark, bool Protect
     return true;
 }
 
-// Recheck the entire lane after the original guard recovers. Even a
-// power mismatch is not a clear lane when a body has stepped into it.
-bool ClearRimRun(const FPlanRead &R)
+// Check the entire lane. Even a power mismatch is not a clear lane
+// when a body has stepped into it.
+static bool OpenRimLane(const FPlanRead &R)
 {
-    if (R.M.IsContained(R.I) || Crowded(R.M,R.I,R.T.Pass.PressureM)) return false;
+    if (R.M.IsContained(R.I)) return false;
     for (int J : R.M.RivalOrder(R.I))
     {
         const auto &Q = R.M.A[J];
         if (!Q.Down && !Q.Broken && !Q.Stun && InDrivePath(R,Q,R.Hoop)) return false;
     }
     return !BlockedDrive(R,R.Hoop);
+}
+
+bool ClearRimRun(const FPlanRead &R)
+{
+    return !Crowded(R.M, R.I, R.T.Pass.PressureM) && OpenRimLane(R);
+}
+
+// Only reconsider a non-scoring reset on a live drive. A trailing pair
+// can pressure the finish without blocking the lane. Weaker finishers
+// need more space beyond the reach of the particular defender chasing.
+bool CanDeclineReset(const FPlanRead &R)
+{
+    if (R.M.Owner != R.I || R.P.DeadDribble || !Driving(R.M) || !OpenRimLane(R)) return false;
+    const double Radius = R.T.Pass.PressureM;
+    if (!Crowded(R.M, R.I, Radius)) return true;
+    const V2 In = Unit(R.Hoop - R.P.P);
+    const double Notice = R.T.Decision.PerceptionS + 1 / R.T.Decision.Hz;
+    const double Finish = (R.D.InsideShot() + R.D.Ratings().Contact) / (2. * R.T.Decision.RatingScale);
+    const double Cushion = (1. - Finish) * (Radius - R.T.Gap);
+    int Nearby = 0;
+    bool Threat = false;
+    for (int J : R.M.RivalOrder(R.I))
+    {
+        const auto &Q = R.M.A[J];
+        const V2 Hip = Q.P - R.P.P;
+        if (Q.Down || Q.Fallen || Q.Stun || Q.Broken || Hip.Size() > Radius) continue;
+        const double Lead = -(Hip | In);
+        const double Closing = (Q.Velocity - R.P.Velocity) | In;
+        const double Next = Lead - Closing * Notice;
+        // Keep a body beside the ball. Drop a chaser falling out of
+        // range before the handler gets another look.
+        if (Lead > R.T.Gap && Next > Radius) continue;
+        ++Nearby;
+        const double Needed = FMath::Max(double(R.T.Gap), RimProtection::PalmAllowance(R.M, J) + Cushion);
+        Threat |= FMath::Min(Lead, Next) <= Needed;
+    }
+    return Nearby < 2 || !Threat;
 }
 
 // A stationary catch can be a free layup without a drive, a trade or a
@@ -530,7 +568,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     if (Ordinary && !ReadHelp && !PullUp)
         return false;
     if (!R.P.Free() || R.P.Post.Active || Deadline(M) <= R.T.Shot.DesperationBelowS ||
-        (M.Time < M.Clock && M.Score[M.Team] > M.Score[1 - M.Team]) || R.Ultimate())
+        (M.Time < M.Clock && M.Score[M.Team] > M.Score[1 - M.Team]))
         return false;
 
     // Check both the shooter and the inside receiver before pulling up.
@@ -539,7 +577,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     int Scorer = ReadHelp ? ScoringOutlet(R, Outlet, Edge.Receiver, &G) :
         Closing && Clear ? ScoringOutlet(R, Outlet, -1, &G) : -1;
     if (PullUp && Scorer < 0 && !Outlet.Mandatory &&
-        !((Turned || ArcExit) && (Outlet.CreatesUltimate || Outlet.OpenPoints > R.T.Inside)))
+        !((Turned || ArcExit) && Outlet.OpenPoints > R.T.Inside))
     {
         const auto Shot = R.CatchJumper();
         if (Shot.Finish == EFinish::Jumper && (Shot.Points == R.T.Inside || ((Turned || ArcExit) && Shot.OpenThree)) && !Shot.Contested &&
