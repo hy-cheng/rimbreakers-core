@@ -539,11 +539,14 @@ bool FMatch::Setup(int I,const FMatch& V)
         const bool Break = Gap(P.P, RimAt) > T.Shot.OrdinaryThreeMaxM &&
             Gap(Delivery.End, RimAt) + V.Speed(I,true) * (Delivery.Flight + T.Pass.BreakAdvantageS) <
             Gap(P.P, RimAt) && Gap(Delivery.End, RimAt) < T.Shot.OrdinaryThreeMaxM + T.Partner.SpaceM;
-        // On a live recovery a trailing guard can look valuable simply
-        // because the handler is too far out to shoot. Take the open
-        // shoulder first. Attack can still find relief if the lane closes.
-        const bool Advance = !V.AfterLiveStop(T.Pass.OutletWindowS) ||
-            Delivery.OpenPoints || Gap(Delivery.End, RimAt) + T.Pass.AheadM < Gap(P.P, RimAt);
+        // A deep handler has no shot value. Don't trade the bring-up for
+        // assist charge just because the inbounder is unguarded behind us.
+        // Keep genuine hit-aheads and let Attack find pressure relief.
+        const bool Ahead = Gap(Delivery.End, RimAt) + T.Pass.AheadM < Gap(P.P, RimAt);
+        const bool Advance = Delivery.OpenPoints || (V.InFrontcourt(P.P)
+            ? !V.AfterLiveStop(T.Pass.OutletWindowS) || Ahead
+            : Ahead && (V.InFrontcourt(Delivery.End) || HoopsAI::Transition(V) ||
+                        Other.Handle > D.Handle));
         if (!Advance && !V.InFrontcourt(P.P) && !P.DeadDribble && !P.Hold && !P.Committed &&
             !Crowded(V,I,T.Pass.PressureM) && DriveToRim(R,N,T.DriveSpeed))
             return true;

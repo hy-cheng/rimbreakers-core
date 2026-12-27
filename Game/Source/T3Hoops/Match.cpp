@@ -406,9 +406,19 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
     Owner=PassReceiver+1;
     if (!Basics && Data[PassReceiver].UltimatePrimary=="VerticalMonsterDunk" && CanAfford(PassReceiver))
         Swap(Owner,PassReceiver);
-    else if (TeamOf(Initiator)==Side && CanReceive(Initiator) &&
-             !(Data[Initiator].UltimatePrimary=="VerticalMonsterDunk" && CanAfford(Initiator)))
-        PassReceiver=Initiator;
+    if (TeamOf(Initiator)==Side)
+    {
+        // A charged dunker can throw the inbound and run ahead. Choose
+        // the next handler by skill instead of falling back to slot two.
+        int Best=INDEX_NONE;
+        for (int J:TeamPlayers(Side))
+        {
+            if (!CanReceive(J) || (Data[J].UltimatePrimary=="VerticalMonsterDunk" && CanAfford(J))) continue;
+            if (J==Initiator) { Best=J; break; }
+            if (Best<0 || Data[J].Handle>Data[Best].Handle) Best=J;
+        }
+        if (Best>=0) PassReceiver=Best;
+    }
     if (TeamOf(NextReceiver)==Side) PassReceiver=NextReceiver;
     if (Owner==PassReceiver) Owner=Teammates(PassReceiver)[0];
     NextReceiver = -1;
