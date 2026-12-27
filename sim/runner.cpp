@@ -86,12 +86,11 @@ int main(int argc, char** argv) {
             if (lineup[i] == lineup[j]) fail("Duplicate player");
     }
 
-    // The Live league uses a regular jumper, authored ultimate timing and no first-step boost.
+    // Use the same launch and clock rules as the Live browser and server.
     static FMatch m;
     m.Start(-1, seed, lineup, seconds, true);
     RimBridge::ConfigureMatch(m, false);
     RimBridge::ConfigureLive(m);
-    m.FirstStepEnabled = false;
     for (int i : m.Players())
         if (!RimBridge::StartingStamina(m, i, parse(argv[10+i], 99, 40))) fail("Invalid starting stamina");
     m.OvertimeSeconds = 60.f;

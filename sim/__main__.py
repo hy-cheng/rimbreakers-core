@@ -238,7 +238,7 @@ def run(args):
                     changes=git("status", "--porcelain", "--", "sim", "Game/Source/T3Hoops",
                                 "Game/Config", "design", "examples", "ArtSource").splitlines(),
                     engine=engine, engine_sha256=sha(binary), inputs_sha256=inputs(), tuning_sha256=sha(config),
-                    hz=60, overtime_seconds=60, first_step=False, realtime=True, authored_cinema=True,
+                    hz=60, overtime_seconds=60, first_step=True, realtime=True, authored_cinema=True,
                     players_sha256=sha(players), cards=args.cards,
                     lineup_ids=ids, stamina=stamina, numbers=numbers)
         print(f"Simulating {len(fixtures)} games on {min(args.jobs, len(fixtures))} workers...",

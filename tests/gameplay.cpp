@@ -3,6 +3,17 @@
 #include <string_view>
 #include "LooseRace.h"
 
+CORE_TEST(LiveFirstStep, "Core.LiveFirstStep")
+bool LiveFirstStep::RunTest(const FString&) {
+    FMatch match;
+    match.Start(-1, 1863403328, nullptr, 300, true);
+    RimBridge::ConfigureMatch(match, false);
+    TestTrue(TEXT("Ordinary matches retain their opt-in setting"), !match.FirstStepEnabled);
+    RimBridge::ConfigureLive(match);
+    TestTrue(TEXT("Live enables First Step for CPU players"), match.FirstStepEnabled);
+    return true;
+}
+
 CORE_TEST(BaselineRebound, "Core.BaselineRebound")
 bool BaselineRebound::RunTest(const FString&) {
     FMatch Base;
