@@ -26,9 +26,9 @@ struct FDriveCourt
         P.Face = HoopsAI::Unit(Face);
     }
 
-    FDriveCourt(int Side, double Sign) : End(Side ? -1. : 1.), Wing(Sign)
+    FDriveCourt(int Side, double Sign, FName Outlet = "mina_takahashi") : End(Side ? -1. : 1.), Wing(Sign)
     {
-        const FName Players[] = {"val_kovacs", "mina_takahashi", "dani_reyes",
+        const FName Players[] = {"val_kovacs", Outlet, "dani_reyes",
                                  "camille_laurent", "amara_okafor", "soraia_vance"};
         FName Lineup[6];
         for (int K = 0; K < 6; ++K) Lineup[K] = Players[(K + 3 * Side) % 6];
@@ -77,9 +77,11 @@ CORE_TEST(FShoulderRunTest, "T3.Policy.Advantage.ShoulderRun")
 bool FShoulderRunTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    enum ERead { Race, Approach, Cutoff, Help, Empty, Reserve, Reversing, Matched, Corner, Pickup };
+    enum ERead { Race, Approach, Cutoff, Help, Empty, Reserve, Reversing, Matched, Corner,
+                 Pickup, Handle, Inside, Reluctant, Narrow, Cautious, Developing, Wide };
     for (int Side : {0, 1}) for (double Wing : {-1., 1.})
-    for (auto Case : {Race, Approach, Cutoff, Help, Empty, Reserve, Reversing, Matched, Corner, Pickup})
+    for (auto Case : {Race, Approach, Cutoff, Help, Empty, Reserve, Reversing, Matched, Corner,
+                      Pickup, Handle, Inside, Reluctant, Narrow, Cautious, Developing, Wide})
     {
         FDriveCourt C(Side, Wing);
         auto &M = C.M;
@@ -94,6 +96,24 @@ bool FShoulderRunTest::RunTest(const FString &)
         if (Case == Reversing) H.Velocity = -H.Velocity;
         if (Case == Cutoff) Q.Velocity = Unit(C.At(1, -2)) * M.Speed(C.Point);
         if (Case == Pickup) H.DeadDribble = true;
+        auto &Runner = M.Data[C.H];
+        // Moving the guard 45 cm closer to the outside lane leaves a
+        // small lead. Keep the same finish rating and vary one trait.
+        if (Case == Narrow || Case == Cautious || Case == Developing)
+            C.Place(C.Point, C.H, Q.P + C.At(0, -.45), Q.Velocity, Q.Face);
+        if (Case == Cautious) Runner.Style.Drive = .65f;
+        if (Case == Developing || Case == Wide) Runner.Handle = int(M.T.Drive.MoveMinHandle);
+        if (Case == Handle) Runner.Handle = int(M.T.Drive.MoveMinHandle) - 1;
+        if (Case == Inside)
+        {
+            Runner.Hidden.BaseFinish = Runner.Finish;
+            Runner.Hidden.Close = 35;
+        }
+        if (Case == Reluctant)
+        {
+            Runner.Style.Drive = .65f;
+            Runner.Style.Inside = .8f;
+        }
         if (Case == Help)
         {
             C.Place(C.Help, C.H + 1, C.At(6.7, -3.5), {}, C.At(-1, 0));
@@ -109,10 +129,18 @@ bool FShoulderRunTest::RunTest(const FString &)
         int K = 0;
         for (int J : M.RivalOrder(C.H)) N.Seen[K++] = M.A[J];
         const FPlanRead R(M, C.H);
-        const bool Open = Case == Race || Case == Approach;
+        const bool Open = Case == Race || Case == Approach || Case == Narrow || Case == Wide;
         auto Trial = N;
         TestEqual(FString::Printf("Outside race %d side %d wing %.0f", int(Case), Side, Wing),
                   RunShoulder(M, R, Trial), Open);
+        if (Case == Handle || Case == Inside || Case == Reluctant)
+        {
+            for (int J : M.RivalOrder(C.H))
+                C.Place(J, M.A[J].Mark, C.At(-5, J - C.Point), {}, C.At(1, 0));
+            H.Velocity = Unit(R.Hoop - H.P) * M.Speed(C.H, true);
+            TestTrue("Still attack an uncontested breakaway", AttackBreakaway(M, R) &&
+                     !N.Edge.Pass && (N.Edge.Shoot || N.Run));
+        }
         if (!Open) continue;
         TestFalse("No prior earned step or breakaway", Advantage(M, C.H).Beaten || M.Breakaway(C.H));
         Attack(M, R);
@@ -179,6 +207,126 @@ bool FTransitionCutoffTest::RunTest(const FString &)
         }
         else
             TestTrue("Keep existing transition coverage without a live threat", Gap(N.Target, Stage) < .001);
+    }
+    return passed;
+}
+
+CORE_TEST(FDriveReadTest, "T3.Policy.Advantage.SecondRead")
+bool FDriveReadTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    enum ERead { Rotate, Stay, Pocket, Covered };
+    for (int Side : {0, 1}) for (double Wing : {-1., 1.})
+    for (auto Case : {Rotate, Stay, Pocket, Covered})
+    {
+        const bool Big = Case == Pocket || Case == Covered;
+        FDriveCourt C(Side, Wing, Big ? "amara_okafor" : "kira");
+        auto &M = C.M;
+        const int To = C.H + 1, Other = C.H + 2;
+        const auto Hoop = M.Rim(Side), At = Hoop - C.At(6, 0);
+        const auto Help = Hoop + C.At(-2.3, Big ? 1 : 1.75);
+        // The same help step frees the arc but closes the pocket pass.
+        const bool Closing = Case == Rotate || Case == Covered;
+        M.T.Pass.OopAppetite = 0;
+        for (int I : M.Players()) { M.A[I].Meter = 0; M.A[I].Fuel = 78; }
+        C.Place(C.H, C.Point, At, C.At(4, 0), C.At(1, 0));
+        C.Place(C.Point, C.H, At - C.At(2.45, 0), C.At(.5, 0), C.At(1, 0));
+        C.Place(C.Help, To, Help, Closing ? C.At(0, -3.5) : V2{}, At - Help);
+        const auto Catch = Hoop + (Big ? C.At(-.45, -1.65) : C.At(-4.6, 5.7));
+        C.Place(To, C.Help, Catch, {}, C.At(-1, 0));
+        C.Place(Other, C.Point - 1, At - C.At(0, 6), {}, C.At(1, 0));
+        C.Place(C.Point - 1, Other, At - C.At(0, 5.2), {}, C.At(0, -1));
+        M.Ball = At;
+        M.A[C.H].Caught = 2;
+        auto &N = M.Plans[C.H];
+        N.RimRunUntil = M.Live + .3f;
+        int K = 0;
+        for (int J : M.RivalOrder(C.H)) N.Seen[K++] = M.A[J];
+        const FPlanRead R(M, C.H);
+        TestTrue("Read the second defender after a speed win", PlayAdvantage(M, R, Advantage(M, C.H)));
+        const bool Pass = Case == Rotate || Case == Pocket;
+        TestTrue(FString::Printf("Drive outlet %d side %d wing %.0f", int(Case), Side, Wing),
+                 Pass ? N.Edge.Pass && N.Edge.PassTarget == To : !N.Edge.Pass && N.Run);
+    }
+    return passed;
+}
+
+CORE_TEST(FRecoveryOutletTest, "T3.Policy.Transition.OutletLane")
+bool FRecoveryOutletTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Side : {0, 1}) for (double Wing : {-1., 1.})
+    {
+        FDriveCourt C(Side, Wing, "kira");
+        auto &M = C.M;
+        const int H = C.H, To = H + 1, Safety = H + 2;
+        const V2 Up = C.At(1, 0), Across = C.At(0, 1);
+        M.Transition = M.Live - 1;
+        M.BackcourtLeft = 7;
+        for (int I : M.Players()) { M.A[I].Meter = 0; M.A[I].Fuel = 80; }
+        C.Place(H, C.Point, -Up * 9.2, {}, Up);
+        M.A[H].Caught = 1;
+        M.Ball = M.A[H].P;
+        C.Place(To, C.Help, Up * .5, {}, Up);
+        C.Place(Safety, C.Point - 1, C.At(-4, 6), {}, Up);
+        C.Place(C.Point - 1, Safety, C.At(-6, 4), {}, Up);
+        C.Place(C.Help, To, C.At(-10, -5), {}, Up);
+
+        // The receiver is open either way. A guard crossing the passing
+        // lane can plant to intercept before the ball reaches half court.
+        C.Place(C.Point, H, -Up * 4.8, Across * 5.1, -Up);
+        const FPlanRead R(M, H);
+        const auto Plant = R.DeliveryTo(To);
+        TestTrue("Respect the plant in the outlet lane", !Plant.ExchangeLane && !Plant.Mandatory &&
+                 Plant.Read.Rival == C.Point && Plant.Read.Risk > M.T.Pass.MaxRisk);
+        C.Place(C.Point, H, C.At(-4.8, -3), Across * 3.5, -Up);
+        const auto Free = R.DeliveryTo(To);
+        TestTrue("Still hit the open runner", Free.ExchangeLane && Free.Mandatory && !Free.Unsafe);
+    }
+    return passed;
+}
+
+CORE_TEST(FShowForRecoveryTest, "T3.Policy.Transition.ShowForRecovery")
+bool FShowForRecoveryTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    enum ERead { Pressure, Airborne, OneGuard, Retreat, Expired, Escaped };
+    for (int Side : {0, 1}) for (double Wing : {-1., 1.})
+    for (auto Case : {Pressure, Airborne, OneGuard, Retreat, Expired, Escaped})
+    {
+        FDriveCourt C(Side, Wing);
+        auto &M = C.M;
+        const int H = C.H, Short = H + 1, High = H + 2;
+        M.Time = 150;
+        M.BackcourtLeft = 7;
+        M.Transition = M.Live - (Case == Expired ? M.T.Pass.OutletWindowS : .4f);
+        const V2 Up = C.At(1, 0), At = C.At(-8, .3);
+        C.Place(H, C.Point, At, {}, Up);
+        C.Place(Short, C.Help, C.At(-7.2, -1), {}, Up);
+        C.Place(High, C.Point - 1, C.At(-2.1, 3), Up * 4., Up);
+        C.Place(C.Point, H, At + C.At(1, .45), {}, -Up);
+        C.Place(C.Help, Short, At + C.At(2.4, -.65), -Up * 3.6, -Up);
+        C.Place(C.Point - 1, High, C.At(1, 6), {}, -Up);
+        if (Case == Airborne) M.A[H].Air = .1f;
+        if (Case == OneGuard) M.A[C.Help].Stun = .5f;
+        if (Case == Retreat) M.A[C.Help].Velocity = Up * 4.;
+        if (Case == Escaped)
+        {
+            M.A[H].Velocity = Up * 5.;
+            C.Place(C.Point, H, At - C.At(.8, .4), Up * 3., Up);
+            C.Place(C.Help, Short, At - C.At(.9, -.5), Up * 2., Up);
+        }
+        M.Ball = At;
+        for (int I : {Short, High})
+        {
+            M.Decide(I, M, 1.f / M.T.Decision.Hz);
+            const auto &N = M.Plans[I];
+            const auto Offset = N.Target - At;
+            const bool Showing = N.Run && N.Urgent && (Offset | Up) > 2 && (Offset | Up) < 3.5 &&
+                FMath::Abs(Offset.Y) > 1;
+            TestEqual(FString::Printf("Short outlet %d receiver %d side %d wing %.0f", int(Case), I, Side, Wing),
+                      Showing, I == Short && (Case == Pressure || Case == Airborne));
+        }
     }
     return passed;
 }

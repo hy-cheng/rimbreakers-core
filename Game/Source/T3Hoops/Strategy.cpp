@@ -882,6 +882,32 @@ void FMatch::ObserveCourt(float Dt)
     }
 }
 
+// Use visible closes over the next decision and reaction, before the
+// second guard has held a trap long enough to register containment.
+static bool OutletPressure(const FMatch& M)
+{
+    using namespace HoopsAI;
+    if (!Transition(M)) return false;
+    const auto& Ball=M.A[M.Owner];
+    const double Horizon=M.T.Decision.PerceptionS+ChoiceSeconds+1./M.T.Decision.Hz;
+    const bool Advancing=(Ball.Velocity|Unit(M.Rim(M.Team)))>=M.T.DriveSpeed;
+    int Guards=0;
+    for (int D:M.RivalOrder(M.Owner))
+    {
+        const auto& Q=M.A[D];
+        if (Q.Down || Q.Stun || Q.Air || Q.Broken || Q.LaidOutByScreen()) continue;
+        const V2 To=Ball.P-Q.P;
+        const V2 Relative=Ball.Velocity-Q.Velocity;
+        // Leave the break alone once the handler is pulling away.
+        if (Advancing && (To|Ball.Velocity)>0 && (Relative|To)>0) continue;
+        if (To.Size()<=M.T.Pass.PressureM ||
+            ((Q.Velocity|Unit(To))>=M.T.DriveSpeed &&
+             LineGap({},To,To+Relative*Horizon)<=M.T.Pass.PressureM))
+            ++Guards;
+    }
+    return Guards>=2 || (Guards==1 && FLatePress(M).Point>=0);
+}
+
 // Use the perceived court for routes and passing lanes. The possession
 // bring-up target is a coaching cue. Only the real clocks can kill a pass.
 static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
@@ -889,17 +915,21 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
     using namespace HoopsAI;
     const auto& M=R.M;
     const int H=M.Owner,I=R.I;
-    if (G.BackcourtLeft<0 || M.Phase!=EPlay::Carry || M.TeamOf(I)!=M.Team ||
+    if (G.BackcourtLeft<0 || M.Phase!=EPlay::Carry || !M.IsPlayer(H) || M.TeamOf(I)!=M.Team ||
         M.Ultimate || !R.P.Free() || R.P.Committed || R.P.Stun || R.P.Post.Active ||
-        M.A[H].Hold || M.A[H].Air || M.A[H].Lay || M.A[H].Throw.Left || Deadline(M)<1.2f) return false;
+        M.A[H].Hold || M.A[H].Lay || M.A[H].Throw.Left || Deadline(M)<1.2f) return false;
     const auto& Ball=M.A[H];
     const bool Late=G.BackcourtLeft<=4, Hurry=G.BackcourtLeft<=2, Last=G.BackcourtLeft<=1;
     const bool Double=G.Containment.Handler==H && G.Containment.GapS==0 &&
         G.Containment.Age>=M.T.Decision.PerceptionS;
-    if (!Late && !Double) return false;
+    // On a live recovery the short outlet can move while the rebounder
+    // lands. The handler still has to come down and regain control.
+    const bool Relief=!Late && !Double;
+    if (Ball.Air && (!Relief || I==H)) return false;
+    if (Relief && !OutletPressure(M)) return false;
     // The advance timer is advisory. A pinned guard still needs a short
     // outlet after it runs down, especially near the baseline.
-    const bool Pinned=Double || Ball.Stationary>=M.T.Decision.MinHoldS;
+    const bool Pinned=Double || Relief || Ball.Stationary>=M.T.Decision.MinHoldS;
     auto& N=G.Plans[I];
     const V2 Up=Unit(M.Rim(M.Team)),Side=Across(Up);
     if (I!=H)
@@ -912,6 +942,7 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
         if (Other<0) return false;
         const auto Delta=R.P.P-M.A[Other].P;
         const bool Deep=(Delta|Up)>0 || ((Delta|Up)==0 && I<Other);
+        if (Relief && Deep) return false; // Keep the other runner's head start.
         const double Sign=(Delta|Side)>0 || ((Delta|Side)==0 && I<Other) ? 1. : -1.;
         double Best=-1.e6;
         for (double Width:{1.6,3.6,5.3})
@@ -928,7 +959,7 @@ static bool AdvanceAgainstPressure(FMatch& G,const HoopsAI::FPlanRead& R)
             const double Score=Clear+Lane-.32*Gap(Spot,R.P.P);
             if (Score>Best) { Best=Score; N.Target=Spot; }
         }
-        N.Run=N.Urgent=Hurry || Double;
+        N.Run=N.Urgent=Hurry || Double || Relief;
         return true;
     }
     if (R.P.JumpPassAge>=0 || R.P.CrossAge || G.TipEscapeUntil>G.Live) return false;

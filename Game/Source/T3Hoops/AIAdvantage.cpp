@@ -162,6 +162,13 @@ bool RunShoulder(const FMatch &G, const FPlanRead &R, FIntent &N)
         !P.CanSprint() || P.SprintCommit < 0 || (P.Velocity | In) < 0)
         return false;
 
+    // This is a voluntary race through traffic. Keep the normal breakaway
+    // and uncontested finish reads available to every player.
+    const auto &Runner = R.D;
+    if (Runner.Handle < T.Drive.MoveMinHandle || Runner.InsideShot() < .5f * D.RatingScale ||
+        (Runner.Style.Drive < 1.f && Runner.Style.Inside < 1.f))
+        return false;
+
     const int Mark = ClosestRival(M, R.I, P.P);
     const auto &Q = M.A[Mark];
     const V2 Hip = Q.P - P.P;
@@ -171,6 +178,10 @@ bool RunShoulder(const FMatch &G, const FPlanRead &R, FIntent &N)
         (Pace - M.Speed(Mark, true)) * D.RolloutS < D.ArrivalM)
         return false;
 
+    // A less secure handler needs a clearer head start. A strong preference
+    // for attacking the rim never waives the physical clearance check.
+    const double Comfort = FMath::Min(Runner.Handle / FMath::Max(1.f, T.Drive.ChainHandle), Runner.Style.Drive);
+    const double Margin = 1. / D.Hz + D.PerceptionS * FMath::Max(0., 1. - Comfort);
     const double Bank = FMath::Max3(D.SprintReserve, N.RimFuel, T.DunkCost);
     const double Age = G.FirstStepReady(R.I, P.Velocity.SizeSquared(), P.Sprinting) ? 0. : G.Live - P.LaunchAt;
     const double Runway = Pace * D.RolloutS + M.StopDistance(R.I, Pace);
@@ -209,7 +220,7 @@ bool RunShoulder(const FMatch &G, const FPlanRead &R, FIntent &N)
             if (Guard.Down || Guard.Stun || Guard.Broken || Guard.LaidOutByScreen()) continue;
             const V2 To = Past - Guard.P - Guard.Velocity * D.PerceptionS;
             const double Cover = D.PerceptionS + TravelTime(M, J, Guard.Velocity | Unit(To), To.Size() - T.Gap, Guard.Fuel);
-            if (InDrivePath(R, Guard, Past) || Cover <= Rush + 1. / D.Hz)
+            if (InDrivePath(R, Guard, Past) || Cover <= Rush + Margin)
             {
                 Clear = false;
                 break;
@@ -490,15 +501,15 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     // Help can cross the gather before occupying the driving lane.
     // Read visible motion against the player's time to the basket.
     const double Distance = Gap(R.P.P,R.Hoop);
-    const bool Closing = OffMove && Won && Drive && Distance>R.T.DunkRadius &&
-        R.HelpRisk(float(Distance / M.Speed(R.I,true)))>0;
-    const bool Help = Won && HelpInLane(R,Edge.Defender,Protected);
+    const bool Closing = Won && Drive && Distance > R.T.DunkRadius &&
+        R.HelpRisk(float(Distance / M.Speed(R.I, true))) > 0;
+    const bool Help = (Won || Drive) && HelpInLane(R,Edge.Defender,Protected);
     const bool Doubled = Crowded(M, R.I, R.T.Pass.PressureM);
     const bool Clear = Won && !Doubled && !Help && !M.IsContained(R.I) && !BlockedDrive(R,R.Hoop);
     const bool FinishNow = (Won || Drive || Doubled || Edge.Receiver >= 0) && OpenFinish(M);
     const bool Ordinary = !FinishNow && !Won && !Edge.Continuation && Edge.Receiver < 0;
-    // A second defender can already be in the path without a formal trade.
-    // Probe only on a stopped-up half-court drive. Keep clean runs downhill.
+    // A second body can close a straight drive without a dribble move
+    // or a formal switch. Keep the ordinary probe in the half court.
     const bool ReadHelp = !FinishNow && !Clear && (Edge.Receiver >= 0 || Help || Doubled ||
         (Drive && !Edge.Continuation && !Transition(M) && !M.Open(R.I)));
     // An ordinary wide-open two needs no help tag. After winning the hip,
@@ -522,11 +533,13 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
         (M.Time < M.Clock && M.Score[M.Team] > M.Score[1 - M.Team]) || R.Ultimate())
         return false;
 
-    // Read the teammate abandoned by the helper before pricing a reset
-    // or a different breakaway. The same rule applies on the next catch.
+    // Check both the shooter and the inside receiver before pulling up.
+    // A projected rotation can justify a scoring pass, never a blind reset.
     const auto Outlet = R.Delivery();
-    // Take the clear release in hand before bidding for a voluntary swing.
-    if (PullUp && !Outlet.Mandatory && !((Turned || ArcExit) && (Outlet.CreatesUltimate || Outlet.OpenPoints>R.T.Inside)))
+    int Scorer = ReadHelp ? ScoringOutlet(R, Outlet, Edge.Receiver, &G) :
+        Closing && Clear ? ScoringOutlet(R, Outlet, -1, &G) : -1;
+    if (PullUp && Scorer < 0 && !Outlet.Mandatory &&
+        !((Turned || ArcExit) && (Outlet.CreatesUltimate || Outlet.OpenPoints > R.T.Inside)))
     {
         const auto Shot = R.CatchJumper();
         if (Shot.Finish == EFinish::Jumper && (Shot.Points == R.T.Inside || ((Turned || ArcExit) && Shot.OpenThree)) && !Shot.Contested &&
@@ -540,13 +553,6 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
             return true;
         }
     }
-    // Winning the hip clears a driving lane, not necessarily a finish.
-    // Price the actual trade before continuing down that lane. A clean
-    // finish, a true breakaway and required advances still go first.
-    // A projected rotation can create a shot before it closes the lane.
-    // It cannot authorize the fallback pass to a non-scoring outlet.
-    int Scorer = ReadHelp ? ScoringOutlet(R, Outlet, Edge.Receiver, &G) :
-        Closing && Clear ? ScoringOutlet(R, Outlet, -1, &G) : -1;
     if (Scorer<0 && !ReadHelp && M.IsTeammate(R.I,Edge.Receiver))
     {
         const int To = Edge.Receiver;
@@ -624,7 +630,12 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
         const bool Lob = OopValue(R, G.Audit, To) > 0;
         const auto Pass = Outlet.Receiver == To ? Outlet : R.DeliveryTo(To);
         const bool Open = OpenOutlet(M, To);
-        if (Lob || (Pass.ExchangeLane && (Open || Pass.Value >= 0)))
+        // A free roller may have a clear catch without a ranked shot.
+        // Keep the return lock and require a clean path for that cut.
+        const bool CleanRoll = Open && M.A[To].Route == ERoute::Roll && Pass.Read.Risk == 0 &&
+            (M.Passer != To || R.P.Caught >= R.T.Pass.ReturnLockS);
+        if (Lob || (Pass.ExchangeLane && Pass.LiveLane && !Pass.Unsafe &&
+                    (CleanRoll || (Pass.Value >= 0 && Pass.Risk <= R.T.Pass.MaxRisk))))
         {
             if (!Lob && CompareRimAndOutlet()) return true;
             Feed(G, R, To, Lob);
@@ -719,7 +730,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     }
     if (DriveToRim(R, N, R.T.DriveSpeed))
         return true;
-    if (Outlet.Open && Outlet.ExchangeLane && Outlet.Value >= 0)
+    if (Outlet.Open && Outlet.ExchangeLane && !Outlet.Unsafe && Outlet.Value >= 0)
     {
         Feed(G, R, Outlet.Receiver, false);
         return true;

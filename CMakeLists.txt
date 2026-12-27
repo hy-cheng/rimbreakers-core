@@ -72,7 +72,9 @@ if(BUILD_SIMULATION)
             T3.Policy.Three.EarlyEntry T3.Policy.Three.QuickSets
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference
-            T3.Policy.Advantage.ShoulderRun T3.Policy.Transition.Diagonal)
+            T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
+            T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
+            T3.Policy.Transition.ShowForRecovery)
         set_tests_properties(match.gameplay PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
         add_test(NAME match.seeded COMMAND "${CMAKE_COMMAND}" -E env
             "RIMBREAKERS_SIM_BINARY=$<TARGET_FILE:core_match>"

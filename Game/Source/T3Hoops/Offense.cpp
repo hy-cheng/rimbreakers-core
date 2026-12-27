@@ -348,11 +348,16 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
             float Hand = UE_BIG_NUMBER;
             int MotionId = -1;
             const auto &Rival = M.A[J];
-            // Only an intercept inside the real pick window and facing cone
-            // can close the lane. Coasting and redirecting are alternatives.
-            for (int Motion : {0, 1})
+            // An outlet can cross a retreating guard's chest. Alongside
+            // coasting and chasing the catch, price a plant in the lane.
+            // Use the same turn, stopping distance and legal hand window.
+            const bool Plant = Ahead && Transition(M) && !M.InFrontcourt(P.P) && Rival.Free() &&
+                Rival.Velocity.Size() >= T.DriveSpeed &&
+                LineGap(Rival.P, HandAt, To) <= B.PressureM + M.StopDistance(J, Rival.Velocity.Size());
+            enum { Coast, Redirect, Brake };
+            for (int Motion : {Coast, Redirect, Brake})
             {
-                const bool Redirect = Motion == 1;
+                if (Motion == Brake && !Plant) continue;
                 auto Defender = Rival;
                 for (float At = 0; At < Flight - UE_SMALL_NUMBER;)
                 {
@@ -360,7 +365,9 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
                     V2 Last = Defender.P;
                     V2 Ball = FMath::Lerp(HandAt, To, At / Flight);
                     M.Turn(Defender, Ball, Dt);
-                    Project(M, J, Defender, Dt, Redirect && At >= T.Decision.PerceptionS ? &To : nullptr);
+                    const V2 *Target = Motion == Redirect && At >= T.Decision.PerceptionS ? &To : nullptr;
+                    // The current location requests a stop through the normal motor.
+                    Project(M, J, Defender, Dt, Motion == Brake ? &Last : Target);
                     const auto [Eligible, Jump, Swipe, ActiveHand] = M.ReadPassHand(Defender);
                     if (Eligible)
                     {
@@ -388,12 +395,12 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
                             if (Margin < Hand) MotionId = Motion;
                             Hand = FMath::Min(Hand, Margin);
                             // Keep the coasting-only diagnostic distinct from the full sweep.
-                            if (Motion == 0 && Margin <= 0) LiveLane = false;
+                            if (Motion == Coast && Margin <= 0) LiveLane = false;
                         }
                     }
                     At += Dt;
                 }
-                if (Motion == 0)
+                if (Motion == Coast)
                     Catch.A[J] = Defender;
                 Open &= Gap(To, Defender.P) >= B.OpenM;
             }

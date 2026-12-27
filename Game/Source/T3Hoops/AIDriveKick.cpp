@@ -110,10 +110,10 @@ int ScoringOutlet(const FPlanRead &R, const FDelivery &Outlet, int Vacated, cons
         }
         const auto Feed = Outlet.Receiver == J ? Outlet : R.DeliveryTo(J);
         const bool Valid = Feed.ExchangeLane && !Feed.Unsafe && Feed.Risk <= R.T.Pass.MaxRisk && Feed.Value >= 0;
-        // The three has already paid the turnover cost. A two still needs
-        // zero lane risk and an open receiver.
-        const bool Two = Feed.OpenPoints > 0 && Feed.OpenPoints != M.T.Outside &&
-            !Feed.Risk && OpenOutlet(M,J);
+        // A roller can be open at the catch while still inside the help
+        // radius. Require a priced finish and no risk on the pass.
+        const bool Pocket = Feed.Open && Gap(Feed.End, R.Hoop) <= M.T.DunkRadius;
+        const bool Two = Feed.OpenPoints == M.T.Inside && !Feed.Risk && (Pocket || OpenOutlet(M,J));
         // A closing hand can remove the immediate three without denying
         // the exchange. Require a priced follow-up and the full pass test.
         const float EV = Feed.KickEV > 0 ? Feed.KickEV : Two ? Feed.OpenEV :
