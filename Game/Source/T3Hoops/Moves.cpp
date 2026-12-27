@@ -107,6 +107,7 @@ bool FMatch::AnswersTell(int I) const
 {
     // Manual windups resist ordinary reaches, but a charged defensive
     // Ultimate can still answer them using the usual matchup rules.
+    if (IsPlayer(Owner) && ShotSetup[Owner]) return false;
     const auto& Answers=Data[I].UltimateAnswers;
     if (Answers.IsEmpty()) return true;
     TArray<FString> Allowed;
@@ -189,7 +190,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
         if(!UltimateLaunchSpot(I)) return false;
         if(K=="ShootingStar" || K=="Tornado") return true;
         // 20 Dec (director, 3v3): a person's press fires anywhere in the rough range; pass kits only need a teammate.
-        if(PressAnywhere(I))
+        if(!ShotSetup[I] && PressAnywhere(I))
             return (K!="PartnerMonsterDunk" && K!="BlindGlassLob" && K!="SplitLaser") || UltimatePartner(I,Move)>=0;
         if(K=="PartnerMonsterDunk") return UltimatePartner(I,Move)>=0 && R>=D.UltimateMinM && R<=D.UltimateMaxM;
         // 3v3 (19 Dec, director): Orbital Three has no catch timer; 20 Dec: it starts near or behind the 3pt
@@ -683,7 +684,7 @@ bool FMatch::UltimateLaunchSpot(int I) const
         }
         return Gap<=.75;
     }
-    if (Data[I].MidrangeFade())
+    if (ShotSetup[I] || Data[I].MidrangeFade())
     {
         const V2 Hoop=Rim(Team);
         const double Range=V2::Distance(A[I].P,Hoop);

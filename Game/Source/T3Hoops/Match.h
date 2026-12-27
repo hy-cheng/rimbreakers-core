@@ -686,6 +686,16 @@ struct FMatch
     };
     FPassHand ReadPassHand(const FHooper& P) const;
     bool AdvanceSwipe(FHooper& P,float Dt) const;
+    // Product-owned, immutable setup tracks on the fade clock. Relative to the
+    // original facing axis, with a separate defender-local reaction.
+    struct FShotSetup
+    {
+        struct FKey { int Frame; FVector Position; };
+        V2 Travel[5]; // 30 Hz frames 12,24,36,54,73
+        V2 Bite;
+        FKey Hand[12]; // absolute frame, offset from current feet, ball height
+    };
+    const FShotSetup* ShotSetup[MaxPlayers]{};
     FAthleteRow Data[MaxPlayers];
     FHooper A[MaxPlayers];
     // The shooter can still be running after the change of possession.
@@ -931,7 +941,7 @@ struct FMatch
     bool PressAnywhere(int I) const { return IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
     // Latch control at the accepted press. A later switch must neither
     // expose a manual windup nor protect a CPU teammate's move.
-    bool ProtectedTell() const { return Phase==EPlay::Tell && ManualUltimate && Caller==Owner; }
+    bool ProtectedTell() const { return Phase==EPlay::Tell && Caller==Owner && (ManualUltimate || (IsPlayer(Owner) && ShotSetup[Owner])); }
     // Starting a dunk drive in the frontcourt still requires a legal plant.
     static bool HalfCourtUltimate(const FString& Kind) { return Kind=="ApexThree" || UltimateDunks(Kind); }
     // Scoring Ultimates built on a scripted pass: Return to Sender, Ricochet and Air Mail.

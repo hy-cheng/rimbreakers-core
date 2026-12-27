@@ -17,7 +17,9 @@ void FMatch::ClearLegendary()
 
 bool FMatch::ShotClockExpired()
 {
-    if (Phase==EPlay::Shot || Phase==EPlay::Dunk || RimHit) return false;
+    const bool HoldingSetup=Phase==EPlay::Shot && Ultimate && IsPlayer(Caller) && ShotSetup[Caller] &&
+        Elapsed+Data[Caller].UltimateTellS<Data[Caller].UltimateTiming.BallRelease;
+    if ((Phase==EPlay::Shot && !HoldingSetup) || Phase==EPlay::Dunk || RimHit) return false;
     // BackcourtLeft guides AI bring-up urgency only. Possession can
     // continue in either half until the normal shot clock expires.
     if (Clock>0) return false;
