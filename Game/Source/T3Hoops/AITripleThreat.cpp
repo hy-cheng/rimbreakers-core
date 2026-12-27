@@ -125,7 +125,7 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
     // The shared breakaway planner takes over once it sees the new owner.
     if (View.Breakaway(I))
     {
-        if (Catch && !ProtectLead(M) && Deadline(M) > M.T.Shot.DesperationBelowS && !Read.Ultimate())
+        if (Catch && !ProtectLead(M) && Deadline(M) > M.T.Shot.DesperationBelowS)
             return EMove::Rip;
         return EMove::None;
     }
@@ -167,7 +167,7 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
     const float Left = Deadline(M);
     if (Catch && ProtectLead(M))
         return EMove::None;
-    if (Catch && (Read.Ultimate() || Left <= M.T.Shot.DesperationBelowS))
+    if (Catch && Left <= M.T.Shot.DesperationBelowS)
         return EMove::None;
     if (Catch && Transition(View) && Read.Delivery().Mandatory)
         return EMove::None;

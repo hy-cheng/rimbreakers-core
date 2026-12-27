@@ -43,7 +43,7 @@ if(BUILD_SIMULATION)
         add_executable(gameplay_tests tests/gameplay.cpp tests/plugins.cpp "${loader}")
         add_dependencies(gameplay_tests core_match)
         foreach(suite IN ITEMS TrioIntegration PassPressure AIHelpDefense AIScreens AIUltimateSpot
-                               SetPlay HeavyLegs RimAttack DriveRace AIInitiator)
+                               SetPlay HeavyLegs RimAttack DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -77,7 +77,8 @@ if(BUILD_SIMULATION)
             T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
             T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
             T3.Policy.Transition.ShowForRecovery T3.Policy.Three.Initiator
-            T3.Policy.Transition.InitiatorOutlet T3.Policy.Transition.BringUp)
+            T3.Policy.Transition.InitiatorOutlet T3.Policy.Transition.BringUp
+            T3.Policy.Three.UltimateWindow T3.Policy.Three.ChargeIndependent T3.Policy.SharedStopSetup)
         set_tests_properties(match.gameplay PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
         add_test(NAME match.seeded COMMAND "${CMAKE_COMMAND}" -E env
             "RIMBREAKERS_SIM_BINARY=$<TARGET_FILE:core_match>"

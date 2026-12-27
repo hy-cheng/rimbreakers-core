@@ -568,7 +568,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     if (Ordinary && !ReadHelp && !PullUp)
         return false;
     if (!R.P.Free() || R.P.Post.Active || Deadline(M) <= R.T.Shot.DesperationBelowS ||
-        (M.Time < M.Clock && M.Score[M.Team] > M.Score[1 - M.Team]) || R.Ultimate())
+        (M.Time < M.Clock && M.Score[M.Team] > M.Score[1 - M.Team]))
         return false;
 
     // Check both the shooter and the inside receiver before pulling up.
@@ -577,7 +577,7 @@ bool PlayAdvantage(FMatch &G, const FPlanRead &R, FAdvantage Edge)
     int Scorer = ReadHelp ? ScoringOutlet(R, Outlet, Edge.Receiver, &G) :
         Closing && Clear ? ScoringOutlet(R, Outlet, -1, &G) : -1;
     if (PullUp && Scorer < 0 && !Outlet.Mandatory &&
-        !((Turned || ArcExit) && (Outlet.CreatesUltimate || Outlet.OpenPoints > R.T.Inside)))
+        !((Turned || ArcExit) && Outlet.OpenPoints > R.T.Inside))
     {
         const auto Shot = R.CatchJumper();
         if (Shot.Finish == EFinish::Jumper && (Shot.Points == R.T.Inside || ((Turned || ArcExit) && Shot.OpenThree)) && !Shot.Contested &&

@@ -408,13 +408,13 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
     if (M.Phase==EPlay::Carry && I==M.Owner && R.D.Pace<60 &&
         M.IsTeammate(I,To) && M.Data[To].Handle>=R.D.Handle+15 && InsideFirst(M,I) &&
         !M.InFrontcourt(R.P.P) && !LastTrip(M) && !S.Manual && S.Phase<0 &&
-        !G.HumanControlled(I) && !M.Basics && !M.Breakaway(I) && !R.Ultimate() &&
+        !G.HumanControlled(I) && !M.Basics && !M.Breakaway(I) &&
         !R.P.Hold && !R.P.Lay && !R.P.Committed && M.CanReceive(To) &&
         !ScreenInProgress(M.A[To],G.Plans[To]) && Gap(M.A[To].P,R.P.P)<6. &&
         (M.Passer!=To || R.P.Caught>=M.T.Pass.ReturnLockS) && Deadline(M)>Book::MinStartS)
     {
         const auto Best=R.Delivery();
-        if (!Best.Mandatory && !Best.OpenPoints && !Best.CreatesUltimate)
+        if (!Best.Mandatory && !Best.OpenPoints)
         {
             const auto Feed=Best.Receiver==To ? Best : R.DeliveryTo(To);
             if (Feed.Open && Feed.ExchangeLane && !Feed.Unsafe && !Feed.Risk && !Feed.Lob &&
@@ -451,11 +451,11 @@ static int EntryOutlet(const FMatch &G, const FPlanRead &R)
         return INDEX_NONE;
 
     const auto Edge = Advantage(M,I);
-    if (Edge.Beaten || Edge.Continuation || Edge.Receiver >= 0 || R.Ultimate()) return INDEX_NONE;
+    if (Edge.Beaten || Edge.Continuation || Edge.Receiver >= 0) return INDEX_NONE;
     // Compare both receivers first. The normal mandatory outlet, scoring
     // cut always owns the play ahead of a voluntary reset.
     const auto Best = R.Delivery();
-    if (Best.Mandatory || Best.CreatesUltimate || Best.OpenPoints || Best.Cut) return INDEX_NONE;
+    if (Best.Mandatory || Best.OpenPoints || Best.Cut) return INDEX_NONE;
     const auto Feed = Best.Receiver == To ? Best : R.DeliveryTo(To);
     if (!Feed.Open || !Feed.LiveLane || !Feed.ExchangeLane || Feed.Unsafe || Feed.Risk ||
         Feed.Value < 0 || Feed.Mandatory || Feed.Lob ||
@@ -661,9 +661,9 @@ void UpdateSet(FMatch &G, const FMatch &M)
             const FPlanRead Read(M,I);
             const auto Edge=Advantage(M,I);
             if (Edge.Beaten || Edge.Continuation || Edge.Receiver>=0 || AttackInProgress(G,Read,false) ||
-                Read.Ultimate() || EntryOutlet(G,Read)>=0) return;
+                EntryOutlet(G,Read)>=0) return;
             const auto Feed=Read.Delivery();
-            if (Feed.Mandatory || Feed.CreatesUltimate || Feed.OpenPoints>0 || OpenSetShot(Read,Range)) return;
+            if (Feed.Mandatory || Feed.OpenPoints>0 || OpenSetShot(Read,Range)) return;
         }
         S.Slots[Lead] = I;
         S.Slots[Wing] = M.Audit.Trio.Wing;
@@ -733,7 +733,6 @@ void UpdateSet(FMatch &G, const FMatch &M)
         const FPlanRead Read(M,I);
         const bool Attacking=Edge.Beaten || Edge.Continuation || AttackInProgress(G,Read,true);
         if (Edge.Receiver>=0) return End(G,FSetCall::Advantage);
-        if (Read.Ultimate()) return End(G,FSetCall::Skill);
         if (Read.Delivery().Mandatory) return End(G,FSetCall::Advance);
         if (Range<M.T.LayTravel || OpenSetShot(Read,Range)) return End(G,FSetCall::OpenLook);
         if (S.Index==IsoIndex)
@@ -809,7 +808,6 @@ void UpdateSet(FMatch &G, const FMatch &M)
     for (int J : S.Slots)
         if (M.A[J].Down) return End(G,FSetCall::Broken);
     const FPlanRead R(M,I);
-    if (R.Ultimate()) return End(G,FSetCall::Skill);
     if (R.Delivery().Mandatory) return End(G,FSetCall::Advance);
     if (Range < M.T.LayTravel) return End(G,FSetCall::OpenLook);
     if (!(S.Manual && (G.LocalTeams ? !G.Cpu[I] : G.Selected==I)) && OpenSetShot(R,Range))
@@ -973,7 +971,7 @@ bool TakeOpenShooter(FMatch &G, const FPlanRead &R)
             (M.BeyondThree(RangeM,At.Y) && M.CanReceive(J) && M.A[J].Free() &&
              ShotOpenness::Read(M,J,At,EFinish::Jumper).Band != ShotOpenness::EBand::Contested));
     }
-    if ((!Arc && !Candidate) || R.Ultimate()) return false;
+    if ((!Arc && !Candidate)) return false;
     const auto Outlet = R.Delivery();
     if (Outlet.Mandatory) return false;
     auto &N = G.Plans[R.I];
@@ -1086,7 +1084,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         const bool Scripted = Job.Move==Feed && Job.Partner!=Nobody &&
             (To==(S.AwayTarget>=0 ? S.AwayTarget : S.Slots[Job.Partner]) ||
              (S.Index==ScissorsIndex && S.Phase==3 && To==S.Slots[Wing]));
-        const bool ScoringPass = Pass.OpenPoints>0 || Pass.OpenEV>0 || Pass.KickEV>0 || Pass.CreatesUltimate;
+        const bool ScoringPass = Pass.OpenPoints>0 || Pass.OpenEV>0 || Pass.KickEV>0;
         if ((EarlyEntry || Scripted || Pass.Mandatory || Pass.Cut || ScoringPass) &&
             M.IsTeammate(I,To) && M.CanReceive(To) && M.A[To].Free() &&
             Pass.Open && Pass.ExchangeLane && !Pass.Unsafe && Pass.Value > 0 &&
@@ -1455,7 +1453,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         const V2 EndPoint=M.Lead(M.A[To]);
         // Give the high post one flash to get inside the arc before
         // abandoning an elbow entry. Pressure and late clocks take priority.
-        if (!S.Manual && Route==Seal && !FeedRead.Mandatory && !FeedRead.CreatesUltimate &&
+        if (!S.Manual && Route==Seal && !FeedRead.Mandatory &&
             M.BeyondThree(Gap(EndPoint,R.Hoop),EndPoint.Y) && Age<ShowS &&
             Deadline(M)>7.f && !Crowded(M,I,M.T.Pass.PressureM))
         {
@@ -1465,7 +1463,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         }
         // Release the automatic set if the post target has drifted outside.
         if (!S.Manual && Job.Move==Feed && InsideFirst(M,To) &&
-            M.BeyondThree(Gap(EndPoint,R.Hoop),EndPoint.Y) && !FeedRead.CreatesUltimate &&
+            M.BeyondThree(Gap(EndPoint,R.Hoop),EndPoint.Y) &&
             !FeedRead.Mandatory && !Crowded(M,I,M.T.Pass.PressureM) &&
             (Deadline(M)<7.f || (Route!=Use && Route!=Cut && M.Data[To].Handle<60)))
         {

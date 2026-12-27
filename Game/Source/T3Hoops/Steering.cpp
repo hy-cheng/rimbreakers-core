@@ -327,11 +327,7 @@ FCommands FMatch::Steer(int I, float Dt)
         V2 Destination;
         if (TeamOf(I) == Team)
         {
-            const auto &Kit = Data[I];
-            const bool Anchor = CanAfford(I) &&
-                (Kit.UltimatePrimary == "RimCatch" || Kit.UltimatePrimary == "GateSwat");
-            Destination = Anchor ? Rim(1 - Team) - V2(Forward * T.Defense.HelpDepthM, 0)
-                                 : V2(Forward * T.Defense.HelpInM, Side * T.Pass.OpenM);
+            Destination = V2(Forward * T.Defense.HelpInM, Side * T.Pass.OpenM);
         }
         else
         {
@@ -453,7 +449,7 @@ FCommands FMatch::Steer(int I, float Dt)
         // Hold the existing plant through perception latency. Do not issue
         // a new counter until the new phase has been observed.
         if (Plan.Id == Id && Plan.Owner == Owner && Plan.Selected == Selected &&
-            P.Free() && ((Plan.Stance && Data[I].UltimatePrimary == "GateSwat") ||
+            P.Free() && (Plan.Stance ||
                 (Plan.Palm && Plan.Phase==EPlay::Carry && TeamOf(I)!=Team &&
                  (Phase==EPlay::Shot || Phase==EPlay::Dunk))))
         {

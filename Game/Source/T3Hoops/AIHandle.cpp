@@ -65,7 +65,7 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     if (LastTrip(M) && Time <= T.Shot.LateGameS && M.Score[1-M.Team] - M.Score[M.Team] == T.Outside)
         return false;
     if (!P.Free() || Range > 4.5 || M.Breakaway(I) || ProtectLead(M) ||
-        Time <= T.Shot.DesperationBelowS || R.Ultimate()) return false;
+        Time <= T.Shot.DesperationBelowS) return false;
 
     // A fake freezes the dribble. Read its result with the ordinary delay.
     // The next press must stand on its own shot grade, including a late helper.

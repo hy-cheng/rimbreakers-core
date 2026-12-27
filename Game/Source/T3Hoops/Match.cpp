@@ -404,16 +404,13 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
     Attempt = 0;
     PassReceiver=First(Side);
     Owner=PassReceiver+1;
-    if (!Basics && Data[PassReceiver].UltimatePrimary=="VerticalMonsterDunk" && CanAfford(PassReceiver))
-        Swap(Owner,PassReceiver);
     if (TeamOf(Initiator)==Side)
     {
-        // A charged dunker can throw the inbound and run ahead. Choose
-        // the next handler by skill instead of falling back to slot two.
+        // If the preferred handler is unavailable, use the best eligible handle.
         int Best=INDEX_NONE;
         for (int J:TeamPlayers(Side))
         {
-            if (!CanReceive(J) || (Data[J].UltimatePrimary=="VerticalMonsterDunk" && CanAfford(J))) continue;
+            if (!CanReceive(J)) continue;
             if (J==Initiator) { Best=J; break; }
             if (Best<0 || Data[J].Handle>Data[Best].Handle) Best=J;
         }
@@ -443,8 +440,6 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
         P.Cut = P.Stun = 0;
         P.SprintCommit=0;
         P.Bowl={};
-        if(TeamOf(i)!=Side && CanAfford(i) && Data[i].Ratings().PaintAnchor())
-            P.Destination=Rim(Side)-V2(S*1.7,0);
         if (!Resetting) P.Air=P.BlockPeakS=0;
         if (!P.Air) P.NormalJump=false;
         P.Hold = P.Help = P.Palm = P.Plant = P.Stance = 0;
@@ -459,7 +454,6 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
         const int Lane=i%TeamSize;
         Formation[i]=TeamOf(i)==Side ? Own+V2(4*S,(i==PassReceiver ? -2 : 2)*S)
             : Lane==2 ? V2(S,4.5*S) : V2((Lane ? 3 : -1)*S,(Lane ? 2 : -2)*S);
-        if(TeamOf(i)!=Side && CanAfford(i) && Data[i].Ratings().PaintAnchor()) Formation[i]=P.Destination;
         if (!Resetting)
         {
             P.P=Formation[i];
@@ -2500,9 +2494,13 @@ void FMatch::Step(float Delta, FCommands Input)
         // A person's offensive Ultimate is never automatic (AutoUltimate); it waits for the press.
         const bool Requested=Cmd[I].Ultimate;
         const bool Computer=!HumanControlled(I);
-        if (!Requested && !AutoUltimate(I) && !(Computer && EarnedSpecials())) continue;
+        const auto& Plan=Plans[I];
+        const bool ReadPress=Computer && !EarnedSpecials() && Plan.ActivateOnRead &&
+            Plan.Id==Id && Plan.Owner==Owner && Plan.Phase==Phase && Plan.Selected==Selected;
+        if (!Requested && !AutoUltimate(I) && !(Computer && EarnedSpecials()) && !ReadPress) continue;
         // A denied edge must not suspend an ongoing reach, jump or windup.
-        if (!Commit(I, Cmd[I].Move))
+        const V2 Aim=ReadPress && !Requested ? (TeamOf(I)==Team ? (Rim(Team)-A[I].P).GetSafeNormal() : V2{}) : Cmd[I].Move;
+        if (!Commit(I, Aim))
         {
             if (!Requested) continue;
             Reject(I, UltHint(I));

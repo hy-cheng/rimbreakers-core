@@ -55,6 +55,8 @@ struct FLook
 struct FIntent
 {
     FCommands Edge;
+    // Consumed only by the activation step, never by basketball planning.
+    bool ActivateOnRead = false;
     bool CalledPick = false;
     int PickSide = 0; // Signed side of the manual pick, zero for automatic sets.
     bool ChooseHip = false;

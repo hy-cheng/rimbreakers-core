@@ -38,12 +38,16 @@ bool FInitiatorSelectionTest::RunTest(const FString &)
         RimRoster::GrantUltimate(M,Big,"sina_taufa");
         M.A[Big].Meter=M.ChargeCost(Big);
         M.Restart(Side);
-        TestTrue(TEXT("Charged Ruby keeps the throw"),M.CanAfford(Big) && M.Owner==Big && M.PassReceiver==Guard);
+        TestTrue(TEXT("Charged teammate leaves the guard as receiver"),M.CanAfford(Big) && M.PassReceiver==Guard);
         M.Initiator=Big;
         M.Data[Wing].Handle=M.Data[Guard].Handle+1;
         M.Restart(Side);
-        TestTrue(TEXT("Best remaining handler receives from a charged initiator"),
-            M.Owner==Big && M.PassReceiver==Wing);
+        TestTrue(TEXT("Charged initiator still receives the inbound"),
+            M.Owner!=Big && M.PassReceiver==Big);
+        M.A[Big].Down=1;
+        M.Restart(Side);
+        TestEqual(TEXT("Unavailable initiator yields to best remaining handler"),M.PassReceiver,Wing);
+        M.A[Big].Down=0;
         RimRoster::GrantUltimate(M,Big);
 
         M.Data[Wing].StarArchetype="Playmaker";
@@ -120,9 +124,53 @@ bool FBringUpTest::RunTest(const FString &)
         TestTrue(TEXT("Guard has an open backcourt teammate after the inbound"),
             M.Owner==Guard && Feed.Open && !Feed.Risk && !M.InFrontcourt(Feed.End));
         M.Setup(Guard,M);
-        TestFalse(TEXT("No assist-charge pass on a clear bring-up"),M.Plans[Guard].Edge.Pass);
+        TestFalse(TEXT("No backward pass on a clear bring-up"),M.Plans[Guard].Edge.Pass);
         if (!M.Setup(Big,M)) Support(M,FPlanRead(M,Big),1.f/60);
         TestTrue(TEXT("Trailer runs ahead of the ball"),(M.Plans[Big].Target|Up)>0);
+    }
+    return true;
+}
+
+CORE_TEST(FChargeIndependentTest, "T3.Policy.Three.ChargeIndependent")
+bool FChargeIndependentTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Side : {0,1})
+    {
+        FMatch Empty;
+        Empty.Start(-1,1347008858,InitiatorSix,300,true);
+        RimRoster::Deal(Empty);
+        Empty.ConfigureQuickMatch();
+        Empty.Gain(Empty.First(1-Side));
+        FMatch Full=Empty;
+        for (int I:Full.Players()) Full.A[I].Meter=Full.ChargeCost(I);
+        for (auto* M : {&Empty,&Full}) M->Restart(Side);
+        TestTrue(TEXT("Charge leaves inbound roles unchanged"),
+            Empty.Owner==Full.Owner && Empty.PassReceiver==Full.PassReceiver);
+        for (int I:Full.Players())
+            TestTrue(TEXT("Charge leaves restart positions unchanged"),Empty.Formation[I]==Full.Formation[I]);
+        for (auto* M : {&Empty,&Full})
+        {
+            M->Travel(M->Duration);
+            PlanTeam(*M,*M);
+            UpdateSet(*M,*M);
+            for (int I:M->Players()) M->Decide(I,*M,1.f/60);
+        }
+        for (int I:Full.Players())
+        {
+            const auto &A=Empty.Plans[I], &B=Full.Plans[I];
+            TestTrue(TEXT("Charge leaves routes, matchups and decisions unchanged"),
+                A.Target==B.Target && A.Run==B.Run && A.Urgent==B.Urgent &&
+                Empty.A[I].Mark==Full.A[I].Mark && Empty.A[I].Route==Full.A[I].Route &&
+                A.Edge.Pass==B.Edge.Pass && A.Edge.PassTarget==B.Edge.PassTarget &&
+                A.Edge.Shoot==B.Edge.Shoot && !B.Edge.Ultimate);
+        }
+        for (int J:Empty.Teammates(Empty.Owner))
+        {
+            const auto A=FPlanRead(Empty,Empty.Owner).DeliveryTo(J);
+            const auto B=FPlanRead(Full,Full.Owner).DeliveryTo(J);
+            TestTrue(TEXT("Charge does not change passing value"),A.Value==B.Value && A.Risk==B.Risk);
+        }
     }
     return true;
 }

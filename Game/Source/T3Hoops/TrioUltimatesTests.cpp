@@ -144,16 +144,14 @@ bool FTrioUltimateWindow::RunTest(const FString&)
             M.A[I].Caught = M.Data[I].UltimateCatchS + 5.f;
             for (int J : M.Opponents(I)) M.A[J].P = -Hoop + V2(0, (J%3 - 1)*2.);
             M.Ball = M.A[I].P = -Hoop * .1;
-            M.Setup(I,M);
-            TestFalse(TEXT("No backcourt Orbital press"), M.Plans[I].Edge.Ultimate);
-            M.Plans[I] = {};
+            TestFalse(TEXT("No backcourt Orbital press"), M.CanUltimate(I,{}));
             // 20 Dec (director): Orbital Three starts near or behind the 3pt line, not from mid-range.
             M.Ball = M.A[I].P = Hoop - Hoop.GetSafeNormal()*4.;
-            TestFalse(TEXT("No mid-range Orbital press"), M.Setup(I,M) && M.Plans[I].Edge.Ultimate);
-            M.Plans[I] = {};
+            TestFalse(TEXT("No mid-range Orbital press"), M.CanUltimate(I,{}));
             M.Ball = M.A[I].P = Hoop - Hoop.GetSafeNormal()*(M.ThreeLine() - .5);
-            TestTrue(TEXT("CPU keeps the near-the-line Orbital press after a long carry"),
-                M.Setup(I,M) && M.Plans[I].Edge.Ultimate && !M.Plans[I].Edge.Pass);
+            M.Setup(I,M);
+            TestTrue(TEXT("Legal Orbital press is left to activation after ordinary planning"),
+                M.CanUltimate(I,{}) && !M.Plans[I].Edge.Ultimate);
             M.Plans[I] = {};
         }
         // Stage the audit between the safe read with no explicit edge and

@@ -883,6 +883,10 @@ void FMatch::ObserveCourt(float Dt)
                 Plan.Target=A[I].P+Drift;
             }
         }
+        // Legacy manual cards need a perceived opportunity. Live uses
+        // the automatic activation check after normal commands are built.
+        Choice.ActivateOnRead = !EarnedSpecials() && !AutoUltimate(I) &&
+            Court.CanAfford(I) && HoopsAI::FPlanRead(Court,I).Ultimate();
         Choice.ChosenAt=MovingPlan(*this,I) ? Live : -1;
         Choice.ChoiceMark=A[I].Mark;
         Choice.ChoiceRoute=A[I].Route;
@@ -1214,9 +1218,9 @@ static bool AttackSwitch(const HoopsAI::FPlanRead &R, FIntent &N)
     const double Range=Gap(P.P,R.Hoop), Space=Gap(P.P,Q.P);
     if (Range<4.5 || Range>M.ThreeLine()+1.5 || Q.Down || Q.Stun || Q.Broken ||
         ((Q.P-P.P)|In)<=0 || M.NearestOpponent(R.I)!=P.Mark || Space>M.T.Drive.MoveMaxGapM ||
-        Crowded(M,R.I,M.T.Pass.PressureM) || ClearRimRun(R) || R.Ultimate()) return false;
+        Crowded(M,R.I,M.T.Pass.PressureM) || ClearRimRun(R)) return false;
     const auto Pass=R.Delivery();
-    if (Pass.Mandatory || Pass.OpenPoints || Pass.CreatesUltimate) return false;
+    if (Pass.Mandatory || Pass.OpenPoints) return false;
     const auto Shot=R.BestShot();
     if (Shot.Utility>0 && !Shot.Contested && !Shot.Risk) return false;
     if (N.DrawBigUntil<0) N.DrawBigUntil=M.Live+.65f;
@@ -1249,9 +1253,9 @@ static bool MidrangeCatch(const HoopsAI::FPlanRead& R, FIntent& N)
         (M.Audit.Set.Trip==M.Id && M.Audit.Set.Phase>=0)) return false;
     const double Range=Gap(P.P,R.Hoop);
     if (!M.BeyondThree(Range,P.P.Y) || Range>M.ThreeLine()+1.2 ||
-        !ShotOpenness::Read(M,R.I,P.P,EFinish::Jumper).WideOpen || R.Ultimate()) return false;
+        !ShotOpenness::Read(M,R.I,P.P,EFinish::Jumper).WideOpen) return false;
     const auto Feed=R.Delivery();
-    if (Feed.Mandatory || Feed.CreatesUltimate || Feed.OpenPoints>R.T.Inside) return false;
+    if (Feed.Mandatory || Feed.OpenPoints>R.T.Inside) return false;
     const auto Shot=R.CatchJumper();
     if (Shot.OpenThree && !Shot.Risk && Shot.Utility>0 && Shot.Hold>=R.T.ReadTime &&
         Shot.Release+R.T.Decision.ReleaseMarginS<=Deadline(M))
@@ -1300,7 +1304,7 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
         const int To = M.PassChoice(R.I, C.Move, C.PassTarget);
         if (!M.IsTeammate(R.I, To)) return false;
         const auto Feed = R.DeliveryTo(To);
-        if (Feed.Mandatory || Feed.CreatesUltimate || Feed.OpenPoints || Feed.KickEV > 0 ||
+        if (Feed.Mandatory || Feed.OpenPoints || Feed.KickEV > 0 ||
             (Feed.Open && Gap(Feed.End, R.Hoop) < R.T.Defense.HelpInM) ||
             (Feed.ExchangeLane && !Feed.Unsafe && Feed.Value >= 0 && ForwardSeal(R, To, Feed.End, Feed.Risk)))
             return false;
@@ -1502,7 +1506,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         return;
     }
     // A visible fake must not displace a legal stop or a scoring play.
-    if (Phase == EPlay::Carry && TeamOf(I) != Team && !Read.Ultimate())
+    if (Phase == EPlay::Carry && TeamOf(I) != Team)
     {
         const auto &H = View.A[Owner];
         const bool Fake = H.Pose == "PumpFake" && H.PoseTime > 0;
