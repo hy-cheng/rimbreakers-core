@@ -9,6 +9,12 @@ Work from the T3 project root. A **clip or link and a description of what should
 
 Read `AGENTS.md`, `Art/ART_REVIEW.md` and the playbook (studio reference `../../../Art/Motion/FlowReview/Capture/Moves/README.md`). Use the commands there from the project root. Check active file ownership before editing.
 
+## Motion Library
+
+Use the existing [Motion Library](http://127.0.0.1:5173/experiments/toon/library.html) for animation reference searches, cataloguing and handoffs. Give the owner a direct library link ending in `#<source-id>`. Do not create separate Markdown catalogues, galleries or contact sheets for delivery unless requested. Private review films and the required provenance manifest serve separate purposes.
+
+For a new study, preserve the original ID and source clock. Add named ranges, movement notes and limitations to the existing library inputs. Use reviewed source windows for film-only material and the capture workflow for tracked motion. Rebuild with `python -B -I Art/Motion/FlowReview/Capture/Recovered/catalog.py`, repeat with `--check`, and confirm the source ID and ranges in the generated library.
+
 ## Storage for every assignment
 
 Check the shared reference manifest at `../../../../RimBreakers-References/Manifest.md` before research. Log every downloaded video immediately, even an unused candidate, with a label, specific animation purpose, source URL or ID, library path and date. Add the useful time range and decision after viewing. Reuse existing originals and record additional purposes. Include the manifest entry in the handoff.
