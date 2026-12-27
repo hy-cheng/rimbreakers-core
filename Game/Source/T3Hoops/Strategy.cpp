@@ -1301,7 +1301,8 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
         Gap(N.Target, R.Hoop) > R.T.DunkRadius + R.T.Decision.ArrivalM)
         return false;
 
-    if (!ClearRimRun(R) || !DriveToRim(R, N, R.T.DriveSpeed)) return false;
+    if (!(C.Pass ? CanDeclineReset(R) : ClearRimRun(R))) return false;
+    if (!DriveToRim(R, N, R.T.DriveSpeed)) return false;
     // A cancelled help kick must not prime a catch on the next real pass.
     if (C.Pass && G.Audit.KickId == G.Id && G.Audit.KickFrom == R.I && G.Audit.KickAt == G.Live)
         G.Audit.KickId = -1;

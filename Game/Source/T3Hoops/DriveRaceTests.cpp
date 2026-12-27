@@ -248,6 +248,85 @@ bool FDriveReadTest::RunTest(const FString &)
         TestTrue(FString::Printf("Drive outlet %d side %d wing %.0f", int(Case), Side, Wing),
                  Pass ? N.Edge.Pass && N.Edge.PassTarget == To : !N.Edge.Pass && N.Run);
     }
+
+    // Live 276601974, read at 14353. Two chasers remain in pressure
+    // range and the third defender has left a safe reset on the wing.
+    for (int Side : {0, 1}) for (double Wing : {-1., 1.})
+    {
+        FDriveCourt C(Side, Wing, "amara_okafor");
+        auto &M = C.M;
+        const int H = C.H, To = H + 1, Trail = C.Point - 1;
+        const V2 At = C.At(6.21, -.40), In = Unit(M.Rim(Side) - At);
+        C.Place(H, C.Point, At, In * 4.92, In);
+        C.Place(To, C.Help, C.At(6.74, -5.71), C.At(-4.42, -.18), -In);
+        C.Place(H + 2, Trail, C.At(3.33, .12), C.At(.61, 3.34), In);
+        C.Place(C.Point, H, C.At(4.88, -.84), C.At(4.48, 1.81), In);
+        C.Place(Trail, H + 2, C.At(5.08, -.38), C.At(4.06, -.09), In);
+        C.Place(C.Help, To, C.At(8.84, -4.19), C.At(-.92, 1.66), -In);
+        M.Ball = At;
+        M.Clock = 7.8f;
+        M.A[H].Caught = .96f;
+        M.Data[To].Range = 40;
+        M.Data[C.Point].Hidden.CourtInches = 79;
+        M.Data[C.Point].Block = 58;
+        M.Data[C.Point].Hidden.RimHelp = 62;
+        M.Data[Trail].Hidden.CourtInches = 74;
+        M.Data[Trail].Block = 54;
+        M.Data[Trail].Hidden.RimHelp = 51;
+        auto &Help = M.Audit.Help;
+        Help.Id = M.Id;
+        Help.Handler = H;
+        Help.Point = C.Point;
+        Help.Helper = C.Help;
+        Help.Vacated = To;
+        Help.Until = M.Live + 1;
+        auto Check = [&](int Inches, int Close, int Contact, bool Pass)
+        {
+            FMatch Play = M;
+            auto &D = Play.Data[H];
+            D.Hidden.CourtInches = Inches;
+            D.Hidden.BaseFinish = D.Finish;
+            D.Hidden.Close = Close;
+            D.Hidden.Contact = Contact;
+            const FPlanRead R(Play, H);
+            const auto Feed = R.DeliveryTo(To);
+            TestTrue("The bailout is safe but creates no shot", Feed.ExchangeLane && !Feed.Unsafe &&
+                     !Feed.OpenPoints && !Feed.KickEV && Advantage(Play, H).Receiver == To);
+            Play.Decide(H, Play, 1.f / Play.T.Decision.Hz);
+            const auto &N = Play.Plans[H];
+            TestTrue(FString::Printf("Chase read at %d inches, close %d, contact %d, block %d, pass %d",
+                     Inches, Close, Contact, Play.Data[Trail].Block, int(Pass)),
+                     Pass ? N.Edge.Pass && N.Edge.PassTarget == To :
+                            !N.Edge.Pass && N.Run && N.Target == R.Hoop);
+        };
+        Check(74, 55, 72, false);
+        Check(71, 42, 30, true);
+        Check(71, 91, 30, false);
+        Check(71, 42, 88, false);
+        Check(81, 42, 30, false);
+        // The same tall defender is a bigger threat with blocking skill.
+        M.Data[Trail].Hidden.CourtInches = 79;
+        M.Data[Trail].Block = M.Data[Trail].Hidden.RimHelp = 30;
+        Check(81, 42, 30, false);
+        M.Data[Trail].Block = M.Data[Trail].Hidden.RimHelp = 90;
+        Check(81, 42, 30, true);
+        const auto Pursuit = M.A[Trail].Velocity;
+        M.A[Trail].Velocity = {};
+        Check(71, 42, 30, false);
+        M.A[Trail].Velocity = Pursuit;
+        const FPlanRead R(M, H);
+        TestTrue("Keep the pressure on shot reads while declining a reset",
+                 !ClearRimRun(R) && CanDeclineReset(R));
+        M.A[H].Velocity = {};
+        TestFalse("Stationary handlers still feel the double", CanDeclineReset(R));
+        M.A[H].Velocity = In * 4.92;
+        M.A[Trail].Velocity = In * 7.;
+        TestFalse("A pursuer can regain the hip before the next read", CanDeclineReset(R));
+        C.Place(Trail, H + 2, At + Across(In), In * 4., In);
+        TestFalse("An alongside defender still applies pressure", CanDeclineReset(R));
+        C.Place(Trail, H + 2, At + In, {}, -In);
+        TestFalse("A real double shuts the lane", CanDeclineReset(R));
+    }
     return passed;
 }
 
