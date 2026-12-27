@@ -9,6 +9,10 @@ Work from the T3 project root. A **clip or link and a description of what should
 
 Read `AGENTS.md`, `Art/ART_REVIEW.md` and the playbook (studio reference `../../../Art/Motion/FlowReview/Capture/Moves/README.md`). Use the commands there from the project root. Check active file ownership before editing.
 
+## Storage for every assignment
+
+Apply [animation QA storage](../../../STUDIO.md#animation-qa-storage) to every artist, reviewer and remote worker. Use a unique OS temporary folder outside Art for intermediate frames, renders and test takes. Set `FLOW_SCRATCH` or direct outputs there explicitly. Keep final review videos and necessary evidence. At review close clean intermediate renders and remove owned, superseded test recordings after verifying replacements and checking references. End substantial QA reports with measured retained, removed and remaining scratch sizes by machine, plus paths and reasons for leftovers.
+
 ## From idea to recorded play
 
 Across all moves, judge hand and ball timing at normal speed. Small gaps and slight finger overlap are fine. Literal contact is optional. Check the impression of control, release or deflection before asking for a correction.
