@@ -48,6 +48,8 @@ match.Start(...);
 RimRoster::Deal(match);                               // everyone gets their own card
 RimRoster::Deal(match, 1 << 3);                       // or only one player does
 RimRoster::GrantUltimate(match, 0, "tala_dizon");     // or hand someone else's Ultimate to a slot
+RimRoster::Equip(match, 0, &card, setup);              // assembled card and optional shot track
+RimRoster::Equip(match, 0, nullptr);                   // lock the slot and clear the track
 ```
 
 | To change | Edit |
@@ -56,13 +58,46 @@ RimRoster::GrantUltimate(match, 0, "tala_dizon");     // or hand someone else's 
 | How a player likes to play | `Style` on the same row |
 | Their body, strong hand and LT moves | `ForwardRig`, `LeftHanded`, `SigX`, `SigA`, `SigB` and `SigY` on the same row |
 | An Ultimate's numbers, or who owns it | The `Ultimate` fields on the same row |
+| Who can start an Ultimate and from where | `UltimateActivation` on the card |
 | Which skill and passive a player has | `SignatureClip` on the same row |
 | Who plays when Start gets no lineup | The first six rows |
 | Teams and starting stamina | `teams.json` |
 
 In the simulator, `python3 -m sim run --roster DIR` plays any folder with those two files, for example `--roster Web/roster` for Live. Add `--cards` to deal its cards too. To try a change without touching a roster, copy the folder and pass the copy.
 
-For an entirely new Ultimate, set `match.Data[slot].UltimatePrimary = FMatchPlugin::Custom` in Begin and implement `Ultimate`. It is offered on every live step once charged for a CPU player, and on the button for a person. Return false to wait and keep the charge.
+### Ultimate activation
+
+Author one `UltimateActivation` object per built-in card. For example, this shot requires the ball on offense, inside the arc and between 2.5 and 8 metres from the attacking hoop.
+
+```json
+{
+  "UltimateActivation": {
+    "Possession": "Offense",
+    "Role": "Ballhandler",
+    "Zone": "InsideArc",
+    "MinM": 2.5,
+    "MaxM": 8
+  }
+}
+```
+
+| Field | Values and defaults |
+| --- | --- |
+| `Possession` | Required. `Offense`, `Defense` or `Either`. |
+| `Role` | `Any` by default, `Ballhandler` during a carry, or `OffBall`. |
+| `Basket` | `Attacking` follows the team in possession. `Own` is the basket the actor defends. `Opponent` is the one they score on. |
+| `Zone` | `Anywhere` by default. `Frontcourt` starts past half court toward the selected basket. `Paint` uses the same key as help defense. `InsideArc` includes the line, `StrictInsideArc` excludes it, and `OutsideArc` starts beyond it. Both the circle and the straight corners count. |
+| `MinM`, `MaxM` | Inclusive distances from the selected hoop in metres. Both default to zero. A zero maximum is unbounded. |
+| `ArcMarginM`, `MaxBeyondM` | For `OutsideArc` only. The first permits that many metres inside the line. The second caps the distance outside it. Zero means no inward margin or no outward cap respectively. |
+| `ManualZone` | Defaults to `Inherit`. A different zone on a human scoring press replaces the zone and omits the distance and arc limits. Possession and role still apply. |
+
+For a defensive card limited to the player's own paint, use `{"Possession":"Defense","Basket":"Own","Zone":"Paint"}`. For a scoring card that can start anywhere in the offensive half, use `{"Possession":"Offense","Role":"Ballhandler","Zone":"Frontcourt"}`.
+
+Live and Circuit choose their own donors. Assemble the donor's complete card, apply any variant overrides, and call `RimRoster::Equip` once. It copies the card and borrows its immutable setup track for the match. Ordinary grants and locks clear previous tracks. Unknown donors and malformed rules fail without changing the slot. Migrate older stock rosters by adding explicit rules before loading them. Unassigned seats need no rule.
+
+`UltimateLocationBlock` checks a proposed spot. `UltimateStartBlock` also checks possession and role. Both human and AI commits use `CanFireUltimate`, which checks charge, timing and move feasibility too. A legal start can still need a defender, a receiver, space for a fade or a counter window. A shot setup can start inside the line, step back and score three at release.
+
+For a new plugin effect, set `UltimatePrimary = FMatchPlugin::Custom` on a fresh card, optionally add an activation rule, and equip it in `Begin`. Core offers `Ultimate` on eligible CPU steps or a human press. Return false to wait and keep the charge.
 
 ## Rules
 

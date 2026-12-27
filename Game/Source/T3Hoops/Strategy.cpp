@@ -744,6 +744,7 @@ void FMatch::ObserveCourt(float Dt)
     for (int I : Players())
     {
         View.Data[I] = Data[I];
+        View.ShotSetup[I] = ShotSetup[I];
         View.SigEquipped[I] = SigEquipped[I];
         if (SigEquipped[I]) View.SigEquip[I] = SigEquip[I];
         // The last completed take is public. The next draw is not.
@@ -1427,7 +1428,8 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     {
         const auto &D = Data[I];
         const auto &K = D.UltimatePrimary;
-        const bool AttackRole = D.UltimatePoints > 0;
+        const auto Role = View.UltimateRoleBlock(I);
+        const bool AttackRole = View.TeamOf(I)==View.Team && D.UltimatePoints>0;
         for (auto &C : Audit.Charges)
         {
             if (C.Actor != I || C.Fire >= 0)
@@ -1440,12 +1442,12 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
                 Opportunity = &C;
             }
             // Retain the last on-role diagnosis even after a change of ends.
-            bool OnRole = AttackRole == (TeamOf(I) == Team);
+            const bool OnRole = Role!=EActivationBlock::OnDefense && Role!=EActivationBlock::OnOffense;
             if (!OnRole)
                 ++C.OffRole;
             else if (!P.Free() || (AttackRole && (View.Grace || View.Victims)))
                 ++C.Locked;
-            else if (AttackRole && Owner != I)
+            else if (Role==EActivationBlock::NeedsBall)
                 ++C.Feed;
             else if (View.CanUltimate(I, Unit(Read.Hoop - P.P)))
                 ++C.Legal;
@@ -1455,19 +1457,19 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
                 break;
             C.Possession = Id;
             C.Handler = Owner;
-            C.Range = Gap(P.P, Read.Hoop);
+            C.Range = Gap(P.P, View.Rim(View.ActivationSide(I)));
             C.CatchAge = P.Caught;
             C.Missing = !OnRole ? TEXT("offRole")
                       : !P.Free() ? TEXT("locked")
                       : AttackRole && (View.Grace || View.Victims) ? TEXT("guard")
-                      : AttackRole && Owner != I ? TEXT("needsFeed")
+                      : Role==EActivationBlock::NeedsBall ? TEXT("needsFeed")
+                      : Role==EActivationBlock::HasBall ? TEXT("hasBall")
                       : AttackRole && Deadline(View) < D.UltimateTellS + T.Decision.ReleaseMarginS ? TEXT("clock")
                       : View.CanUltimate(I, Unit(Read.Hoop - P.P)) ? TEXT("counterOrOutlet")
-                      : K == "ApexThree" ? (View.WaitingForInbound(I) ? TEXT("inbound") :
-                          !View.InFrontcourt(P.P) ? TEXT("backcourt") :
-                          !View.OrbitalRange(P.P) ? TEXT("tooClose") : TEXT("trigger"))
-                      : K == "ApexThree" || (K == "VerticalMonsterDunk" && P.Caught > D.UltimateCatchS) ? TEXT("freshCatch")
-                      : K == "RimCatch" ? (C.Range > D.UltimateRadiusM ? TEXT("rimZone") : TEXT("shotOrTell"))
+                      : View.WaitingForInbound(I) ? TEXT("inbound")
+                      : !View.UltimateLaunchSpot(I) ? TEXT("range")
+                      : K == "VerticalMonsterDunk" && P.Caught > D.UltimateCatchS ? TEXT("freshCatch")
+                      : K == "RimCatch" ? TEXT("shotOrTell")
                       : K == "FacingSnatch" ? TEXT("facingAttempt")
                       : K == "GateSwat" ? TEXT("plantedCloseAttempt")
                       : K == "LaneCutOutlet" ? TEXT("longPass")

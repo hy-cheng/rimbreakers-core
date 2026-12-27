@@ -1240,7 +1240,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                 (Carrier.Velocity+Next)*(.5*Dt);
             const V2 At=Carrier.P+Step;
             if ((Drive && InsideUltimatePlant(Owner,At) && V2::Distance(At,Goal)>=.55) ||
-                (Pass && InFrontcourt(At)) || (K=="ApexThree" && OrbitalRange(At)))
+                (!Drive && InFrontcourt(At)))
             {
                 Carrier.Velocity=Next;
                 MoveBy(Owner,Step,Step.Size());

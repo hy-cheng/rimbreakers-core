@@ -5,7 +5,7 @@ Start with the [Release build](../README.md). The Windows and Linux jobs run CMa
 | Check | Failure it should catch |
 | --- | --- |
 | match.seeded | Replay drift, incorrect slot order or score accounting, pass discontinuities, bad schedules and invalid tuning, missing inspector output |
-| match.gameplay | Pass interception, help rotations, screens and early entries, jump fuel debit, shot resolution, restart, overtime and completion |
+| match.gameplay | Card swaps and activation, AI launch targets, pass interception, help rotations, screens and early entries, jump fuel debit, shot resolution, restart, overtime and completion |
 | rules.launch | Wrong boost at 525 ms, wrong cumulative area or cost during taper, update-rate drift |
 | rules.aim, rules.height, rules.layup | Input and height boundaries, contested finish selection |
 | data.roster, data.ratings, data.timing | Duplicate slots, invalid fields, changed table values, stale timing dependencies |
@@ -13,7 +13,7 @@ Start with the [Release build](../README.md). The Windows and Linux jobs run CMa
 
 ## Standard gameplay tests
 
-Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. With the default configuration, all 37 cases run under `match.gameplay`. The list in [CMake](../CMakeLists.txt) rejects missing names.
+Run `build/gameplay_tests` from the repository root, or `build\Release\gameplay_tests.exe` with Visual Studio. Append a name such as `T3.Trio.PassPressure.Touch` to run one case. The [CMake list](../CMakeLists.txt) selects the default `match.gameplay` cases and rejects missing names.
 
 For a new fixture, set the six slots, both current and previous positions, and who controls the ball. A manual receiver can collect a pass during flight. An automatic catch uses a different placement check. Stage a planted screen with enough stationary time, and measure defensive reaction from the read that starts it. A late closeout alone does not establish a slow decision.
 

@@ -170,6 +170,111 @@ const TCHAR* CounterReachBlocker(const FMatch& M,int I)
 }
 }
 
+FUltimateActivation FMatch::ActivationFor(int I) const
+{
+    using Act = FUltimateActivation;
+    auto Rule = Data[I].UltimateActivation;
+    if (Rule.ManualZone!=Act::EZone::Inherit && PressAnywhere(I))
+    {
+        Rule.Zone=Rule.ManualZone;
+        Rule.MinM=Rule.MaxM=Rule.ArcMarginM=Rule.MaxBeyondM=0;
+    }
+    return Rule;
+}
+
+int FMatch::ActivationSide(int I) const
+{
+    using Basket = FUltimateActivation::EBasket;
+    switch (Data[I].UltimateActivation.Basket)
+    {
+    case Basket::Own:      return 1-TeamOf(I);
+    case Basket::Opponent: return TeamOf(I);
+    default:               return Team;
+    }
+}
+
+FMatch::EActivationBlock FMatch::UltimateLocationBlock(int I,V2 At) const
+{
+    using Block = EActivationBlock;
+    using Zone = FUltimateActivation::EZone;
+    if (!HasUltimate(I) || !Data[I].UltimateActivation.Valid()) return Block::Invalid;
+    const auto Rule=ActivationFor(I);
+    const int Side=ActivationSide(I);
+    const V2 Hoop=Rim(Side), Offset=At-Hoop;
+    const double R=Offset.Size(), Y=FMath::Abs(Offset.Y);
+    if (Rule.Zone==Zone::Paint && !InPaint(At,Side)) return Block::OutsidePaint;
+    if (Rule.Zone!=Zone::Anywhere && At.X*Hoop.X<=0) return Block::Backcourt;
+    if (Rule.Zone==Zone::InsideArc && BeyondThree(R,Y)) return Block::OutsideArc;
+    if (Rule.Zone==Zone::StrictInsideArc && !StrictlyInsideArc(At,Side)) return Block::OutsideArc;
+    if (Rule.Zone==Zone::OutsideArc)
+    {
+        const double Radius=ThreeLine(), Corner=CornerThreeM;
+        if (!BeyondThree(R,Y) && !(Rule.ArcMarginM>0 &&
+            (R>=Radius-Rule.ArcMarginM || (Corner>0 && Y>=Corner-Rule.ArcMarginM))))
+            return Block::InsideArc;
+        if (Rule.MaxBeyondM>0)
+        {
+            // Nearest point on the circle, the straight corner or their join.
+            double Gap=R-Radius;
+            if (Corner>0 && Corner<Radius && Y*Radius>Corner*R)
+            {
+                const double Join=FMath::Sqrt(Radius*Radius-Corner*Corner);
+                const double Dx=FMath::Max(0.,FMath::Abs(Offset.X)-Join);
+                Gap=FMath::Sqrt(Dx*Dx+(Y-Corner)*(Y-Corner));
+            }
+            if (Gap>Rule.MaxBeyondM) return Block::PastBand;
+        }
+    }
+    if (R<Rule.MinM) return Block::TooClose;
+    if (Rule.MaxM>0 && R>Rule.MaxM) return Block::TooFar;
+    return Block::None;
+}
+
+FMatch::EActivationBlock FMatch::UltimateRoleBlock(int I) const
+{
+    if (!HasUltimate(I)) return EActivationBlock::Invalid;
+    using Act = FUltimateActivation;
+    const auto& Rule=Data[I].UltimateActivation;
+    const bool Attack=TeamOf(I)==Team;
+    if (!Attack && Rule.Possession==Act::EPossession::Offense) return EActivationBlock::OnDefense;
+    if (Attack && Rule.Possession==Act::EPossession::Defense) return EActivationBlock::OnOffense;
+    // During a pass Owner still identifies the passer.
+    const bool Handling=Owner==I && Phase==EPlay::Carry;
+    if (Rule.Role==Act::ERole::Ballhandler && !Handling) return EActivationBlock::NeedsBall;
+    if (Rule.Role==Act::ERole::OffBall && Handling) return EActivationBlock::HasBall;
+    return EActivationBlock::None;
+}
+
+FMatch::EActivationBlock FMatch::UltimateStartBlock(int I) const
+{
+    const auto Role=UltimateRoleBlock(I);
+    return Role==EActivationBlock::None ? UltimateLocationBlock(I,A[I].P) : Role;
+}
+
+namespace {
+struct FStartMessage { const TCHAR* Reason; const TCHAR* Hint; };
+FStartMessage StartMessage(FMatch::EActivationBlock Block)
+{
+    using B = FMatch::EActivationBlock;
+    switch (Block)
+    {
+    case B::OnDefense:    return {TEXT("on defense"),     TEXT("WAIT FOR OFFENSE")};
+    case B::OnOffense:    return {TEXT("on offense"),     TEXT("WAIT FOR DEFENSE")};
+    case B::NeedsBall:    return {TEXT("needs ball"),     TEXT("GET THE BALL")};
+    case B::HasBall:      return {TEXT("has ball"),       TEXT("GIVE UP THE BALL")};
+    case B::Backcourt:    return {TEXT("backcourt"),      TEXT("CROSS HALF COURT")};
+    case B::OutsidePaint: return {TEXT("outside paint"),  TEXT("GET INTO THE PAINT")};
+    case B::OutsideArc:   return {TEXT("beyond the arc"), TEXT("MOVE INSIDE THE ARC")};
+    case B::InsideArc:    return {TEXT("too close"),      TEXT("STEP JUST OUTSIDE THE ARC")};
+    case B::PastBand:     return {TEXT("too far"),        TEXT("MOVE CLOSER TO THE ARC")};
+    case B::TooClose:     return {TEXT("too close"),      TEXT("MOVE AWAY FROM THE RIM")};
+    case B::TooFar:       return {TEXT("too far"),        TEXT("MOVE CLOSER TO THE RIM")};
+    case B::Invalid:      return {TEXT("invalid card"),   TEXT("UNAVAILABLE")};
+    case B::None:         return {nullptr,nullptr};
+    }
+    return {nullptr,nullptr};
+}
+}
 bool FMatch::CanUltimate(int I, V2 Move) const
 {
     if (!HasUltimate(I)) return false;
@@ -181,34 +286,35 @@ bool FMatch::CanUltimate(int I, V2 Move) const
     const FString& K=D.UltimatePrimary;
     if(!LivePlay() || !P.Free() || !CanAfford(I) || (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected &&
         D.Trigger!="Auto")) return false;
+    if (UltimateStartBlock(I)!=EActivationBlock::None) return false;
     if (K==FMatchPlugin::Custom) return !Ultimate;
     V2 Hoop=Rim(Team);
     double R=V2::Distance(P.P,Hoop);
     if(TeamOf(I)==Team)
     {
         if(!D.UltimatePoints || Owner!=I || Phase!=EPlay::Carry || Grace>0 || Victims) return false;
-        if(!UltimateLaunchSpot(I)) return false;
-        if(K=="ShootingStar" || K=="Tornado") return true;
-        // 20 Dec (director, 3v3): a person's press fires anywhere in the rough range; pass kits only need a teammate.
-        if(!ShotSetup[I] && PressAnywhere(I))
-            return (K!="PartnerMonsterDunk" && K!="BlindGlassLob" && K!="SplitLaser") || UltimatePartner(I,Move)>=0;
-        if(K=="PartnerMonsterDunk") return UltimatePartner(I,Move)>=0 && R>=D.UltimateMinM && R<=D.UltimateMaxM;
-        // 3v3 (19 Dec, director): Orbital Three has no catch timer; 20 Dec: it starts near or behind the 3pt
-        // line (UltimateLaunchSpot, OrbitalRange).
-        if(K=="ApexThree") return true;
+        // A legal start still needs a viable move. Setup tracks need an
+        // opponent and enough floor for the fade even on a human press.
+        if (!ShotSetup[I] && PressAnywhere(I))
+        {
+            if (K=="DoubleSpinFade" && D.UltimateActivation.ManualZone==FUltimateActivation::EZone::Inherit)
+                return UltimateTracks::FadeFits(*this,I,P.P,Hoop);
+            return !PassUltimate(K) || UltimatePartner(I,Move)>=0;
+        }
+        if (K=="ShootingStar" || K=="Tornado" || K=="ApexThree") return true;
+        if (K=="PartnerMonsterDunk" || K=="BlindGlassLob") return UltimatePartner(I,Move)>=0;
         if(K=="UpAndUnder" || K=="BreakawaySwing" || K=="PivotSpinDunk")
         {
             if (K=="UpAndUnder" && !LightsOut::DoubleTakeFits(R)) return false;
             int Pressure=0;
             for (int J:Opponents(I))
                 if (V2::Distance(P.P,A[J].P)<=D.UltimateRangeM) ++Pressure;
-            return R>=D.UltimateMinM && R<=D.UltimateMaxM && Pressure>=(K=="PivotSpinDunk"?2:1);
+            return Pressure>=(K=="PivotSpinDunk"?2:1);
         }
-        if(K=="VerticalMonsterDunk") return R>=D.UltimateMinM && R<=D.UltimateMaxM && P.Caught<=D.UltimateCatchS;
-        if(K=="BlindGlassLob") return R>=D.UltimateMinM && UltimatePartner(I,Move)>=0;
+        if(K=="VerticalMonsterDunk") return P.Caught<=D.UltimateCatchS;
         if(K=="DoubleSpinFade" || K=="ShammgodDunk")
-            return UltimateNear(I,R) && R<=D.UltimateMaxM && UltimateTracks::Defender(*this,I,P.P)>=0 &&
-                (K!="DoubleSpinFade" || UltimateTracks::FadeFits(*this,I,P.P,Hoop));
+            return UltimateTracks::Defender(*this,I,P.P)>=0 &&
+                (K=="DoubleSpinFade" ? UltimateTracks::FadeFits(*this,I,P.P,Hoop) : LightsOut::ShammgodFits(R));
         return K=="SplitLaser" && (AfterLiveStop(D.UltimateWindowS) || PickSixFallback(I)) && UltimatePartner(I,Move)>=0;
     }
     bool Tell=Phase==EPlay::Tell;
@@ -230,7 +336,6 @@ bool FMatch::CanUltimate(int I, V2 Move) const
     bool Close=Phase==EPlay::Dunk || (Phase==EPlay::Shot && Scoop) || (Phase==EPlay::Carry && (H.Lay || H.Finish==EFinish::Auto || H.Finish==EFinish::Power || H.Finish==EFinish::Lay));
     if(K=="RimCatch")
     {
-        if (R>D.UltimateRadiusM) return false;
         // A dunk releases at the rim. Its origin is the start of the gather.
         if (Tell)
         {
@@ -243,7 +348,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
         return (Range<3.5 || Range<=D.UltimateRadiusM) && !BeyondThree(Range,From.Y);
     }
     if(K=="FacingSnatch") return true;
-    if(K=="GateSwat") return R<=D.UltimateRadiusM && (Range<=D.UltimateThreatM || (Tell && Data[Owner].UltimatePrimary=="UpAndUnder"));
+    if(K=="GateSwat") return Range<=D.UltimateThreatM || (Tell && Data[Owner].UltimatePrimary=="UpAndUnder");
     if(K=="BlackoutPin") return Range>=D.UltimateMinM && Facing(P,From) && Gap<=D.UltimateRangeM;
     return K=="ChasePin" && Gap<=D.UltimateRangeM && (Tell || Close || Phase==EPlay::Shot || ((From-P.P)|(Hoop-From))>0);
 }
@@ -262,6 +367,8 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     if (P.Down>0) return TEXT("down");
     if (!P.Free() || (PosterLocked && Phase==EPlay::Dunk) || PendingBlock.Counter) return TEXT("busy");
     if (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected && D.Trigger!="Auto") return TEXT("not selected");
+    if (const auto Why=StartMessage(UltimateStartBlock(I)); Why.Reason) return Why.Reason;
+    if (K==FMatchPlugin::Custom) return TEXT("wait");
     const bool Attack=TeamOf(I)==Team;
     if (D.UltimatePoints && !Attack) return TEXT("on defense");
     if (!D.UltimatePoints && Attack) return TEXT("on offense");
@@ -271,18 +378,8 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     {
         if (Owner!=I) return TEXT("needs ball");
         if (Phase!=EPlay::Carry || Grace>0 || Victims) return TEXT("wait");
-        if (D.MidrangeFade() && !UltimateLaunchSpot(I))
-            return R<D.UltimateMinM ? TEXT("too close") : R>D.UltimateMaxM ? TEXT("too far") : TEXT("no fade room");
-        if (K=="ShootingStar" && !UltimateLaunchSpot(I))
-            return P.P.X*Hoop.X<=0 ? TEXT("backcourt") : BeyondThree(R,P.P.Y) ? TEXT("too far") : TEXT("too close");
-        if (!UltimateLaunchSpot(I))
-            return K=="ApexThree" && InFrontcourt(P.P) ? TEXT("too close") : K=="SplitLaser" || K=="ApexThree" || (PressAnywhere(I) && HalfCourtUltimate(K)) ?
-                TEXT("backcourt") : TEXT("beyond the arc");
-        if (PressAnywhere(I)) return TEXT("no partner");
-        const bool Banded=K=="PartnerMonsterDunk" || K=="BreakawaySwing" || K=="UpAndUnder" || K=="PivotSpinDunk" ||
-            K=="VerticalMonsterDunk" || K=="DoubleSpinFade" || K=="ShammgodDunk";
-        if ((Banded || K=="BlindGlassLob") && !UltimateNear(I,R)) return TEXT("too close");
-        if (Banded && R>D.UltimateMaxM) return TEXT("too far");
+        if (!ShotSetup[I] && PressAnywhere(I) && PassUltimate(K)) return TEXT("no partner");
+        if (K=="ShammgodDunk" && !LightsOut::ShammgodFits(R)) return TEXT("too close");
         if ((K=="VerticalMonsterDunk") && P.Caught>D.UltimateCatchS)
             return TEXT("off catch only");
         if (K=="UpAndUnder" && !LightsOut::DoubleTakeFits(R)) return TEXT("wrong spot");
@@ -307,7 +404,6 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     if (const TCHAR* Why=CounterReachBlocker(*this,I)) return Why;
     const V2 From=Phase==EPlay::Carry ? H.P : Origin;
     const double Gap=V2::Distance(From,P.P);
-    if ((K=="RimCatch" || K=="GateSwat") && R>D.UltimateRadiusM) return TEXT("too far");
     if (K=="BlackoutPin" && !Facing(P,From)) return TEXT("face the ball");
     if (((K=="BlackoutPin" || K=="ChasePin") && Gap>D.UltimateRangeM))
         return TEXT("too far");
@@ -663,40 +759,6 @@ void FMatch::SecureStop()
     if(D.UltimatePrimary=="CageStrip" && A[Stopped].Down) A[Stopped].Pose="React_Seated";
     Freeze=0;
 }
-bool FMatch::UltimateLaunchSpot(int I) const
-{
-    const FString& K=Data[I].UltimatePrimary;
-    if (PressAnywhere(I) && UltimateDunks(K)) return InFrontcourt(A[I].P);
-    if (K=="ShootingStar")
-    {
-        const V2 Hoop=Rim(Team), Offset=A[I].P-Hoop;
-        const double R=Offset.Size(), Y=FMath::Abs(Offset.Y);
-        if (A[I].P.X*Hoop.X<=0 || !BeyondThree(R,Y)) return false;
-        // Measure to the painted arc, straight corner or their shared endpoint.
-        // The uncut circle alone would accept deep shots beside the sideline.
-        const double Radius=ThreeLine(), Corner=CornerThreeM;
-        double Gap=R-Radius;
-        if (Corner>0 && Corner<Radius && Y*Radius>Corner*R)
-        {
-            const double Join=FMath::Sqrt(Radius*Radius-Corner*Corner);
-            const double Dx=FMath::Max(0.,FMath::Abs(Offset.X)-Join);
-            Gap=FMath::Sqrt(Dx*Dx+(Y-Corner)*(Y-Corner));
-        }
-        return Gap<=.75;
-    }
-    if (ShotSetup[I] || Data[I].MidrangeFade())
-    {
-        const V2 Hoop=Rim(Team);
-        const double Range=V2::Distance(A[I].P,Hoop);
-        return Range>=Data[I].UltimateMinM && Range<=Data[I].UltimateMaxM &&
-            UltimateTracks::FadeFits(*this,I,A[I].P,Hoop);
-    }
-    if (K=="Tornado") return !BeyondThree(V2::Distance(A[I].P,Rim(Team)),A[I].P.Y);
-    if (K=="ApexThree") return OrbitalRange(A[I].P);
-    if (PressAnywhere(I)) return HalfCourtUltimate(K) ? InFrontcourt(A[I].P) : InsideDunkArc(A[I].P);
-    if (K=="SplitLaser") return InFrontcourt(A[I].P);
-    return !UltimateDunks(K) || InsideDunkArc(A[I].P);
-}
 
 V2 FMatch::UltimateCatchSpot(V2 At) const
 {
@@ -715,8 +777,8 @@ V2 FMatch::UltimateCatchSpot(V2 At) const
 bool FMatch::UltimateNear(int I, double R) const
 {
     const auto& D=Data[I];
-    if (D.UltimatePrimary=="ShammgodDunk") return LightsOut::ShammgodFits(R);
-    return R>=D.UltimateMinM;
+    return R>=ActivationFor(I).MinM &&
+        (D.UltimatePrimary!="ShammgodDunk" || LightsOut::ShammgodFits(R));
 }
 
 bool FMatch::UltimateDunks(const FString& Kind)
@@ -839,6 +901,7 @@ void FMatch::ReleaseUltimate()
 
 FString FMatch::UltHint(int I) const
 {
+    if (!HasUltimate(I)) return {};
     auto &P = A[I];
     auto &D = Data[I];
     if (Charge(I)<ChargeCost(I))
@@ -848,18 +911,8 @@ FString FMatch::UltHint(int I) const
     if (!P.Free())
         return TEXT("FINISH CURRENT MOVE");
     if(D.UltimatePoints && (Victims || Grace>0)) return TEXT("WAIT FOR RECOVERY");
-    if (D.MidrangeFade() && !UltimateLaunchSpot(I))
-        return D.UltimateTrigger.ToUpper();
-    if(D.UltimatePrimary=="ShootingStar" && !UltimateLaunchSpot(I))
-        return P.P.X*Rim(Team).X<=0 ? TEXT("CROSS HALF COURT") :
-            BeyondThree(V2::Distance(P.P,Rim(Team)),P.P.Y) ? TEXT("MOVE CLOSER TO THE ARC") : TEXT("STEP JUST OUTSIDE THE ARC");
-    // 20 Dec (director, 3v3): a person's press outside the rough range names the range to reach.
-    if (PressAnywhere(I) && TeamOf(I)==Team && Owner==I && Phase==EPlay::Carry && !WaitingForInbound(I))
-    {
-        if (!UltimateLaunchSpot(I))
-            return D.UltimatePrimary=="ApexThree" && InFrontcourt(A[I].P) ? TEXT("BACK OUT TO THE 3PT LINE") :
-                HalfCourtUltimate(D.UltimatePrimary) ? TEXT("CROSS HALF COURT") : TEXT("GET INSIDE THE 3PT ARC");
-        if (UltimateBlocker(I,V2::ZeroVector)==TEXT("no partner")) return TEXT("NO TEAMMATE IN THE FRONTCOURT");
-    }
+    if (const auto Why=StartMessage(UltimateStartBlock(I)); Why.Hint) return Why.Hint;
+    if (PressAnywhere(I) && Phase==EPlay::Carry && UltimateBlocker(I,V2::ZeroVector)==TEXT("no partner"))
+        return TEXT("NO TEAMMATE IN THE FRONTCOURT");
     return D.UltimateTrigger.ToUpper();
 }

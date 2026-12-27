@@ -41,6 +41,10 @@ out.append("#pragma once")
 out.append("")
 
 def emit_field_assign(var, ftype, fname, obj_expr="Obj"):
+    if ftype == "FUltimateActivation":
+        return (f'    if (auto V = {obj_expr}->TryGetField(TEXT("{fname}"))) '
+                f'if (!RimBridge::ReadActivation({var}.{fname}, *V)) '
+                f'{var}.{fname}.Possession = FUltimateActivation::EPossession::Invalid;')
     if ftype in ("float", "double", "int32", "int"):
         return f'    if (auto V = {obj_expr}->TryGetField(TEXT("{fname}"))) {{ double N=0; if (V->TryGetNumber(N)) {var}.{fname} = static_cast<{ftype}>(N); }}'
     if ftype == "bool":

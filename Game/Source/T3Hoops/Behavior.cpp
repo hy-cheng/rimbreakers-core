@@ -67,7 +67,9 @@ void FBehavior::Legality(FMatch &M, float Dt)
     {
         auto &L = UltLegal[I];
         const bool Attack = M.TeamOf(I) == M.Team;
-        if ((M.Data[I].UltimatePoints != 0) != Attack)
+        const auto Role=M.UltimateRoleBlock(I);
+        if (Role==FMatch::EActivationBlock::Invalid || Role==FMatch::EActivationBlock::OnDefense ||
+            Role==FMatch::EActivationBlock::OnOffense)
         {
             L.Was = false;
             continue;

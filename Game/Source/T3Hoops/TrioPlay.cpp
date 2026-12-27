@@ -160,17 +160,14 @@ bool InteriorRole(const FAthleteRow& Q)
         (Q.Style.Spot==FHeroStyle::Block && Q.Ratings().RimHelp>=65);
 }
 
-// Same stripe as the 3D floor, measured from the baseline.
-constexpr double KeyLength=4.6;
 static V2 Nail(const FMatch& M)
 {
-    return Unit(M.Rim(M.Team))*(M.T.Length*.5-KeyLength);
+    return Unit(M.Rim(M.Team))*(M.T.Length*.5-M.KeyLengthM);
 }
 
 static bool InKey(const FMatch& M,V2 At)
 {
-    const double Depth=M.T.Length*.5-(At|Unit(M.Rim(M.Team)));
-    return Depth>=0 && Depth<=KeyLength && FMath::Abs(At.Y)<=2.35;
+    return M.InPaint(At,M.Team);
 }
 
 // Once the drive reaches a waiting big, the cost of a long closeout
@@ -562,7 +559,7 @@ bool ReadRetreat(const FMatch &G, const FMatch &M, FTrioCall &Call)
         const V2 At=M.A[J].P + M.A[J].Velocity*M.T.Decision.PerceptionS;
         const double Distance=Gap(At,Rim);
         const bool Catch=Distance<=M.ThreeLine()+M.DefenseRules.EngageM;
-        const bool Wide=Catch && !InKey(M,At) && FMath::Abs(At.Y)>2.35;
+        const bool Wide=Catch && !InKey(M,At) && FMath::Abs(At.Y)>M.KeyHalfWidthM;
         const bool Corner=Wide && FMath::Abs(At.X-Rim.X)<M.T.Defense.HelpInM && M.BeyondThree(Distance,At.Y);
         const bool Threat=Catch && Distance>M.DunkLimits.RimAttackM &&
             M.Data[J].ArcShot()>=M.T.Defense.ShooterRange;

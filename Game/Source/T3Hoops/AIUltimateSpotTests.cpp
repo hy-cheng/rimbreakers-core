@@ -33,6 +33,22 @@ bool FAIUltimateSpotTest::RunTest(const FString &)
         }
         const V2 Catch = InsideArcTarget(M,Hoop+V2(0,8),M.T.Decision.ArrivalM);
         TestTrue(TEXT("Lob runner clears the corner line"),M.InsideDunkArc(Catch));
+
+        const FMatch::FShotSetup Setup{};
+        auto Card=*RimRoster::Card(M,H,"luana_ferraz");
+        using A=FUltimateActivation;
+        Card.UltimateActivation={A::EPossession::Offense,A::ERole::Ballhandler,A::EZone::InsideArc,2.5f,8.f};
+        if (!TestTrue(TEXT("Equip shot setup"),RimRoster::Equip(M,H,&Card,&Setup))) return false;
+        for (V2 Ray : {-Unit(Hoop), V2(0,1), V2(0,-1)})
+        {
+            const double Limit=Ray.Y && M.CornerThreeM>0 ? M.CornerThreeM : M.ThreeLine();
+            M.A[H].P=Hoop+Ray*(Limit-.02);
+            TestTrue(TEXT("Shot setup just inside"),M.UltimateLaunchSpot(H));
+            M.A[H].P=Hoop+Ray*(Limit+.02);
+            TestFalse(TEXT("Shot setup outside"),M.UltimateLaunchSpot(H));
+            M.A[H].P=UltimatePocket(M,H,M.A[H].P);
+            TestTrue(TEXT("AI finds inside setup"),M.UltimateLaunchSpot(H));
+        }
     }
     return true;
 }

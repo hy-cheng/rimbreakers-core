@@ -933,17 +933,12 @@ struct FMatch
     // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
     // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
     bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
-    // 20 Dec (director, 3v3): a person's charged scoring Ultimate fires on the press anywhere in its rough range
-    // (UltimateLaunchSpot): frontcourt for dunk drives and passes, or near or behind the
-    // 3pt line for Orbital Three (OrbitalRange). No
-    // pressure, distance band, catch timer, live-stop window, defender, fade-room or lane condition; pass Ultimates
-    // take the best frontcourt teammate (UltimatePartner). CPU athletes and other formats keep the full read.
+    // A manual scoring press can use a card's optional ManualZone. Possession
+    // and role always apply. Receiver and shot-track requirements are separate.
     bool PressAnywhere(int I) const { return IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
     // Latch control at the accepted press. A later switch must neither
     // expose a manual windup nor protect a CPU teammate's move.
     bool ProtectedTell() const { return Phase==EPlay::Tell && Caller==Owner && (ManualUltimate || (IsPlayer(Owner) && ShotSetup[Owner])); }
-    // Starting a dunk drive in the frontcourt still requires a legal plant.
-    static bool HalfCourtUltimate(const FString& Kind) { return Kind=="ApexThree" || UltimateDunks(Kind); }
     // Scoring Ultimates built on a scripted pass: Return to Sender, Ricochet and Air Mail.
     static bool PassUltimate(const FString& Kind) { return Kind=="PartnerMonsterDunk" || Kind=="BlindGlassLob" || Kind=="SplitLaser"; }
     // Activation range is separate from the takeoff limit. Use a radius
@@ -976,12 +971,18 @@ struct FMatch
     bool CanFireUltimate(int I, V2 Move) const { return Time>0 && !LegendaryFrozen() && CanUltimate(I,Move); }
     // 19 Dec (director, 3v3): a pass into an Ultimate slam is never thrown from the backcourt.
     bool InFrontcourt(V2 At) const { return At.X*Rim(Team).X>0; }
-    // Where the carrier must stand to start her scoring Ultimate (3v3): dunkers and Ricochet's thrower strictly
-    // inside the arc (InsideDunkArc), Air Mail's passer in the frontcourt, Orbital Three near or behind the 3pt
-    // line (OrbitalRange). Receivers: UltimatePartner. A person's press (PressAnywhere) uses the rough range
-    // instead: Ricochet and Air Mail in the frontcourt, Orbital Three at OrbitalRange, every other kit (Double
-    // Helix included) inside the arc.
-    bool UltimateLaunchSpot(int I) const;
+    // A catch preview can test its location before the actor owns the ball.
+    enum class EActivationBlock : uint8
+    {
+        None, Invalid, OnDefense, OnOffense, NeedsBall, HasBall, Backcourt,
+        OutsidePaint, OutsideArc, InsideArc, PastBand, TooClose, TooFar
+    };
+    FUltimateActivation ActivationFor(int I) const;
+    int ActivationSide(int I) const;
+    EActivationBlock UltimateRoleBlock(int I) const;
+    EActivationBlock UltimateLocationBlock(int I, V2 At) const;
+    EActivationBlock UltimateStartBlock(int I) const;
+    bool UltimateLaunchSpot(int I) const { return IsPlayer(I) && UltimateLocationBlock(I,A[I].P)==EActivationBlock::None; }
     // Near end of a carrier's Ultimate band. In 3v3 the arc caps Ankle Tax at 6.1 m, so it starts wherever a
     // Lights Out finish fits (about 5.9 m) instead of its shared 6 m minimum.
     bool UltimateNear(int I, double R) const;
@@ -1121,21 +1122,20 @@ struct FMatch
         }
         return Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
     }
-    bool InsideDunkArc(V2 At) const
+    // The lane extends from the baseline to the same stripe used by help defense.
+    static constexpr double KeyLengthM=4.6, KeyHalfWidthM=2.35;
+    bool InPaint(V2 At,int Side) const
     {
-        const V2 Hoop=Rim(Team);
+        const double Depth=T.Length*.5-(Side ? -At.X : At.X);
+        return Depth>=0 && Depth<=KeyLengthM && FMath::Abs(At.Y)<=KeyHalfWidthM;
+    }
+    bool StrictlyInsideArc(V2 At,int Side) const
+    {
+        const V2 Hoop=Rim(Side);
         return At.X*Hoop.X>0 && V2::Distance(At,Hoop)<ThreeLine()-UE_DOUBLE_SMALL_NUMBER &&
             (CornerThreeM<=0 || FMath::Abs(At.Y)<CornerThreeM);
     }
-    // 20 Dec (director, 3v3): Orbital Three starts near or behind the 3pt line in the frontcourt: no more than
-    // OrbitalInsideM inside the arc or the corner line, never from mid-range or the paint. Other formats: anywhere.
-    static constexpr double OrbitalInsideM = 1.0;
-    bool OrbitalRange(V2 At) const
-    {
-        const V2 Hoop=Rim(Team);
-        return InFrontcourt(At) && (V2::Distance(At,Hoop)>=ThreeLine()-OrbitalInsideM ||
-            (CornerThreeM>0 && FMath::Abs(At.Y)>=CornerThreeM-OrbitalInsideM));
-    }
+    bool InsideDunkArc(V2 At) const { return StrictlyInsideArc(At,Team); }
     bool BeyondThree(float Range, float LateralM) const
     {
         return Range > ThreeLine() || (CornerThreeM > 0 && FMath::Abs(LateralM) > CornerThreeM);

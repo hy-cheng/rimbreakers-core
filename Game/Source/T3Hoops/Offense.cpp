@@ -122,8 +122,8 @@ FLane FPlanRead::Lane(int Index, bool FirstStep) const
     }
     float End = Gap(Self.P, Hoop);
     bool Enable = false;
-    if (M.CanAfford(I) && D.UltimatePoints && End <= D.UltimateMaxM &&
-        End >= D.UltimateMinM && FMath::Abs(Self.P.Y) >= D.UltimateMinLateralM)
+    if (M.CanAfford(I) && D.UltimatePoints && M.UltimateLocationBlock(I,Self.P)==FMatch::EActivationBlock::None &&
+        FMath::Abs(Self.P.Y) >= D.UltimateMinLateralM)
         Enable = true;
     bool Finish = End < T.DunkRadius && P.Fuel >= T.DunkCost && GapMin >= T.OpenGap &&
                   T.Inside >= Gate(M, Deadline(M));
@@ -1524,7 +1524,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         // Check every legal angle for a viable charged approach, including
         // a second-best ordinary lane which avoids a visible strip.
         if (L.Index >= 0 && L.Value > Opening.Value && M.CanAfford(I) && D.UltimatePrimary == "PartnerMonsterDunk" &&
-            Gap(L.Target, R.Hoop) >= D.UltimateMinM && Gap(L.Target, R.Hoop) <= D.UltimateMaxM)
+            M.UltimateLocationBlock(I,L.Target)==FMatch::EActivationBlock::None)
         {
             FMatch End = M;
             End.Audit.SampleAge = 0;

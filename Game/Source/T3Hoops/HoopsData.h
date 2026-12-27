@@ -5,6 +5,7 @@
 #include "HeroStyle.h"
 #include "ChargeRules.h"
 #include "TrioMotion.h"
+#include <cmath>
 
 // Opt in per action. An unconfigured row keeps the ordinary reaction rules.
 struct FBlockOverride
@@ -13,6 +14,39 @@ struct FBlockOverride
     float LiftScale=1;
     float ReachScale=1;
     float ClosingMps=0;
+};
+
+// Starts only. Keep the rule with its card when a different player equips it.
+struct FUltimateActivation
+{
+    enum class EPossession : uint8 { Unspecified, Either, Offense, Defense, Invalid };
+    enum class ERole : uint8 { Any, Ballhandler, OffBall };
+    enum class EZone : uint8 { Anywhere, Frontcourt, Paint, InsideArc, StrictInsideArc, OutsideArc, Inherit };
+    enum class EBasket : uint8 { Attacking, Opponent, Own };
+
+    EPossession Possession = EPossession::Unspecified;
+    ERole Role = ERole::Any;
+    EZone Zone = EZone::Anywhere;
+    float MinM = 0;
+    float MaxM = 0; // Zero leaves the upper distance open.
+    EBasket Basket = EBasket::Attacking;
+    float ArcMarginM = 0;
+    float MaxBeyondM = 0;
+    EZone ManualZone = EZone::Inherit;
+
+    bool Configured() const { return Possession != EPossession::Unspecified; }
+    bool Valid() const
+    {
+        if (!Configured())
+            return Role==ERole::Any && Zone==EZone::Anywhere && Basket==EBasket::Attacking &&
+                ManualZone==EZone::Inherit && MinM==0 && MaxM==0 && ArcMarginM==0 && MaxBeyondM==0;
+        return Possession<=EPossession::Defense && Role<=ERole::OffBall && Basket<=EBasket::Own &&
+            Zone<EZone::Inherit && ManualZone<=EZone::Inherit &&
+            !(Possession==EPossession::Defense && Role==ERole::Ballhandler) &&
+            std::isfinite(MinM) && std::isfinite(MaxM) && std::isfinite(ArcMarginM) && std::isfinite(MaxBeyondM) &&
+            MinM>=0 && MaxM>=0 && (MaxM==0 || MaxM>=MinM) && ArcMarginM>=0 && MaxBeyondM>=0 &&
+            (Zone==EZone::OutsideArc || (ArcMarginM==0 && MaxBeyondM==0));
+    }
 };
 
 struct FAthleteRow
@@ -34,6 +68,7 @@ struct FAthleteRow
     float UltimatePokeEndS {};
     bool UltimateMirrored {}; // Fades to the other side.
     FString UltimatePrimary {};
+    FUltimateActivation UltimateActivation {};
     FUltimateTiming UltimateTiming;
     float Tier1Gain {};
     float UltimateMinM {};
@@ -93,7 +128,6 @@ struct FAthleteRow
     int BestJumper() const { return FMath::Max(MidShot(),ArcShot()); }
     // Which passive the player holds. Dealt like an Ultimate, so None in base play.
     const FName& SkillKit() const { return SignatureClip; }
-    bool MidrangeFade() const { return UltimatePrimary=="DoubleSpinFade" && Ratings().PullUp>=90; }
     FName Archetype {};
     FName Tier1StatA {};
     FName Tier1StatB {};
