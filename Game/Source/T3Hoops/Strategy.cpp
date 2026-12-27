@@ -1329,6 +1329,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     }
     N.Arrival = {};
     N.FeedFacing = {};
+    N.DriveMark = -1;
     N.RimFuel = TeamOf(I) == Team && Phase == EPlay::Carry ? RimBank(View, I) : 0;
     N.Target = P.P;
     N.PressureAssist = false;

@@ -80,6 +80,7 @@ struct FIntent
     bool HoldPost = false;
     float RimFuel = 0, AdvantageUntil = -1;
     float RimRunUntil = -1; // Same touch only. Does not extend the defender's earned penalty.
+    int DriveMark = -1; // One route around this hip. Other defenders keep their normal buffer.
     V2 Target{}, Arrival{};
     V2 FeedFacing{}; // Direction between passer and an available target.
     struct FArcStep

@@ -556,6 +556,61 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     N.Run |= P.Route != ERoute::Space;
 }
 
+// When the point defender loses a runner, meet the projected drive on
+// the paint side of the launch area. A sprint to the rim centre concedes
+// the corner to a diagonal drive. Use only the visible stride.
+static bool CutOffTransition(FMatch &G, const FPlanRead &R)
+{
+    const auto &M = R.M;
+    const auto &Call = M.Audit.Trio;
+    const int I = R.I;
+    if (M.Phase != EPlay::Carry || M.Ultimate || Call.Id != M.Id || !Call.Retreating ||
+        Call.Handler != M.Owner || Call.Protector != I || !M.IsPlayer(Call.Stopper) ||
+        Call.Stopper == I || !R.P.Free() || R.P.Sealed)
+        return false;
+
+    const auto &H = M.A[M.Owner];
+    const auto &B = M.T.Defense;
+    const V2 End = Unit(R.Hoop);
+    const V2 In = Unit(R.Hoop - H.P);
+    const double Range = Gap(H.P, R.Hoop);
+    if (H.Hold || H.Committed || H.Lay || H.DeadDribble || H.Post.Active ||
+        Range > M.DunkLimits.RimAttackM + B.CloseoutDistanceM || Range <= B.HelpDepthM + B.CushionM ||
+        (H.Velocity | In) <= 0 || FMath::Max(H.Velocity | In, H.Velocity | End) < M.T.DriveSpeed ||
+        ((R.P.P - H.P) | In) <= 0)
+        return false;
+
+    const auto &Point = M.A[Call.Stopper];
+    if (!Point.Down && !Point.Stun && !Point.Broken && ((Point.P - H.P) | In) > 0 &&
+        LineGap(Point.P, H.P, R.Hoop) < M.T.Gap + M.T.Drive.CushionM)
+        return false;
+
+    // Give the driver one normal decision window. Meet that line from
+    // inside the court, including when the dribbler is near the baseline.
+    const V2 Future = H.P + H.Velocity * M.T.Decision.MinHoldS;
+    const double Depth = FMath::Max(0., FMath::Min(double(M.DunkLimits.RimAttackM - B.CushionM),
+                                                Range - M.DefenseRules.SpotM));
+    V2 Offset = Unit(Future - R.Hoop) * Depth;
+    Offset -= End * FMath::Max(0., (Offset | End) + M.T.Decision.ArrivalM);
+    auto &N = G.Plans[I];
+    auto &P = G.A[I];
+    N.Target = M.Bound(R.Hoop + Offset);
+    P.Route = ERoute::Closeout;
+    if (Gap(R.P.P, H.P) <= M.DefenseRules.EngageM && M.CanSprint(I) && !P.GuardState.Exhausted)
+    {
+        N.PressureAssist = true;
+        N.PressureStick = {};
+        N.Palm = true;
+    }
+    else
+    {
+        N.Stance = Gap(R.P.P, N.Target) <= B.RecoveredM;
+        N.Urgent = N.Run = !N.Stance;
+        N.Palm = N.Stance;
+    }
+    return true;
+}
+
 // When the point defender is beaten, rotate one helper into the lane.
 // Give ground toward the basket and leave the other guard on the kick-out.
 static bool MeetDrive(FMatch& G, const FPlanRead& R)
@@ -958,7 +1013,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
             return;
         }
     }
-    if (MeetDrive(G,R)) return;
+    if (CutOffTransition(G, R) || MeetDrive(G, R)) return;
     if (M.Phase == EPlay::Carry && M.Audit.Help.Pending == I)
     {
         P.Route = ERoute::Deny;

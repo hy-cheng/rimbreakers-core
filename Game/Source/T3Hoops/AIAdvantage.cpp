@@ -2,7 +2,9 @@
 #include "AIDriveKick.h"
 #include "AICourt.h"
 #include "AIScreens.h"
+#include "AITravel.h"
 #include "DriveRead.h"
+#include "FirstStep.h"
 #include "TrioPlay.h"
 #include "CourtReport.h"
 #include "ShotOpenness.h"
@@ -143,6 +145,84 @@ static void Feed(FMatch &G, const FPlanRead &R, int To, bool Lob)
     auto &Pass = G.Plans[R.I].Edge;
     Pass = AimKick(R, To, Lob);
     CommitKick(G, R.I, Pass);
+}
+
+// Look for a speed mismatch before the handler has earned a blow-by.
+// The real game supplies only the runner's own motor and launch cost.
+// Opponents, including help, come from the normal delayed court read.
+bool RunShoulder(const FMatch &G, const FPlanRead &R, FIntent &N)
+{
+    const auto &M = R.M;
+    const auto &P = R.P;
+    const auto &T = R.T;
+    const auto &D = T.Decision;
+    const V2 In = Unit(R.Hoop - P.P);
+    if (M.Phase != EPlay::Carry || M.Owner != R.I || M.Ultimate || !P.Free() ||
+        P.Committed || P.Post.Active || P.DeadDribble || P.CrossAge || P.Extra || P.Lay || P.Hold ||
+        !P.CanSprint() || P.SprintCommit < 0 || (P.Velocity | In) < 0)
+        return false;
+
+    const int Mark = ClosestRival(M, R.I, P.P);
+    const auto &Q = M.A[Mark];
+    const V2 Hip = Q.P - P.P;
+    const double Pace = M.Speed(R.I, true);
+    if (Q.Down || Q.Stun || Q.Air || Q.Broken || Q.LaidOutByScreen() ||
+        Hip.Size() > T.Drive.MoveMaxGapM || (Hip | In) < -D.ArrivalM ||
+        (Pace - M.Speed(Mark, true)) * D.RolloutS < D.ArrivalM)
+        return false;
+
+    const double Bank = FMath::Max3(D.SprintReserve, N.RimFuel, T.DunkCost);
+    const double Age = G.FirstStepReady(R.I, P.Velocity.SizeSquared(), P.Sprinting) ? 0. : G.Live - P.LaunchAt;
+    const double Runway = Pace * D.RolloutS + M.StopDistance(R.I, Pace);
+    // Try the direct lane first, then bend away from the nearest hip.
+    // Aim beyond the crossing so the runner has space to keep accelerating.
+    for (float Angle : T.Drive.AnglesDeg)
+    {
+        const V2 Way = In.GetRotated(Angle);
+        const double Entry = P.Velocity | Way;
+        if ((Way | In) <= T.Cone || (Way ^ In) * (Hip ^ In) > 0 || Entry < 0 ||
+            DriveApproachSpeed(M, N, P.P, Way, Pace) < Pace)
+            continue;
+        const V2 Target = P.P + Way * FMath::Min(Runway, (R.Hoop - P.P) | Way);
+        if (FMath::Abs(Target.X) > T.Length * .5 - T.Drive.BoundaryBufferM ||
+            FMath::Abs(Target.Y) > T.Width * .5 - T.Drive.BoundaryBufferM ||
+            (FMath::Abs(Target.Y) > T.Width * .5 - T.Pass.OpenM && FMath::Abs(Target.Y) > FMath::Abs(P.P.Y)) ||
+            BlockedDrive(R, Target))
+            continue;
+
+        const double Step = FMath::Clamp((Hip | Way) + T.Gap, double(T.Gap), double(T.Drive.MoveMaxGapM));
+        const V2 Past = P.P + Way * Step;
+        const double Turn = M.RunReady(P, Way, P.Velocity) ? 0. :
+            FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(P.Face | Way, -1., 1.))) / M.TurnRate(R.I);
+        const double Rush = Turn + TravelTime(G, R.I, Entry, Step, UE_BIG_NUMBER);
+        const double Burst = FMath::Max(Rush, double(T.Drive.ApproachS));
+        const double Paid = G.FirstStepEnabled ? FirstStep::Cost(Age, Burst) : Burst;
+        if (!P.Hot && P.Fuel < Bank + Paid * T.SprintCost)
+            continue;
+
+        // A defender's current stride continues during recognition. A
+        // recovering helper can still meet the dribbler at the crossing.
+        bool Clear = true;
+        for (int J : M.RivalOrder(R.I))
+        {
+            const auto &Guard = M.A[J];
+            if (Guard.Down || Guard.Stun || Guard.Broken || Guard.LaidOutByScreen()) continue;
+            const V2 To = Past - Guard.P - Guard.Velocity * D.PerceptionS;
+            const double Cover = D.PerceptionS + TravelTime(M, J, Guard.Velocity | Unit(To), To.Size() - T.Gap, Guard.Fuel);
+            if (InDrivePath(R, Guard, Past) || Cover <= Rush + 1. / D.Hz)
+            {
+                Clear = false;
+                break;
+            }
+        }
+        if (!Clear) continue;
+        N.Target = Target;
+        N.Run = N.Urgent = true;
+        N.DriveMark = Mark;
+        N.RimRunUntil = FMath::Max(N.RimRunUntil, M.Live + T.Partner.HipTimeS);
+        return true;
+    }
+    return false;
 }
 
 // Find the most direct free shoulder, including the actual planted pick.

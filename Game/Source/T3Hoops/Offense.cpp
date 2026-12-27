@@ -1182,6 +1182,15 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         Send();
         return;
     }
+    // Attack an open shoulder while the screener is still approaching.
+    // A planted pick, an open shot or a scoring pass keeps its priority.
+    if (!Protect && !Hurry && !Push && !Pick && !ResetPlay && !FreeRim && !CatchLook &&
+        !Reverse && !Trap && !Contained && !N.FollowFake && !N.Bait && !Exposed &&
+        !LateKick && !Pass.Mandatory && !Pass.CreatesUltimate && !Contact.Attached() &&
+        !(CanPass && (Advance || ResetOutlet || Create || Pass.OpenPoints || Pass.KickEV > 0)) &&
+        !(Shot.Utility > 0 && !Shot.Contested && !Shot.Risk) &&
+        Range > M.DunkLimits.RimAttackM && RunShoulder(G, R, N))
+        return;
     const bool Build = !Exposed && HalfCourt && !Hurry && !Protect && !FreeRim && !CatchLook && !Create &&
         Range <= T.Partner.SetRangeM + T.Partner.SpaceM &&
         Age < T.Partner.AttackS && M.Live > N.AdvantageUntil;

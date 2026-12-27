@@ -687,7 +687,11 @@ double DriveApproachSpeed(const FMatch &M, const FIntent &Plan, V2 From, V2 Dir,
         const double Closing = Unit(Hip) | Dir;
         if (Closing <= UE_SMALL_NUMBER)
             continue;
-        const double Width = M.T.Gap + Rules.HipRoomM;
+        // A priced outside route already cleared this defender's shoulder.
+        // Keep the body sweep and braking check if they step into the lane.
+        const bool Racing = Plan.DriveMark >= 0 && Plan.Run && Plan.Urgent &&
+            M.RivalOrder(M.Owner)[K] == Plan.DriveMark;
+        const double Width = M.T.Gap + (Racing ? 0.f : Rules.HipRoomM);
         // A running helper can reach the shoulder and plant between reads.
         // Reserve only the space she is closing, as for a shuffling guard.
         const V2 Slide = Q.Velocity * React;

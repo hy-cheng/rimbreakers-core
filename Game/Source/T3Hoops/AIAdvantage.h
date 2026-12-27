@@ -22,6 +22,7 @@ bool TurnedGuard(const FMatch &View, int Handler);
 FCommands AimKick(const FPlanRead &Read, int Receiver, bool Lob = false);
 void CommitKick(FMatch &Game, int From, FCommands &Pass);
 bool TurnCorner(const FPlanRead &Read, FIntent &Plan, bool Attack, int Receiver = -1);
+bool RunShoulder(const FMatch &Game, const FPlanRead &Read, FIntent &Plan);
 bool DriveToRim(const FPlanRead &Read, FIntent &Plan, double Wanted);
 bool ClearRimRun(const FPlanRead &Read);
 bool DriveKickAvailable(const FMatch &View, int Handler);
