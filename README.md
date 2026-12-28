@@ -61,6 +61,6 @@ flowchart LR
 - Follow [a possession through the engine](docs/architecture.md) or [run a league schedule](docs/simulation.md).
 - Run a focused check with `ctest --test-dir build -C Release -R rules.launch --output-on-failure --no-tests=error`. See [testing](docs/testing.md) for the test-free build and diagnostic cases.
 - `first_step` is a small example using production movement rules. `core_match` runs the full simulation through the Python CLI.
-- Run `python3 check-repos.py` to verify the checkout. [Workspace setup](REPOSITORIES.md) applies to optional products.
+- Run `python3 check-repos.py` to verify the checkout. Workspace setup (local `REPOSITORIES.md`) applies to optional products.
 
-This repository is private. No open-source license has been selected. See [third-party records](THIRD_PARTY.md) and [publication review](docs/publication.md).
+This repository is private. No open-source license has been selected. See third-party records (local `THIRD_PARTY.md`) and publication review (local `docs/publication.md`).

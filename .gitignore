@@ -96,6 +96,10 @@ DerivedDataCache/
 /ArtSource/Animations/OffenseBasics_v2/Guard/*
 !/ArtSource/Animations/OffenseBasics_v2/Guard/clips.json
 .env*
+/STUDIO.md
+/REPOSITORIES.md
+/THIRD_PARTY.md
+/docs/publication.md
 *.local
 *.log
 *.tmp
