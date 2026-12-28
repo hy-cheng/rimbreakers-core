@@ -19,6 +19,41 @@ float FMatch::PostYield(int I,int Defender) const
     return FMath::Clamp(.22f+.028f*PostEdge(I,Defender),0.f,1.f);
 }
 
+void FMatch::TryPostShove(int I,int Defender,V2 Dir)
+{
+    auto& Post=A[I].Post;
+    auto& Q=A[Defender];
+    // One draw on the loaded part of a beat, never on every sweep or probe.
+    if (Post.ShoveRolled || Post.Impact()<.5f || BowlRules.PushS<=0) return;
+    Post.ShoveRolled=true;
+    auto& Events=SeatEvents[I];
+    FRandomStream Roll(HashCombineFast(HashCombineFast(Audit.Seed,I),++Events.ShoveRolls));
+    if (Roll.FRand()>=SeatRules[I].PostShoveChance) return;
+
+    // Reserve a metre along the shove, clipped to the baseline or first body.
+    double Room=1.;
+    for (int J:Players())
+    {
+        if (J==I || J==Defender) continue;
+        const V2 To=A[J].P-Q.P;
+        const double Along=To|Dir, Side=To^Dir;
+        if (Along>0 && FMath::Abs(Side)<T.Body)
+            Room=FMath::Min(Room,Along-sqrt(T.Body*T.Body-Side*Side));
+    }
+    if (Room<=0) return;
+    const V2 Travel=Bound(Q.P+Dir*Room)-Q.P;
+    if (Travel.Size()<.1) return;
+    Q.Cancel();
+    Q.Velocity={};
+    Q.Brace=Q.Sprinting=false;
+    Q.Lock=Q.Stun=Q.Bowl.StumbleSpan=BowlRules.PushS;
+    Q.Bowl.BowledBy=I;
+    Q.Bowl.PostPush=true;
+    Q.Bowl.PushLeft=BowlRules.PushS;
+    Q.Bowl.Travel=Travel;
+    ++Events.PostShove;
+}
+
 void FPostRules::Load()
 {
     GConfig->GetFloat(TEXT("PostUp"),TEXT("RangeM"),RangeM,GGameIni);
@@ -68,6 +103,12 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
             P.Pose="Hook_Left";
             P.PoseTime=R.FollowS;
         }
+        return true;
+    }
+    // Replacement shots use the same range checks from post and face-up.
+    if (C.Shoot && SeatRules[I].ShotMode && !Ultimate && !C.Pass && !C.Ultimate)
+    {
+        HandleShot(I,C,Dt);
         return true;
     }
     if ((!S.Active && (Range>R.RangeM || P.DeadDribble)) || C.Ultimate || C.Pass)
@@ -125,6 +166,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     S.Active=true;
     S.Contact=-1;
     S.Age+=Dt;
+    if (S.Impact()==0) S.ShoveRolled=false;
     // Require a fresh stick push, not the drive that brought us to the block.
     if (C.Move.Size()<R.StickMin) S.Armed=true;
     Turn(P,P.P-In,Dt);

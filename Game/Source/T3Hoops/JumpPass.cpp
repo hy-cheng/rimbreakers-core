@@ -19,7 +19,8 @@ bool FMatch::CanJumpPass(int I) const
 bool FMatch::TryJumpPass(int I,const FCommands& C)
 {
     if (!C.Pass || !IsPlayer(I) || I!=Owner) return false;
-    const bool High=C.TrapOutlet && Phase==EPlay::Carry &&
+    const bool Gear=SeatRules[I].PassMode==2 && !C.Lob && !C.TrapOutlet && !CanJumpPass(I);
+    const bool High=(C.TrapOutlet || Gear) && Phase==EPlay::Carry &&
         LivePlay() && !Ultimate && !LegendaryFrozen() && StopLeft<=0 && Clock>JumpPassReleaseS() &&
         A[I].Free() && !A[I].Stun && !A[I].Committed && !A[I].Post.Active && A[I].JumpPassAge<0;
     if (!High && !CanJumpPass(I)) return false;
@@ -48,6 +49,7 @@ bool FMatch::TryJumpPass(int I,const FCommands& C)
     P.JumpPassDir=(Lead(A[J])-P.P).GetSafeNormal();
     const double Side=P.Face^P.JumpPassDir;
     P.JumpPassLeft=FMath::Abs(Side)<T.InputMin ? P.StrongLeft : Side<0;
+    P.Throw.GearPass=Gear && High;
     P.Throw.Left=P.Throw.Span=JumpPassReleaseS();
     P.Lock=Land;
     P.Pose="Pass_Chest";
@@ -104,8 +106,8 @@ void FMatch::AdvanceJumpPass(float& Dt)
             Dt=FMath::Max(0.f,Slice-Left);
             if (P.Throw.Left<=UE_SMALL_NUMBER)
             {
-                P.Throw={};
                 BeginPass(I,HighOutlet,{},PassReceiver,HighOutlet,true);
+                P.Throw={};
             }
         }
         if (P.JumpPassAge>=JumpPassClipS()-UE_SMALL_NUMBER) P.JumpPassAge=-1;

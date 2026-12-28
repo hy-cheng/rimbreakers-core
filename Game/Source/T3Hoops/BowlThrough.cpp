@@ -174,6 +174,7 @@ void FMatch::BowlThrough(int I,int J,V2 Dir,float SpeedMps)
     Q.Velocity={};
     Q.Lock=Q.Stun=Q.Bowl.StumbleSpan=FMath::Clamp(Span,R.MinStumbleS,Weak ? R.WeakStumbleS : R.MaxStumbleS);
     Q.Bowl.BowledBy=I;
+    Q.Bowl.PostPush=false;
     Q.Bowl.PushLeft=R.PushS;
     V2 Side(-Dir.Y,Dir.X);
     if (((Q.P-P.P)|Side)<0) Side=-Side;
@@ -193,5 +194,16 @@ void FMatch::BowlStep(int I,float Dt)
     B.PushLeft=FMath::Max(0.f,Before-Dt);
     const float Portion=(FMath::Square(Before)-FMath::Square(B.PushLeft))/FMath::Square(BowlRules.PushS);
     const V2 Delta=B.Travel*Portion;
+    if (B.PostPush)
+    {
+        // A rotating helper may enter the lane after the shove was accepted.
+        for (int J:Players())
+            if (J!=I && J!=B.BowledBy && ((A[J].P-A[I].P)|Delta)>0 &&
+                V2::Distance(A[I].P+Delta,A[J].P)<T.Body)
+            {
+                B.PushLeft=0;
+                return;
+            }
+    }
     MoveBy(I,Delta,Delta.Size());
 }

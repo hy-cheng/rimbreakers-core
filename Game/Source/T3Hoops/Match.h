@@ -257,7 +257,7 @@ struct FHooper
     {
         V2 Aim{};
         float Left=0, Span=0, Look=0, Hips=0;
-        bool Lob=false, Wrap=false, PlainLob=false, Cut=false, Overhead=false;
+        bool Lob=false, Wrap=false, PlainLob=false, Cut=false, Overhead=false, GearPass=false;
     } Throw;
     // ScreenResult can outlive the hit. Use the same live clocks in the
     // movement sweep and the AI's projected view of the defender.
@@ -313,7 +313,7 @@ struct FHooper
         return FMath::Min(Follow,FMath::Sqrt(2.f*LayPeakM/9.81f));
     }
     float LayReleaseLift=0, LayFollowSpan=0;
-    bool NormalJump = false, JumpBlocked = false, BoardCarry = false;
+    bool NormalJump = false, BoostedBlock = false, JumpBlocked = false, BoardCarry = false;
     // Active until the authored landing, including the first frames of inbound.
     FName FinishClip;
     float FinishAge=0, FinishLift=0, FinishLand=0;
@@ -571,7 +571,7 @@ struct FMatch
     float BlockPhase(const FHooper& P) const { return FMath::Clamp(BlockAge(P)/T.Jump,0.f,1.f); }
     float AirTime(const FHooper& P) const { return P.NormalJump &&
         !P.FinishClip.IsNone() ? P.FinishLand : P.RearClaw ? SkillAirS : T.Jump+Windup(P); }
-    float BlockRecovery(const FHooper& P) const { return T.Land+Legs.LandingS*BlockLoad(P); }
+    float BlockRecovery(const FHooper& P) const { return T.Land+Legs.LandingS*BlockLoad(P)+(P.BoostedBlock ? .20f : 0.f); }
     float AirSpeed(const FHooper& P) const { return P.RearClaw ? SkillSpeedMps : T.JumpSpeed; }
     float AirHeight(const FHooper& P) const
     {
@@ -1058,6 +1058,7 @@ struct FMatch
     FPostRules PostRules;
     float PostEdge(int I,int Defender) const;
     float PostYield(int I,int Defender) const;
+    void TryPostShove(int I,int Defender,V2 Dir);
     bool PostUp(int I,const FCommands& C,float Dt);
     struct FPassFacing
     {
@@ -1108,7 +1109,28 @@ struct FMatch
         bool GuaranteeOpenGreen=false, ShootingWindowScale=false;
         float PassReachScale=1;
         float FadeBonus=0, SprintSpeedScale=1, SprintCostScale=1;
+        float ScreenDownS=0, ScreenPassBonus=0, PostShoveChance=0;
+        int HandleMode=0, ShotMode=0, PassMode=0, SprintMode=0;
+        float HandlePower=0, ShotPower=0, PassPower=0, SprintPower=0, BlockPower=0, StealPower=0;
     } SeatRules[MaxPlayers];
+    struct FSeatEvents
+    {
+        int ScreenDown=0, ScreenPass=0, PostShove=0;
+        int Handle=0, Shot=0, Pass=0, Sprint=0, Block=0, Steal=0;
+        float SprintAge=0, BurstCooldown=0;
+        bool SprintHeld=false, GearHandle=false;
+        int ScreenPassId=INDEX_NONE, ShoveRolls=0;
+    } SeatEvents[MaxPlayers];
+    bool ProtectedPass(int I) const
+    {
+        return IsPlayer(I) && SeatEvents[I].ScreenPassId==Id && SeatRules[I].ScreenPassBonus>0;
+    }
+    void CompleteScreenPass(int I)
+    {
+        if (!ProtectedPass(I)) return;
+        SeatEvents[I].ScreenPassId=INDEX_NONE;
+        ++SeatEvents[I].ScreenPass;
+    }
     FMatchPlugins Plugins;
     // Call after Start, which clears the previous match's plugins.
     FMatchPlugin& Attach(std::unique_ptr<FMatchPlugin> Plugin,uint8 Seats=AllSeats)
@@ -1130,6 +1152,7 @@ struct FMatch
     // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
     bool MayDunk(int I,bool HasContest=false) const
     {
+        if (SeatRules[I].ShotMode==4 && !Ultimate) return true;
         const int Preference=Data[I].Style.Dunk;
         if (Preference<=0) return false;
         if (Preference<100)
@@ -1207,4 +1230,16 @@ struct FMatch
     FCommands Bot(int I, float Dt);
     void Step(float Delta, FCommands Input);
     void Travel(float Dt, const FCommands* Direct=nullptr);
+    bool InShotModeRange(int I) const
+    {
+        const auto At=A[I].P;
+        switch (SeatRules[I].ShotMode)
+        {
+            case 1: return V2::Distance(At,Rim(Team))<=4.;
+            case 2: return V2::Distance(At,Rim(Team))<=PostRules.HookM;
+            case 3: return V2::Distance(At,Rim(Team))<=3.;
+            case 4: return InsideDunkPlant(At);
+            default: return true;
+        }
+    }
 };
