@@ -24,6 +24,35 @@ bool FHeavyLegsTest::RunTest(const FString&)
     constexpr float Dt=1.f/60;
     FCommands Y;
     Y.Jump=true;
+    // Defensive overrides are seat-local and charge only an accepted action.
+    for (float Power : {.15f,.25f,.35f})
+    {
+        auto Trial=M;
+        Trial.SeatRules[3].BlockPower=Power;
+        Trial.SeatRules[3].StealPower=Power;
+        auto& Defender=Trial.A[3];
+        TestTrue(TEXT("Block radius scales"),FMath::IsNearlyEqual(Trial.OrdinaryReach(3),M.OrdinaryReach(3)*(1+Power)));
+        TestEqual(TEXT("Other defenders unchanged"),Trial.OrdinaryReach(4),M.OrdinaryReach(4));
+        Trial.Act(3,Y,Dt);
+        Trial.Act(3,Y,Dt);
+        TestEqual(TEXT("One accepted block"),Trial.SeatEvents[3].Block,1);
+        Defender.Air=Trial.AirTime(Defender)-Dt*.5f;
+        Trial.Act(3,Y,Dt);
+        TestTrue(TEXT("Extra block landing time"),FMath::IsNearlyEqual(Defender.Lock,M.T.Land+.20f));
+        Defender.Lock=0;
+        Defender.P=Trial.Rim(0);
+        Trial.A[0].P=Trial.Rim(1);
+        FCommands B;
+        B.Reach=true;
+        TestEqual(TEXT("No passive lane bonus"),Trial.PickReach(0,3),M.PickReach(0,3));
+        Trial.Act(3,B,Dt);
+        TestEqual(TEXT("One accepted poke"),Trial.SeatEvents[3].Steal,1);
+        TestTrue(TEXT("Active lane reach scales"),FMath::IsNearlyEqual(Trial.PickReach(0,3),M.PickReach(0,3)*(1+Power)));
+        Defender.Reach=Dt*.5f;
+        Trial.Act(3,B,Dt);
+        TestTrue(TEXT("Miss adds recovery"),FMath::IsNearlyEqual(Defender.Lock,M.T.Miss+.20f));
+        TestEqual(TEXT("Held input cannot restart poke"),Trial.SeatEvents[3].Steal,1);
+    }
     auto Trial=M;
     Trial.Act(3,Y,Dt);
     TestEqual(TEXT("Forecast copy has no live listeners"),Events,0);
