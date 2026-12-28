@@ -72,6 +72,8 @@ bool FMatch::Open(int I) const
 EFinish FMatch::Choose(int I, const FCommands &C) const
 {
     if (SeatRules[I].ForceFade && !Ultimate) return EFinish::Fade;
+    if (SeatRules[I].ShotMode && !Ultimate)
+        return SeatRules[I].ShotMode==4 ? EFinish::Auto : EFinish::Lay;
     auto &P = A[I];
     V2 To = Rim(Team) - P.P, Dir = To.GetSafeNormal(), U = C.Move.GetSafeNormal();
     double D = To.Size(), Dot = U | Dir;
@@ -248,12 +250,33 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
 {
     auto &P = A[I];
     if (P.Lay) return AdvanceLay(I,C.Release,Dt);
+    const int Mode=Ultimate ? 0 : SeatRules[I].ShotMode;
     if (!P.Hold)
     {
+        // A restricted press outside its legal range leaves the dribble live.
+        // Use real lay profiles, the normal post hook and legal dunk plants.
+        if (Mode)
+        {
+            if (!InShotModeRange(I)) return;
+            P.DirectionLocked=false;
+            P.Post={};
+            if (Mode==2)
+            {
+                P.PressD=V2::Distance(P.P,Rim(Team));
+                P.Lean=(P.P-Rim(Team)).GetSafeNormal();
+                P.MoveClip=NAME_None;
+                P.Planted=false;
+                Attempt=0;
+                P.Finish=EFinish::Lay;
+                P.Post.Active=P.Post.Hook=P.Committed=true;
+                ++SeatEvents[I].Shot;
+                return;
+            }
+        }
         // Price the edge at the press. The long approach supplies this tick's
         // movement itself, so probing forward here would consume a second stride.
-        const auto Route=P.DeadDribble ? EMidDrive::None : MidRangeDrive(I,C);
-        if (!AtCatch && !P.DeadDribble && Route==EMidDrive::None && Sweep(I, C.Move * Speed(I,C.Turbo && P.Fuel>0) * Dt, Dt,
+        const auto Route=Mode || P.DeadDribble ? EMidDrive::None : MidRangeDrive(I,C);
+        if (!Mode && !AtCatch && !P.DeadDribble && Route==EMidDrive::None && Sweep(I, C.Move * Speed(I,C.Turbo && P.Fuel>0) * Dt, Dt,
                   true))
             return;
         // A lateral step has already spent its bounce, even near the rim.
@@ -265,7 +288,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             C.ShotTravel=(P.P-Rim(Team)).GetSafeNormal();
             if (C.ShotTravel.IsNearlyZero()) C.ShotTravel=-Rim(Team).GetSafeNormal();
         }
-        else if (HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
+        else if (!Mode && HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
         {
             const double Along=C.ShotAxis|C.ShotTravel;
             const bool Back=Along<0 && -Along>=FMath::Abs(C.ShotAxis^C.ShotTravel);
@@ -274,7 +297,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         }
         P.MidDrive=P.Finish==EFinish::Lay ? Route : EMidDrive::None;
         P.RunIn=P.Velocity;
-        P.SigBuffered=C.SigHeld;
+        P.SigBuffered=!Mode && C.SigHeld;
         PrepareJumper(I);
         P.PressD = V2::Distance(P.P, Rim(Team));
         P.Lean = P.DirectionLocked ? C.ShotTravel : C.Move.GetSafeNormal();
@@ -308,12 +331,30 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             return;
         }
         P.Velocity=P.RunIn;
+        // Skip the wall-read conversion to a layup. Contests and blocks
+        // still apply to the launched dunk.
+        if (Mode==4)
+        {
+            if (!InsideDunkPlant(P.P)) { P.Cancel(); return; }
+            P.Committed=true;
+            P.Exposed=0;
+            P.LastCross=-100;
+            if (LaunchGather(I))
+            {
+                ++SeatEvents[I].Shot;
+                P.Fuel=FMath::Min(P.TurboLimit,P.Fuel+SeatRules[I].ShotPower);
+            }
+            else P.Cancel();
+            return;
+        }
         if (!P.Committed) CommitGather(I);
         if (LaunchGather(I)) return;
         if (P.Finish==EFinish::Lay)
         {
             P.MoveClip=NAME_None;
-            StartLay(I,P.MidDrive==EMidDrive::None ? OffenseView::Pick(*this,I,"Layup_L",NAME_None) :
+            if (Mode) ++SeatEvents[I].Shot;
+            StartLay(I,Mode==1 ? FName("OB_Floater") : Mode==3 ? FName("OB_Reverse") :
+                P.MidDrive==EMidDrive::None ? OffenseView::Pick(*this,I,"Layup_L",NAME_None) :
                 DriveProfile(P.MidDrive),false);
             // The regular shot picker has already decided this is a legal lay.
             if (C.ContextFamily==SigMoves::EFamily::UpAndUnder || (C.Post && P.DeadDribble))
@@ -595,7 +636,7 @@ bool FMatch::CanPoke(int I,V2 At,float Ahead,bool Rush) const
     }
     const float Reach=Rush ? StealSkills::Rules().ArrivalM : Phase==EPlay::Tell ? StealSkills::Rules().TellM :
         Big ? T.RepeatPokeRangeM : T.StealRange;
-    return V2::Distance(P.P,At)<=Reach &&
+    return V2::Distance(P.P,At)<=Reach*(1.f+SeatRules[I].StealPower) &&
         (P.Face | (At-P.P).GetSafeNormal()) >=
         (Big ? FMath::Cos(FMath::DegreesToRadians(T.RepeatPokeHalfAngleDeg)) : T.Cone);
 }
@@ -700,6 +741,16 @@ void FMatch::BeginPass(int I, bool Lob, V2 Aim, int Requested, bool PlainLob, bo
     ScreenFlight=ScreenPassBonus(*this,PassReceiver,Lob);
     PassRate=DeliverySpeed(I,Goal,Lob,ScreenFlight);
     BounceFlight=!Overhead && !Lob && IsBouncePass(I,Goal);
+    if (Jump && P.Throw.GearPass)
+    {
+        PassRate*=1.f+FMath::Max(0.f,SeatRules[I].PassPower);
+        ++SeatEvents[I].Pass;
+    }
+    if (ProtectedPass(I))
+    {
+        PassRate*=1.f+SeatRules[I].ScreenPassBonus;
+        ReleaseLane.ErrorChance=0;
+    }
     if (ReleaseLane.ErrorChance>0 && PassRolls.FRand()<ReleaseLane.ErrorChance)
     {
         // Keep the same two placement draws and the same AI pressure price.
@@ -781,6 +832,7 @@ bool FMatch::StartCatchFinish(int I,const FCommands* Direct,float Dt)
 void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
 {
     const bool Lob=LobFlight, Bounce=BounceFlight;
+    const bool Protected=ProtectedPass(Owner);
     float Start = FMath::Max(0.f, (Elapsed - Dt) / Duration);
     if (LayLob && LayFeed.RimFeed())
     {
@@ -835,7 +887,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
     bool Tip = false;
     for (int J : TeamPlayers(1-Team))
     {
-        if (SeatRules[Owner].UninterceptablePass) break;
+        if (Protected || SeatRules[Owner].UninterceptablePass) break;
         auto &Q = A[J];
         const auto [Eligible,Jump,Swipe,ActiveHand]=ReadPassHand(Q);
         if (!Eligible) continue;
@@ -920,8 +972,8 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
     }
     if (Met || U >= .9999f)
     {
-        const int J=Met || JumpFlight ? PassReceiver : PassChoice(Owner,{},PassReceiver);
-        if (!Met && (MissedLob || !CanReceive(J) || PlacementError(Owner,V2::Distance(A[J].P,Goal),Lob) > T.Pass.CatchReachM))
+        const int J=Protected || Met || JumpFlight ? PassReceiver : PassChoice(Owner,{},PassReceiver);
+        if (!Protected && !Met && (MissedLob || !CanReceive(J) || PlacementError(Owner,V2::Distance(A[J].P,Goal),Lob) > T.Pass.CatchReachM))
         {
             ReportFramePass(Owner,TEXT("miss"));
             if ((MissedLob || Errant) && CanReceive(J)) { A[J].Pose="Pass_Intercept"; A[J].PoseTime=T.Recovery; }
@@ -929,6 +981,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
             Event(TEXT("MISSED CATCH"), Owner);
             return;
         }
+        CompleteScreenPass(Owner);
         ReportFramePass(Owner,TEXT("catch"));
         const bool FinishLob=LayLob && J==PassReceiver && InCatchRange(A[J].P) && A[J].Free();
         LayLob=false;

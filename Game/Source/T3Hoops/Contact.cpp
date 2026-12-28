@@ -209,6 +209,7 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
                 V2::Distance(A[J].P,To)<T.Body && ((A[J].P-Q.P)|Dir)>0) Room=false;
         if (Room) MoveBy(Hit,Dir*Push,Push);
         MoveBy(I,Dir*(Near+(Room ? Push : 0.)),Len);
+        if (SeatRules[I].PostShoveChance>0 && Len>Near) TryPostShove(I,Hit,Dir);
         return true;
     }
     // Only a committed power drive displaces a square defender.
@@ -553,6 +554,8 @@ void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced)
     // A descending shot or loose ball is a rebound opportunity, not a block.
     const bool BlockJump=Forced || (TeamOf(I)!=Team && Phase!=EPlay::Loose && Phase!=EPlay::Inbound &&
         (Phase!=EPlay::Shot || Rising()) && !Ultimate && !P.RearClaw);
+    P.BoostedBlock=BlockJump && !Forced && SeatRules[I].BlockPower>0;
+    if (P.BoostedBlock) ++SeatEvents[I].Block;
     P.AlleyLift=BlockJump && Alley.Valid() && Elapsed<=Alley.Apex ? AlleyRules.BlockLiftM : 0.f;
     P.Stride = Direction * AirSpeed(P);
     P.Blocks.Load=0;
@@ -735,7 +738,7 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
     auto& X=P.CrossShot;
     if (!X.Side)
     {
-        if (M.SeatRules[I].ForceFade || !C.Shoot || (!M.Dribbling && !C.ShotStep) || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
+        if (M.SeatRules[I].ForceFade || M.SeatRules[I].ShotMode || !C.Shoot || (!M.Dribbling && !C.ShotStep) || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
             C.Post || C.Pass || C.Pick || C.Ultimate || C.SigHeld || C.Stance || P.RimPress>0 ||
             M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin) return false;
         const V2 To=M.Rim(M.Team)-P.P;
@@ -823,6 +826,17 @@ void FMatch::Act(int I, FCommands C, float Dt)
 {
     auto &P = A[I];
     auto &D = Data[I];
+    auto& Sprint=SeatEvents[I];
+    const auto& Rules=SeatRules[I];
+    if (Rules.SprintMode)
+    {
+        Sprint.BurstCooldown=FMath::Max(0.f,Sprint.BurstCooldown-Dt);
+        if (!C.Turbo)
+        {
+            Sprint.SprintHeld=false;
+            Sprint.SprintAge=0;
+        }
+    }
     bool Has = Phase == EPlay::Carry && Owner == I;
     if (Phase==EPlay::Pass && LayLob && PassReceiver==I && P.Free())
     {
@@ -875,6 +889,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     {
         if (AdvanceSwipe(P,Dt))
         {
+            if (SeatRules[I].StealPower>0) P.Lock=P.Whiff+=.20f;
             // Logging only: a pass-lane swipe whiff, not a reach on a handler (hits log as FRAME PASS tip).
             if (Harness) COURT_REPORT(TEXT("FRAME SWIPE id=%d live=%.3f reacher=%d outcome=missed"),Id,Live,I);
             Event(TEXT("REACH MISSED"), I);
@@ -900,6 +915,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
             P.Air = 0;
             P.Lock = !P.Bite.Clip.IsNone() ? BiteRecovery(P) :
                 BlockRecovery(P)+(P.RearClaw?D.MoveRecoveryS:0);
+            P.BoostedBlock=false;
             P.NormalJump=false;
             P.RearClaw=false;
             P.BlockPeakS=0;
@@ -936,7 +952,14 @@ void FMatch::Act(int I, FCommands C, float Dt)
     {
         P.Reach -= Dt;
         if (P.Reach <= .0001f)
+        {
             Steal(I);
+            if (P.Whiff && SeatRules[I].StealPower>0)
+            {
+                P.Lock=P.Whiff+=.20f;
+                if (P.Retreat>0) P.Retreat+=.20f;
+            }
+        }
         return;
     }
     P.Broken = false;
@@ -947,6 +970,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     }
     using ETake=SigMoves::ETake;
     ETake Take=ETake::Auto;
+    const bool EquippedPick=C.Pick && SeatRules[I].HandleMode && !Ultimate;
     if (Has && C.Spin && !C.Pick && HumanControlled(I))
     {
         if (C.Spin==2)
@@ -966,7 +990,15 @@ void FMatch::Act(int I, FCommands C, float Dt)
         const V2 Delta=Mark.P-P.P, Toward=Delta.GetSafeNormal();
         const bool Directed=C.Move.Size()>=T.InputMin;
         const V2 Aim=C.Move.GetSafeNormal();
-        if (SeatRules[I].ForceSpin && !Ultimate)
+        // Carry the button override through buffered chains. Explicit stick
+        // takes and their return flicks retain the original control scheme.
+        if (EquippedPick)
+        {
+            C.Take=ETake::Equipped;
+            C.Spin=0;
+            C.SigHeld=false;
+        }
+        else if (SeatRules[I].ForceSpin && !Ultimate)
         {
             C.Take=ETake::Spin;
             C.SigHeld=false;
@@ -1230,7 +1262,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         else
         {
             P.Velocity=Previous;
-            if (C.Pick && Take!=ETake::DirectQuick) ActivateSig(I,Slots.B,C.Turbo && CanBlowBy(I) ? DefenseRules.BlowByCost : 0.f);
+            if (C.Pick && Take!=ETake::DirectQuick && !EquippedPick) ActivateSig(I,Slots.B,C.Turbo && CanBlowBy(I) ? DefenseRules.BlowByCost : 0.f);
             if (C.Pick && Take!=Context && P.SigMove!=ESig::Handle)
             {
                 Take=Context;
@@ -1238,7 +1270,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
                 if (C.Spin) C.Flick=SpinDirection(I,C.Spin);
             }
             StartCross(I,C.Flick,false,false,C.Spin,C.Turbo,Take);
-            if (C.Pick && Take!=ETake::DirectQuick && P.CrossAge && !C.Spin && I==Owner)
+            if (C.Pick && !EquippedPick && Take!=ETake::DirectQuick && P.CrossAge && !C.Spin && I==Owner)
             {
                 const auto& Marker=A[NearestOpponent(I)];
                 const V2 Toward=(Marker.P-P.P).GetSafeNormal(), Aim=C.Move.GetSafeNormal();
@@ -1263,11 +1295,15 @@ void FMatch::Act(int I, FCommands C, float Dt)
     {
         if (Phase == EPlay::Pass && D.ReplacesMove == "Poke:Swipe" &&
             (C.Move.GetSafeNormal() | (Ball - P.P).GetSafeNormal()) >= .6)
+        {
             P.Swipe = UE_SMALL_NUMBER;
+            if (SeatRules[I].StealPower>0) ++SeatEvents[I].Steal;
+        }
         else if (Phase == EPlay::Carry || Phase == EPlay::Tell || Phase == EPlay::Pass)
         {
             P.Plant = 0;
             P.Reach = T.Poke;
+            if (SeatRules[I].StealPower>0) ++SeatEvents[I].Steal;
             P.Victim = Owner;
             auto& Cooldown=TeamReach[TeamOf(I)];
             P.PressureReach=C.PressureReach;
@@ -1313,11 +1349,38 @@ void FMatch::Act(int I, FCommands C, float Dt)
             P.LaunchAt=Live;
         PaidSeconds=float(FirstStep::Cost(Live-P.LaunchAt,Dt));
     }
+    double PaceScale=1.;
+    if (Run && Rules.SprintMode)
+    {
+        if (!Sprint.SprintHeld)
+        {
+            Sprint.SprintHeld=true;
+            if (Rules.SprintMode==2 || Sprint.BurstCooldown<=UE_KINDA_SMALL_NUMBER)
+            {
+                ++Sprint.Sprint;
+                if (Rules.SprintMode==1) Sprint.BurstCooldown=2.5f;
+            }
+            else Sprint.SprintAge=.5f; // A second tap cannot recover a cancelled burst.
+        }
+        if (Rules.SprintMode==1)
+        {
+            // The burst clock runs even while turning. Holding RT after the
+            // boost expires continues a regular sprint without retriggering.
+            if (Sprint.BurstCooldown>2.f && Sprint.SprintAge<.5f)
+                PaceScale+=Rules.SprintPower;
+        }
+        else
+        {
+            PaceScale=FMath::Lerp(.85f,1.f+Rules.SprintPower,FMath::Min(1.f,Sprint.SprintAge/1.25f));
+        }
+        Sprint.SprintAge+=Dt;
+    }
+    if (Burn && Rules.SprintMode==2) PaidSeconds*=1.f-Rules.SprintPower;
     if (Burn)
         Spend(I, PaidSeconds * T.SprintCost * SeatRules[I].SprintCostScale * (Passives && D.SkillKit()=="Skill_Afterburn" && TeamOf(I)==Team && Live-ControlAt<=4?.5f:
             Passives && D.SkillKit()=="Skill_Talon_Swoop" && TrioSkills::TrailsRunner(*this,I) && (C.Move|(Rim(Team)-P.P))>0?.7f:1.f));
     // Every ordinary step uses the same acceleration and pace cap, even in stance.
-    const double Speed = this->Speed(I,Run) * (Slide && D.MoveSpeedScale>0?D.MoveSpeedScale:1);
+    const double Speed = this->Speed(I,Run) * PaceScale * (Slide && D.MoveSpeedScale>0?D.MoveSpeedScale:1);
     // A pad stick's deflection maps to speed through the stick curve; AI, scripts and keys stay linear.
     const V2 Desired = (C.Analog ? FStickCurve::Get().Shape(C.Move) : C.Move.GetClampedToMaxSize(1)) * Speed;
     const bool PaidSlide=Slide && IsLockedDown(I);
@@ -1440,6 +1503,14 @@ void FMatch::StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly,int8 Spin,b
     P.Idle = 0;
     P.StickCross = P.DoubleSide = 0; // Act marks a stick move after this returns.
     using ETake=SigMoves::ETake;
+    const int Mode=Take==ETake::Equipped ? SeatRules[I].HandleMode : 0;
+    const float Power=SeatRules[I].HandlePower;
+    if (Mode)
+    {
+        Take=Mode==1 ? ETake::Hesitation : Mode==2 ? ETake::Back : ETake::DirectQuick;
+        if (Mode==2 || Mode==3) Flick=Mode==2 ? P.P-Rim(Team) : Rim(Team)-P.P;
+        TurboHeld=false; // Do not replace the selected read with the turbo blow-by.
+    }
     // Only a paid Signature Move plays the authored take (chains pay in AdvanceChain).
     const SigMoves::FMove* Sig=Take==ETake::Sig && !Spin && P.SigMove==SigMoves::EMove::Handle ? SigDribble(I) : nullptr;
     if (Take==ETake::Sig && !Sig) Take=ETake::Quick;
@@ -1475,6 +1546,8 @@ void FMatch::StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly,int8 Spin,b
         P.Stride=(Inward*SigEnd.Y+Right*SigEnd.X).GetSafeNormal();
         P.TravelM=SigEnd.Size();
     }
+    if (Mode==1) P.TravelM*=1.f-Power;
+    if (Mode==2 || Mode==3) P.TravelM*=1.f+Power;
     int J = P.Mark;
     P.TargetMark =
         J >= 0 && (A[J].Free() || A[J].Reach || A[J].Air) && Facing(A[J], P.P) && V2::Distance(A[J].P, P.P) <= T.TargetRangeM ? J
@@ -1501,6 +1574,20 @@ void FMatch::StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly,int8 Spin,b
         return;
     }
     BeginHandle(I,Chained);
+    auto& Events=SeatEvents[I];
+    Events.GearHandle=Mode!=0;
+    if (Mode)
+    {
+        ++Events.Handle;
+        if (Mode==2) Spend(I,5.f);
+        if (P.TargetMark>=0)
+        {
+            const int Mark=P.TargetMark;
+            if (Mode==1 && BiteRolls.FRand()<Power) P.Read.Committed=true;
+            if (Mode==4 && Turbo(Mark)<=Power*TurboCapacity(Mark))
+                P.Read.Committed=P.Read.Severe=true;
+        }
+    }
     StartDefenseMove(I,TurboHeld);
     DribbleRead::Report(*this,I,TEXT("start"));
     // Signature dribble edge: a stronger roll in the shared blow-by and read resolution.

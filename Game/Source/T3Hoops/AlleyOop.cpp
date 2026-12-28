@@ -196,7 +196,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
     const auto& R=AlleyRules;
     const int Target=PassChoice(I,Aim,Requested);
     Plan.HumanCut=HumanCut;
-    if (Target<0 || SeatRules[Target].ForceFade || !MayDunk(Target) || !InsideDunkArc(A[Target].P) ||
+    if (Target<0 || SeatRules[Target].ForceFade || SeatRules[Target].ShotMode || !MayDunk(Target) || !InsideDunkArc(A[Target].P) ||
         !(Plan.HumanCut ? InFrontcourt(A[I].P) : InsideDunkArc(A[I].P))) return Plan;
     const auto& Q=A[Target];
     const V2 Delta=Rim(TeamOf(I))-Q.P, Dir=Delta.GetSafeNormal();
@@ -281,7 +281,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
 
 void FMatch::ReleaseCutLob(int I,int J)
 {
-    if (!CanReceive(J) || SeatRules[J].ForceFade || !InFrontcourt(A[I].P) || !InsideDunkArc(A[J].P))
+    if (!CanReceive(J) || SeatRules[J].ForceFade || SeatRules[J].ShotMode || !InFrontcourt(A[I].P) || !InsideDunkArc(A[J].P))
     {
         BeginPass(I,false,{},J);
         return;
@@ -301,7 +301,7 @@ void FMatch::ReleaseCutLob(int I,int J)
         const float Skill=(Data[D].Steal-Data[I].Handle)*AlleyRules.HandlePct*.01f;
         Risk=FMath::Max(Risk,FMath::Clamp(float(1.-Gap/Reach)+Skill,0.f,1.f));
     }
-    const bool ShortPass=Risk>0 && PassRolls.FRand()<Risk;
+    const bool ShortPass=!ProtectedPass(I) && Risk>0 && PassRolls.FRand()<Risk;
     if (Plan.Valid() && !ShortPass)
     {
         LaunchAlleyOop(I,J,Plan);
@@ -402,11 +402,12 @@ bool FMatch::AlleyBlock(int J,float At) const
 // Return false to stop the dunk path while the ball is still a pass or was lost.
 bool FMatch::AdvanceAlleyOop()
 {
+    const bool SafeFeed=!AlleyCaught && ProtectedPass(Passer);
     if (!AlleyCaught) AlleyScreened |= AlleyLane(Passer,Owner,Alley.PosterMark);
     FBlockContact Hit;
     int Rejector=INDEX_NONE;
     for (int J:RivalOrder(Owner))
-        if (AlleyBlock(J,Elapsed) && Hit.Sweep(*this,J,FVector(Ball,Z),FVector(Ball,Z))) { Rejector=J; break; }
+        if (!SafeFeed && AlleyBlock(J,Elapsed) && Hit.Sweep(*this,J,FVector(Ball,Z),FVector(Ball,Z))) { Rejector=J; break; }
     if (Rejector>=0 && AlleyProbe!=EAlleyProbe::Off)
     {
         AlleyProbe=EAlleyProbe::Ripped;
@@ -421,9 +422,10 @@ bool FMatch::AdvanceAlleyOop()
         // Evaluate the slam conditional on a catch. Preserve the exact
         // screened probability and never inspect the future catch draw.
         if (AlleyProbe!=EAlleyProbe::Off) { AlleyCaught=true; return true; }
-        if (Alley.Chance>0 && CatchRolls.FRand()<Alley.Chance)
+        if (SafeFeed || (Alley.Chance>0 && CatchRolls.FRand()<Alley.Chance))
         {
             AlleyCaught=true;
+            CompleteScreenPass(Passer);
             ReportFramePass(Passer,TEXT("catch"));
             A[Owner].Caught=0;
             COURT_REPORT(TEXT("ALLEY catch clip=%s at=%.4f chance=%.4f rimM=%.4f"),DunkTrack()->Clip,Elapsed,Alley.Chance,V2::Distance(Ball,Rim(Team)));

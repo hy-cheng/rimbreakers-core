@@ -107,7 +107,7 @@ bool FMatch::TryChain(int I,const FCommands& C,SigMoves::ETake Take)
 {
     auto& P=A[I];
     if (!CanChain(I)) return false;
-    const bool Euro=C.Shoot && !SeatRules[I].ForceFade && !P.Lay && V2::Distance(P.P,Rim(Team))<=T.BigRadius &&
+    const bool Euro=C.Shoot && !SeatRules[I].ForceFade && !SeatRules[I].ShotMode && !P.Lay && V2::Distance(P.P,Rim(Team))<=T.BigRadius &&
         OffenseView::LayClip(*this,I)=="OB_Euro_Step";
     if (C.Pass || C.Ultimate || (C.Shoot && !Euro))
     {

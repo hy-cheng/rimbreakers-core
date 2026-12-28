@@ -33,7 +33,8 @@ float FMatch::PickReach(int I,int Defender,bool Swipe,bool Bonus) const
     const float Reach=T.Intercept + T.InterceptScale*StealRating(Defender) +
         Data[I].Ratings().PickExposureM() + (Swipe ? .4f : 0.f) -
         ((Phase==EPlay::Pass ? ScreenFlight : Bonus) ? FScreenPassWindow::ReachM : 0.f);
-    return HumanControlled(Defender) ? Reach : Reach*SeatRules[I].PassReachScale;
+    const float ActiveReach=(Swipe || A[Defender].Reach>0) ? Reach*(1.f+SeatRules[Defender].StealPower) : Reach;
+    return HumanControlled(Defender) ? ActiveReach : ActiveReach*SeatRules[I].PassReachScale;
 }
 
 double FMatch::PlacementError(int I,double Miss,bool Lob) const

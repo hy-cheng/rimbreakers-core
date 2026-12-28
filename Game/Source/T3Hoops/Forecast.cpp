@@ -385,6 +385,13 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
     if (Penalty > 0 && ShotOpenness::Assist(*this,I)==ShotOpenness::EAssist::Human) Penalty*=.75f;
+    if (Lay && !Ultimate)
+    {
+        const auto& Rules=SeatRules[I];
+        if (Rules.ShotMode==2) Chance+=Rules.ShotPower;
+        if (Rules.ShotMode==1 || Rules.ShotMode==3)
+            Penalty=FMath::Max(0.f,Penalty-Rules.ShotPower);
+    }
     if (Fade && !Ultimate) Chance+=SeatRules[I].FadeBonus;
     if (Read.WideOpen) Chance+=ShotOpenness::WideOpenPct;
     G.Pct = FMath::Clamp(Chance - Penalty, T.MinMake, Lay ? S.ShotLayMaxPct : T.MaxMake);
@@ -533,7 +540,8 @@ float FMatch::OrdinaryOpen(const FHooper& P) const
 
 float FMatch::OrdinaryReach(int J) const
 {
-    return T.Reach+OrdinaryExtraReach()+T.BlockScale*Data[J].Block+T.BlockPowerScale*Data[J].Power+FrameMods(A[J].ForwardRig).BlockReachM;
+    const float Reach=T.Reach+OrdinaryExtraReach()+T.BlockScale*Data[J].Block+T.BlockPowerScale*Data[J].Power+FrameMods(A[J].ForwardRig).BlockReachM;
+    return Reach*(1.f+SeatRules[J].BlockPower);
 }
 
 float FMatch::ContestShortfall(int Defender,float Raw) const
