@@ -57,7 +57,8 @@ int main(int argc, char** argv)
         CHECK(CourtHeight::Tier(72) == -1);
         CHECK(CourtHeight::Tier(73) == 0);
         CHECK(CourtHeight::Tier(78) == 0);
-        CHECK(CourtHeight::Tier(79) == 1);
+        CHECK(CourtHeight::Tier(79) == 0);
+        CHECK(CourtHeight::Tier(80) == 1);
         for (int h = 60; h <= 96; ++h)
             CHECK(CourtHeight::Tier(CourtHeight::Representative(h)) == CourtHeight::Tier(h));
     }
