@@ -146,7 +146,7 @@ void FMatch::Secure(int I)
 {
     auto &P = A[I];
     const V2 Hoop = Rim(Team);
-    bool Auto = TeamOf(I) == Team && RimHit && !Put && LivePlay();
+    bool Auto = !SeatRules[I].ForceFade && TeamOf(I) == Team && RimHit && !Put && LivePlay();
     bool Under = V2::Distance(P.P, Hoop) <= T.Under;
     // Catching on the way down can carry the rebounder inside before
     // the next legal action. Use only the existing airborne stride.

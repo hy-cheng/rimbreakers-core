@@ -196,7 +196,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
     const auto& R=AlleyRules;
     const int Target=PassChoice(I,Aim,Requested);
     Plan.HumanCut=HumanCut;
-    if (Target<0 || !MayDunk(Target) || !InsideDunkArc(A[Target].P) ||
+    if (Target<0 || SeatRules[Target].ForceFade || !MayDunk(Target) || !InsideDunkArc(A[Target].P) ||
         !(Plan.HumanCut ? InFrontcourt(A[I].P) : InsideDunkArc(A[I].P))) return Plan;
     const auto& Q=A[Target];
     const V2 Delta=Rim(TeamOf(I))-Q.P, Dir=Delta.GetSafeNormal();
@@ -281,7 +281,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
 
 void FMatch::ReleaseCutLob(int I,int J)
 {
-    if (!CanReceive(J) || !InFrontcourt(A[I].P) || !InsideDunkArc(A[J].P))
+    if (!CanReceive(J) || SeatRules[J].ForceFade || !InFrontcourt(A[I].P) || !InsideDunkArc(A[J].P))
     {
         BeginPass(I,false,{},J);
         return;
