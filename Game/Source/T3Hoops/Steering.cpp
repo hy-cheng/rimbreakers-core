@@ -85,6 +85,8 @@ static bool ProtectDunk(const FMatch& M, int I, FCommands& C)
 // moves with the ball, and all possession rules keep the court rectangle.
 void FMatch::FinishRun(int I,V2 Entry)
 {
+    // Manual layups use the in-bounds follow below. Full runout grants
+    // permission to cross a boundary and remains CPU-only.
     if (HumanControlled(I) || Ultimate || Basics || Entry.IsNearlyZero()) return;
     const auto& P=A[I];
     if (Phase!=EPlay::Dunk)
@@ -108,7 +110,8 @@ bool FMatch::ContinueRun(int I,float Dt)
         // velocity in flight, then brake on the loading step. It does
         // not grant the permission to cross a line that a full run earns.
         if (!P.Lock || P.LayReleaseLift<=0 || P.Velocity.IsNearlyZero() ||
-            P.Air || P.Down || P.Stun || P.Broken || HumanControlled(I) || Basics ||
+            P.Air || P.Down || P.Stun || P.Broken || Basics ||
+            (HumanControlled(I) && P.Pose=="Putback") ||
             (P.Pose!="Layup_L" && P.Pose!="Layup_R" && P.Pose!="Putback")) return false;
         if (P.PoseTime<=P.LayFollowSpan-FHooper::LayLandingS(P.LayFollowSpan))
             P.Velocity=Motor(I,P.Velocity,{},Dt,false);

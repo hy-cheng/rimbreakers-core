@@ -240,9 +240,10 @@ void FMatch::AdvanceLay(int I,bool Release,float Dt)
     // Release may consume only part of this tick. Keep the real outgoing
     // speed for the landing instead of treating the unused time as a stop.
     const float Used=P.LayElapsed-BeforeS;
-    const bool ForwardLay=P.Finish==EFinish::Lay;
-    P.Velocity=(P.P-Before)/(!HumanControlled(I) && (ForwardLay || P.Finish==EFinish::Putback || !P.RunIn.IsNearlyZero()) &&
-        Used>UE_KINDA_SMALL_NUMBER && P.LayElapsed>=P.LaySpan ? Used : Dt);
+    const bool CarryStride=P.Finish==EFinish::Lay ||
+        (!HumanControlled(I) && (P.Finish==EFinish::Putback || !P.RunIn.IsNearlyZero()));
+    const bool Partial=CarryStride && Used>UE_KINDA_SMALL_NUMBER && P.LayElapsed>=P.LaySpan;
+    P.Velocity=(P.P-Before)/(Partial ? Used : Dt);
     if (P.MidDrive==EMidDrive::Euro && BeforeS<LeadEnd && P.LayElapsed>=LeadEnd)
         BeginRead(I); // Help may have rotated during the run-in.
     if (RollHandle(I,P.Lay,P.Lay+Step)) return;
