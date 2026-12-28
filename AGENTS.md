@@ -11,6 +11,12 @@ Core is clean basketball. Team, player, court and Ultimate gimmicks belong in pr
 
 For studio work also follow the workspace rules (local `private-docs/STUDIO.md`) and repository guide (local `private-docs/REPOSITORIES.md`). The bundled movement skill requires private art and the playable client. It does not apply to standalone simulations.
 
+## Cleanup for all tasks
+
+Every lead and delegated agent must follow this rule on every machine, including cloud VMs. Include it in every assignment. Each agent removes its own temporary files, scratch directories, intermediate renders and disposable QA outputs as soon as they are no longer needed. Use unique temporary directories and verify cleanup, including after failure or interruption. The lead checks for leftovers at handoff and resumes unfinished cleanup after a restart.
+
+Once the user has seen a visual preview, remove any remaining preview-only files on their next prompt without waiting for a reminder. Preserve original assets, captured references, approved deliverables, reproducible inputs and necessary evidence. Verify ownership and paths before deleting anything. Report any leftovers that could not be removed safely.
+
 ## Animation storage
 
 For every animation research video you download, immediately label it in the shared reference manifest at `../RimBreakers-References/Manifest.md` with its source, saved path and the specific movement or question it was collected for. Follow the studio rules below for reuse and review.
