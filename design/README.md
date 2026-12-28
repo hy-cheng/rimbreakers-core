@@ -13,4 +13,4 @@ After editing ratings, run `python tests/roster.py`. For timing changes follow [
 
 ## Design history
 
-[Early duo design](GDD.md), [3v3 feasibility](3V3_FEASIBILITY.md), [screens](SCREENS.md), [AI feature inventory](AI_FEATURE_INVENTORY.md) and [spacing audit](AI_SPACING_AUDIT.md) explain earlier goals and tradeoffs. The [art bible](ART_BIBLE.md) and [character inventory](CHARACTER_ART_INVENTORY.md) are private studio references. Treat other design proposals, historical benchmarks, asset locations and operations here as context. Start new work from the [Core quick start](../README.md).
+[Early duo design](GDD.md), [3v3 feasibility](3V3_FEASIBILITY.md), [screens](SCREENS.md), [AI feature inventory](AI_FEATURE_INVENTORY.md) and [spacing audit](AI_SPACING_AUDIT.md) explain earlier goals and tradeoffs. The art bible (`private-docs/ART_BIBLE.md`) and character inventory (`private-docs/CHARACTER_ART_INVENTORY.md`) are private studio references. Treat other design proposals, historical benchmarks, asset locations and operations here as context. Start new work from the [Core quick start](../README.md).

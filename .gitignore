@@ -105,3 +105,5 @@ DerivedDataCache/
 *.tmp
 __pycache__/
 *.pyc
+
+!/private-docs/

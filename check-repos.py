@@ -20,7 +20,7 @@ def verify(root, studio=False):
     missing = [name for name in required if not (root / name / '.git').exists()]
     if missing:
         raise RuntimeError('Missing checkout(s): ' + ', '.join(missing) +
-                           '. See REPOSITORIES.md or omit --studio and --restore for Core only.')
+                           '. See private-docs/REPOSITORIES.md or omit --studio and --restore for Core only.')
     for name in required:
         repo = root / name
         if Path(git(repo, 'rev-parse', '--show-toplevel')).resolve() != repo.resolve():
