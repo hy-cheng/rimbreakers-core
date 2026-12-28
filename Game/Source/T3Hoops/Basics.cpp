@@ -82,7 +82,7 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
     const bool Paint=PaintDunk(I,C);
     int J = NearestOpponent(I);
     V2 Away = P.P - A[J].P;
-    bool Lean = !Attack && C.Move.Size() >= T.StepStickMinimum &&
+    bool Lean = !HumanControlled(I) && !Attack && C.Move.Size() >= T.StepStickMinimum &&
                 (Dot <= T.StepAwayDot || (!Drive && !Power && Away.Size() <= 2.25 && (U | Away.GetSafeNormal()) >= .7));
     bool Inside = Drive || D <= T.Under || Attack;
     const bool Big=Data[I].Finish>=80 || Data[I].Power>=75;
@@ -247,18 +247,6 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
 {
     auto &P = A[I];
     if (P.Lay) return AdvanceLay(I,C.Release,Dt);
-    // The stick can cross the dead zone just after the shoot button. Read
-    // the retreat until the gather commits, without restarting its clock.
-    const auto PullingAway = [&] {
-        return HumanControlled(I) && !Ultimate &&
-            C.Move.Size()>=.45f && (C.Move.GetSafeNormal() | (Rim(Team)-P.P).GetSafeNormal())<=T.StepAwayDot;
-    };
-    // A pump after picking up the dribble locks the pivot. A catch fake
-    // also plants the feet, but leaves a first dribble available.
-    const auto RetreatFinish = [&] {
-        return P.DeadDribble || CatchPumpPlanted || P.Sealed || C.Stance || P.Brace || P.StepBonusS>0
-            ? EFinish::Fade : EFinish::StepBack;
-    };
     if (!P.Hold)
     {
         // Price the edge at the press. The long approach supplies this tick's
@@ -267,29 +255,32 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         if (!AtCatch && !P.DeadDribble && Route==EMidDrive::None && Sweep(I, C.Move * Speed(I,C.Turbo && P.Fuel>0) * Dt, Dt,
                   true))
             return;
-        P.Finish = Choose(I, C);
-        if ((P.Finish==EFinish::StepBack || P.Finish==EFinish::Jumper) && PullingAway())
-            P.Finish=RetreatFinish();
+        // A lateral step has already spent its bounce, even near the rim.
+        P.Finish = P.DirectionLocked ? EFinish::Jumper : Choose(I, C);
+        if (HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
+        {
+            const double Along=C.ShotAxis|C.ShotTravel;
+            const bool Back=Along<0 && -Along>=FMath::Abs(C.ShotAxis^C.ShotTravel);
+            P.Finish=C.ShotStep && Back && !CatchPumpPlanted ? EFinish::StepBack : EFinish::Fade;
+            P.DirectionLocked=true;
+        }
         P.MidDrive=P.Finish==EFinish::Lay ? Route : EMidDrive::None;
         P.RunIn=P.Velocity;
         P.SigBuffered=C.SigHeld;
         PrepareJumper(I);
         P.PressD = V2::Distance(P.P, Rim(Team));
-        P.Lean = C.Move.GetSafeNormal();
+        P.Lean = P.DirectionLocked ? C.ShotTravel : C.Move.GetSafeNormal();
         P.JumperButtonS = 0;
         P.Hold = UE_SMALL_NUMBER;
-        if (P.Finish==EFinish::StepBack) BeginStepBack(I,C.Move,false);
+        if (P.Finish==EFinish::StepBack)
+        {
+            BeginStepBack(I,P.Lean,false);
+            if (P.DirectionLocked) P.Lean=C.ShotAxis;
+        }
         Attempt = 0;
     }
     else
     {
-        if (!P.Committed && P.Hold<T.ReadTime && P.Finish==EFinish::Jumper && C.ShootHeld && PullingAway())
-        {
-            P.Finish=RetreatFinish();
-            P.Lean=C.Move.GetSafeNormal();
-            if (P.Finish==EFinish::StepBack) BeginStepBack(I,C.Move,false);
-            P.CatchJumper=false;
-        }
         P.Hold += Dt;
     }
     if (P.RimFinish())
@@ -324,7 +315,12 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         }
     }
     // Stop on the pump edge, before spending any more of the final stride.
-    const bool Pump=C.Release && P.RimPress>=0 && P.Hold+.0001f<T.ReadTime;
+    if (P.DirectionLocked && C.Release)
+    {
+        float& Edge=P.Finish==EFinish::StepBack ? P.StepButtonS : P.JumperButtonS;
+        if (!Edge) Edge=FMath::Min(P.Hold,ShotLimit(I));
+    }
+    const bool Pump=!P.DirectionLocked && C.Release && P.RimPress>=0 && P.Hold+.0001f<T.ReadTime;
     // Decelerate through one step. Use actual displacement so a collision
     // cannot restore the incoming speed on the next gather frame.
     constexpr float PlantS=.15f;
@@ -378,7 +374,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             return;
     }
     // Grade the first edge but allow the turn and fade to finish unless rushed.
-    if (P.PostTurnS>0 && (C.Release || P.JumperButtonS))
+    if ((P.PostTurnS>0 || P.DirectionLocked) && (C.Release || P.JumperButtonS))
     {
         if (!P.JumperButtonS) P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
         if (P.Hold+.0001f<ShotTarget(I) && FMath::Min(Clock,Time)>Dt+.0001f) return;

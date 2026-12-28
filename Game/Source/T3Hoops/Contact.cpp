@@ -692,26 +692,62 @@ void FMatch::ReadCarryTurn(int I,FCommands& C,float Dt)
     }
 }
 
-// A lateral shot is one last live bounce. No shot clock or grade starts
-// until the ball is picked up, and a released button never auto-fires.
+// Left-stick gestures are independent of right-stick dribble moves.
+// Capture the facing before steering can turn a lateral cut into a drive.
+static void ReadShotStick(FHooper& P,FCommands& C,float Dt)
+{
+    auto& G=P.ShotStick;
+    const double Strength=C.Move.Size();
+    if (Strength>=.45)
+    {
+        if (!G.Held) { G.Facing=(C.ShotAxis.IsNearlyZero() ? P.Face : C.ShotAxis).GetSafeNormal(); G.Window=0; }
+        G.Held+=Dt;
+        G.Direction=C.Move.GetSafeNormal();
+    }
+    else if (G.Held)
+    {
+        G.Held+=Dt;
+        if (Strength<=.25)
+        {
+            G.Window=G.Held<=.18f ? .20f : 0.f;
+            G.Held=0;
+        }
+    }
+    else G.Window=FMath::Max(0.f,G.Window-Dt);
+    if (!C.Shoot) return;
+    if ((G.Window>0 || Strength>=.45) && !C.Pass && !C.Ultimate && !C.Pick && !C.Spin)
+    {
+        const double Along=G.Facing|G.Direction, Side=G.Facing^G.Direction;
+        if (Along<0 || FMath::Abs(Side)>FMath::Abs(Along))
+        {
+            C.ShotAxis=G.Facing;
+            C.ShotTravel=G.Direction;
+            C.ShotStep=G.Window>0 && !P.DeadDribble && !P.Sealed && !P.Brace && !C.Stance && !C.Post && !P.StepBonusS;
+        }
+    }
+    G={};
+}
+
+// A lateral step uses the existing last live bounce before the gather.
 static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
 {
     auto& P=M.A[I];
     auto& X=P.CrossShot;
     if (!X.Side)
     {
-        if (!C.Shoot || !M.Dribbling || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
+        if (!C.Shoot || (!M.Dribbling && !C.ShotStep) || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
             C.Post || C.Pass || C.Pick || C.Ultimate || C.SigHeld || C.Stance || P.RimPress>0 ||
             M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin) return false;
         const V2 To=M.Rim(M.Team)-P.P;
-        if (To.Size()<=M.DunkLimits.RimAttackM) return false;
-        const V2 Forward=To.GetSafeNormal(), Across(-Forward.Y,Forward.X);
+        if (!C.ShotStep && To.Size()<=M.DunkLimits.RimAttackM) return false;
+        const V2 Forward=M.HumanControlled(I) ? C.ShotAxis : To.GetSafeNormal(), Across(-Forward.Y,Forward.X);
         const double Width=FMath::Clamp(M.Speed(I,true)*.18, .85, 1.25);
         int Side=0;
         if (M.HumanControlled(I))
         {
-            const double Lateral=C.Move|Across;
-            if (FMath::Abs(Lateral)<.55 || FMath::Abs(C.Move|Forward)>.55) return false;
+            if (!C.ShotStep) return false;
+            const double Lateral=C.ShotTravel|Across;
+            if (FMath::Abs(Lateral)<.55 || FMath::Abs(C.ShotTravel|Forward)>=FMath::Abs(Lateral)) return false;
             Side=Lateral<0 ? -1 : 1;
         }
         else
@@ -746,6 +782,7 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
         X.Step=M.Bound(P.P+Across*(Side*Width))-P.P;
         if (X.Step.Size()<.55) return false;
         X.Side=Side;
+        P.DirectionLocked=M.HumanControlled(I);
         P.Face=Forward;
         P.LastCross=M.Live;
         P.Sprinting=false;
@@ -757,7 +794,8 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
     X.Released|=C.Release;
     if (X.Age>=X.Span-UE_KINDA_SMALL_NUMBER)
     {
-        const bool Pickup=X.Released;
+        const bool Pickup=X.Released && !P.DirectionLocked;
+        const bool Early=X.Released && P.DirectionLocked;
         X={};
         X.Released=Pickup;
         P.Velocity={};
@@ -768,6 +806,7 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
             FCommands Shot;
             Shot.Shoot=Shot.ShootHeld=true;
             M.HandleShot(I,Shot,Dt);
+            if (Early) P.JumperButtonS=UE_SMALL_NUMBER;
         }
         return true;
     }
@@ -794,7 +833,12 @@ void FMatch::Act(int I, FCommands C, float Dt)
     // The passer advances the cut once per tick, independent of slot order.
     if (Phase==EPlay::Carry && I==PassReceiver && IsTeammate(I,Owner) &&
         A[Owner].Throw.Cut && A[Owner].Throw.Left>0 && P.Free()) return;
-    if (P.CrossShot.Side && (!Has || P.Down || P.Stun || P.Lock)) P.CrossShot={};
+    if (P.CrossShot.Side && (!Has || P.Down || P.Stun || P.Lock)) { P.CrossShot={}; P.DirectionLocked=false; }
+    const bool Plant=P.DeadDribble && P.Pose=="PumpFake" && !P.Hold;
+    if (Has && HumanControlled(I) && LivePlay() && (P.Free() || Plant) && !Ultimate && !P.Stun)
+        ReadShotStick(P,C,Dt);
+    else P.ShotStick={};
+    if (C.Pass && P.CrossShot.Side && P.DirectionLocked && TryJumpPass(I,C)) return;
     if (Has && LivePlay() && CrossIntoShot(*this,I,C,Dt)) return;
     if (C.Pass && TryJumpPass(I,C)) return;
     if (P.JumpPassAge>=0 && (P.Throw.Left>0 || P.JumpPassAge<P.JumpPassLandS)) return;
@@ -1141,7 +1185,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         else
         {
             P.RimPress = 0;
-            if (C.Shoot && Pad && !P.DeadDribble && !FinishNow(I, C))
+            if (C.Shoot && Pad && C.ShotTravel.IsNearlyZero() && !P.DeadDribble && !FinishNow(I, C))
             {
                 P.SigBuffered=C.SigHeld;
                 P.RimPress = RimPressS;

@@ -90,6 +90,8 @@ struct FCommands
     // instead of the stick pick. ContextFamily is the final decision SigMoves::Commit records.
     SigMoves::ETake Take=SigMoves::ETake::Auto;
     SigMoves::EFamily ContextFamily=SigMoves::EFamily::None;
+    V2 ShotAxis{}, ShotTravel{};
+    bool ShotStep=false;
 };
 // Per-player event survives a same-frame recovery and subsequent notices.
 struct FHandleLoss
@@ -111,6 +113,12 @@ struct FHooper
         int Side=0;
         bool Released=false;
     } CrossShot;
+    struct FShotStick
+    {
+        V2 Facing{}, Direction{};
+        float Held=0, Window=0;
+    } ShotStick;
+    bool DirectionLocked=false;
     FGuardState GuardState;
     struct FResponse
     {
@@ -265,7 +273,7 @@ struct FHooper
     void Cancel()
     {
         SigMove={}; SigId=NAME_None; SigBuffered=false;
-        CrossShot={};
+        CrossShot={}; ShotStick={}; DirectionLocked=false;
         StickCross=DoubleSide=0;
         DrivingCross=false;
         CrossEntryMps={};

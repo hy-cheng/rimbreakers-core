@@ -55,7 +55,7 @@ if(BUILD_SIMULATION)
         endif()
         target_link_libraries(gameplay_tests PRIVATE match_engine)
         add_test(NAME match.gameplay COMMAND gameplay_tests
-            Core.Downcourt Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
+            Core.CrossShot Core.Downcourt Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
             Core.Plugins.Activation Core.Plugins.Equip Core.Plugins.ShotSetup T3.Policy.Three.UltimateSpot
             T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline

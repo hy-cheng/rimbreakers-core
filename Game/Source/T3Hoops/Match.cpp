@@ -1001,7 +1001,7 @@ void FMatch::Shoot()
     // One openness read for the roll, the meter windows and OnRelease, taken before any state clears.
     auto Open=ShotOpenness::Read(*this,Owner,Origin,Kind);
     const float HoldAtRelease=StepShot && P.StepButtonS ? P.StepButtonS :
-        (Kind==EFinish::Jumper || P.PostTurnS>0) && P.JumperButtonS ? P.JumperButtonS : P.Hold;
+        (Kind==EFinish::Jumper || P.PostTurnS>0 || P.DirectionLocked) && P.JumperButtonS ? P.JumperButtonS : P.Hold;
     auto GradeAtRelease=Grade(Owner,Origin,Kind,HoldAtRelease,P.PressD,Contested,&Open);
     Open.Release=ShotOpenness::Windows(*this,Owner,Open,Distance,Origin.Y);
     Open.OffsetS=Scoop ? (P.LayButton<0 ? 0.f : P.LayButton-Open.Release.TargetS) : HoldAtRelease-Open.Release.TargetS;
@@ -2385,6 +2385,7 @@ void FMatch::Step(float Delta, FCommands Input)
         if (!Runout[I].Inward.IsNearlyZero())
             Cmd[I].Move=HoopsAI::ReentryLane(*this,I,Cmd[I].Move);
         if (Phase==EPlay::Carry && I==Owner) ReadCarryTurn(I,Cmd[I],Dt);
+        if (Phase==EPlay::Carry && I==Owner && HumanControlled(I)) Cmd[I].ShotAxis=P.Face;
         // Resolve body facing once after receiving the same stick, pressure
         // and stance decisions that the feet will use in Act.
         if (!P.Down && !P.Reach && !P.Air && !P.Lock && !P.CrossAge && P.Link.Clip.IsNone())
@@ -2492,6 +2493,7 @@ void FMatch::Step(float Delta, FCommands Input)
     {
         // Auto is an implicit press. Only explicit inputs receive denial feedback.
         // A person's offensive Ultimate is never automatic (AutoUltimate); it waits for the press.
+        if (A[I].DirectionLocked) continue;
         const bool Requested=Cmd[I].Ultimate;
         const bool Computer=!HumanControlled(I);
         const auto& Plan=Plans[I];

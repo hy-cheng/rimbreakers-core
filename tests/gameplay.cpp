@@ -121,8 +121,11 @@ bool CrossShot::RunTest(const FString&) {
         p.Face = {1, 0};
         m.Dribbling = true;
         FCommands c;
-        c.Shoot = c.ShootHeld = true;
         c.Move = {0, double(side)};
+        m.Act(0,c,dt);
+        c.Move={};
+        m.Act(0,c,dt);
+        c.Shoot = c.ShootHeld = true;
         for (int i = 0; i < 24; ++i) {
             c.Shoot = i == 0;
             c.Release = tap && i == 3;
@@ -134,17 +137,39 @@ bool CrossShot::RunTest(const FString&) {
         }
         TestTrue("Plant on requested side", p.P.Y * side > .8 && p.Left == (side < 0));
         m.Act(0, c, dt);
-        TestTrue("Release selects pickup", !p.CrossShot.Side && p.DeadDribble &&
-                 (tap ? p.Hold == 0 : p.ShotCue() == EShotCue::Jumper));
-        if (tap) {
-            const auto plant = p.P;
-            m.Act(0, c, dt);
-            TestTrue("No restart from pickup", p.P == plant && !p.Hold);
-            c.Shoot = c.ShootHeld = true;
-            c.Move = {};
-            m.Act(0, c, dt);
-            TestTrue("Can shoot after pickup", p.Hold && !p.CrossShot.Side);
+        TestTrue("Release cannot cancel the sidestep", !p.CrossShot.Side && p.DeadDribble &&
+                 p.Hold>0 && p.DirectionLocked && m.CanJumpPass(0));
+        TestTrue("First release survives the bounce", (p.JumperButtonS>0)==tap);
+    }
+    for (int mode : {0,1,2,3}) {
+        FMatch m;
+        m.Start(0,1,nullptr,300,false);
+        m.Live=3;
+        m.Gain(0);
+        m.Selected=0;
+        auto& p=m.A[0];
+        for (int j:m.Players()) m.A[j].P={-6,double(j)};
+        p.P=p.Prev=m.Ball=m.Rim(0)-V2(6,0);
+        p.Face={0,1};
+        m.Dribbling=true;
+        FCommands c;
+        c.Move=mode==0 ? V2(-1,0) : V2(0,-1);
+        m.Act(0,c,dt);
+        if (mode>=2) {
+            c.Move={};
+            for(int n=0;n<(mode==2?8:16);n++)m.Act(0,c,dt);
         }
+        c.Shoot=c.ShootHeld=true;
+        m.Act(0,c,dt);
+        TestTrue("Relative hold, flick and expiry",p.Finish==(mode<2 ? EFinish::Fade :
+                 mode==2 ? EFinish::StepBack : EFinish::Jumper));
+        if(mode==3)continue;
+        c={};c.Release=true;
+        m.Act(0,c,dt);
+        TestTrue("No pump escape",p.Hold>0 && m.CanJumpPass(0));
+        c={};c.Pass=true;c.PassTarget=1;
+        m.Act(0,c,dt);
+        TestTrue("Can pass out",p.JumpPassAge>=0 && !p.DirectionLocked);
     }
     return passed;
 }
