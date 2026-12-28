@@ -305,7 +305,12 @@ bool FMatch::RollHandle(int I,float Before,float NextAge)
     const float Scale=FumbleMultiplier(I);
     const float Pct=P.CrossAge ? DribbleRead::CrossLossPct(*this,I) :
         Scale>1.f ? FMath::Min(HandleLossPct(I)*Scale,100.f*FrameMods(P.ForwardRig).FumbleCap) : HandleLossPct(I);
-    const bool Loss=HandleRolls.FRand()*100.f<Pct &&
+    // A tired mark already bought the fake. Otherwise the riskier
+    // crossover adds ten percentage points to the same seeded loss roll.
+    const bool Risk=P.CrossAge && SeatEvents[I].GearHandle && SeatRules[I].HandleMode==4;
+    const float LossPct=Risk ? (P.TargetMark>=0 && Turbo(P.TargetMark)<=SeatRules[I].HandlePower*TurboCapacity(P.TargetMark)
+        ? 0.f : Pct+10.f) : Pct;
+    const bool Loss=HandleRolls.FRand()*100.f<LossPct &&
         !(SeatRules[I].ForceSpin && P.CrossAge && !Profile.SpinExitM.IsNearlyZero());
     if (Harness)
         COURT_REPORT(TEXT("HANDLE RISK actor=%d handle=%d clip=%s loss=%d"),I,Data[I].Handle,*P.MoveClip.ToString(),Loss);
