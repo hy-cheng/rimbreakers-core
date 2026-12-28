@@ -179,8 +179,7 @@ void FMatch::AdvanceLay(int I,bool Release,float Dt)
     auto& P=A[I];
     const auto& Profile=MoveTiming(P.MoveClip);
     // Keep animation markers in clip time. The input and meter use elapsed
-    // seconds. Reach the plant at approach speed, then map the remaining
-    // flight onto the rest of the release window without slowing the gather.
+    // seconds. StartLay brings the meter forward when the plant speeds up.
     if (P.LaySpan<=0) P.LaySpan=Profile.LayTime;
     if (P.Finish==EFinish::Putback && !P.LayElapsed && !HumanControlled(I) && !Basics)
     {

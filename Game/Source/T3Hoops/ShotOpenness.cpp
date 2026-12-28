@@ -181,6 +181,10 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
         // Running layup: the target sits at Peak of the real span.
         const float Span = P.LaySpan > 0 ? P.LaySpan : M.LayTiming.Span(M.MoveTiming(P.MoveClip).LayTime);
         W.TargetS = Span * M.LayTiming.Peak;
+        // Preserve the rating and contest differences on fast takes. Avoid
+        // clipping the late edge or leaving no selectable 60 Hz release.
+        const float Scale=FMath::Min(1.f,Span/.6f);
+        W.GreenS=FMath::Min(Span-W.TargetS,FMath::Max(1.f/120.f,W.GreenS*Scale));
     }
     else
         W.TargetS = M.ShotTarget(I, Range);

@@ -27,20 +27,31 @@ bool FLayClockTest::RunTest(const FString&)
         M.StartLay(0,"OB_Finger_Roll",false);
         const float Span=P.LaySpan;
         const float Authored=M.MoveTiming(P.MoveClip).LayTime;
-        TestTrue(TEXT("Real span clamps authored time to 620-880 ms"),
-            FMath::IsNearlyEqual(Span,FMath::Clamp(Authored,.62f,.88f),.0001f));
+        const float Lift=M.MoveTiming(P.MoveClip).LaneOpenS;
+        TestTrue(TEXT("Full speed through release, including a quick plant"),
+            P.GroundRate>=1.f && Span<=Authored+.0001f &&
+            Span-Lift/P.GroundRate<=Authored-Lift+.0001f);
+        TestTrue(TEXT("Short take has no meter delay"),M.LayTiming.Span(.38f)==.38f);
+        ShotOpenness::FRead Look{};
+        Look.WideOpen=true;
+        const auto Clean=ShotOpenness::Windows(M,0,Look);
+        Look.WideOpen=false;
+        Look.Team=1.f;
+        const auto Guarded=ShotOpenness::Windows(M,0,Look);
+        TestTrue(TEXT("Clean take has more green within the real meter"),
+            Clean.GreenS>Guarded.GreenS && Clean.TargetS+Clean.GreenS<=Span+.0001f);
         const float Peak=M.LayTiming.Peak*Span;
         TestTrue(TEXT("Generated AI aim stays in real window"),P.LayAim>=0 && P.LayAim<=Span);
         // Place the AI threshold safely before the last tick, where Shoot clears the cue.
         if (CPU) P.LayAim=.69f*Span;
         const float Target=CPU ? P.LayAim : Peak;
-        bool Diverged=false, Latched=false;
+        bool Latched=false;
         int Tick=0;
         while (M.Phase==EPlay::Carry && P.Lay && Tick<60)
         {
             const float Age=Tick*Dt;
             TestTrue(TEXT("Real clock tracks wall ticks"),FMath::IsNearlyEqual(P.LayElapsed,Age,.0001f));
-            Diverged |= FMath::Abs(P.LayElapsed-P.Lay)>.002f;
+            TestTrue(TEXT("Motion keeps up with elapsed seconds"),P.Lay+.0001f>=Age);
             const bool Press=!Latched && Age+Dt>=Target-.00001f;
             FCommands Input;
             if (CPU) Input=M.Steer(0,Dt);
@@ -59,7 +70,6 @@ bool FLayClockTest::RunTest(const FString&)
                 TestTrue(TEXT("Button stores real release time"),FMath::IsNearlyEqual(P.LayButton,Tick*Dt,.0001f));
             }
         }
-        TestTrue(TEXT("Authored and real clocks diverge"),Diverged);
         TestTrue(TEXT("Release latched once"),Latched);
         TestTrue(TEXT("Shot begins on the first tick covering span"),
             M.Phase==EPlay::Shot && Tick*Dt>=Span-.0001f && Tick*Dt<Span+Dt+.0001f);

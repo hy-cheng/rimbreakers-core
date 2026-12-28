@@ -494,8 +494,7 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
     P.LaySpan=LayTiming.Span(Profile.LayTime)+P.LeadS;
     if (P.MidDrive==EMidDrive::None && Clip!="OB_Euro_Step")
         P.TravelM=HoopsAI::LayTravel(*this,I,P.RunIn,Range,P.LaySpan);
-    P.LayAim=FMath::Clamp(P.LaySpan*LayTiming.Peak+LayRolls.FRandRange(-Spread,Spread),0.f,P.LaySpan);
-    P.GroundRate=FMath::Max(Profile.LayTime/P.LaySpan,float(P.RunIn.Size())*Profile.LayTime/FMath::Max(.01f,P.TravelM));
+    P.GroundRate=FMath::Max(Profile.LayTime/(P.LaySpan-P.LeadS),float(P.RunIn.Size())*Profile.LayTime/FMath::Max(.01f,P.TravelM));
     // A very late catch or a crowded drive can leave less space than
     // the normal gather. Spend that space on a loaded plant rather than
     // compressing both steps into a single frame. The meter is unchanged.
@@ -503,12 +502,12 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
         P.RunIn.Size()>T.DriveSpeed && P.TravelM>.001f && Profile.LaneOpenS>0)
     {
         const float Plant=FMath::Min(T.PlantTime,float(1.75*P.TravelM/P.RunIn.Size()));
-        if (Plant>0) P.GroundRate=FMath::Min(P.GroundRate,FMath::Max(Profile.LayTime/P.LaySpan,Profile.LaneOpenS/Plant));
+        if (Plant>0) P.GroundRate=FMath::Min(P.GroundRate,FMath::Max(Profile.LayTime/(P.LaySpan-P.LeadS),Profile.LaneOpenS/Plant));
     }
     if (P.LeadS>0)
     {
         // Reserve exactly LeadM / speed for the approach, including the
-        // opening support. Keep the input span and stretch only the flight.
+        // opening support. The meter follows this approach and the actual lift.
         const float Early=Profile.SellS>0 ? Profile.SellS*.5f : Profile.LaneOpenS*.25f;
         const bool Ramp=!HumanControlled(I) && !Basics;
         const float Entry=Ramp ? float(HoopsAI::PushSpeed(*this,I,FMath::Max(0.,P.RunIn|P.Lean),
@@ -531,10 +530,15 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
             P.CutSideM=(Side>0 || (Side==0 && P.LayLeft) ? -1.f : 1.f)*
                 (T.Gap-float(FMath::Abs(Side))+.1f*P.TravelM);
         }
-        if (Harness || OffenseView::LayFilmProof())
-            COURT_REPORT(TEXT("MID_DRIVE seed=%d live=%.3f actor=%d route=%d range=%.3f clip=%s lead=%.3f travel=%.3f span=%.3f"),
-                int(Audit.Seed),Live,I,int(P.MidDrive),Range,*Clip.ToString(),P.LeadS,P.TravelM,P.LaySpan);
     }
+    // A quicker plant brings the release forward. Keep airborne frames at
+    // native speed and include only the actual run-in on the meter.
+    const float Lift=P.LeadS+Profile.LaneOpenS/P.GroundRate;
+    P.LaySpan=FMath::Min(P.LaySpan,Lift+(Profile.LayTime-Profile.LaneOpenS));
+    P.LayAim=FMath::Clamp(P.LaySpan*LayTiming.Peak+LayRolls.FRandRange(-Spread,Spread),0.f,P.LaySpan);
+    if (P.LeadS>0 && (Harness || OffenseView::LayFilmProof()))
+        COURT_REPORT(TEXT("MID_DRIVE seed=%d live=%.3f actor=%d route=%d range=%.3f clip=%s lead=%.3f travel=%.3f span=%.3f"),
+                int(Audit.Seed),Live,I,int(P.MidDrive),Range,*Clip.ToString(),P.LeadS,P.TravelM,P.LaySpan);
     BeginHandle(I,Chained);
     Event(TEXT("LAYUP"),I);
 }

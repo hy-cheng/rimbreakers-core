@@ -50,7 +50,8 @@ struct FLayupTiming
     float Peak=.78f, Window=.06f, Penalty=16, Average=5;
     float SlowError=.21f, FastError=.035f, ShortS=.62f, LongS=.88f;
     float Spread(float Rating) const { return FMath::Lerp(SlowError,FastError,FMath::Clamp(Rating*.01f,0.f,1.f)); }
-    float Span(float Clip) const { return FMath::Clamp(Clip,ShortS,LongS); }
+    // ShortS is an AI reach horizon. Never pad an animation for the meter.
+    float Span(float Clip) const { return FMath::Min(Clip,LongS); }
     void Load();
     float Quality(float Age,float Span) const;
     float Chance(float Base,float Age,float Span,float Floor) const;
