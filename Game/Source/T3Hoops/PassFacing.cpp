@@ -29,9 +29,11 @@ float FMatch::DeliverySpeed(int I,V2 Target,bool Lob,bool Bonus) const
 
 float FMatch::PickReach(int I,int Defender,bool Swipe,bool Bonus) const
 {
-    return T.Intercept + T.InterceptScale*StealRating(Defender) +
+    if (SeatRules[I].UninterceptablePass) return 0;
+    const float Reach=T.Intercept + T.InterceptScale*StealRating(Defender) +
         Data[I].Ratings().PickExposureM() + (Swipe ? .4f : 0.f) -
         ((Phase==EPlay::Pass ? ScreenFlight : Bonus) ? FScreenPassWindow::ReachM : 0.f);
+    return HumanControlled(Defender) ? Reach : Reach*SeatRules[I].PassReachScale;
 }
 
 double FMatch::PlacementError(int I,double Miss,bool Lob) const

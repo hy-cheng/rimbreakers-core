@@ -170,6 +170,12 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
             W.MistimeCost = 10.f;
         }
     }
+    if (M.SeatRules[I].ShootingWindowScale && !M.Ultimate && !Lay)
+    {
+        // Keep the release grade and the displayed meter on one interval.
+        const float Skill=FMath::Clamp((R-35.f)/55.f,0.f,1.f);
+        W.GreenS=FMath::Min(W.GoodS,W.GreenS*(.22f+.78f*Skill));
+    }
     if (Lay)
     {
         // Running layup: the target sits at Peak of the real span.

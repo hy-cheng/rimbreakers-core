@@ -71,6 +71,7 @@ bool FMatch::Open(int I) const
 
 EFinish FMatch::Choose(int I, const FCommands &C) const
 {
+    if (SeatRules[I].ForceFade && !Ultimate) return EFinish::Fade;
     auto &P = A[I];
     V2 To = Rim(Team) - P.P, Dir = To.GetSafeNormal(), U = C.Move.GetSafeNormal();
     double D = To.Size(), Dot = U | Dir;
@@ -257,7 +258,14 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             return;
         // A lateral step has already spent its bounce, even near the rim.
         P.Finish = P.DirectionLocked ? EFinish::Jumper : Choose(I, C);
-        if (HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
+        if (SeatRules[I].ForceFade && !Ultimate)
+        {
+            P.Finish=EFinish::Fade;
+            P.DirectionLocked=true;
+            C.ShotTravel=(P.P-Rim(Team)).GetSafeNormal();
+            if (C.ShotTravel.IsNearlyZero()) C.ShotTravel=-Rim(Team).GetSafeNormal();
+        }
+        else if (HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
         {
             const double Along=C.ShotAxis|C.ShotTravel;
             const bool Back=Along<0 && -Along>=FMath::Abs(C.ShotAxis^C.ShotTravel);
@@ -823,6 +831,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
     bool Tip = false;
     for (int J : TeamPlayers(1-Team))
     {
+        if (SeatRules[Owner].UninterceptablePass) break;
         auto &Q = A[J];
         const auto [Eligible,Jump,Swipe,ActiveHand]=ReadPassHand(Q);
         if (!Eligible) continue;

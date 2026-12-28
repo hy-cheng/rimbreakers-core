@@ -91,7 +91,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         P.MoveClip=NAME_None;
         P.Planted=false;
         Attempt=0;
-        if (Range<=R.HookM)
+        if (Range<=R.HookM && !(SeatRules[I].ForceFade && !Ultimate))
         {
             S.Active=S.Hook=true;
             if (C.ContextFamily==SigMoves::EFamily::ShoulderBump)

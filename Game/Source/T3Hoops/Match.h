@@ -656,7 +656,7 @@ struct FMatch
         // Change attainable ground pace without rescaling the push or brake.
         const double PaceFactor=1.10;
         return (T.Speed+T.PaceScale*FMath::Min(Pace,MaxPace))*RunScale(I)*PaceFactor*
-            (A[I].TurboExhausted() ? .85f : TurboRun && CanSprint(I) ? T.Sprint*1.06 : 1.f);
+            (A[I].TurboExhausted() ? .85f : TurboRun && CanSprint(I) ? T.Sprint*1.06*SeatRules[I].SprintSpeedScale : 1.f);
     }
 
     FCourtRules T;
@@ -1099,6 +1099,15 @@ struct FMatch
         return !Paused && Phase != EPlay::Inbound && Phase != EPlay::Final && Time > 0 && Live > 0;
     }
 
+    // Optional per-seat overrides set by product plugins. Forecasts copy the
+    // current values without executing the plugins. Start resets all seats.
+    struct FSeatRules
+    {
+        bool ForceSpin=false, ForceFade=false, UninterceptablePass=false;
+        bool GuaranteeOpenGreen=false, ShootingWindowScale=false;
+        float PassReachScale=1;
+        float FadeBonus=0, SprintSpeedScale=1, SprintCostScale=1;
+    } SeatRules[MaxPlayers];
     FMatchPlugins Plugins;
     // Call after Start, which clears the previous match's plugins.
     FMatchPlugin& Attach(std::unique_ptr<FMatchPlugin> Plugin,uint8 Seats=AllSeats)

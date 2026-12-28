@@ -1040,6 +1040,10 @@ void FMatch::Shoot()
     // Release only, so Easy opponents still choose and time the same shots.
     if ((Fading || Open.Team>0) && ShotOpenness::Assist(*this,Owner)==ShotOpenness::EAssist::Opponent)
         ChancePct=FMath::Max(T.MinMake,ChancePct-4.5f*(Fading ? 1.f : FMath::Min(1.f,Open.Team*2)));
+    // A guaranteed green applies to the live release, never the AI's assumed
+    // perfect hold when comparing attempts. Keep the draw and physical blocks.
+    if (SeatRules[Owner].GuaranteeOpenGreen && !Ultimate && Perfect && Open.WideOpen)
+        ChancePct=100.f;
     COURT_REPORT(TEXT("SHOT GRADE actor=%d kind=%d band=%s c=%.2f top=%.2f defender=%d gap=%.2f open=%d earned=%s target=%.3f green=%.3f good=%.3f offset=%.3f pct=%.1f"),
         Owner,int(Kind),GradeAtRelease.TimingLabel(),Open.Team,Open.Top,Open.Defender,Open.GapM,int(Open.Band),Open.EarnedSource,
         Open.Release.TargetS,Open.Release.GreenS,Open.Release.GoodS,Open.OffsetS,ChancePct);

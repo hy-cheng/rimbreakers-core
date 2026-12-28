@@ -735,7 +735,7 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
     auto& X=P.CrossShot;
     if (!X.Side)
     {
-        if (!C.Shoot || (!M.Dribbling && !C.ShotStep) || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
+        if (M.SeatRules[I].ForceFade || !C.Shoot || (!M.Dribbling && !C.ShotStep) || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
             C.Post || C.Pass || C.Pick || C.Ultimate || C.SigHeld || C.Stance || P.RimPress>0 ||
             M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin) return false;
         const V2 To=M.Rim(M.Team)-P.P;
@@ -966,6 +966,11 @@ void FMatch::Act(int I, FCommands C, float Dt)
         const V2 Delta=Mark.P-P.P, Toward=Delta.GetSafeNormal();
         const bool Directed=C.Move.Size()>=T.InputMin;
         const V2 Aim=C.Move.GetSafeNormal();
+        if (SeatRules[I].ForceSpin && !Ultimate)
+        {
+            C.Take=ETake::Spin;
+            C.SigHeld=false;
+        }
         if (C.Take!=ETake::Auto)
         {
             // Shared context picker (ContextPicker.h): the AI's chosen take with its previewed flick
@@ -1309,7 +1314,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         PaidSeconds=float(FirstStep::Cost(Live-P.LaunchAt,Dt));
     }
     if (Burn)
-        Spend(I, PaidSeconds * T.SprintCost * (Passives && D.SkillKit()=="Skill_Afterburn" && TeamOf(I)==Team && Live-ControlAt<=4?.5f:
+        Spend(I, PaidSeconds * T.SprintCost * SeatRules[I].SprintCostScale * (Passives && D.SkillKit()=="Skill_Afterburn" && TeamOf(I)==Team && Live-ControlAt<=4?.5f:
             Passives && D.SkillKit()=="Skill_Talon_Swoop" && TrioSkills::TrailsRunner(*this,I) && (C.Move|(Rim(Team)-P.P))>0?.7f:1.f));
     // Every ordinary step uses the same acceleration and pace cap, even in stance.
     const double Speed = this->Speed(I,Run) * (Slide && D.MoveSpeedScale>0?D.MoveSpeedScale:1);
@@ -1413,7 +1418,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
 
 void FMatch::StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly,int8 Spin,bool TurboHeld,SigMoves::ETake Take)
 {
-    if (!T.Spin.Enabled && (Spin || Take==SigMoves::ETake::Spin) &&
+    if (!T.Spin.Enabled && !SeatRules[I].ForceSpin && (Spin || Take==SigMoves::ETake::Spin) &&
         !(Spin && HumanControlled(I) && !PreviewOnly)) return;
     auto& P=A[I];
     const auto& D=Data[I];

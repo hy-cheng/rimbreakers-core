@@ -305,7 +305,8 @@ bool FMatch::RollHandle(int I,float Before,float NextAge)
     const float Scale=FumbleMultiplier(I);
     const float Pct=P.CrossAge ? DribbleRead::CrossLossPct(*this,I) :
         Scale>1.f ? FMath::Min(HandleLossPct(I)*Scale,100.f*FrameMods(P.ForwardRig).FumbleCap) : HandleLossPct(I);
-    const bool Loss=HandleRolls.FRand()*100.f<Pct;
+    const bool Loss=HandleRolls.FRand()*100.f<Pct &&
+        !(SeatRules[I].ForceSpin && P.CrossAge && !Profile.SpinExitM.IsNearlyZero());
     if (Harness)
         COURT_REPORT(TEXT("HANDLE RISK actor=%d handle=%d clip=%s loss=%d"),I,Data[I].Handle,*P.MoveClip.ToString(),Loss);
     if (!Loss) return false;

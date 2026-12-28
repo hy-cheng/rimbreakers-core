@@ -271,6 +271,15 @@ float FMatch::ShotTarget(int I, float RangeM) const
     const auto& P=A[I];
     if (P.Lay || P.Finish==EFinish::StepBack || Ultimate)
         return T.Perfect;
+    if (SeatRules[I].ShootingWindowScale && P.Finish==EFinish::Jumper)
+    {
+        const float Range=RangeM>=0 ? RangeM : float(V2::Distance(P.P,Rim(TeamOf(I))));
+        if (BeyondThree(Range,P.P.Y))
+        {
+            const float Difficulty=FMath::Clamp((75.f-ZoneRating(I,Range,P.P.Y,false))/40.f,0.f,1.f);
+            if (Difficulty>0) return T.Perfect+P.PostTurnS-.12f*Difficulty;
+        }
+    }
     // Match the two-handed Push tier in skillForm.ts. Stretch the gather
     // and meter together without widening the timing tolerance.
     if (P.Finish==EFinish::Jumper && Data[I].Range<50)
@@ -376,6 +385,7 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
     if (Penalty > 0 && ShotOpenness::Assist(*this,I)==ShotOpenness::EAssist::Human) Penalty*=.75f;
+    if (Fade && !Ultimate) Chance+=SeatRules[I].FadeBonus;
     if (Read.WideOpen) Chance+=ShotOpenness::WideOpenPct;
     G.Pct = FMath::Clamp(Chance - Penalty, T.MinMake, Lay ? S.ShotLayMaxPct : T.MaxMake);
     // Apply after timing and rating bonuses so even a perfect release needs
