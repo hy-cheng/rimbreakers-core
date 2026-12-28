@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "ShotOpenness.h"
 
 #include "fixture.h"
 
