@@ -90,7 +90,7 @@ if(BUILD_SIMULATION)
             T3.Policy.Screens.SwingAfterEscape T3.Policy.Screens.PassWindow
             T3.Policy.Screens.HumanCall T3.Policy.Screens.ContactExits
             T3.Policy.Screens.PressureAndCall T3.Policy.Screens.NearHipOnCatch
-            T3.Policy.Three.EarlyEntry T3.Policy.Three.QuickSets
+            T3.Policy.Three.EarlyEntry T3.Policy.Three.SetPassing T3.Policy.Three.QuickSets
             T3.Policy.Three.OpenBackcut T3.Policy.Three.BackcutDelivery
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference

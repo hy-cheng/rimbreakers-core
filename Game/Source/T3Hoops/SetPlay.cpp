@@ -475,7 +475,7 @@ static bool BackPin(const FMatch &M,int Setter)
 
 // A late switch or a second defender on the cutter can free the setter.
 // Use the observed matchup, leaving an uncontested cut to the rim alone.
-static bool BackSlip(const FMatch &M,int Setter,int Cutter)
+static bool BackSlip(const FMatch &M,int Setter,int Cutter,bool RequireHelp)
 {
     const int D=M.A[Setter].Mark;
     if (M.TeamOf(D)!=1-M.Team || M.Breakaway(Cutter) || M.Open(Cutter)) return false;
@@ -485,7 +485,9 @@ static bool BackSlip(const FMatch &M,int Setter,int Cutter)
     // the setter and the rim. Only slip behind a committed helper.
     const bool Help=ToCut<M.T.Pass.OpenM && ToCut<Gap(Q.P,M.A[Setter].P) &&
         Gap(Q.P,M.Rim(M.Team))>Gap(M.A[Setter].P,M.Rim(M.Team))-.5;
-    return Help || BackPin(M,Setter);
+    // A size mismatch alone cannot tell us that the post is free. Keep
+    // the cutter as the first read until the big's defender commits.
+    return Help || (!RequireHelp && BackPin(M,Setter));
 }
 
 // The transition timer can expire before the last defender gets back.
@@ -826,7 +828,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
         // Recheck until the passer commits. Never redirect a throw in flight.
         if (!S.Manual && (S.Index==BackLeadIndex || S.Index==BackWingIndex) &&
             From>=0 && S.Screens>0 && S.AwayTarget!=S.Slots[Post] && !G.A[I].Throw.Left &&
-                BackSlip(M,S.Slots[Post],S.Slots[Beat.Jobs[From].Partner]))
+                BackSlip(M,S.Slots[Post],S.Slots[Beat.Jobs[From].Partner],G.PlayThroughScreens))
         {
             S.AwayTarget=S.Slots[Post];
             S.Break=FSetCall::SlipInside;
@@ -861,7 +863,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
             if (Used && Back)
             {
                 const int C=Use.User;
-                const bool Slip=SlipBig || BackSlip(M,Screen,C);
+                const bool Slip=SlipBig || BackSlip(M,Screen,C,G.PlayThroughScreens);
                 const bool Under=ScreenUse::Sagging(M,Use,M.A[Screen].P) || Use.Result==int(EScreenResult::Under);
                 S.Break=Slip ? FSetCall::SlipInside :
                     Under && M.Data[C].ArcShot()>=M.T.Defense.ShooterRange ? FSetCall::PopOut : FSetCall::Curl;
@@ -1025,6 +1027,15 @@ bool TakeOpenShooter(FMatch &G, const FPlanRead &R)
     return true;
 }
 
+// Use the actual lane forecast here. DeliveryTo can decline to price
+// a safe exchange as a shot or a freelance return, leaving Pass.Risk unset.
+static bool CleanSetPass(const FMatch &M, const FDelivery &Pass)
+{
+    const int To=Pass.Receiver;
+    return Pass.ExchangeLane && !Pass.Unsafe && Pass.Read.Risk==0 &&
+        M.CanReceive(To) && M.A[To].Free() && M.InFrontcourt(M.Lead(M.A[To]));
+}
+
 bool RunSet(FMatch &G, const FPlanRead &R)
 {
     using namespace Book;
@@ -1075,6 +1086,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             (!Acted || Body.Route==ERoute::Space)) End(G,FSetCall::Denied);
         return Acted;
     }
+    const bool PromptFeed=G.PlayThroughScreens && !S.Manual;
     // Space to receive is not necessarily space to score. A planned feed
     // can start early, but a voluntary detour needs a cut or a scoring read.
     if (Has && !S.Manual && !Body.Hold && !Body.Committed && !Body.Post.Active && !ProtectLead(M) && !LastTrip(M) &&
@@ -1093,7 +1105,8 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             M.IsTeammate(I,To) && M.CanReceive(To) && M.A[To].Free() &&
             Pass.Open && Pass.ExchangeLane && !Pass.Unsafe && Pass.Value > 0 &&
             Pass.Risk <= M.T.Pass.MaxRisk && !Pass.Lob && M.InFrontcourt(Pass.End) &&
-            (M.Passer != To || R.P.Caught >= M.T.Pass.ReturnLockS) &&
+            (M.Passer != To || R.P.Caught >= M.T.Pass.ReturnLockS ||
+                (PromptFeed && (EarlyEntry || Scripted) && Pass.Read.Risk==0)) &&
             Gap(Pass.End,R.Hoop) <= Gap(R.P.P,R.Hoop) + M.T.Pass.AheadM &&
             Gap(M.A[To].P,M.A[ClosestRival(M,I,M.A[To].P)].P) >= ShotOpenness::WideOpenM &&
             !ScreenInProgress(M.A[To],G.Plans[To]) && !WaitForSeal(M,I,To))
@@ -1111,6 +1124,22 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             }
             else if (!Scripted) End(G,FSetCall::OpenLook);
             return true;
+        }
+        // A wing relay can leave during formation even if it creates no
+        // immediate shot. Post entries and handoffs still need their spots.
+        if (PromptFeed && Beat.Trigger==Form && Role==Lead && Entry.Move==Feed &&
+            Entry.Partner!=Nobody && Sets[S.Index].Beats[1].Jobs[Entry.Partner].Move==Space)
+        {
+            const int WingPlayer=S.Slots[Entry.Partner];
+            if (!ScreenInProgress(M.A[WingPlayer],G.Plans[WingPlayer]) &&
+                CleanSetPass(M,R.DeliveryTo(WingPlayer)))
+            {
+                N.Edge=AimKick(R,WingPlayer);
+                N.Edge.Pass=true;
+                S.EarlyReceiver=WingPlayer;
+                Advance(G,M); // The cut still starts on the catch.
+                return true;
+            }
         }
     }
     if (Has && Beat.Trigger == Form && !S.Manual && PassAheadUnderPressure(R, N.Edge))
@@ -1435,6 +1464,7 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             const int Other=S.Slots[Wing];
             const auto Alt=R.DeliveryTo(Other);
             const auto Viable=[&](int J,const FDelivery& Pass) {
+                if (PromptFeed && CleanSetPass(M,Pass)) return true;
                 return Pass.ExchangeLane && !Pass.Unsafe && M.CanReceive(J) &&
                     M.InFrontcourt(Pass.End) && (M.Passer!=J || R.P.Caught>=M.T.Pass.ReturnLockS) &&
                     (Pass.Open || Pass.Cut || Pass.Value>=0);
@@ -1465,11 +1495,15 @@ bool RunSet(FMatch &G, const FPlanRead &R)
             N.FeedFacing=Unit(EndPoint-R.P.P);
             return true;
         }
+        // The wing entry and the reversal in a back screen are relays.
+        // Their receiver can be a big without being the intended shooter.
+        const bool Swing=Job.Move==Feed && Route==Space;
+        const bool BackRelay=PromptFeed && Swing && (S.Index==BackLeadIndex || S.Index==BackWingIndex);
         // Release the automatic set if the post target has drifted outside.
         if (!S.Manual && Job.Move==Feed && InsideFirst(M,To) &&
             M.BeyondThree(Gap(EndPoint,R.Hoop),EndPoint.Y) &&
             !FeedRead.Mandatory && !Crowded(M,I,M.T.Pass.PressureM) &&
-            (Deadline(M)<7.f || (Route!=Use && Route!=Cut && M.Data[To].Handle<60)))
+            (Deadline(M)<7.f || (!BackRelay && Route!=Use && Route!=Cut && M.Data[To].Handle<60)))
         {
             End(G,FSetCall::Denied);
             // A denied elbow entry can become a ball screen. The receiver
@@ -1490,15 +1524,14 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         }
         const bool Showing = OpenOutlet(M,To) || Job.Move==HandOffPass ||
             ((Route==Use || Route==Cut) && (M.A[To].Velocity | (R.Hoop-M.A[To].P))>0);
-        // A perimeter swing starts the next action. It need not price an
-        // immediate shot, but it must clear the full sweep and return lock.
-        const bool Swing = Job.Move==Feed && Route==Space;
-        const bool SetupPass = FeedRead.ExchangeLane && !FeedRead.Unsafe &&
-            M.InFrontcourt(EndPoint) && (M.Passer!=To || R.P.Caught>=M.T.Pass.ReturnLockS);
+        // Only a clean called exchange can skip the beat delay and
+        // return lock. Under pressure keep the normal delivery rules.
+        const bool Ready=PromptFeed && CleanSetPass(M,FeedRead);
+        const bool SetupPass = Ready || (FeedRead.ExchangeLane && !FeedRead.Unsafe &&
+            M.InFrontcourt(EndPoint) && (M.Passer!=To || R.P.Caught>=M.T.Pass.ReturnLockS));
         const bool QuickExchange = Route!=Use && Showing && !FeedRead.Unsafe &&
             (Route!=Cut || FeedRead.ExchangeLane);
-        // Read the back cut as the runner clears the shoulder. SetupPass
-        // still checks the return lock and the full interception sweep.
+        // Read the back cut as the runner clears the shoulder.
         const bool BackCut=Back && S.Screens>0 &&
             (FeedRead.Open || FeedRead.Cut || FeedRead.Read.OpenAtCatch || FeedRead.Value>=0);
         const bool EarlyFeed=(ShootingCut || BackCut || (Cross && FeedRead.Open && !FeedRead.Risk)) && SetupPass && M.A[To].Free() &&
@@ -1518,9 +1551,9 @@ bool RunSet(FMatch &G, const FPlanRead &R)
         }
         const bool Deliver = Swing ? SetupPass : (FeedRead.Value>=0 || QuickExchange || EarlyFeed || ThreadPass);
         const bool EarlyCross=S.HighEntry && S.Phase==3 && Age<.62f;
-        if ((Age >= Beat.MinS || EarlyFeed) && Close && M.CanReceive(To) && FeedRead.LiveLane &&
-            (!Back || SetupPass) &&
-            Deliver && (!EarlyCross || (SetupPass && !FeedRead.Risk)))
+        const bool OnBeat=(Age>=Beat.MinS || EarlyFeed) && Deliver && (!Back || SetupPass) &&
+            (!EarlyCross || (SetupPass && !FeedRead.Risk));
+        if (Close && M.CanReceive(To) && FeedRead.LiveLane && (Ready || OnBeat))
         {
             N.Edge = AimKick(R,To);
             N.Edge.Pass = true;
