@@ -107,7 +107,7 @@ bool FMatch::TryChain(int I,const FCommands& C,SigMoves::ETake Take)
 {
     auto& P=A[I];
     if (!CanChain(I)) return false;
-    const bool Euro=C.Shoot && !P.Lay && V2::Distance(P.P,Rim(Team))<=T.BigRadius &&
+    const bool Euro=C.Shoot && !SeatRules[I].ForceFade && !SeatRules[I].ShotMode && !P.Lay && V2::Distance(P.P,Rim(Team))<=T.BigRadius &&
         OffenseView::LayClip(*this,I)=="OB_Euro_Step";
     if (C.Pass || C.Ultimate || (C.Shoot && !Euro))
     {
@@ -290,7 +290,7 @@ float DribbleRead::CrossLossPct(const FMatch& M,int I)
     if (Pressure>1.f)
         return FMath::Min(Base*Pressure*R.FumbleWeight,100.f*FrameMods(P.ForwardRig).FumbleCap);
     // A paid blow-by beats the containment penalty, not the need for handles.
-    if (P.Repeat || P.CurtainChain || P.GuardState.Pressured || P.GuardState.Burst || M.IsPlayer(P.TargetMark))
+    if (P.Repeat || P.CurtainChain || P.GuardState.Burst || M.IsPlayer(P.TargetMark))
         return Base;
     return Base*FMath::Clamp(R.FreeFumbleWeight,0.f,1.f);
 }
@@ -305,7 +305,13 @@ bool FMatch::RollHandle(int I,float Before,float NextAge)
     const float Scale=FumbleMultiplier(I);
     const float Pct=P.CrossAge ? DribbleRead::CrossLossPct(*this,I) :
         Scale>1.f ? FMath::Min(HandleLossPct(I)*Scale,100.f*FrameMods(P.ForwardRig).FumbleCap) : HandleLossPct(I);
-    const bool Loss=HandleRolls.FRand()*100.f<Pct;
+    // A tired mark already bought the fake. Otherwise the riskier
+    // crossover adds ten percentage points to the same seeded loss roll.
+    const bool Risk=P.CrossAge && SeatEvents[I].GearHandle && SeatRules[I].HandleMode==4;
+    const float LossPct=Risk ? (P.TargetMark>=0 && Turbo(P.TargetMark)<=SeatRules[I].HandlePower*TurboCapacity(P.TargetMark)
+        ? 0.f : Pct+10.f) : Pct;
+    const bool Loss=HandleRolls.FRand()*100.f<LossPct &&
+        !(SeatRules[I].ForceSpin && P.CrossAge && !Profile.SpinExitM.IsNearlyZero());
     if (Harness)
         COURT_REPORT(TEXT("HANDLE RISK actor=%d handle=%d clip=%s loss=%d"),I,Data[I].Handle,*P.MoveClip.ToString(),Loss);
     if (!Loss) return false;

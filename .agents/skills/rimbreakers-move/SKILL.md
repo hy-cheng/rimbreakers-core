@@ -11,6 +11,10 @@ Read `AGENTS.md`, `Art/ART_REVIEW.md` and the playbook (studio reference `../../
 
 ## Motion Library
 
+Keep the [Gameplay tab](http://127.0.0.1:5173/experiments/toon/library.html#gameplay) current with each animation handoff. Add or update the move's stable key in `Art/Motion/FlowReview/Capture/Recovered/Gameplay.json` using the final local 60 Hz game film, its path relative to `Art/Motion/FlowReview`, action IDs and inclusive zero-based movie frame ranges. Label derived slow motion and distinguish paired, solo and defensive plays. Replace superseded ranges before cleaning up old films. Keep original research and tracked sources on their own clocks.
+
+Run the catalog rebuild and check below for gameplay changes too. Verify the move appears in search and plays the intended frames from its direct link in the local library. Keep private footage and generated indexes local.
+
 Use the existing [Motion Library](http://127.0.0.1:5173/experiments/toon/library.html) for animation reference searches, cataloguing and handoffs. Give the owner a direct library link ending in `#<source-id>`. Do not create separate Markdown catalogues, galleries or contact sheets for delivery unless requested. Private review films and the required provenance manifest serve separate purposes.
 
 For a new study, preserve the original ID and source clock. Add named ranges, movement notes and limitations to the existing library inputs. Use reviewed source windows for film-only material and the capture workflow for tracked motion. Rebuild with `python -B -I Art/Motion/FlowReview/Capture/Recovered/catalog.py`, repeat with `--check`, and confirm the source ID and ranges in the generated library.
@@ -68,5 +72,5 @@ Leave the next agent a reproducible starting point. Store the source ID and exac
 - Follow a closeout through the last planted toe, takeoff, ball release and landing. When two helpers jump, check both heads, raised arms, knees and landing marks at the same instant. Keep a real block as a control for a missed contest. When one camera stacks the bodies, use the other view and the world joints to check separation.
 - Compare the browser recording with the headless replay after the last adjustment. If a tiny difference changes which sole is planted, fix the decision at the contact boundary. Check the original input again before accepting a tolerance.
 - Keep checking support as speed falls to zero. When a receiver turns in place, track which foot carries the weight while the other steps out. Look for both shoes lifting without a jump, a straightening knee or a quick second landing. Check the first live bounce and the return to the hand.
-- Repeat the transition on the broadcast replay clock. Sample the half tick before a change of action and compare the next whole tick at 60 and 120 Hz. Check pause, resume and rewind on the same cast. A fractional sample must preserve the last planted foot into takeoff.
+- Repeat the transition on the broadcast replay clock. Use 60 Hz only for game logs and tests. Compare the ticks immediately before and after each action change. Check pause, resume and rewind on the same cast. The transition must preserve the last planted foot into takeoff.
 - On a simulation change, rerun the controls and locate the current event. Retire the superseded sprint review and its links once the current inputs are verified. Keep source originals, reusable controls and evidence still needed by other reviews.

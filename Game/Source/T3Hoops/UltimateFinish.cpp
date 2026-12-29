@@ -41,6 +41,8 @@ static double FadeSide(const FMatch& M,int I)
 
 static FVector FadeTravel(const FMatch& M,int I,float Age)
 {
+    if (const auto* Setup=M.ShotSetup[I]; Setup && Setup->RootAt)
+        return Setup->RootAt(Age);
     FVector Root=Sample(FadeRoot,Age);
     if (const auto* Setup=M.ShotSetup[I])
     {
@@ -197,11 +199,15 @@ void FMatch::SeekFinish(int I,float Age)
         }
     }
     else Target=World(P,Root);
+    const float StepS=Age-P.FinishAge;
+    const V2 Before=P.P;
     P.FinishAge=Age;
     P.FinishLift=Root.Z;
     P.Face=Pivot ? (Rim(TeamOf(I))-Target).GetSafeNormal() : P.FinishAxis;
     if (Bit) P.Air=FMath::Max(UE_SMALL_NUMBER,Age);
     MoveBy(I,Target-P.P,V2::Distance(Target,P.P)+.001);
+    if (!Bit && !Pivot && ShotSetup[I] && StepS>UE_SMALL_NUMBER)
+        P.Velocity=(P.P-Before)/StepS;
 }
 
 double DunkFlight::PivotDistance(float Takeoff)
@@ -426,7 +432,7 @@ void FMatch::UltimateReaches(float Dt)
         }
         if (!(ReachMask&(1<<J)) || (UltimateReached&(1<<J)) || !Q.FinishClip.IsNone() || !Q.Bite.Clip.IsNone() ||
             Q.Air || Q.Down || Q.Stun || Q.Lock || Q.Landing || (PosterLocked && PosterDefender==J) || (Victims&(1<<J))) continue;
-        if ((D.UltimatePrimary=="ShammgodDunk" || D.UltimatePrimary=="DoubleSpinFade") && H.TargetMark==J) continue;
+        if ((D.UltimatePrimary=="ProtectedDunk" || D.UltimatePrimary=="ShammgodDunk" || D.UltimatePrimary=="DoubleSpinFade") && H.TargetMark==J) continue;
         if (D.UltimatePrimary=="UpAndUnder" && H.FinishAge<U.FakePeak &&
             V2::Distance(Q.P,H.P)<=D.UltimateRadiusM) continue;
         if (Z>T.Hand || V2::Distance(Q.P,Ball)>ReachRadius || Elapsed>=Duration) continue;

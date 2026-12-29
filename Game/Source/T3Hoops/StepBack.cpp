@@ -75,7 +75,7 @@ void FMatch::BeginStepBack(int I,V2 Stick,bool CardHop)
     }
     P.MoveClip=Profile->Clip;
     P.Face=P.Lean=(Rim(TeamOf(I))-P.P).GetSafeNormal();
-    P.StepBonusS=P.StepButtonS=0;
+    P.SupportS=P.StepBonusS=P.StepButtonS=0;
     if (CardHop)
     {
         P.CardHopActive=true;
@@ -105,10 +105,25 @@ void FMatch::AdvanceStepBack(int I,float Dt,bool CardHop)
     if (CardHop) P.CrossAge+=Dt;
     const float Age=CardHop ? P.CrossAge : P.Hold;
     const float End=CardHop ? D.LandS : D.ShotReleaseS;
-    const FVector Delta=D.Sample(FMath::Min(Age,End))-D.Sample(Age-Dt);
+    // Only the first hop needs the opposite hand. Keep the shot clock and
+    // button age live. Spend the overlapping stride on a short grounded pull.
+    const float before=P.SupportS;
+    if (!CardHop && Split.I==I && Split.Stage>=1 && Split.Stage<=4 && Age>D.HopStartS)
+        P.SupportS=Age-D.HopStartS;
+    const FVector Delta=D.Sample(FMath::Min(Age,End)-P.SupportS)-D.Sample(Age-Dt-before);
     const double Scale=CardHop ? P.CardDistanceM/D.HopDistanceM : 1.;
-    Sweep(I,StepWorld(P.Lean,V2(Delta.X,Delta.Y))*Scale,Dt);
+    V2 local(Delta.X,Delta.Y);
+    if (P.SupportS>0)
+    {
+        // Subtract the loaded distance from the subsequent authored retreat.
+        const float span=D.LandS-D.HopStartS;
+        const auto load=[&](float t) { return .10*t/(span+t); };
+        local=local*(1.-load(P.SupportS))+D.HopDisplacementM*(load(P.SupportS)-load(before));
+    }
+    const V2 Before=P.P;
+    Sweep(I,StepWorld(P.Lean,local)*Scale,Dt);
     if (P.Stun || P.MoveClip.IsNone()) return;
+    if (Dt>0 && !P.Down && Owner==I) P.Velocity=(P.P-Before)/Dt;
     if (P.StepBackCard && Age>=D.LandS && Age-Dt<D.LandS) P.StepBonusS=P.CardWindowS;
     if (Age+UE_KINDA_SMALL_NUMBER<End) return;
     if (CardHop)
@@ -118,7 +133,12 @@ void FMatch::AdvanceStepBack(int I,float Dt,bool CardHop)
         P.MoveClip=NAME_None;
         P.StepBonusS=P.CardWindowS;
     }
-    else Shoot();
+    else
+    {
+        // Hand exit is the green target. Holding through it is still a timeout.
+        if (!P.StepButtonS && HumanControlled(I) && !Ultimate) P.StepButtonS=ShotLimit(I);
+        Shoot();
+    }
 }
 
 bool FMatch::ShotContested(int I,V2 At,bool Jumper) const

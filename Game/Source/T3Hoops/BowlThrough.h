@@ -90,7 +90,7 @@ struct FBowlState
     // One shoulder read per approach, stored on the defender so help has its own read.
     int Driver=-1, DriveId=-1, BowledBy=-1;
     uint32 Drives=0;
-    bool Resolved=false, Recovering=false, Locked=false;
+    bool Resolved=false, Recovering=false, Locked=false, PostPush=false;
     float Shoulder=0;
     float SlowLeft=0, Keep=1, CarryMps=0, StumbleSpan=0, PushLeft=0;
     FVector2D Travel{};
@@ -102,6 +102,7 @@ struct FBowlState
     bool BlindScreen=false;
     bool TurboHeld=false, ScreenCalled=false, GoUnder=false, HardScreen=false;
     int ScreenBy=-1, ScreenId=-1;
+    int ScreenTurn=0;
     float ScreenLeft=0, ScreenSpan=0, HardLeft=0;
     EScreenResult ScreenResult=EScreenResult::Over;
 };

@@ -32,6 +32,43 @@ bool FPassPressureTouch::RunTest(const FString&)
 {
     FMatch Base;
     PassPressureFixture::SetUp(Base);
+    // Same placement stream, receiver six metres away, one stationary
+    // lockdown guard at the normal .78 m depth. Mirror the outlet.
+    for (int Angle:{0,15,-30,30,-45,45,90,180})
+    {
+        int Tips=0,Catches=0;
+        for (int N=0; N<128; ++N)
+        {
+            FMatch Tst=Base;
+            Tst.Selected=-1;
+            auto& Guard=Tst.A[4];
+            Guard.P=Guard.Prev={.78,0};
+            Guard.GuardState.Handler=0;
+            Guard.GuardState.RunTarget=-1;
+            Guard.Fuel=Tst.T.MaxTurbo;
+            Guard.Palm=1;
+            Tst.A[1].P=Tst.A[1].Prev=V2(6,0).GetRotated(Angle);
+            TestTrue(TEXT("Lock engaged"),Tst.IsLockedDown(4));
+            Tst.PassRolls.Initialize(N);
+            Tst.BeginPass(0,false,{},1);
+            const auto& Lane=Tst.ReleaseLane;
+            if (!N)
+            {
+                const float Reach=Tst.PickReach(0,4,false);
+                TestTrue(TEXT("Committed hands still get full reach"),
+                    Lane.Radius(4,Reach,true)<Reach && Lane.Radius(4,Reach,true,true)==Reach);
+                TestTrue(TEXT("Outlet never guarantees perfect placement"),Lane.ErrorChance>0);
+            }
+            for (int K=0; K<90 && Tst.Phase==EPlay::Pass; ++K) Tst.Travel(1.f/60);
+            Tips+=Guard.PassHandS>0;
+            Catches+=Tst.Owner==1;
+        }
+        if (Angle==0 || Angle==15)
+            TestTrue(TEXT("Throwing directly at the guard remains dangerous"),Tips>110);
+        else
+            TestTrue(TEXT("Wide outlets beat a held palm"),Tips<24 && Catches>100);
+
+    }
     {
         const auto Lane=Base.ReadRelease(0,Base.A[1].P);
         const float Reach=Base.PickReach(0,4,false);

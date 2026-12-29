@@ -24,6 +24,35 @@ bool FHeavyLegsTest::RunTest(const FString&)
     constexpr float Dt=1.f/60;
     FCommands Y;
     Y.Jump=true;
+    // Defensive overrides are seat-local and charge only an accepted action.
+    for (float Power : {.15f,.25f,.35f})
+    {
+        auto Trial=M;
+        Trial.SeatRules[3].BlockPower=Power;
+        Trial.SeatRules[3].StealPower=Power;
+        auto& Defender=Trial.A[3];
+        TestTrue(TEXT("Block radius scales"),FMath::IsNearlyEqual(Trial.OrdinaryReach(3),M.OrdinaryReach(3)*(1+Power)));
+        TestEqual(TEXT("Other defenders unchanged"),Trial.OrdinaryReach(4),M.OrdinaryReach(4));
+        Trial.Act(3,Y,Dt);
+        Trial.Act(3,Y,Dt);
+        TestEqual(TEXT("One accepted block"),Trial.SeatEvents[3].Block,1);
+        Defender.Air=Trial.AirTime(Defender)-Dt*.5f;
+        Trial.Act(3,Y,Dt);
+        TestTrue(TEXT("Extra block landing time"),FMath::IsNearlyEqual(Defender.Lock,M.T.Land+.20f));
+        Defender.Lock=0;
+        Defender.P=Trial.Rim(0);
+        Trial.A[0].P=Trial.Rim(1);
+        FCommands B;
+        B.Reach=true;
+        TestEqual(TEXT("No passive lane bonus"),Trial.PickReach(0,3),M.PickReach(0,3));
+        Trial.Act(3,B,Dt);
+        TestEqual(TEXT("One accepted poke"),Trial.SeatEvents[3].Steal,1);
+        TestTrue(TEXT("Active lane reach scales"),FMath::IsNearlyEqual(Trial.PickReach(0,3),M.PickReach(0,3)*(1+Power)));
+        Defender.Reach=Dt*.5f;
+        Trial.Act(3,B,Dt);
+        TestTrue(TEXT("Miss adds recovery"),FMath::IsNearlyEqual(Defender.Lock,M.T.Miss+.20f));
+        TestEqual(TEXT("Held input cannot restart poke"),Trial.SeatEvents[3].Steal,1);
+    }
     auto Trial=M;
     Trial.Act(3,Y,Dt);
     TestEqual(TEXT("Forecast copy has no live listeners"),Events,0);
@@ -37,7 +66,7 @@ bool FHeavyLegsTest::RunTest(const FString&)
         D.Air=M.BlockOpen(D);
         TestEqual(TEXT("Fresh active window unchanged"),M.BlockActive(D),Load==0);
         D.Air=M.T.Jump*.5f+.04f*Load;
-        TestTrue(TEXT("Reduced apex"),FMath::IsNearlyEqual(M.AirHeight(D),M.T.JumpLift*(1-.12f*Load),KINDA_SMALL_NUMBER));
+        TestTrue(TEXT("Reduced apex"),FMath::IsNearlyEqual(M.AirHeight(D),(M.T.JumpLift+D.VerticalM)*(1-.12f*Load),KINDA_SMALL_NUMBER));
         TestTrue(TEXT("Animation peaks with hands"),FMath::IsNearlyEqual(M.BlockPhase(D),.5f,KINDA_SMALL_NUMBER));
         const FVector Hand(D.P+D.Face*M.T.HandOffset,M.T.Hand+M.AirHeight(D));
         float Gap;

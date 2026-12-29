@@ -1,5 +1,6 @@
 #include "ShotOpenness.h"
 #include "GameDifficulty.h"
+#include "RimProtection.h"
 
 namespace ShotOpenness
 {
@@ -37,11 +38,26 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     if (Q.Down > 0 || M.OffCourt(Defender)) return 0;
     const FVector2D To = At - Q.P;
     const double Gap = To.Size();
-    if (Gap > .01 && (Q.Face | To.GetSafeNormal()) < FacingCos) return 0;
+    const double Dot = Gap > .01 ? (Q.Face | To.GetSafeNormal()) : 1.;
     const bool Hand = Q.Palm > 0;
-    if (HandUp) *HandUp = Hand;
+    const bool Active = M.TeamSize==3 && !Q.Stun && !Q.Broken &&
+        (Q.Air ? M.OrdinaryBlock(Q) && M.BlockActive(Q) : Hand);
+    if (Dot <= 0 || (!Active && Dot < FacingCos)) return 0;
     const bool Paint=Finish==EFinish::Lay || Finish==EFinish::Power || Finish==EFinish::Putback ||
         FVector2D::Distance(At,M.Rim(M.TeamOf(Shooter)))<=M.T.Close;
+    float Angle=1, Extra=0;
+    if (Active)
+    {
+        // A shooter can cross a jumping defender's shoulder in a few ticks.
+        // Taper the pressure rather than losing all of it at 60 degrees.
+        const auto Profile=RimProtection::Challenge(M,Defender);
+        const float Scale=Paint ? 1.f : .5f;
+        const float Weight=Profile.Shoulder*Scale;
+        Angle=FMath::SmoothStep(.14f*(1-Weight),FacingCos-.21f*Weight,float(Dot));
+        if (Angle<=0) return 0;
+        Extra=Profile.ReachM*Scale;
+    }
+    if (HandUp) *HandUp = Hand;
     float Reach = (Hand ? HandUpM : 0.f)+M.Data[Defender].ContestBonus(Paint), Cap = 1;
     if (Q.Palm > 0 && !Q.Air && Q.Plant >= M.T.PlantTime && M.Data[Defender].MoveRadiusM > M.T.HandRange)
     {
@@ -51,9 +67,12 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     // Vertical term. G3's FMatch::ContestShortfall owns the frame credit; it applies here only.
     const double Shortfall = M.ContestShortfall(Defender, VerticalShortfall(M, Shooter, Defender, Finish));
     const double Near = FMath::Sqrt(Gap * Gap + Shortfall * Shortfall);
-    float C = FMath::Clamp(float((ZeroM + Reach - Near) / (ZeroM - FullM)), 0.f, 1.f);
+    // Extend the strong part of the contest without reaching past the wide-open line.
+    const float Extension=FMath::Clamp(WideOpenM-(ZeroM+Reach),0.f,Extra);
+    const float FadeM=ZeroM-FullM+Extension-Extra;
+    float C=FMath::Clamp(float((ZeroM+Reach+Extension-Near)/FadeM),0.f,1.f);
     if (C > 0 && Gap > .01 && (Q.Velocity | To.GetSafeNormal()) >= ClosingMps) C += ClosingAdd;
-    return FMath::Min(C * (Cap > 1 ? Cap : 1.f), Cap);
+    return Angle * FMath::Min(C * (Cap > 1 ? Cap : 1.f), Cap);
 }
 
 static void SetBand(FRead& R)
@@ -71,13 +90,21 @@ FRead Read(const FMatch& M, int Shooter, FVector2D At, EFinish Finish)
         if (FVector2D::Distance(M.A[J].P, At) <= WideOpenM) R.WideOpen = false;
         bool Hand = false;
         float C = Contest(M, Shooter, J, At, Finish, &Hand);
-        if (C <= 0) continue;
+        const bool Contact=Finish==EFinish::Lay && M.A[Shooter].Lay && M.A[Shooter].GatherDefender==J;
+        if (C<=0 && !Contact) continue;
         const FEarned Space = Earned(M, J);
         if (Space.Scale < 1)
         {
             C *= Space.Scale;
             R.Earned = true;
             R.EarnedSource = Space.Source;
+        }
+        if (Contact)
+        {
+            // The shot was already disrupted on the ground. Credit the
+            // stronger of that contact and the live challenge, never both.
+            C=FMath::Max(C,.8f+.2f*RimProtection::Challenge(M,J).Shoulder);
+            R.WideOpen=false;
         }
         R.Contesters += C >= .5f ? 1 : 0;
         if (C > R.Top)
@@ -111,7 +138,7 @@ FRead Read(const FMatch& M, int Shooter, FVector2D At, EFinish Finish)
 static FRead LiveRead(const FMatch& M, int Shooter)
 {
     const auto& P = M.A[Shooter];
-    const EFinish Finish = P.Lay > 0 ? EFinish::Lay :
+    const EFinish Finish = P.Lay > 0 || P.Post.Hook ? EFinish::Lay :
         P.Finish == EFinish::Fade || P.Finish == EFinish::StepBack ? P.Finish : EFinish::Jumper;
     return Read(M, Shooter, P.P, Finish);
 }
@@ -143,8 +170,9 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
 {
     FWindows W;
     const auto& P = M.A[I];
-    // A running layup only: P.Finish can still read Lay on a later jumper.
-    const bool Lay = P.Lay > 0;
+    // Use the active gather. P.Finish can still read Lay on a later jumper.
+    const bool Hook = P.Post.Hook && M.HumanControlled(I) && !M.Ultimate;
+    const bool Lay = P.Lay > 0 || Hook;
     const float Range = RangeM >= 0 ? RangeM : float(FVector2D::Distance(P.P, M.Rim(M.TeamOf(I))));
     const float R = M.ZoneRating(I,Range,RangeM<0 ? P.P.Y : LateralM,Lay) + (P.Hot ? M.T.RailBoost : 0.f);
     const float C = Open.Team;
@@ -170,11 +198,43 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
             W.MistimeCost = 10.f;
         }
     }
-    if (Lay)
+    const bool HumanGreen=M.HumanGreens(I);
+    if ((M.SeatRules[I].ShootingWindowScale || HumanGreen) && !M.Ultimate && !Lay)
+    {
+        // Keep the release grade and the displayed meter on one interval.
+        const float Skill=FMath::Clamp((R-35.f)/55.f,0.f,1.f);
+        W.GreenS=FMath::Min(W.GoodS,W.GreenS*(.22f+.78f*Skill));
+    }
+    if (HumanGreen && !Lay)
+    {
+        // Beyond the arc or on a fade, convert the usual make penalty into
+        // a tighter release. Leave at least one reachable tick at 60 Hz.
+        const float Extra=FMath::Max(0.f,Range-FMath::Min(M.T.Arc,M.ThreeLine())-M.SeatRules[I].DeepExtraM);
+        const float Deep=Extra*M.T.Deep*M.Data[I].Ratings().DeepScale();
+        const float Fade=P.Finish==EFinish::Fade ? M.T.FadePenalty : 0.f;
+        W.GreenS=FMath::Max(1.f/120.f,W.GreenS*FMath::Max(0.f,1.f-(Deep+Fade)/100.f));
+    }
+    if (Hook)
+        W.TargetS = M.PostRules.HookS;
+    else if (Lay)
     {
         // Running layup: the target sits at Peak of the real span.
         const float Span = P.LaySpan > 0 ? P.LaySpan : M.LayTiming.Span(M.MoveTiming(P.MoveClip).LayTime);
         W.TargetS = Span * M.LayTiming.Peak;
+        // Preserve the rating and contest differences on fast takes. Avoid
+        // clipping the late edge or leaving no selectable 60 Hz release.
+        const float Scale=FMath::Min(1.f,Span/.6f);
+        W.GreenS=FMath::Min(Span-W.TargetS,FMath::Max(1.f/120.f,W.GreenS*Scale));
+        // Return some of the timing margin lost on quick, open takes.
+        // Blend toward the late edge so better finishers keep an advantage
+        // without moving the peak or extending the gather. At a contested
+        // read (0.5+) the normal pressure window applies in full.
+        if (M.HumanControlled(I) && !M.Ultimate && Scale<1.f && C<.5f)
+        {
+            const float Space=Open.WideOpen ? 1.f : .5f*(1.f-2.f*C);
+            const float Relief=FMath::Min(.65f,1.2f*(1.f-Scale))*Space;
+            W.GreenS+=Relief*(Span-W.TargetS-W.GreenS);
+        }
     }
     else
         W.TargetS = M.ShotTarget(I, Range);

@@ -5,7 +5,7 @@
 struct FPassRelease
 {
     FVector2D Hand{}, Error{};
-    int CloseMask=0;
+    int CloseMask=0, LockMask=0;
     float ErrorChance=0, Lift=0;
     static constexpr float TipPoseS=.24f;
     // Finish the swipe and bring the hands back before securing the loose ball.
@@ -43,8 +43,12 @@ struct FPassRelease
         const float Delay=Active ? .025f : .095f-.00055f*Guard;
         return Delay/FMath::Max(.001f,FlightS);
     }
-    float Radius(int J,float Reach,bool Active) const
+    float Radius(int J,float Reach,bool Active,bool Reaching=false) const
     {
+        // A guard holding containment can obstruct the pocket, but must
+        // commit to a poke, swipe or jump to extend across a wide outlet.
+        if (Close(J) && (LockMask & (1<<J)) && Active && !Reaching)
+            return FMath::Min(Reach,.72f);
         // At release, an idle defender can obstruct a throw through the body.
         // Reaching across the passing lane requires an active hand.
         return Close(J) && !Active ? FMath::Min(Reach*.62f,.33f) : Reach;
@@ -57,6 +61,7 @@ struct FPassSpill
     int Passer=-1;
     // Non-pass deflections share the flight, never the passer's turnover accounting.
     bool Bounced=false, Footrace=false, Stripped=false;
+    bool FailedPickup=false; // Last owns a loss only on opponent recovery or out.
     double Restitution=.56, Retention=.78;
     float RollDecel=3.2f, RollRadians=0;
     bool Moving() const { return Footrace || Active(); }

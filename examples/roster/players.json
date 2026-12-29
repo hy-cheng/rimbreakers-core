@@ -1,6 +1,7 @@
 [
   {
     "Name": "val_kovacs",
+    "Vertical": 84,
     "Hidden": {"CatchShoot": 25, "PullUp": 36, "Contact": 83, "Security": 47, "Accuracy": 38, "Vision": 36, "Screening": 47, "Navigation": 58, "Rebounding": 74, "RimHelp": 55, "Transition": 92, "Composure": 86, "Close": 95, "Mid": 52, "Long": 30, "Deep": 15, "CourtInches": 76},
     "Style": {"Spot": "Rim", "Defense": "Balanced", "Burst": 1.4, "Stop": 0.92, "Turn": 1.08, "Drive": 1.86, "Moves": 0.74, "Feed": 0.73, "Lob": 0.85, "Inside": 2.5, "Pullup": 0.6, "Arc": 0.18, "Reach": 0.9, "Cut": 2.5, "Relocate": 0.72},
     "Id": "val_kovacs",
@@ -53,6 +54,7 @@
   },
   {
     "Name": "mina_takahashi",
+    "Vertical": 49,
     "Hidden": {"CatchShoot": 30, "PullUp": 35, "Contact": 27, "Security": 66, "Accuracy": 62, "Vision": 68, "Screening": 22, "Navigation": 98, "Rebounding": 24, "RimHelp": 22, "Transition": 73, "Composure": 58, "Close": 42, "Mid": 40, "Long": 30, "Deep": 18, "CourtInches": 66},
     "Style": {"Spot": "Wing", "Defense": "Press", "Burst": 1.38, "Stop": 1.07, "Turn": 1.29, "Drive": 1.08, "Moves": 1.4, "Feed": 1.35, "Lob": 1, "Inside": 0.92, "Pullup": 0.76, "Arc": 0.42, "Reach": 2.3, "Cut": 1.5, "Relocate": 1.4},
     "Id": "mina_takahashi",
@@ -99,6 +101,7 @@
   },
   {
     "Name": "camille_laurent",
+    "Vertical": 30,
     "Hidden": {"CatchShoot": 99, "PullUp": 75, "Contact": 18, "Security": 63, "Accuracy": 65, "Vision": 54, "Screening": 24, "Navigation": 46, "Rebounding": 20, "RimHelp": 15, "Transition": 47, "Composure": 89, "Close": 42, "Mid": 78, "Long": 99, "Deep": 96, "CourtInches": 76},
     "Style": {"Spot": "Corner", "Defense": "Balanced", "Burst": 0.78, "Stop": 1.34, "Turn": 0.87, "Drive": 0.48, "Moves": 0.47, "Feed": 1.13, "Lob": 0.65, "Inside": 0.64, "Pullup": 1.16, "Arc": 2.75, "Reach": 0.54, "Cut": 0.35, "Relocate": 0.74},
     "Id": "camille_laurent",
@@ -152,6 +155,7 @@
   },
   {
     "Name": "amara_okafor",
+    "Vertical": 57,
     "Hidden": {"CatchShoot": 20, "PullUp": 20, "Contact": 81, "Security": 34, "Accuracy": 66, "Vision": 62, "Screening": 98, "Navigation": 42, "Rebounding": 98, "RimHelp": 99, "Transition": 18, "Composure": 67, "Close": 88, "Mid": 45, "Long": 18, "Deep": 10, "CourtInches": 81},
     "Style": {"Spot": "Block", "Defense": "Drop", "Burst": 0.66, "Stop": 0.78, "Turn": 0.68, "Drive": 0.83, "Moves": 0.3, "Feed": 1.7, "Lob": 0.75, "Inside": 2.22, "Pullup": 0.45, "Arc": 0.12, "Reach": 0.42, "Cut": 0.78, "Relocate": 0.45},
     "Id": "amara_okafor",
@@ -198,6 +202,7 @@
   },
   {
     "Name": "ishani_menon",
+    "Vertical": 30,
     "Hidden": {"CatchShoot": 68, "PullUp": 51, "Contact": 24, "Security": 93, "Accuracy": 99, "Vision": 99, "Screening": 22, "Navigation": 62, "Rebounding": 19, "RimHelp": 16, "Transition": 32, "Composure": 85, "Close": 60, "Mid": 72, "Long": 78, "Deep": 65, "CourtInches": 69},
     "Style": {"Spot": "Top", "Defense": "Balanced", "Burst": 1.03, "Stop": 1.17, "Turn": 1.16, "Drive": 0.82, "Moves": 1.05, "Feed": 2.65, "Lob": 1.75, "Inside": 0.8, "Pullup": 0.65, "Arc": 1.25, "Reach": 0.75, "Cut": 0.55, "Relocate": 1.2},
     "Id": "ishani_menon",
@@ -249,6 +254,7 @@
   },
   {
     "Name": "sina_taufa",
+    "Vertical": 68,
     "Hidden": {"CatchShoot": 16, "PullUp": 21, "Contact": 99, "Security": 42, "Accuracy": 32, "Vision": 35, "Screening": 82, "Navigation": 31, "Rebounding": 91, "RimHelp": 77, "Transition": 62, "Composure": 75, "Close": 98, "Mid": 37, "Long": 15, "Deep": 9, "CourtInches": 77},
     "Style": {"Spot": "Block", "Defense": "Hedge", "Burst": 0.93, "Stop": 0.7, "Turn": 0.71, "Drive": 1.72, "Moves": 0.48, "Feed": 0.67, "Lob": 0.6, "Inside": 2.7, "Pullup": 0.64, "Arc": 0.12, "Reach": 0.76, "Cut": 1.5, "Relocate": 0.5},
     "Id": "sina_taufa",
@@ -305,6 +311,7 @@
   },
   {
     "Name": "dani_reyes",
+    "Vertical": 41,
     "Hidden": {"CatchShoot": 94, "PullUp": 86, "Contact": 31, "Security": 70, "Accuracy": 62, "Vision": 58, "Screening": 19, "Navigation": 70, "Rebounding": 26, "RimHelp": 11, "Transition": 66, "Composure": 75, "Close": 65, "Mid": 85, "Long": 94, "Deep": 88, "CourtInches": 72},
     "Style": {"Spot": "Wing", "Defense": "Deny", "Burst": 1.23, "Stop": 1.27, "Turn": 1.15, "Drive": 0.84, "Moves": 1.23, "Feed": 0.95, "Lob": 0.82, "Inside": 0.69, "Pullup": 1.55, "Arc": 2.24, "Reach": 1.04, "Cut": 0.64, "Relocate": 2.5},
     "Id": "dani_reyes",
@@ -353,6 +360,7 @@
   },
   {
     "Name": "ji_yeon_park",
+    "Vertical": 45,
     "Hidden": {"CatchShoot": 53, "PullUp": 71, "Contact": 39, "Security": 98, "Accuracy": 89, "Vision": 93, "Screening": 15, "Navigation": 86, "Rebounding": 22, "RimHelp": 19, "Transition": 74, "Composure": 78, "Close": 68, "Mid": 75, "Long": 49, "Deep": 31, "CourtInches": 70},
     "Style": {"Spot": "Top", "Defense": "Switch", "Burst": 1.32, "Stop": 1.36, "Turn": 1.48, "Drive": 1.42, "Moves": 2.85, "Feed": 1.45, "Lob": 1.3, "Inside": 1.12, "Pullup": 1.05, "Arc": 0.64, "Reach": 1.16, "Cut": 1.05, "Relocate": 1.3},
     "Id": "ji_yeon_park",
@@ -403,6 +411,7 @@
   },
   {
     "Name": "soraia_vance",
+    "Vertical": 39,
     "Hidden": {"CatchShoot": 91, "PullUp": 39, "Contact": 21, "Security": 53, "Accuracy": 78, "Vision": 82, "Screening": 32, "Navigation": 93, "Rebounding": 34, "RimHelp": 42, "Transition": 51, "Composure": 70, "Close": 38, "Mid": 54, "Long": 68, "Deep": 38, "CourtInches": 71},
     "Style": {"Spot": "Corner", "Defense": "Deny", "Burst": 1.16, "Stop": 1.2, "Turn": 1.22, "Drive": 0.66, "Moves": 0.62, "Feed": 1.88, "Lob": 1.18, "Inside": 0.67, "Pullup": 0.88, "Arc": 1.67, "Reach": 0.62, "Cut": 0.52, "Relocate": 1.46, "Release": "Quick"},
     "Id": "soraia_vance",
@@ -450,6 +459,7 @@
   },
   {
     "Name": "freya_lindqvist",
+    "Vertical": 49,
     "Hidden": {"CatchShoot": 12, "PullUp": 13, "Contact": 84, "Security": 36, "Accuracy": 58, "Vision": 55, "Screening": 83, "Navigation": 38, "Rebounding": 95, "RimHelp": 96, "Transition": 32, "Composure": 72, "Close": 89, "Mid": 33, "Long": 12, "Deep": 8, "CourtInches": 80},
     "Style": {"Spot": "Rim", "Defense": "Drop", "Burst": 0.75, "Stop": 0.7, "Turn": 0.76, "Drive": 0.68, "Moves": 0.38, "Feed": 1.92, "Lob": 1.2, "Inside": 2.08, "Pullup": 0.4, "Arc": 0.1, "Reach": 0.4, "Cut": 1.25, "Relocate": 0.5},
     "Id": "freya_lindqvist",
@@ -499,6 +509,7 @@
   },
   {
     "Name": "luana_ferraz",
+    "Vertical": 63,
     "Hidden": {"CatchShoot": 65, "PullUp": 81, "Contact": 56, "Security": 69, "Accuracy": 46, "Vision": 47, "Screening": 25, "Navigation": 55, "Rebounding": 44, "RimHelp": 28, "Transition": 88, "Composure": 87, "Close": 91, "Mid": 69, "Long": 57, "Deep": 41, "CourtInches": 71},
     "Style": {"Spot": "Rim", "Defense": "Balanced", "Burst": 1.5, "Stop": 0.83, "Turn": 1.04, "Drive": 1.92, "Moves": 1.25, "Feed": 0.72, "Lob": 0.72, "Inside": 2.12, "Pullup": 1.2, "Arc": 0.62, "Reach": 0.91, "Cut": 2.05, "Relocate": 1.05},
     "Id": "luana_ferraz",
@@ -550,6 +561,7 @@
   },
   {
     "Name": "tala_dizon",
+    "Vertical": 60,
     "Hidden": {"CatchShoot": 63, "PullUp": 98, "Contact": 52, "Security": 88, "Accuracy": 61, "Vision": 59, "Screening": 26, "Navigation": 69, "Rebounding": 30, "RimHelp": 21, "Transition": 59, "Composure": 94, "Close": 76, "Mid": 99, "Long": 62, "Deep": 35, "CourtInches": 67},
     "Style": {"Spot": "Elbow", "Defense": "Balanced", "Burst": 1.08, "Stop": 1.45, "Turn": 1.35, "Drive": 1.04, "Moves": 2.1, "Feed": 0.73, "Lob": 0.78, "Inside": 1.2, "Pullup": 2.65, "Arc": 0.77, "Reach": 0.78, "Cut": 1.1, "Relocate": 1.25, "Release": "Midrange"},
     "Id": "tala_dizon",
@@ -601,6 +613,7 @@
   },
   {
     "Name": "defne_aksoy",
+    "Vertical": 45,
     "Hidden": {"CatchShoot": 63, "PullUp": 73, "Contact": 47, "Security": 42, "Accuracy": 62, "Vision": 56, "Screening": 73, "Navigation": 72, "Rebounding": 81, "RimHelp": 87, "Transition": 42, "Composure": 77, "Close": 52, "Mid": 78, "Long": 45, "Deep": 27, "CourtInches": 79},
     "Style": {"Spot": "Elbow", "Defense": "Switch", "Burst": 1.09, "Stop": 1.28, "Turn": 1.29, "Drive": 0.76, "Moves": 0.6, "Feed": 1.42, "Lob": 1.15, "Inside": 1.2, "Pullup": 2.05, "Arc": 0.64, "Reach": 0.96, "Cut": 0.84, "Relocate": 1.44, "Release": "Midrange"},
     "Id": "defne_aksoy",
@@ -650,6 +663,7 @@
   },
   {
     "Name": "nadege_pierre_louis",
+    "Vertical": 76,
     "Hidden": {"CatchShoot": 15, "PullUp": 18, "Contact": 79, "Security": 37, "Accuracy": 40, "Vision": 37, "Screening": 53, "Navigation": 58, "Rebounding": 84, "RimHelp": 73, "Transition": 99, "Composure": 59, "Close": 93, "Mid": 34, "Long": 16, "Deep": 9, "CourtInches": 77},
     "Style": {"Spot": "Rim", "Defense": "Deny", "Burst": 1.52, "Stop": 0.76, "Turn": 0.89, "Drive": 1.58, "Moves": 0.38, "Feed": 1.02, "Lob": 0.9, "Inside": 2.36, "Pullup": 0.46, "Arc": 0.12, "Reach": 1.19, "Cut": 2.85, "Relocate": 0.8},
     "Id": "nadege_pierre_louis",
@@ -701,6 +715,7 @@
   },
   {
     "Name": "saran_batbayar",
+    "Vertical": 27,
     "Hidden": {"CatchShoot": 28, "PullUp": 33, "Contact": 72, "Security": 58, "Accuracy": 64, "Vision": 67, "Screening": 85, "Navigation": 89, "Rebounding": 72, "RimHelp": 69, "Transition": 39, "Composure": 71, "Close": 55, "Mid": 39, "Long": 24, "Deep": 12, "CourtInches": 74},
     "Style": {"Spot": "Block", "Defense": "Hedge", "Burst": 0.94, "Stop": 0.91, "Turn": 0.87, "Drive": 1.14, "Moves": 0.45, "Feed": 1.58, "Lob": 0.72, "Inside": 1.53, "Pullup": 0.71, "Arc": 0.32, "Reach": 1.72, "Cut": 1.17, "Relocate": 0.62},
     "Id": "saran_batbayar",
@@ -751,6 +766,7 @@
   },
   {
     "Name": "nour_el_sayed",
+    "Vertical": 35,
     "Hidden": {"CatchShoot": 48, "PullUp": 52, "Contact": 65, "Security": 85, "Accuracy": 92, "Vision": 96, "Screening": 49, "Navigation": 73, "Rebounding": 48, "RimHelp": 36, "Transition": 80, "Composure": 69, "Close": 57, "Mid": 60, "Long": 48, "Deep": 33, "CourtInches": 70},
     "Style": {"Spot": "Wing", "Defense": "Switch", "Burst": 1.21, "Stop": 1.08, "Turn": 1.24, "Drive": 1.62, "Moves": 1.43, "Feed": 1.9, "Lob": 2.65, "Inside": 1.3, "Pullup": 0.86, "Arc": 0.55, "Reach": 1.12, "Cut": 1.33, "Relocate": 1.08},
     "Id": "nour_el_sayed",
@@ -800,6 +816,7 @@
   },
   {
     "Name": "kai",
+    "Vertical": 44,
     "Hidden": {"CatchShoot": 61, "PullUp": 74, "Contact": 53, "Security": 95, "Accuracy": 96, "Vision": 97, "Screening": 34, "Navigation": 67, "Rebounding": 35, "RimHelp": 29, "Transition": 68, "Composure": 81, "Close": 60, "Mid": 72, "Long": 58, "Deep": 44, "CourtInches": 72},
     "Style": {"Spot": "Wing", "Defense": "Balanced", "Burst": 1.19, "Stop": 1.22, "Turn": 1.26, "Drive": 1.12, "Moves": 1.9, "Feed": 2.15, "Lob": 2.95, "Inside": 1.14, "Pullup": 1.36, "Arc": 0.85, "Reach": 0.73, "Cut": 1.18, "Relocate": 1.5},
     "Id": "kai",
@@ -851,6 +868,7 @@
   },
   {
     "Name": "malik",
+    "Vertical": 43,
     "Hidden": {"CatchShoot": 11, "PullUp": 10, "Contact": 95, "Security": 33, "Accuracy": 50, "Vision": 51, "Screening": 99, "Navigation": 21, "Rebounding": 99, "RimHelp": 98, "Transition": 12, "Composure": 62, "Close": 86, "Mid": 31, "Long": 10, "Deep": 5, "CourtInches": 84},
     "Style": {"Spot": "Block", "Defense": "Drop", "Burst": 0.63, "Stop": 0.69, "Turn": 0.57, "Drive": 0.74, "Moves": 0.25, "Feed": 1.3, "Lob": 0.45, "Inside": 2.5, "Pullup": 0.35, "Arc": 0.1, "Reach": 0.33, "Cut": 0.63, "Relocate": 0.44},
     "Id": "malik",
@@ -897,6 +915,7 @@
   },
   {
     "Name": "dante",
+    "Vertical": 34,
     "Hidden": {"CatchShoot": 85, "PullUp": 96, "Contact": 45, "Security": 77, "Accuracy": 59, "Vision": 61, "Screening": 44, "Navigation": 49, "Rebounding": 39, "RimHelp": 34, "Transition": 42, "Composure": 98, "Close": 47, "Mid": 96, "Long": 87, "Deep": 82, "CourtInches": 78},
     "Style": {"Spot": "Elbow", "Defense": "Balanced", "Burst": 0.91, "Stop": 1.38, "Turn": 1.02, "Drive": 0.66, "Moves": 0.96, "Feed": 0.82, "Lob": 0.72, "Inside": 0.78, "Pullup": 2.72, "Arc": 1.59, "Reach": 0.64, "Cut": 0.58, "Relocate": 1.15, "Release": "Midrange"},
     "Id": "dante",
@@ -949,6 +968,7 @@
   },
   {
     "Name": "rio",
+    "Vertical": 82,
     "Hidden": {"CatchShoot": 27, "PullUp": 37, "Contact": 71, "Security": 57, "Accuracy": 45, "Vision": 42, "Screening": 36, "Navigation": 66, "Rebounding": 69, "RimHelp": 51, "Transition": 97, "Composure": 66, "Close": 97, "Mid": 48, "Long": 25, "Deep": 12, "CourtInches": 75},
     "Style": {"Spot": "Rim", "Defense": "Switch", "Burst": 1.47, "Stop": 1.04, "Turn": 1.2, "Drive": 1.69, "Moves": 1.11, "Feed": 0.88, "Lob": 1.05, "Inside": 2.56, "Pullup": 0.74, "Arc": 0.3, "Reach": 0.85, "Cut": 3, "Relocate": 1.54},
     "Id": "rio",
@@ -999,6 +1019,7 @@
   },
   {
     "Name": "bo",
+    "Vertical": 40,
     "Hidden": {"CatchShoot": 30, "PullUp": 30, "Contact": 78, "Security": 49, "Accuracy": 73, "Vision": 75, "Screening": 95, "Navigation": 76, "Rebounding": 83, "RimHelp": 70, "Transition": 28, "Composure": 64, "Close": 61, "Mid": 40, "Long": 20, "Deep": 13, "CourtInches": 77},
     "Style": {"Spot": "Elbow", "Defense": "Hedge", "Burst": 0.89, "Stop": 1.18, "Turn": 0.9, "Drive": 1.07, "Moves": 0.55, "Feed": 1.84, "Lob": 1.1, "Inside": 1.28, "Pullup": 0.64, "Arc": 0.2, "Reach": 2.12, "Cut": 0.88, "Relocate": 0.9},
     "Id": "bo",
@@ -1049,6 +1070,7 @@
   },
   {
     "Name": "kenzo",
+    "Vertical": 44,
     "Hidden": {"CatchShoot": 49, "PullUp": 45, "Contact": 33, "Security": 88, "Accuracy": 94, "Vision": 98, "Screening": 37, "Navigation": 92, "Rebounding": 31, "RimHelp": 45, "Transition": 57, "Composure": 73, "Close": 40, "Mid": 53, "Long": 46, "Deep": 28, "CourtInches": 74},
     "Style": {"Spot": "Top", "Defense": "Deny", "Burst": 1.34, "Stop": 1.06, "Turn": 1.19, "Drive": 0.93, "Moves": 1.31, "Feed": 2.54, "Lob": 1.56, "Inside": 0.69, "Pullup": 0.91, "Arc": 0.68, "Reach": 1.38, "Cut": 0.93, "Relocate": 1.28},
     "Id": "kenzo",
@@ -1097,6 +1119,7 @@
   },
   {
     "Name": "ari",
+    "Vertical": 55,
     "Hidden": {"CatchShoot": 69, "PullUp": 97, "Contact": 66, "Security": 79, "Accuracy": 54, "Vision": 52, "Screening": 42, "Navigation": 73, "Rebounding": 57, "RimHelp": 48, "Transition": 78, "Composure": 93, "Close": 85, "Mid": 91, "Long": 68, "Deep": 52, "CourtInches": 76},
     "Style": {"Spot": "Elbow", "Defense": "Switch", "Burst": 1.1, "Stop": 1.32, "Turn": 1.41, "Drive": 1.31, "Moves": 1.8, "Feed": 0.81, "Lob": 0.67, "Inside": 1.5, "Pullup": 2.22, "Arc": 0.97, "Reach": 0.69, "Cut": 1.85, "Relocate": 1.32, "Release": "Midrange"},
     "Id": "ari",
@@ -1149,6 +1172,7 @@
   },
   {
     "Name": "teo",
+    "Vertical": 41,
     "Hidden": {"CatchShoot": 15, "PullUp": 23, "Contact": 92, "Security": 40, "Accuracy": 47, "Vision": 44, "Screening": 86, "Navigation": 31, "Rebounding": 96, "RimHelp": 94, "Transition": 36, "Composure": 63, "Close": 95, "Mid": 43, "Long": 14, "Deep": 7, "CourtInches": 83},
     "Style": {"Spot": "Rim", "Defense": "Drop", "Burst": 0.58, "Stop": 0.67, "Turn": 0.63, "Drive": 0.95, "Moves": 0.32, "Feed": 1.01, "Lob": 0.47, "Inside": 2.85, "Pullup": 0.58, "Arc": 0.1, "Reach": 0.37, "Cut": 1.46, "Relocate": 0.4},
     "Id": "teo",
@@ -1198,6 +1222,7 @@
   },
   {
     "Name": "zane",
+    "Vertical": 79,
     "Hidden": {"CatchShoot": 20, "PullUp": 25, "Contact": 89, "Security": 46, "Accuracy": 29, "Vision": 33, "Screening": 58, "Navigation": 49, "Rebounding": 81, "RimHelp": 62, "Transition": 86, "Composure": 61, "Close": 98, "Mid": 41, "Long": 23, "Deep": 14, "CourtInches": 79},
     "Style": {"Spot": "Block", "Defense": "Press", "Burst": 1.36, "Stop": 0.98, "Turn": 0.93, "Drive": 1.9, "Moves": 0.72, "Feed": 0.55, "Lob": 0.46, "Inside": 2.95, "Pullup": 0.43, "Arc": 0.17, "Reach": 1.21, "Cut": 2.1, "Relocate": 0.75},
     "Id": "zane",
@@ -1253,6 +1278,7 @@
   },
   {
     "Name": "kira",
+    "Vertical": 37,
     "Hidden": {"CatchShoot": 88, "PullUp": 89, "Contact": 60, "Security": 78, "Accuracy": 53, "Vision": 46, "Screening": 31, "Navigation": 64, "Rebounding": 40, "RimHelp": 33, "Transition": 84, "Composure": 80, "Close": 57, "Mid": 88, "Long": 84, "Deep": 75, "CourtInches": 69},
     "Style": {"Spot": "Top", "Defense": "Switch", "Burst": 1.12, "Stop": 1.08, "Turn": 1.18, "Drive": 1.28, "Moves": 1.7, "Feed": 0.8, "Lob": 0.67, "Inside": 1.15, "Pullup": 1.84, "Arc": 2.01, "Reach": 0.68, "Cut": 1.55, "Relocate": 1.28},
     "Id": "kira",
@@ -1303,6 +1329,7 @@
   },
   {
     "Name": "roxy",
+    "Vertical": 53,
     "Hidden": {"CatchShoot": 51, "PullUp": 85, "Contact": 48, "Security": 85, "Accuracy": 33, "Vision": 32, "Screening": 29, "Navigation": 68, "Rebounding": 39, "RimHelp": 23, "Transition": 75, "Composure": 56, "Close": 81, "Mid": 82, "Long": 66, "Deep": 48, "CourtInches": 68},
     "Style": {"Spot": "Wing", "Defense": "Press", "Burst": 1.19, "Stop": 1.26, "Turn": 1.38, "Drive": 1.55, "Moves": 2.43, "Feed": 0.57, "Lob": 0.55, "Inside": 1.74, "Pullup": 1.87, "Arc": 0.88, "Reach": 1.45, "Cut": 1.42, "Relocate": 1.42},
     "Id": "roxy",

@@ -15,7 +15,7 @@ enum class EMove : uint8 { Empty, Shot, Dunk, Pass, Handle, Post, Board };
 // DoubleCross is the optional right stick's crossover on Animator 14's OB_DoubleCross take:
 // a single exits at its mid apex, a flick back returns it as one double crossover.
 // DirectQuick requests the existing Quick clip without a kit or context substitution.
-enum class ETake : uint8 { Auto, Quick, Between, Behind, Spin, Hesitation, Back, Sig, InAndOut, PushCross, DropHesitation, DoubleCross, DirectQuick };
+enum class ETake : uint8 { Auto, Quick, Between, Behind, Spin, Hesitation, Back, Sig, InAndOut, PushCross, DropHesitation, DoubleCross, DirectQuick, Equipped };
 // Speed bands from Animator 15's walk, jog, run and sprint profiles ([TravelAnimation]).
 enum class EBand : uint8 { Stand, Walk, Jog, Run, Sprint };
 // Shared context picker (ContextPicker.h, DRIBBLE_FEEL.md "AI ball handler"): where the handler
@@ -33,7 +33,7 @@ struct FMoveLedger
     int8 Last=-1;
     static int Key(EFamily F,ETake T) { return F==EFamily::Dribble ? int(T) : 16+int(F); }
 };
-static_assert(int(ETake::DirectQuick)<16 && 16+int(EFamily::Count)<=FMoveLedger::Keys,"FMoveLedger keys");
+static_assert(int(ETake::Equipped)<16 && 16+int(EFamily::Count)<=FMoveLedger::Keys,"FMoveLedger keys");
 inline const TCHAR* SpotName(ESpot S)
 {
     switch (S)

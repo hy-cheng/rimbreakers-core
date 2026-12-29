@@ -1,6 +1,7 @@
 #include "Match.h"
 #include "CourtReport.h"
 #include "FrameMods.h"
+#include "Scouting.h"
 
 float FMatch::Radius(int I) const
 {
@@ -146,7 +147,7 @@ void FMatch::Secure(int I)
 {
     auto &P = A[I];
     const V2 Hoop = Rim(Team);
-    bool Auto = TeamOf(I) == Team && RimHit && !Put && LivePlay();
+    bool Auto = !SeatRules[I].ForceFade && !SeatRules[I].ShotMode && TeamOf(I) == Team && RimHit && !Put && LivePlay();
     bool Under = V2::Distance(P.P, Hoop) <= T.Under;
     // Catching on the way down can carry the rebounder inside before
     // the next legal action. Use only the existing airborne stride.
@@ -180,6 +181,13 @@ void FMatch::Secure(int I)
     P.Pose = "Rebound_Catch";
     P.PoseTime = .5f;
     Event(TEXT("REBOUND"), I);
+    // Gain transfers control to the rebounder. A user should keep the
+    // possession unless there is a clean dunk both now and after landing.
+    if (Auto && HumanControlled(I))
+    {
+        P.PutbackDunk=MayDunk(I) && Open(I) && InsideSeatPlant(I,P.P);
+        return;
+    }
     if (Auto)
     {
         // On a loose pickup there was no rebound jump or landing lock.
@@ -193,15 +201,90 @@ void FMatch::Secure(int I)
             P.BoardCarry=true;
             P.Lock=FMath::Max(P.Lock,float(StopTime(I,SpeedMps)));
         }
-        ++Audit.Automatic;
-        Put = true;
-        P.Finish = EFinish::Putback;
-        FinishHistory.Record("Putback");
-        P.Lay = UE_SMALL_NUMBER;
-        P.Committed = true;
-        P.PressD = V2::Distance(P.P, Rim(Team));
-        P.Lean = (Rim(Team) - P.P).GetSafeNormal();
-        P.TravelM = FMath::Max(0.f, P.PressD - .6f);
-        Event(TEXT("PUTBACK"), I);
+        if (!Basics && PlayerCount()==6) P.ReadBoard=true;
+        else StartPutback(I);
     }
+}
+
+void FMatch::StartPutback(int I)
+{
+    auto& P=A[I];
+    ++Audit.Automatic;
+    Put=true;
+    P.Finish=EFinish::Putback;
+    FinishHistory.Record("Putback");
+    P.Lay=UE_SMALL_NUMBER;
+    P.Committed=true;
+    P.PressD=V2::Distance(P.P,Rim(Team));
+    P.Lean=(Rim(Team)-P.P).GetSafeNormal();
+    P.TravelM=FMath::Max(0.f,P.PressD-.6f);
+    Event(TEXT("PUTBACK"), I);
+}
+
+// One tactical read from the normal delayed view. A declined putback
+// returns to ordinary offense, including the usual shot-clock decisions.
+bool FMatch::SecondEffort(int I,const FMatch& View,FCommands& C)
+{
+    using namespace HoopsAI;
+    auto& P=A[I];
+    if (!P.ReadBoard || Phase!=EPlay::Carry || Owner!=I || HumanControlled(I)) return false;
+    if (!P.Free() || !View.A[I].Free()) return true;
+    P.ReadBoard=false;
+    if (P.Stun || P.Broken || View.Owner!=I || View.Phase!=EPlay::Carry ||
+        V2::Distance(P.P,Rim(Team))>T.Under || SeatRules[I].ForceFade || SeatRules[I].ShotMode)
+        return false;
+    const auto& D=View.Data[I];
+    const bool NeedThree=LastTrip(View) && Score[1-Team]-Score[Team]==T.Outside;
+    if (!NeedThree && View.Open(I))
+    {
+        C.BoardAction=View.MayDunk(I) && View.InsideSeatPlant(I,P.P) ? EBoardAction::Dunk : EBoardAction::Lay;
+        return true;
+    }
+    int Crowd=0;
+    float Wall=0;
+    for (int J:View.Opponents(I))
+    {
+        const auto& Q=View.A[J];
+        if (Q.Down || Q.Stun || Q.Broken || Q.LaidOutByScreen() ||
+            V2::Distance(Q.P,View.A[I].P)>T.HandRange) continue;
+        ++Crowd;
+        if (View.Facing(Q,View.A[I].P) && (Q.Air || CanChallenge(View,J)))
+            Wall=FMath::Max(Wall,float(View.Data[J].Block));
+    }
+    const bool Strong=D.Finish>=75 && .7f*D.Finish+.3f*D.Power>=Wall-5;
+    const bool Force=Deadline(View)<=T.Shot.DesperationBelowS;
+    if (NeedThree || !Strong || Crowd>=2)
+    {
+        const FPlanRead Read(View,I);
+        FDelivery Best;
+        for (int J:View.Teammates(I))
+        {
+            const auto Feed=Read.DeliveryTo(J);
+            if (Feed.Receiver!=J || !Feed.ExchangeLane || Feed.Unsafe || Feed.Risk>T.Pass.MaxRisk ||
+                Feed.Flight+T.Decision.ReleaseMarginS>=Deadline(View)) continue;
+            const bool Three=Feed.KickEV>0 || Feed.OpenPoints==T.Outside;
+            if (!Three && (NeedThree || Force || !Feed.Open || Feed.Value<=0)) continue;
+            if (Best.Receiver<0 || Three>(Best.KickEV>0 || Best.OpenPoints==T.Outside) ||
+                (Three==(Best.KickEV>0 || Best.OpenPoints==T.Outside) && Feed.Value>Best.Value))
+                Best=Feed;
+        }
+        if (Best.Receiver>=0)
+        {
+            C.Pass=true;
+            C.PassTarget=Best.Receiver;
+            C.Move=(Best.End-P.P).GetSafeNormal();
+            return true;
+        }
+    }
+    if (NeedThree) return false;
+    if (Force || !Crowd || (Strong && Crowd==1))
+        C.BoardAction=EBoardAction::Lay;
+    else
+    {
+        const int Mark=PumpMark(View);
+        if (Mark<0 || !CanChallenge(View,Mark) || Tired(View,Mark) ||
+            Deadline(View)<=T.FakeTime+T.Shot.DesperationBelowS) return false;
+        C.BoardAction=EBoardAction::Fake;
+    }
+    return true;
 }

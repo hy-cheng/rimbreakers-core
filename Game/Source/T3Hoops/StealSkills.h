@@ -37,7 +37,7 @@ inline bool InReach(const FMatch& M,int I,V2 Pocket,bool Wide=false)
         Wide ? M.T.StealRange : M.T.StealRange-.15;
     const auto& P=M.A[I];
     const V2 To=Pocket-P.P;
-    return To.Size()<=Reach+Hands && (P.Face|To)>=0;
+    return To.Size()<=(Reach+Hands)*(1.f+M.SeatRules[I].StealPower) && (P.Face|To)>=0;
 }
 
 // One draw per paid activation, independent of previews, frame rate and dribble rolls.

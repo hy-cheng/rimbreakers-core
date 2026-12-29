@@ -417,12 +417,28 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
 // rim through an outlet or a beaten pickup. Only a stop ends the assignment.
 bool ReadRetreat(const FMatch &G, const FMatch &M, FTrioCall &Call)
 {
-    if (M.Id <= 1 || Call.PickupUntil >= 0) return false;
+    if (Call.PickupUntil >= 0) return false;
     const bool Carry = M.Phase == EPlay::Carry;
     const bool Flight = M.Phase == EPlay::Pass || M.Phase == EPlay::Inbound;
     const auto &H = M.A[M.Owner];
     const V2 Rim = M.Rim(M.Team);
     const double Range = Gap(H.P, Rim);
+    // The opening catch can turn into a break too. Don't leave all three
+    // defenders level at midcourt while the handler builds speed.
+    if (M.Id<=1 && !Call.Retreating)
+    {
+        if (!Carry || M.Basics || M.DefenseRules.TurboLockdown || M.InFrontcourt(H.P) ||
+            (H.Velocity|Unit(Rim-H.P))<M.T.DriveSpeed) return false;
+        // After the defense has matched up, keep the normal middle pickup.
+        // A sprint up the outside lane still needs a safety behind it.
+        if (M.Live-Call.Started>.8f)
+        {
+            const V2 Projected=H.P+H.Velocity*M.T.Decision.MinHoldS;
+            if (!H.Sprinting || H.Velocity.Size()<=M.Speed(M.Owner) ||
+                FMath::Abs(Projected.Y)<M.T.Defense.CushionM ||
+                FMath::Abs(Projected.Y)<FMath::Abs(H.P.Y)) return false;
+        }
+    }
     // An established half-court pick ends transition even when the passer
     // is still lifting. Keep current marks while the defense reads the pick.
     if (Call.PickAt>=0 && M.Live<Call.CoverUntil && M.InFrontcourt(H.P) &&
@@ -589,6 +605,16 @@ V2 RetreatSpot(const FMatch &M, const FTrioCall &Call, int I)
             const double Ahead=(Guard.P-Ball)|In;
             const bool ScreenedOff=Guard.Down || Guard.Stun || Guard.Broken ||
                 Ahead<=0 || Gap(Guard.P,Ball+In*Ahead)>M.DefenseRules.EnterM;
+            // Leave the nail before a baseline runner reaches the gather.
+            // Use the trip from the nail, not the remaining distance, so
+            // making progress toward the block cannot cancel the rotation.
+            const auto& Carrier=M.A[M.Owner];
+            const V2 Block=Rim-In*(B.HelpDepthM+B.MinCushionM);
+            const double LeadTime=Gap(LineSpot,Block)/M.Speed(I)+M.T.Decision.PerceptionS;
+            if (M.Phase==EPlay::Carry && ScreenedOff && FMath::Abs(In.Y)>.5 && M.InFrontcourt(Ball) &&
+                (Carrier.Velocity|Unit(Rim))>M.T.DriveSpeed &&
+                Depth-M.DunkLimits.RimAttackM<=Carrier.Velocity.Size()*LeadTime)
+                return Block;
             // Stay inside the cutter and the ball until the point guard
             // can actually see and contain the push. A trailing guard is
             // not protection even if their feet are close to the lane.
@@ -648,6 +674,7 @@ void InboundRetreat(FMatch &M)
     FTrioCall Call;
     ReadRetreat(M, M, Call);
     if (!Call.Retreating) return;
+    M.InboundRead.OutletGuard=Call.Stopper;
     for (int J : M.TeamPlayers(1 - M.Team))
         if (M.LocalTeams ? M.Cpu[J] : J != M.Selected)
             M.Formation[J] = M.Bound(RetreatSpot(M, Call, J));

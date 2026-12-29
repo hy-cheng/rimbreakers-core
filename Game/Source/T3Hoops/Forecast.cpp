@@ -269,8 +269,19 @@ static bool TimedJump(EFinish Finish)
 float FMatch::ShotTarget(int I, float RangeM) const
 {
     const auto& P=A[I];
+    if (P.Finish==EFinish::StepBack && !Ultimate && HumanControlled(I))
+        if (const auto* Step=T.StepBacks.Find(P.MoveClip)) return Step->ShotReleaseS;
     if (P.Lay || P.Finish==EFinish::StepBack || Ultimate)
         return T.Perfect;
+    if ((SeatRules[I].ShootingWindowScale || HumanGreens(I)) && P.Finish==EFinish::Jumper)
+    {
+        const float Range=RangeM>=0 ? RangeM : float(V2::Distance(P.P,Rim(TeamOf(I))));
+        if (BeyondThree(Range,P.P.Y))
+        {
+            const float Difficulty=FMath::Clamp((75.f-ZoneRating(I,Range,P.P.Y,false))/40.f,0.f,1.f);
+            if (Difficulty>0) return T.Perfect+P.PostTurnS-.12f*Difficulty;
+        }
+    }
     // Match the two-handed Push tier in skillForm.ts. Stretch the gather
     // and meter together without widening the timing tolerance.
     if (P.Finish==EFinish::Jumper && Data[I].Range<50)
@@ -356,7 +367,7 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     // must not give every shooter another 75 cm of penalty-free range.
     const float DeepStart = FMath::Min(T.Arc, ThreeLine());
     G.Deep = Ultimate ? T.Deep * FMath::Max(0.f,Range-T.Arc) :
-        T.Deep * D.Ratings().DeepScale() * FMath::Max(0.f,Range-DeepStart);
+        T.Deep * D.Ratings().DeepScale() * FMath::Max(0.f,Range-DeepStart-((Lay || Dunk) ? 0.f : SeatRules[I].DeepExtraM));
     float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Abs(To.GetSafeNormal().X)));
     G.Bank = (!Lay && !Fade && D.ReplacesMove == "Jumper:Bank" && Range >= S.ShotBankDistanceM[0] &&
                        Range <= S.ShotBankDistanceM[1] && Angle >= S.ShotBankAngleDeg[0] &&
@@ -376,6 +387,17 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
     if (Penalty > 0 && ShotOpenness::Assist(*this,I)==ShotOpenness::EAssist::Human) Penalty*=.75f;
+    if (Lay && !Ultimate)
+    {
+        const auto& Rules=SeatRules[I];
+        if (Rules.ShotMode==2) Chance+=Rules.ShotPower;
+        if (Rules.ShotMode==1 || Rules.ShotMode==3)
+            Penalty=FMath::Max(0.f,Penalty-Rules.ShotPower);
+    }
+    if (!Ultimate && !Dunk && (Lay || Range<=T.Close)) Chance+=SeatRules[I].CloseBonus;
+    if (!Ultimate && SeatRules[I].ShotMode==5 && A[I].DirectionLocked && Finish==EFinish::Jumper)
+        Chance+=SeatRules[I].ShotPower;
+    if (Fade && !Ultimate) Chance+=SeatRules[I].FadeBonus;
     if (Read.WideOpen) Chance+=ShotOpenness::WideOpenPct;
     G.Pct = FMath::Clamp(Chance - Penalty, T.MinMake, Lay ? S.ShotLayMaxPct : T.MaxMake);
     // Apply after timing and rating bonuses so even a perfect release needs
@@ -523,7 +545,8 @@ float FMatch::OrdinaryOpen(const FHooper& P) const
 
 float FMatch::OrdinaryReach(int J) const
 {
-    return T.Reach+OrdinaryExtraReach()+T.BlockScale*Data[J].Block+T.BlockPowerScale*Data[J].Power+FrameMods(A[J].ForwardRig).BlockReachM;
+    const float Reach=T.Reach+OrdinaryExtraReach()+T.BlockScale*Data[J].Block+T.BlockPowerScale*Data[J].Power+FrameMods(A[J].ForwardRig).BlockReachM;
+    return Reach*(1.f+SeatRules[J].BlockPower);
 }
 
 float FMatch::ContestShortfall(int Defender,float Raw) const

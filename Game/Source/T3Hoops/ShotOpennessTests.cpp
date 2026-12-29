@@ -143,3 +143,143 @@ bool FShotOpennessTest::RunTest(const FString&)
         FMath::IsNearlyEqual(Plain.Pct-Good.Pct,GreenPct,.01f) && FMath::IsNearlyEqual(Good.Pct-Red.Pct,RedPct,.01f));
     return true;
 }
+
+CORE_TEST(FShoulderContestTest, "T3.Rules.ShoulderContest")
+bool FShoulderContestTest::RunTest(const FString&)
+{
+    using namespace ShotOpenness;
+    auto M=OpenCourt();
+    const V2 At=M.Rim(0)-V2(2,0);
+    M.A[0].P=M.A[0].Prev=At;
+    auto& Q=M.A[3];
+    auto& D=M.Data[3];
+    const auto Credit=[&](int Inches,int Block,int Help,double Gap,double Degrees,bool Jump)
+    {
+        D.Hidden.CourtInches=Inches;
+        D.Block=Block;
+        D.Hidden.RimHelp=Help;
+        Mark(M,3,Gap);
+        Q.Prev=Q.P;
+        Q.Face=Q.Face.GetRotated(Degrees);
+        Q.NormalJump=Jump;
+        Q.Air=Jump ? 12.f/60 : 0;
+        Q.Palm=Jump ? 0 : .35f;
+        return Contest(M,0,3,At,EFinish::Lay);
+    };
+    for (bool Jump:{false,true})
+    {
+        const float Guard=Credit(71,90,90,1.9,0,Jump);
+        const float Wing=Credit(76,90,90,1.9,0,Jump);
+        const float Big=Credit(81,90,90,1.9,0,Jump);
+        TestTrue("Each taller tier covers more ground",Guard<Wing && Wing<Big);
+        TestTrue("No coverage beyond the wide-open line",Credit(81,95,95,3.01,0,Jump)==0);
+        for (int Side:{-1,1})
+        {
+            // Val crossing the jumping helper's shoulder at the baseline.
+            const float Small=Credit(71,58,42,.54,74*Side,Jump);
+            const float Tall=Credit(81,58,42,.54,74*Side,Jump);
+            const float Anchor=Credit(81,92,99,.54,74*Side,Jump);
+            TestTrue("Size and defensive ability both matter",0<Small && Small<Tall && Tall<Anchor);
+            TestFalse("Shoulder credit does not grant a blind block",M.CanSeeShooter(Q));
+            const float AtLimit=Credit(71,58,42,.54,60*Side,Jump);
+            TestTrue("No cliff at sixty degrees",AtLimit>.99f &&
+                FMath::Abs(AtLimit-Credit(71,58,42,.54,61*Side,Jump))<.05f);
+            TestTrue("No credit facing away",Credit(81,92,99,.54,95*Side,Jump)==0);
+        }
+    }
+    Credit(81,92,99,.54,74,true);
+    Q.Air=M.AirTime(Q)-1.f/60;
+    TestEqual("A spent jump earns no shoulder credit",Contest(M,0,3,At,EFinish::Lay),0.f);
+    Q.Air=0;
+    TestEqual("Hands down earn no shoulder credit",Contest(M,0,3,At,EFinish::Lay),0.f);
+    Q.Palm=.35f;
+    Q.Down=.25f;
+    TestEqual("A fallen player cannot contest",Contest(M,0,3,At,EFinish::Lay),0.f);
+    return true;
+}
+
+CORE_TEST(FGatherContactTest, "T3.Rules.RimAttack.GatherContact")
+bool FGatherContactTest::RunTest(const FString&)
+{
+    constexpr float Dt=1.f/60;
+    for (int Human:{-1,0})
+    for (int Side:{-1,1})
+    {
+        auto M=OpenCourt();
+        M.Human=Human;
+        M.Selected=M.Owner;
+        M.Data[0].Finish=90;
+        M.Data[0].Style.Dunk=100;
+        M.Data[0].Vertical=70;
+        M.A[0].VerticalM=M.Data[0].VerticalBonusM();
+        auto& H=M.A[0];
+        const V2 Dir=V2(.5,.8660254*Side).GetSafeNormal();
+        M.Ball=H.P=H.Prev=M.Rim(0)-Dir*2.47;
+        H.Face=Dir;
+        H.Velocity=Dir*6.4;
+        H.Fuel=M.T.MaxTurbo;
+        M.Z=M.T.Hand;
+        FCommands C;
+        C.Turbo=C.Shoot=true;
+        C.Move=Dir;
+        auto& D=M.A[3];
+        D.P=D.Prev=H.P+Dir*(M.T.Gap+.02);
+        D.Face=-Dir;
+        D.Palm=.35f;
+        const auto Kind=M.Choose(0,C);
+        TestTrue("A running dunk is available before contact",Kind==EFinish::Auto || Kind==EFinish::Power);
+        auto Clean=M;
+        Clean.A[3].P=Clean.A[3].Prev=H.P+V2(-Dir.Y,Dir.X)*1.6;
+        auto Brush=M;
+        Brush.A[3].P=Brush.A[3].Prev=H.P+Dir*.35+V2(-Dir.Y,Dir.X)*(M.T.Gap-.01);
+        // The runner spends almost all of this tick at full speed before
+        // hitting the defender. His exit velocity still has to be zero.
+        auto Late=M;
+        Late.A[3].P=Late.A[3].Prev=H.P+Dir*(M.T.Gap+.10);
+        Late.HandleShot(0,C,Dt);
+        TestTrue("Trailing fraction of the step cannot restore a sprint",
+            Late.A[0].GatherDefender==3 && Late.A[0].RunIn.IsNearlyZero());
+        // The helper takes away rimward speed at an angle even though
+        // the runner is still moving quickly down the baseline.
+        auto Angle=M;
+        auto& Help=Angle.A[3];
+        Help.P=Help.Prev=H.P+Dir*(.6*M.T.Gap+.03)+V2(-Dir.Y,Dir.X)*(.8*M.T.Gap);
+        Help.Face=(H.P-Help.P).GetSafeNormal();
+        Angle.HandleShot(0,C,Dt);
+        TestTrue("A hard angled stop also disrupts takeoff",
+            Angle.A[0].GatherDefender==3 && Angle.A[0].Finish==EFinish::Lay &&
+            (Angle.A[0].RunIn|Dir)>M.T.DriveSpeed);
+        for (int Tick=0;Tick<12;++Tick)
+        {
+            C.Shoot=Tick==0;
+            if (Clean.Phase==EPlay::Carry) Clean.HandleShot(0,C,Dt);
+            if (Brush.Phase==EPlay::Carry) Brush.HandleShot(0,C,Dt);
+            if (M.Phase==EPlay::Carry && !H.Lay) M.HandleShot(0,C,Dt);
+        }
+        TestTrue("Clear takeoff and glancing brush keep the dunk",
+            Clean.Phase==EPlay::Dunk && Brush.Phase==EPlay::Dunk);
+        TestTrue("A square hit preserves the defender",!D.Down && !D.Stun && !D.Bowl.StumbleSpan);
+        TestTrue("The hit spends the run-up and converts to a layup",
+            H.Lay>0 && H.Finish==EFinish::Lay && H.RunIn.Size()<M.T.DriveSpeed);
+        if (!H.Lay) continue;
+        const auto Near=ShotOpenness::Read(M,0,H.P,EFinish::Lay);
+        TestTrue("One defender counts once",Near.Contesters==1 && Near.Team<=1.f);
+        D.Face=Dir;
+        D.Palm=0;
+        const auto Across=ShotOpenness::Read(M,0,H.P,EFinish::Lay);
+        TestTrue("Body contact survives the change of angle",
+            Across.Defender==3 && Across.Band==ShotOpenness::EBand::Contested);
+        auto Cancelled=H;
+        Cancelled.Cancel();
+        TestTrue("Cancelling the gather clears the defender",Cancelled.GatherDefender<0);
+        for (int Tick=0;Tick<90 && M.Phase==EPlay::Carry;++Tick) M.HandleShot(0,C,Dt);
+        TestTrue("Release remains a contested layup",M.Phase==EPlay::Shot && M.Scoop && M.Contested);
+        TestTrue("Release clears the gather",H.GatherDefender<0);
+        // The finish can carry the shooter past the original defender.
+        // Start the following attempt in open space.
+        D.P=D.Prev=H.P-Dir*5;
+        H.Lay=Dt;
+        TestEqual("Next attempt does not inherit the contact",ShotOpenness::Read(M,0,H.P,EFinish::Lay).Team,0.f);
+    }
+    return true;
+}

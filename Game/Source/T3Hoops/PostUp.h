@@ -5,6 +5,7 @@ struct FPostState
 {
     // Packed flags keep the inline match and the Age offset unchanged.
     bool Active:1=false, Armed:1=false, Drop:1=false, Hook:1=false;
+    bool ShoveRolled:1=false;
     bool PivotOut:1=false; // Backdown handed off to a pressure reaction.
     enum class EStyle : uint8 { Base, Bump, Power, Under, Baseline, Middle, Pump, DropL, DropR };
     EStyle Style=EStyle::Base;

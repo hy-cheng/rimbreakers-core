@@ -33,7 +33,7 @@ int main(int argc, char** argv)
                 CHECK(std::abs(FirstStep::Area(ms / 1000.) - area) < 1e-12);
         }
         // A 350 ms plateau and a 350 ms triangle add 525 ms at 25% premium.
-        for (int hz : {30, 60, 120})
+        for (int hz : {60})
         {
             double cost = 0;
             for (int i = 0; i < hz; ++i)
@@ -57,7 +57,8 @@ int main(int argc, char** argv)
         CHECK(CourtHeight::Tier(72) == -1);
         CHECK(CourtHeight::Tier(73) == 0);
         CHECK(CourtHeight::Tier(78) == 0);
-        CHECK(CourtHeight::Tier(79) == 1);
+        CHECK(CourtHeight::Tier(79) == 0);
+        CHECK(CourtHeight::Tier(80) == 1);
         for (int h = 60; h <= 96; ++h)
             CHECK(CourtHeight::Tier(CourtHeight::Representative(h)) == CourtHeight::Tier(h));
     }

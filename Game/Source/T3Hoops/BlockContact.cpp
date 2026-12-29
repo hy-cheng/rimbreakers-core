@@ -229,7 +229,7 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
     const V2 Side(Trial.Face.Y,-Trial.Face.X);
     const bool Left=((V2(Nominal)-Trial.P)|Side)>0;
     const float Lift=FMath::Clamp(float(Nominal.Z-Standing),AirHeight(Trial),
-        T.JumpLift*FMath::Max(1.f,Boost.LiftScale));
+        (T.JumpLift+P.VerticalM)*FMath::Max(1.f,Boost.LiftScale));
     const bool High=Boost.Late && (Counter || !AtRelease || From.Z>3.65 || Nominal.Z>3.95);
     if (High)
     {
@@ -289,6 +289,14 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
             Bend=FMath::Min(Bend,2*BallRadius+.15*Skill+Tight*FMath::Min(.4,Bonus));
         }
     }
+    if (!Counter && !Boost.Late && OrdinaryBlock(Trial))
+    {
+        // Vertical locates the palm. Block controls how far off centre the
+        // defender can still turn a contest into a swat, including scoops.
+        const double Control=FMath::Clamp((Kit.Block-30.)/65.,0.,1.);
+        Bend=FMath::Min(Bend,.35+.30*Control);
+        if (Nominal.Z-Hit.Point.Z>.245+.165*Control) return false;
+    }
     if ((V2(Hit.Point-From)|(Goal-Ball))<-.02 || From.Z>Hit.Point.Z+BallRadius ||
         FVector::Distance(Hit.Point,Nominal)>Bend-DelayPenalty) return false;
     Hit.Gap=Gap;
@@ -332,10 +340,16 @@ bool FBlockContact::FitPalm(const FMatch& Game,const FHooper& P,FVector Target,f
     // A rim defender can fold the elbow for a low scoop and reach across
     // the shoulder. Limit both adjustments before checking the untouched arc.
     const float Control=float(FMath::Max(0.,2*RimProtection::Technique(Game,Player)-1.));
-    if (Height<0) PalmOffsetM=FMath::Max(Height,-.22f*Control);
-    if (Control>0 && !P.TurboExhausted() && !Game.BlockLoad(P))
+    // A high jumper can meet a low finish on the way up instead of
+    // overshooting it. Use the predicted contact age, including windup.
+    const bool Fresh=!P.TurboExhausted() && !Game.BlockLoad(P);
+    const float ApexError=FMath::Abs(Game.BlockAge(P)-Game.T.Jump*.5f);
+    const float Timing=FMath::Clamp(1.f-ApexError/.035f,0.f,1.f);
+    const float TimedLift=Fresh && Height<0 ? Timing*FMath::Clamp(P.VerticalM/.45f,0.f,1.f) : 0.f;
+    if (Height<0) PalmOffsetM=FMath::Max(Height,-FMath::Max(.22f*Control,.52f*TimedLift));
+    if (Fresh && (Control>0 || TimedLift>0))
     {
-        PalmLean=V2(Target-Palm(Game,P)).GetClampedToMaxSize(.14*Control);
+        PalmLean=V2(Target-Palm(Game,P)).GetClampedToMaxSize(.14*Control+.075f*TimedLift);
         PalmOffsetM-=float(.65*PalmLean.SizeSquared());
     }
     return FVector::Distance(Palm(Game,P),Target)<=RimProtection::PalmAllowance(Game,Player)-LateM;

@@ -115,6 +115,18 @@ bool FMatch::ResolveDrive(int I,int J,V2 Dir,float SpeedMps)
     const bool Carry=I==Owner && Phase==EPlay::Carry && !P.Committed && !P.Lay &&
         !P.Hold && !P.Post.Active && !P.Throw.Left;
     if (Carry && B.Resolved) return false;
+    // Starting a layup isn't a power move. Keep the grounded sweep and
+    // allow the defender to challenge the release instead of stunning them.
+    if (TeamSize==3 && I==Owner && P.Lay && !Ultimate && !P.Post.Drop)
+    {
+        if (P.Bowl.SlowLeft<=0)
+        {
+            P.Bowl.Keep=BowlRules.WeakKeep;
+            P.Bowl.SlowLeft=BowlRules.SlowS;
+            P.Bowl.CarryMps=FMath::Max(double(SpeedMps),P.Velocity.Size())*P.Bowl.Keep;
+        }
+        return false;
+    }
     // Observe resolved carrier impacts before the collision cancels stance and
     // velocity. Probes, cutters and the launch of a finish are not dribbles.
     if (Harness && Audit.Tracking && Carry)
@@ -122,7 +134,14 @@ bool FMatch::ResolveDrive(int I,int J,V2 Dir,float SpeedMps)
             Id,Live,I,J,Q.Velocity.Size(),Q.Stance>0,Facing(Q,P.P),Q.Velocity.Size()<=DefenseRules.SetSpeedMps,
             IsContained(I),P.CrossAge>0 || P.Extra>0);
     const auto& R=BowlRules;
-    if (!Carry || (Data[I].Power-Data[J].Power>=R.BowlPowerGap && SpeedMps>=R.BowlClosingMps &&
+    // A square guard owns the chest line even when the handler is too
+    // fast for slow-dribble containment. A cut past the hip stays live.
+    const V2 Contact=(Q.P-P.P).GetSafeNormal();
+    const bool Square=Carry && TeamSize==3 && !P.CrossAge && !P.Extra &&
+        ThreatState.Move!=TripleThreat::EMove::BlowBy && Q.Free() && !Q.Broken &&
+        Q.Stance>=2.f/60 && (Q.Face|Contact)<-.8 && (Dir|Contact)>.65 &&
+        (Contact|(Rim(Team)-P.P).GetSafeNormal())>.7;
+    if (!Carry || (!Square && Data[I].Power-Data[J].Power>=R.BowlPowerGap && SpeedMps>=R.BowlClosingMps &&
         !IsLockedDown(J)))
     {
         BowlThrough(I,J,Dir,SpeedMps);
@@ -131,7 +150,7 @@ bool FMatch::ResolveDrive(int I,int J,V2 Dir,float SpeedMps)
     B.Resolved=true;
     FRandomStream Roll(HashCombineFast(HashCombineFast(Audit.Seed,Id),HashCombineFast(J,++B.Drives)));
     const float ShoulderRoll=Roll.FRand();
-    if (ShoulderRoll<DriveChance(I,J))
+    if (!Square && ShoulderRoll<DriveChance(I,J))
     {
         // Turn around the near shoulder at the incoming speed, never through the body.
         B.Shoulder=(Dir^(P.P-Q.P))<0 ? -1.f : 1.f;
@@ -174,6 +193,7 @@ void FMatch::BowlThrough(int I,int J,V2 Dir,float SpeedMps)
     Q.Velocity={};
     Q.Lock=Q.Stun=Q.Bowl.StumbleSpan=FMath::Clamp(Span,R.MinStumbleS,Weak ? R.WeakStumbleS : R.MaxStumbleS);
     Q.Bowl.BowledBy=I;
+    Q.Bowl.PostPush=false;
     Q.Bowl.PushLeft=R.PushS;
     V2 Side(-Dir.Y,Dir.X);
     if (((Q.P-P.P)|Side)<0) Side=-Side;
@@ -193,5 +213,16 @@ void FMatch::BowlStep(int I,float Dt)
     B.PushLeft=FMath::Max(0.f,Before-Dt);
     const float Portion=(FMath::Square(Before)-FMath::Square(B.PushLeft))/FMath::Square(BowlRules.PushS);
     const V2 Delta=B.Travel*Portion;
+    if (B.PostPush)
+    {
+        // A rotating helper may enter the lane after the shove was accepted.
+        for (int J:Players())
+            if (J!=I && J!=B.BowledBy && ((A[J].P-A[I].P)|Delta)>0 &&
+                V2::Distance(A[I].P+Delta,A[J].P)<T.Body)
+            {
+                B.PushLeft=0;
+                return;
+            }
+    }
     MoveBy(I,Delta,Delta.Size());
 }

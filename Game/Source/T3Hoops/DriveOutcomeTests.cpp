@@ -83,7 +83,13 @@ bool FDriveRecoveryTest::RunTest(const FString&)
     const float Base=M.HandleLossPct(0);
     TestTrue(TEXT("Clean crossover has lower risk"),DribbleRead::CrossLossPct(M,0)<Base);
     H.GuardState.Pressured=true;
-    TestTrue(TEXT("Active containment retains the risk"),DribbleRead::CrossLossPct(M,0)>=Base);
+    TestTrue(TEXT("Past pressure alone cannot penalize a free crossover"),DribbleRead::CrossLossPct(M,0)<Base);
+    auto Pressed=M;
+    Pressed.A[0].P={};
+    Pressed.A[3].P={.9,0};
+    Pressed.A[3].Face={-1,0};
+    Pressed.A[3].Stance=Pressed.T.PlantTime;
+    TestTrue(TEXT("Active containment retains the risk"),Pressed.IsContained(0) && DribbleRead::CrossLossPct(Pressed,0)>=Base);
     H.GuardState.Pressured=false;
     H.TargetMark=3;
     TestEqual(TEXT("Low-handle guard forcing a move"),DribbleRead::CrossLossPct(M,0),Base);

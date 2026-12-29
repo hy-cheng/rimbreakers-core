@@ -107,7 +107,7 @@ bool FMatch::AnswersTell(int I) const
 {
     // Manual windups resist ordinary reaches, but a charged defensive
     // Ultimate can still answer them using the usual matchup rules.
-    if (IsPlayer(Owner) && ShotSetup[Owner]) return false;
+    if (IsPlayer(Owner) && (ShotSetup[Owner] || Data[Owner].UltimatePrimary=="ProtectedDunk")) return false;
     const auto& Answers=Data[I].UltimateAnswers;
     if (Answers.IsEmpty()) return true;
     TArray<FString> Allowed;
@@ -301,7 +301,7 @@ bool FMatch::CanUltimate(int I, V2 Move) const
                 return UltimateTracks::FadeFits(*this,I,P.P,Hoop);
             return !PassUltimate(K) || UltimatePartner(I,Move)>=0;
         }
-        if (K=="ShootingStar" || K=="Tornado" || K=="ApexThree") return true;
+        if (K=="ProtectedDunk" || K=="ShootingStar" || K=="Tornado" || K=="ApexThree") return true;
         if (K=="PartnerMonsterDunk" || K=="BlindGlassLob") return UltimatePartner(I,Move)>=0;
         if(K=="UpAndUnder" || K=="BreakawaySwing" || K=="PivotSpinDunk")
         {
@@ -537,7 +537,7 @@ bool FMatch::Commit(int I, V2 Move)
         if (D.UltimatePrimary=="DoubleSpinFade") AdvanceFinish(0);
         // A manual pickup carries the last stride. Authored root tracks
         // and the approach dribble already move the carrier themselves.
-        if (HumanControlled(I) && !RunningToDunk() && P.FinishClip.IsNone() &&
+        if ((HumanControlled(I) || Kind=="ProtectedDunk") && !RunningToDunk() && P.FinishClip.IsNone() &&
             Kind!="PivotSpinDunk" && Kind!="DoubleSpinFade")
             P.Velocity=Entry;
         if (!RunningToDunk())
@@ -783,7 +783,7 @@ bool FMatch::UltimateNear(int I, double R) const
 
 bool FMatch::UltimateDunks(const FString& Kind)
 {
-    return Kind=="ShootingStar" || Kind=="Tornado" || Kind=="BlindGlassLob" || Kind=="SplitLaser" || Kind=="UpAndUnder" ||
+    return Kind=="ProtectedDunk" || Kind=="ShootingStar" || Kind=="Tornado" || Kind=="BlindGlassLob" || Kind=="SplitLaser" || Kind=="UpAndUnder" ||
         Kind=="BreakawaySwing" || Kind=="ShammgodDunk" || Kind=="PivotSpinDunk" || Kind=="PartnerMonsterDunk" || Kind=="VerticalMonsterDunk";
 }
 // Publish the actual gather clock on the first tell frame. Tracks, passes
@@ -851,6 +851,12 @@ void FMatch::ReleaseUltimate()
     }
     Phase = UltimateDunks(K) ? EPlay::Dunk : EPlay::Shot;
     Duration = D.UltimateFlightS;
+    if (K=="ProtectedDunk")
+    {
+        A[Owner].Finish=EFinish::Power;
+        A[Owner].TargetMark=INDEX_NONE;
+        Plugins.Seat(Owner,[&](FMatchPlugin& Plugin) { Plugin.DunkLaunch(*this,Owner); });
+    }
     if (K=="ShootingStar" || K=="Tornado")
     {
         A[Owner].Finish=EFinish::Power;

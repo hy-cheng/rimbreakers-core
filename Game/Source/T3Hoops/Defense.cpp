@@ -53,7 +53,6 @@ void FLockdownRules::Load()
     GConfig->GetArray(Section,TEXT("ScoutedDriver"),Drivers,GGameIni);
     ScoutedDrivers.Reset();
     for (const FString& Id:Drivers) ScoutedDrivers.Add(FName(*Id));
-    GConfig->GetFloat(Section,TEXT("ExitM"),ExitM,GGameIni);
     GConfig->GetFloat(Section,TEXT("EngageM"),EngageM,GGameIni);
     GConfig->GetFloat(Section,TEXT("SpotM"),SpotM,GGameIni);
     float ReachMarginM=.27f;
@@ -143,14 +142,14 @@ int FMatch::ContainingDefender(int H) const
     const bool Slow=P.Velocity.Size()<=R.SetSpeedMps || (!Take.IsNone() &&
         (Take==R.Cutoff_Decel || Take==R.Cutoff_Decel_L || Take==R.BallProtect_L || Take==R.BallProtect_R)) ||
         (P.PoseTime && (P.Pose==R.Cutoff_Decel || P.Pose==R.BallProtect_L || P.Pose==R.BallProtect_R));
+    // HeldHandler/HeldDefender track event edges, never extra reach or grip.
+    if (!Slow) return -1;
     for (int D : RivalOrder(H))
     {
         const auto& Q=A[D];
         const V2 Gap=Q.P-P.P;
-        const bool Held=HeldHandler==H && HeldDefender==D;
         if (Q.GuardState.RunTarget<0 && CanSprint(D) && GuardReady(Q) && Q.Stance && Facing(Q,P.P) && (Gap|In)>0 &&
-            FMath::Abs(Gap^In)<=R.LaneM && Gap.Size()<=(Held ? R.ExitM : R.EnterM) &&
-            (Held || Slow)) return D;
+            FMath::Abs(Gap^In)<=R.LaneM && Gap.Size()<=R.EnterM) return D;
     }
     return -1;
 }
@@ -227,7 +226,7 @@ void FMatch::AssistLockdown(int D,FCommands& C,bool HumanInput)
         const bool Danger=Gap<=R.EnterM && (C.Palm || (Rim(Team)-H.P).Size()<=DunkLimits.RimAttackM);
         const bool FinalStop=Danger && (Time<=T.Possession);
         const float Reserve=TurboCapacity(D)*(Danger || Clock<=2.f ? .08f : .20f);
-        const bool Holding=G.Handler==Owner || Pursuing || (HeldDefender==D && HeldHandler==Owner);
+        const bool Holding=G.Handler==Owner || Pursuing || ContainingDefender(Owner)==D;
         const float Start=Holding ? 0.f : R.DrainPerS*(Danger ? R.LockReserveS : R.LockBankS) +
             (Gap>R.EnterM ? R.CloseoutCost : 0.f);
         if (!FinalStop && P.Fuel<Reserve+Start)
@@ -241,7 +240,8 @@ void FMatch::AssistLockdown(int D,FCommands& C,bool HumanInput)
             return;
         }
     }
-    const bool Wants=C.Turbo && (HumanInput || C.Stance) && !Away && Gap<=R.EngageM;
+    if (!DefenseRules.TurboLockdown && C.Stance) C.Turbo=false;
+    const bool Wants=DefenseRules.TurboLockdown && C.Turbo && (HumanInput || C.Stance) && !Away && Gap<=R.EngageM;
     const bool Manual=C.Stance && !C.Turbo && P.Mark==Owner && !Away && Gap<=R.EngageM;
     const V2 Spot=LockdownSpot(D);
     const double Lag=FMath::Abs((Spot-P.P)^In);
@@ -452,13 +452,37 @@ V2 FMatch::AngleDrive(int H,V2 Desired)
         const V2 Gap=A[D].P-A[H].P;
         const auto& B=A[D].Bowl;
         const bool Sealed=B.Driver==H && B.DriveId==Id && B.Resolved && !B.Shoulder && GuardReady(A[D]);
+        // A live inside shoulder can guide a sprint, but can't pull a
+        // player back once beaten. Preserve the chosen lateral exit.
+        if (!Sealed && TeamSize==3 && A[H].Sprinting && !A[H].CrossAge && !A[H].Extra &&
+            ThreatState.Move!=TripleThreat::EMove::BlowBy && A[D].Stance && GuardReady(A[D]) &&
+            (Gap|In)>0 && Gap.Size()<DefenseRules.EnterM && Facing(A[D],A[H].P) &&
+            !IsLockedDown(D) && (Desired|Gap)>0)
+        {
+            const double Cover=FMath::Clamp((Gap|In)/DefenseRules.LaneM,0.,1.);
+            const double Into=Desired|Gap.GetSafeNormal();
+            return Desired-In*FMath::Min(Toward,Into*Cover*DefenseRules.Redirect);
+        }
         if ((!IsLockedDown(D) && !Sealed) || Gap.Size()>DefenseRules.EnterM || (Gap|In)<=0 ||
             FMath::Abs(Gap^In)>DefenseRules.LaneM) continue;
         const V2 Across=Desired-In*Toward;
         const V2 Out=AngleDirection(H);
+        // Don't turn straight Turbo input into an automatic cut. The
+        // guard must still own the lane and face the oncoming sprint.
+        if (Sealed && TeamSize==3 && A[H].Sprinting && Facing(A[D],A[H].P) &&
+            (A[D].GuardState.SealLeft>0 || A[D].Stance) &&
+            (Desired.GetSafeNormal()|Gap.GetSafeNormal())>.95) return Across;
         if (Sealed) return Out*FMath::Clamp((Across|Out)+Toward*DefenseRules.Redirect,0.,Desired.Size());
         return (Across+Out*(Toward*DefenseRules.Redirect*DefenseRules.Brake))
             .GetClampedToMaxSize(Desired.Size());
+    }
+    // Deflect only the downhill component while the defender owns the lane.
+    // Honor a chosen driving side, using the court shade for straight input.
+    if (IsContained(H))
+    {
+        V2 Out=AngleDirection(H);
+        if ((Desired|Out)<-UE_KINDA_SMALL_NUMBER) Out=-Out;
+        return Desired+(Out-In)*(Toward*DefenseRules.ContainedRedirect);
     }
     return Desired;
 }
@@ -502,14 +526,14 @@ void FMatch::StartDefenseMove(int H,bool TurboHeld)
 float FMatch::FumbleMultiplier(int H) const
 {
     const auto& P=A[H];
-    return !P.CurtainChain && ((P.CrossAge || P.Lay) ? P.GuardState.Pressured : IsContained(H)) ?
+    return !P.CurtainChain && (!(P.CrossAge || P.Lay) || P.GuardState.Pressured) && IsContained(H) ?
         DefenseRules.FumbleScale : 1.f;
 }
 
 float FMatch::PokeMultiplier(int H) const
 {
     const auto& P=A[H];
-    return !P.CurtainChain && (P.CrossAge ? P.GuardState.Pressured : IsContained(H)) ?
+    return !P.CurtainChain && (!P.CrossAge || P.GuardState.Pressured) && IsContained(H) ?
         DefenseRules.PokeScale : 1.f;
 }
 

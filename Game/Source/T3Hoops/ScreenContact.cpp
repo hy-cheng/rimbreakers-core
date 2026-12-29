@@ -140,9 +140,15 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
     if (Hard) Spend(S,R.HardCost);
     if (Fight) Spend(D,R.FightCost);
     B.ScreenBy=S;
+    B.ScreenTurn=0;
     B.ScreenId=Id;
     B.BlindScreen=!ScreenAware(S,D);
-    if (!B.BlindScreen && Edge<=R.EscapeEdge)
+    // Only the live call that actually sent this setter can earn the benefit.
+    const auto& Pick=Plans[S];
+    const bool Called=Phase==EPlay::Carry && IsTeammate(Owner,S) && Pick.CalledPick &&
+        Pick.Id==Id && Pick.Owner==Owner;
+    const float DownS=Called ? SeatRules[Owner].ScreenDownS : 0.f;
+    if (DownS<=0 && !B.BlindScreen && Edge<=R.EscapeEdge)
     {
         B.ScreenResult=Under ? EScreenResult::Under : EScreenResult::Over;
         B.ScreenSpan=R.SlipS;
@@ -156,9 +162,14 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
         const int Up=FMath::Max(0,-SizeGap);
         const float BlindBonus=SizeGap==2 && B.BlindScreen ? (Hard ? 8.f : 2.f) : 0.f;
         const float Impact=Edge-8.f*Up+BlindBonus;
-        const bool Flat=Up<2 && Impact>=R.FlatEdge;
+        const bool Flat=DownS>0 || (Up<2 && Impact>=R.FlatEdge);
         B.ScreenResult=Flat ? EScreenResult::LaidOut : EScreenResult::Caught;
-        if (Flat)
+        if (DownS>0)
+        {
+            B.ScreenSpan=DownS;
+            ++SeatEvents[Owner].ScreenDown;
+        }
+        else if (Flat)
             B.ScreenSpan=FMath::Lerp(R.FlatMinS,R.FlatMaxS,FMath::GetRangePct(R.FlatEdge,R.PeakEdge,FMath::Min(Impact,R.PeakEdge)));
         else
         {
@@ -170,6 +181,7 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
         }
         // The cached result returns above. Repeated sweep ticks and
         // unimpeded over/under routes cannot extend the pass window.
+        if (Called && SeatRules[Owner].ScreenPassBonus>0) SeatEvents[Owner].ScreenPassId=Id;
         HoopsAI::ScreenUse::OpenPassWindow(*this,S,D);
         StartImpact(*this,S,D,Flat);
         P.Cancel();

@@ -33,7 +33,7 @@ bool FTrafficGatherTest::RunTest(const FString&)
     M.Act(0,C,Dt);
     if (!TestTrue(TEXT("X starts one step immediately"),H.LayTake=="Layup_R" &&
         H.Lay>0 && H.Hold==0 && H.ShotCue()==EShotCue::Layup)) return false;
-    const float Span=H.LaySpan;
+    const float Span=H.LaySpan, Authored=M.MoveTiming(H.MoveClip).LayTime;
     C.Shoot=false;
     int Tick=1;
     while (M.Phase==EPlay::Carry && Tick<60)
@@ -48,7 +48,7 @@ bool FTrafficGatherTest::RunTest(const FString&)
     UE_LOG(LogTemp,Display,TEXT("TRAFFIC_GATHER lay3 X-to-release=%.3fs displacement=%.3fm span=%.3fs"),
         Seconds,Travel,Span);
     TestTrue(TEXT("Contact does not stretch release"),M.Phase==EPlay::Shot && M.Scoop &&
-        Seconds>=.60f && Seconds<=.9001f && Seconds>=Span-.0001f && Seconds<Span+Dt+.0001f);
+        Span>0 && Span<=Authored+.0001f && Seconds>=Span-.0001f && Seconds<Span+Dt+.0001f);
     TestTrue(TEXT("Carries forward"),H.P.X>Start.X);
     return true;
 }

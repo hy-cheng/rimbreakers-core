@@ -58,7 +58,7 @@ FPassRelease FMatch::ReadRelease(int I,V2 Target,bool Overhead,bool High) const
     const V2 Dir=(Target-P.P).GetSafeNormal(), Side(-Dir.Y,Dir.X);
     float Tight=0;
     int Count=0;
-    bool Locked=false;
+    float Outlet=0;
     double Crowd=0;
     for (int J:RivalOrder(I))
     {
@@ -71,7 +71,11 @@ FPassRelease FMatch::ReadRelease(int I,V2 Target,bool Overhead,bool High) const
         R.CloseMask|=1<<J;
         Crowd+=(Delta|Side)/FMath::Max(.1,GapM);
         if (!Holding && (GapM>T.Pass.PressureM || !Facing(D,P.P))) continue;
-        Locked|=Holding;
+        if (Holding)
+        {
+            R.LockMask|=1<<J;
+            Outlet=FMath::Clamp(1.f-float(Delta.GetSafeNormal()|Dir),0.f,1.f);
+        }
         ++Count;
         Tight=FMath::Max(Tight,float(FMath::Clamp(1.-GapM/T.Pass.PressureM,0.,1.)));
     }
@@ -85,7 +89,10 @@ FPassRelease FMatch::ReadRelease(int I,V2 Target,bool Overhead,bool High) const
         R.Lift=.52f;
     }
     if (Overhead) { R.Hand=P.P; R.Lift=FPassRelease::OverheadLift; }
-    if (Count) R.ErrorChance=(.035f+.14f*Tight+(Locked ? .055f : 0.f)+(Count>1 ? .11f : 0.f)) *
+    // An outlet away from a lone guard reduces only the extra lockdown
+    // pressure. Keep the base proximity cost and the full trap penalty.
+    const float LockCost=R.LockMask ? .055f*(Count==1 ? 1.f-.9f*Outlet : 1.f) : 0.f;
+    if (Count) R.ErrorChance=(.035f+.14f*Tight+LockCost+(Count>1 ? .11f : 0.f)) *
         Data[I].Ratings().PassErrorScale();
     // A rushed airborne outlet has no planted base. Price this same
     // placement risk when reading the lane and when releasing the ball.

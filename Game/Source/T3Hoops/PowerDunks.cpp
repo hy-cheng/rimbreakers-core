@@ -262,6 +262,9 @@ bool FMatch::FinishNow(int I,const FCommands& C) const
     if (MidRangeDrive(I,C)!=EMidDrive::None || !AttackingRim(I,C)) return true;
     const EFinish Kind=Choose(I,C);
     if (Kind!=EFinish::Lay) return true;
+    // A non-dunker can spend a full legal stride now instead of queuing a shorter lay.
+    if (C.ScoreMove && !MayDunk(I) && V2::Distance(A[I].P,Rim(Team))<=T.LayTravel+.6f &&
+        ScoreRequest(I,C,Kind)==EScoreStyle::SpinLayup) return true;
     const V2 To=Rim(Team)-A[I].P, Dir=To.GetSafeNormal();
     const double D=To.Size();
     // A stick still driving at an open rim is closing on it while the run builds to drive speed
@@ -280,27 +283,27 @@ bool FMatch::FinishNow(int I,const FCommands& C) const
 // requests a step-back, and the long-launch rules remain separate.
 bool FMatch::PaintDunk(int I,const FCommands& C) const
 {
-    if (!MayDunk(I) || !InsideDunkPlant(A[I].P)) return false;
+    if (!MayDunk(I) || !InsideSeatPlant(I,A[I].P)) return false;
     const V2 To=Rim(Team)-A[I].P;
     // MayDunk includes wide-open forwards. Let a forward stick request
     // the take during acceleration. Fuel still determines power vs auto.
     const bool Paid=C.Turbo && Data[I].Finish>=65 && A[I].Fuel>=T.DunkCost;
     if (!Paid && FMath::Max(Data[I].Finish,Data[I].Power)<80 &&
         !(C.Turbo && C.Move.Size()>=.45 && (C.Move.GetSafeNormal()|To.GetSafeNormal())>=.6 && Open(I))) return false;
-    return To.Size()<=T.DunkRadius &&
+    return To.Size()<=SeatRadius(I) &&
         (C.Move.Size()<T.StepStickMinimum || (C.Move.GetSafeNormal()|To.GetSafeNormal())>T.StepAwayDot);
 }
 
 bool FMatch::CanPowerDunk(int I,const FCommands& C) const
 {
     const auto& P=A[I];
-    if (!MayDunk(I) || !InsideDunkPlant(P.P) || !C.Turbo || P.Fuel<T.DunkCost) return false;
+    if (!MayDunk(I) || !InsideSeatPlant(I,P.P) || !C.Turbo || P.Fuel<T.DunkCost) return false;
     const V2 To=Rim(Team)-P.P;
     if (!DunkLimits.Enabled)
-        return To.Size()<=T.DunkRadius && C.Move.Size()>=.2 && (C.Move|To)>0;
+        return To.Size()<=SeatRadius(I) && C.Move.Size()>=.2 && (C.Move|To)>0;
     if (PaintDunk(I,C)) return true;
     if (!Driving(I,C)) return false;
-    if (To.Size()<=T.DunkRadius) return true;
+    if (To.Size()<=SeatRadius(I)) return true;
     if (C.SigHeld && SigLongDunk(I)>=0 && P.Fuel>=T.DunkCost+SigSlots(I).Cost) return true;
     if (To.Size()>DunkLimits.ExpandedM || !LongDunkLane(I)) return false;
     auto PreviewRolls=DunkRolls;

@@ -49,7 +49,7 @@ struct FEarned
 // The one "this defender is beaten until T" read. Shot math, the HUD and the AI all call it.
 FEarned Earned(const FMatch& M, int Defender);
 
-// Contest curve (per defender facing the shooter within 60 degrees).
+// Passive contest cone. An active 3v3 challenge also fades across the front shoulder.
 constexpr float FullM = .9f, ZeroM = 2.5f, HandUpM = .4f, ClosingMps = 3.f, ClosingAdd = .15f;
 // Team contest (19 Dec, "Multiple defenders"): highest + 0.6 x second + 0.3 x third, capped at 1.8.
 constexpr float SecondShare = .6f, ThirdShare = .3f, TeamCap = 1.8f, ContainedTeam = 1.4f, FacingCos = .5f;

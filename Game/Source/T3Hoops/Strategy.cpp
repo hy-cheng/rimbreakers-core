@@ -1390,6 +1390,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     int Slot = 0;
     for (int J : RivalOrder(I))
         N.Seen[Slot++] = View.A[J];
+    if (SecondEffort(I,View,N.Edge)) return;
     // A hard stop is still a live read. Release the plan when a helper
     // takes the pocket away, rather than blindly firing a queued shot.
     if (N.PlantJumper && I==Owner && Phase==EPlay::Carry && P.Free())
