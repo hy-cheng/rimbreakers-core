@@ -193,9 +193,17 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
             // Redirect the remaining step around the chosen shoulder. Preserve
             // speed and stance, including on a square, zero-tangent approach.
             V2 Slide(-N.Y,N.X);
-            const V2 In=(Rim(Team)-Q.P).GetSafeNormal();
-            const bool Under=P.Bowl.ScreenLeft>0 ? Result==EScreenResult::Under : ((P.P-Q.P)|In)>0;
-            if (((Slide|In)>0)!=Under) Slide=-Slide;
+            // The tangent changes sign against the rim axis halfway around
+            // a pick. Keep the chosen turn until this contact clears.
+            int Turn=P.Bowl.ScreenBy==Hit ? P.Bowl.ScreenTurn : 0;
+            if (!Turn)
+            {
+                const V2 In=(Rim(Team)-Q.P).GetSafeNormal();
+                const bool Under=P.Bowl.ScreenLeft>0 ? Result==EScreenResult::Under : ((P.P-Q.P)|In)>0;
+                Turn=((Slide|In)>0)==Under ? 1 : -1;
+                if (P.Bowl.ScreenBy==Hit) P.Bowl.ScreenTurn=Turn;
+            }
+            Slide=Slide*Turn;
             MoveBy(I,Dir*Near+Slide*(Len-Near),Len);
             return true;
         }

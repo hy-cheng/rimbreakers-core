@@ -102,6 +102,7 @@ struct FBowlState
     bool BlindScreen=false;
     bool TurboHeld=false, ScreenCalled=false, GoUnder=false, HardScreen=false;
     int ScreenBy=-1, ScreenId=-1;
+    int ScreenTurn=0;
     float ScreenLeft=0, ScreenSpan=0, HardLeft=0;
     EScreenResult ScreenResult=EScreenResult::Over;
 };

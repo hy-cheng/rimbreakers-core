@@ -423,6 +423,27 @@ bool FAIPickExitTest::RunTest(const FString &)
         if (Flat)
             TestTrue(TEXT("Banner credits the screener against the guard"), Hero == S && Other == D);
         const bool Won = Branch == EScreenResult::Caught || Flat;
+        if (!Won)
+        {
+            // Seed 1390275751, frames 4040-4053. Repeated pressure near the
+            // rim axis must not reverse the slide every time it crosses.
+            FMatch Slide=M;
+            auto& Guard=Slide.A[D];
+            Guard.Bowl.ScreenLeft=0;
+            const V2 In=(Slide.Rim(0)-P.P).GetSafeNormal();
+            const V2 Side(-In.Y,In.X);
+            Guard.P=P.P+In*(M.T.Gap+.001)+Side*.01;
+            double Turn=0;
+            for(int tick=0;tick<6;++tick)
+            {
+                Guard.Prev=Guard.P;
+                TestTrue(TEXT("Same screen stays in contact"),
+                    Slide.Sweep(D,(P.P-Guard.P).GetSafeNormal()*.085,1.f/60,false));
+                const double Step=(Guard.Prev-P.P)^(Guard.P-P.P);
+                if (!tick) Turn=Step;
+                TestTrue(TEXT("Slide continues around the same shoulder"),Turn*Step>0);
+            }
+        }
         PlayScreen(M, FPlanRead(Before, S), false, Roll, Pop);
         TestTrue(TEXT("Do not read unseen contact"), P.Route == ERoute::Set);
         const auto Read = ReadScreen(M);

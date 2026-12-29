@@ -140,6 +140,7 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
     if (Hard) Spend(S,R.HardCost);
     if (Fight) Spend(D,R.FightCost);
     B.ScreenBy=S;
+    B.ScreenTurn=0;
     B.ScreenId=Id;
     B.BlindScreen=!ScreenAware(S,D);
     // Only the live call that actually sent this setter can earn the benefit.
