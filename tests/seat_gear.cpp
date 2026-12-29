@@ -57,6 +57,36 @@ CORE_TEST(SeatGear,"Core.Plugins.SeatGear")
 bool SeatGear::RunTest(const FString&)
 {
     FMatch M;
+    Start(M);
+    FCommands Step;
+    Step.Shoot=Step.ShootHeld=true;
+    M.SeatRules[0].ShotMode=5;
+    M.SeatRules[0].ShotPower=8;
+    M.Act(0,Step,Dt);
+    const auto Side=M.A[0].CrossShot.Side;
+    const auto Width=M.A[0].CrossShot.Step.Size();
+    TestTrue("Random step commits on ordinary shoot",Side!=0 && M.SeatEvents[0].Shot==1);
+    Start(M);
+    M.SeatRules[0].ShotMode=5;
+    M.SeatRules[0].ShotPower=16;
+    M.A[0].P={0,Side*(M.T.Width*.5-.15)};
+    M.Act(0,Step,Dt);
+    TestTrue("Same seed and side, longer step",M.A[0].CrossShot.Side==Side &&
+        M.A[0].CrossShot.Step.Size()>Width);
+    for (int N=0;N<24 && M.Team==0;++N) M.Act(0,{},Dt);
+    TestTrue("A step over the line turns the ball over",M.Team==1 && M.BoundaryReset);
+    Start(M);
+    const auto Deep=M.Rim(0)-V2(9,0);
+    const auto Grade=M.Grade(0,Deep,EFinish::Fade,.4f,9,false);
+    M.SeatRules[0].DeepExtraM=.55f;
+    const auto Hot=M.Grade(0,Deep,EFinish::Fade,.4f,9,false);
+    TestTrue("Range relieves deep penalty without moving the scoring line",Hot.Deep<Grade.Deep && Hot.Points==Grade.Points);
+    // Leave headroom below the open layup cap for the full bonus.
+    M.Data[0].Finish=25;
+    const auto Near=M.Rim(0)-V2(2,0);
+    const auto Before=M.Grade(0,Near,EFinish::Lay,0,2,false);
+    M.SeatRules[0].CloseBonus=16;
+    TestTrue("Close bonus raises finish odds",M.Grade(0,Near,EFinish::Lay,0,2,false).Pct>Before.Pct);
     Plant(M,false);
     M.Sweep(5,{0,-.07},Dt);
     TestTrue("An automatic screen earns neither caller benefit",M.ScreenHit &&

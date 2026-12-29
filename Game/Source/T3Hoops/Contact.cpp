@@ -207,7 +207,11 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
         for (int J=0;Room && J<PlayerCount();++J)
             if (J!=I && J!=Hit && !A[J].Down && !A[J].Air &&
                 V2::Distance(A[J].P,To)<T.Body && ((A[J].P-Q.P)|Dir)>0) Room=false;
-        if (Room) MoveBy(Hit,Dir*Push,Push);
+        if (Room)
+        {
+            MoveBy(Hit,Dir*Push,Push);
+            if (P.Post.Impact()>=.5f) SeatEvents[I].LastPostPush=Live;
+        }
         MoveBy(I,Dir*(Near+(Room ? Push : 0.)),Len);
         if (SeatRules[I].PostShoveChance>0 && Len>Near) TryPostShove(I,Hit,Dir);
         return true;
@@ -738,15 +742,28 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
     auto& X=P.CrossShot;
     if (!X.Side)
     {
-        if (M.SeatRules[I].ForceFade || M.SeatRules[I].ShotMode || !C.Shoot || (!M.Dribbling && !C.ShotStep) || !P.Free() || P.DeadDribble || P.Stun || P.Post.Active ||
-            C.Post || C.Pass || C.Pick || C.Ultimate || C.SigHeld || C.Stance || P.RimPress>0 ||
-            M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin) return false;
+        const bool RandomSide=M.SeatRules[I].ShotMode==5 && !M.Ultimate;
+        if (!C.Shoot || !P.Free() || P.DeadDribble || P.Stun || C.Pass || C.Ultimate) return false;
+        if (!RandomSide && (M.SeatRules[I].ForceFade || M.SeatRules[I].ShotMode || (!M.Dribbling && !C.ShotStep) || P.Post.Active ||
+            C.Post || C.Pick || C.SigHeld || C.Stance || P.RimPress>0 ||
+            M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin)) return false;
         const V2 To=M.Rim(M.Team)-P.P;
-        if (!C.ShotStep && To.Size()<=M.DunkLimits.RimAttackM) return false;
-        const V2 Forward=M.HumanControlled(I) ? C.ShotAxis : To.GetSafeNormal(), Across(-Forward.Y,Forward.X);
-        const double Width=FMath::Clamp(M.Speed(I,true)*.18, .85, 1.25);
+        if (!RandomSide && !C.ShotStep && To.Size()<=M.DunkLimits.RimAttackM) return false;
+        const V2 Forward=RandomSide && !P.Face.IsNearlyZero() ? P.Face.GetSafeNormal() :
+            !RandomSide && M.HumanControlled(I) ? C.ShotAxis : To.GetSafeNormal();
+        const V2 Across(-Forward.Y,Forward.X);
+        double Width=FMath::Clamp(M.Speed(I,true)*.18, .85, 1.25);
         int Side=0;
-        if (M.HumanControlled(I))
+        if (RandomSide)
+        {
+            // A private roll per accepted step never consumes a shooting or contact roll.
+            auto& Count=M.SeatEvents[I].Shot;
+            const uint32 Key=HashCombineFast(uint32(M.Audit.Seed)^0x53544550u,uint32(++Count)*8u+uint32(I));
+            Side=FRandomStream(int32(Key)).FRand()<.5f ? -1 : 1;
+            Width*=1.+M.SeatRules[I].ShotPower*.02;
+            P.Post={};
+        }
+        else if (M.HumanControlled(I))
         {
             if (!C.ShotStep) return false;
             const double Lateral=C.ShotTravel|Across;
@@ -782,10 +799,10 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
             }
             if (!Side) return false;
         }
-        X.Step=M.Bound(P.P+Across*(Side*Width))-P.P;
+        X.Step=RandomSide ? Across*(Side*Width) : M.Bound(P.P+Across*(Side*Width))-P.P;
         if (X.Step.Size()<.55) return false;
         X.Side=Side;
-        P.DirectionLocked=M.HumanControlled(I);
+        P.DirectionLocked=RandomSide || M.HumanControlled(I);
         P.Face=Forward;
         P.LastCross=M.Live;
         P.Sprinting=false;
@@ -817,7 +834,18 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
     const double Progress=FMath::SmoothStep(0.f,X.Span,Next)-FMath::SmoothStep(0.f,X.Span,X.Age);
     const V2 Before=P.P;
     X.Age=Next;
-    M.Sweep(I,X.Step*Progress,Dt);
+    const V2 NextPoint=Before+X.Step*Progress;
+    const bool Hit=M.Sweep(I,X.Step*Progress,Dt);
+    if (!Hit && M.SeatRules[I].ShotMode==5 && NextPoint!=M.Bound(NextPoint))
+    {
+        P.Cancel();
+        M.Ball=NextPoint;
+        M.Event(TEXT("OUT OF BOUNDS"),I);
+        M.Break(I);
+        M.Restart(1-M.Team,false,false,true);
+        M.SetBoundaryDefense();
+        return true;
+    }
     if (X.Side && Dt>0) P.Velocity=(P.P-Before)/Dt;
     return true;
 }

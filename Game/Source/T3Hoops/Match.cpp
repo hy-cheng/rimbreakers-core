@@ -519,7 +519,11 @@ void FMatch::Gain(int I)
         TipEscapeUntil=Live+.46;
     }
     const bool BoardCatch=GatheringLoose && ReboundAvailable && A[I].BoardCarry;
-    if (GatheringLoose && ReboundAvailable) ++BoxScore[I].Rebounds;
+    if (GatheringLoose && ReboundAvailable)
+    {
+        ++BoxScore[I].Rebounds;
+        if (TeamOf(I)==Team) ++SeatEvents[I].OffensiveBoards;
+    }
     ReboundAvailable=false;
     if (Spill.Active() && TeamOf(I)!=TeamOf(Spill.Passer)) ++A[Spill.Passer].Turnovers;
     Spill={};
@@ -647,6 +651,7 @@ void FMatch::Basket()
     if(Harness) Audit.FieldGoal(*this,true);
     Action.Basket(Owner, Points, Phase == EPlay::Dunk, PosterLocked, Live);
     BoxScore[Owner].Shot(true,Points==3);
+    if (Phase==EPlay::Shot && !Scoop) ++SeatEvents[Owner].JumpMakes;
     BoxScore[Owner].Points+=Points;
     if (Phase==EPlay::Dunk) ++BoxScore[Owner].Dunks;
     Score[Team] += Points;
@@ -922,7 +927,7 @@ bool FMatch::TryPoster(int Defender,bool HandContact)
 }
 void FMatch::Launch(int I, int Planned, bool CuttingForLob)
 {
-    if (CuttingForLob ? !InsideDunkArc(A[I].P) : !InsideDunkPlant(A[I].P)) return;
+    if (CuttingForLob ? !InsideDunkArc(A[I].P) : !InsideSeatPlant(I,A[I].P)) return;
     if (!SwingUltimate() && !MayDunk(I))
     {
         if (Phase==EPlay::Carry && Owner==I)
@@ -935,7 +940,7 @@ void FMatch::Launch(int I, int Planned, bool CuttingForLob)
     // A long paid gather must supply its approved track. Never fall
     // through to the linear dunk when the exception pool is empty.
     if (DunkLimits.Enabled && Planned<0 && A[I].Finish==EFinish::Power &&
-        V2::Distance(A[I].P,Rim(Team))>T.DunkRadius) return;
+        V2::Distance(A[I].P,Rim(Team))>SeatRadius(I)) return;
     Alley={};
     PosterLocked=false;
     ClearGlass();
@@ -981,6 +986,8 @@ void FMatch::Launch(int I, int Planned, bool CuttingForLob)
     if (!OopFinish && !DunkTrack() && Distance>UE_KINDA_SMALL_NUMBER &&
         (A[I].Velocity|(Goal-Origin))>0)
         DunkRunRate=FMath::Max(1.f,float(A[I].Velocity.Size())*Duration/Distance);
+    if (!CuttingForLob && !Ultimate && SeatRules[I].PlantExtraM>0 && Distance>DunkPlantM)
+        ++SeatEvents[I].ExtendedPlants;
     Event(TEXT("TAKEOFF"), I);
 }
 void FMatch::Shoot()

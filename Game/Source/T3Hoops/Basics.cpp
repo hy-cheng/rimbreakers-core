@@ -72,6 +72,7 @@ bool FMatch::Open(int I) const
 EFinish FMatch::Choose(int I, const FCommands &C) const
 {
     if (SeatRules[I].ForceFade && !Ultimate) return EFinish::Fade;
+    if (SeatRules[I].ShotMode==5 && !Ultimate) return EFinish::Jumper;
     if (SeatRules[I].ShotMode && !Ultimate)
         return SeatRules[I].ShotMode==4 ? EFinish::Auto : EFinish::Lay;
     auto &P = A[I];
@@ -94,7 +95,7 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
     if (!MayDunk(I) && (Attack || (Inside && !Lean && D<=FreeM) ||
         (C.Turbo && Dot>=.6 && D<=DunkLimits.RimAttackM))) return EFinish::Lay;
     const bool FreeTake=Inside && !Lean && D<=FreeM && InsideDunkPlant(P.P) && Open(I);
-    if (D<=T.DunkRadius && (Paint || FreeTake || Power))
+    if (D<=SeatRadius(I) && (Paint || FreeTake || Power))
     {
         // A clean catch under the rim needs no run-up. CommitGather charges
         // the normal power cost once, after the defense gets its wall read.
@@ -226,7 +227,7 @@ void FMatch::CommitGather(int I)
     }
     P.Exposed = 0;
     P.LastCross = -100;
-    if (P.Finish == EFinish::Power && (!DunkLimits.Enabled || P.PressD<=T.DunkRadius))
+    if (P.Finish == EFinish::Power && (!DunkLimits.Enabled || P.PressD<=SeatRadius(I)))
         Spend(I, T.DunkCost);
 }
 // Latch at the press, after secure possession. A catch plant can settle during
@@ -255,7 +256,8 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     {
         // A restricted press outside its legal range leaves the dribble live.
         // Use real lay profiles, the normal post hook and legal dunk plants.
-        if (Mode)
+        if (Mode==5 && !P.DirectionLocked) return;
+        if (Mode && Mode!=5)
         {
             if (!InShotModeRange(I)) return;
             P.DirectionLocked=false;
@@ -321,8 +323,11 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         if ((P.RunIn|To)<=0) P.RunIn={};
         // Long tracks already contain their full ground stride. A second gather
         // would carry the runner out of the selected track's legal start range.
-        const bool LongTrack=DunkLimits.Enabled && P.Finish==EFinish::Power && P.PressD>T.DunkRadius;
-        if (!LongTrack && P.Finish!=EFinish::Lay && P.Hold<T.ReadTime && To.Size()>.65+P.RunIn.Size()*Dt)
+        const bool LongTrack=DunkLimits.Enabled && P.Finish==EFinish::Power && P.PressD>SeatRadius(I);
+        // An extended plant spends its extra distance at takeoff. A normal
+        // run-in would walk the sprinter back inside the stock radius.
+        const bool Extended=SeatRules[I].PlantExtraM>0 && P.PressD>DunkPlantM;
+        if (!Extended && !LongTrack && P.Finish!=EFinish::Lay && P.Hold<T.ReadTime && To.Size()>.65+P.RunIn.Size()*Dt)
         {
             if (AtCatch) return; // The receiver already moved this tick.
             const V2 Before=P.P;
@@ -335,7 +340,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         // still apply to the launched dunk.
         if (Mode==4)
         {
-            if (!InsideDunkPlant(P.P)) { P.Cancel(); return; }
+            if (!InsideSeatPlant(I,P.P)) { P.Cancel(); return; }
             P.Committed=true;
             P.Exposed=0;
             P.LastCross=-100;
@@ -440,7 +445,7 @@ bool FMatch::LaunchGather(int I)
     auto& P=A[I];
     if ((P.Finish==EFinish::Auto || P.Finish==EFinish::Power) && !MayDunk(I))
         P.Finish=EFinish::Lay;
-    if ((P.Finish==EFinish::Auto || P.Finish==EFinish::Power) && !InsideDunkPlant(P.P))
+    if ((P.Finish==EFinish::Auto || P.Finish==EFinish::Power) && !InsideSeatPlant(I,P.P))
     {
         P.Finish=EFinish::Jumper;
         return false;
@@ -448,7 +453,7 @@ bool FMatch::LaunchGather(int I)
     // Help can arrive during the gather. Charge a long attempt only
     // when it can still launch. A closed lane releases a normal shot.
     int Planned=INDEX_NONE;
-    if (DunkLimits.Enabled && P.Finish==EFinish::Power && P.PressD>T.DunkRadius)
+    if (DunkLimits.Enabled && P.Finish==EFinish::Power && P.PressD>SeatRadius(I))
     {
         // A paid Signature dunk plays its own long track over an open lane, at any rating.
         const int Own=P.SigMove==SigMoves::EMove::Dunk ? SigLongDunk(I) : -1;

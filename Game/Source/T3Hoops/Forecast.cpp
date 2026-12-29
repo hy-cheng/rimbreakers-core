@@ -365,7 +365,7 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     // must not give every shooter another 75 cm of penalty-free range.
     const float DeepStart = FMath::Min(T.Arc, ThreeLine());
     G.Deep = Ultimate ? T.Deep * FMath::Max(0.f,Range-T.Arc) :
-        T.Deep * D.Ratings().DeepScale() * FMath::Max(0.f,Range-DeepStart);
+        T.Deep * D.Ratings().DeepScale() * FMath::Max(0.f,Range-DeepStart-((Lay || Dunk) ? 0.f : SeatRules[I].DeepExtraM));
     float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Abs(To.GetSafeNormal().X)));
     G.Bank = (!Lay && !Fade && D.ReplacesMove == "Jumper:Bank" && Range >= S.ShotBankDistanceM[0] &&
                        Range <= S.ShotBankDistanceM[1] && Angle >= S.ShotBankAngleDeg[0] &&
@@ -392,6 +392,9 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
         if (Rules.ShotMode==1 || Rules.ShotMode==3)
             Penalty=FMath::Max(0.f,Penalty-Rules.ShotPower);
     }
+    if (!Ultimate && !Dunk && (Lay || Range<=T.Close)) Chance+=SeatRules[I].CloseBonus;
+    if (!Ultimate && SeatRules[I].ShotMode==5 && A[I].DirectionLocked && Finish==EFinish::Jumper)
+        Chance+=SeatRules[I].ShotPower;
     if (Fade && !Ultimate) Chance+=SeatRules[I].FadeBonus;
     if (Read.WideOpen) Chance+=ShotOpenness::WideOpenPct;
     G.Pct = FMath::Clamp(Chance - Penalty, T.MinMake, Lay ? S.ShotLayMaxPct : T.MaxMake);

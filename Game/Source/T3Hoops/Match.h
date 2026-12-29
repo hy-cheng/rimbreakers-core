@@ -1108,6 +1108,7 @@ struct FMatch
         bool ForceSpin=false, ForceFade=false, UninterceptablePass=false;
         bool GuaranteeOpenGreen=false, ShootingWindowScale=false;
         float PassReachScale=1;
+        float DeepExtraM=0, CloseBonus=0, PlantExtraM=0;
         float FadeBonus=0, SprintSpeedScale=1, SprintCostScale=1;
         float ScreenDownS=0, ScreenPassBonus=0, PostShoveChance=0;
         int HandleMode=0, ShotMode=0, PassMode=0, SprintMode=0;
@@ -1115,6 +1116,8 @@ struct FMatch
     } SeatRules[MaxPlayers];
     struct FSeatEvents
     {
+        int JumpMakes=0, OffensiveBoards=0, ExtendedPlants=0;
+        float LastPostPush=-100;
         int ScreenDown=0, ScreenPass=0, PostShove=0;
         int Handle=0, Shot=0, Pass=0, Sprint=0, Block=0, Steal=0;
         float SprintAge=0, BurstCooldown=0;
@@ -1230,6 +1233,11 @@ struct FMatch
     FCommands Bot(int I, float Dt);
     void Step(float Delta, FCommands Input);
     void Travel(float Dt, const FCommands* Direct=nullptr);
+    bool InsideSeatPlant(int I,V2 At) const
+    {
+        return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM+SeatRules[I].PlantExtraM;
+    }
+    double SeatRadius(int I) const { return T.DunkRadius+SeatRules[I].PlantExtraM; }
     bool InShotModeRange(int I) const
     {
         const auto At=A[I].P;
@@ -1238,7 +1246,7 @@ struct FMatch
             case 1: return V2::Distance(At,Rim(Team))<=4.;
             case 2: return V2::Distance(At,Rim(Team))<=PostRules.HookM;
             case 3: return V2::Distance(At,Rim(Team))<=3.;
-            case 4: return InsideDunkPlant(At);
+            case 4: return InsideSeatPlant(I,At);
             default: return true;
         }
     }
