@@ -321,6 +321,7 @@ struct FHooper
         Post={};
         Throw={};
         if (!Air) BoardCarry=BlockCarry=false;
+        PutbackDunk=false;
         CatchJumper=false;
         MoveClip=NAME_None;
         CardHopActive=false;
@@ -356,6 +357,7 @@ struct FHooper
     float LayReleaseLift=0, LayFollowSpan=0;
     bool SpinFollow=false;
     bool NormalJump = false, BoostedBlock = false, JumpBlocked = false, BoardCarry = false;
+    bool PutbackDunk=false;
     bool BlockCarry=false;
     // Active until the authored landing, including the first frames of inbound.
     FName FinishClip;

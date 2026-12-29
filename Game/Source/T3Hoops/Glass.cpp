@@ -180,6 +180,13 @@ void FMatch::Secure(int I)
     P.Pose = "Rebound_Catch";
     P.PoseTime = .5f;
     Event(TEXT("REBOUND"), I);
+    // Gain transfers control to the rebounder. A user should keep the
+    // possession unless there is a clean dunk both now and after landing.
+    if (Auto && HumanControlled(I))
+    {
+        P.PutbackDunk=MayDunk(I) && Open(I) && InsideSeatPlant(I,P.P);
+        return;
+    }
     if (Auto)
     {
         // On a loose pickup there was no rebound jump or landing lock.

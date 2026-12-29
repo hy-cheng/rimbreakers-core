@@ -919,6 +919,30 @@ void FMatch::Act(int I, FCommands C, float Dt)
         }
     }
     bool Has = Phase == EPlay::Carry && Owner == I;
+    if (P.PutbackDunk)
+    {
+        // Check once at the first legal plant. Never substitute a layup
+        // or wait for a defender to leave after control has returned.
+        if (!Has || !HumanControlled(I) || !LivePlay() || P.Down || P.Stun ||
+            C.Pass || C.Shoot || C.Post || C.Pick || C.Spin || C.Ultimate || !C.Flick.IsNearlyZero())
+            P.PutbackDunk=false;
+        else if (!P.Air && !P.Lock)
+        {
+            P.PutbackDunk=false;
+            if (P.Free() && Open(I) && MayDunk(I) && InsideSeatPlant(I,P.P) &&
+                V2::Distance(P.P,Rim(Team))<=T.Under && !SeatRules[I].ForceFade && !SeatRules[I].ShotMode)
+            {
+                P.Finish=EFinish::Auto;
+                if (LaunchGather(I))
+                {
+                    Put=true;
+                    ++Audit.Automatic;
+                    Event(TEXT("PUTBACK"),I);
+                    return;
+                }
+            }
+        }
+    }
     if (Phase==EPlay::Pass && LayLob && PassReceiver==I && P.Free())
     {
         P.Face=(Ball-P.P).GetSafeNormal();

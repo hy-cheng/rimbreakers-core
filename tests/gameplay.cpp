@@ -1412,6 +1412,45 @@ bool ScoringRecovery::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(UserPutback,"Core.UserPutback")
+bool UserPutback::RunTest(const FString&) {
+    for (int i:{0,3}) for (int scenario=0;scenario<7;++scenario)
+    {
+        FMatch m;
+        RetreatStart(m,i);
+        auto& p=m.A[i];
+        const V2 rim=m.Rim(m.Team), in=rim.GetSafeNormal();
+        for (int j:m.Opponents(i)) m.A[j].P=m.A[j].Prev=-rim;
+        m.Data[i].Style.Dunk=scenario==0 ? 0 : 100;
+        m.Data[i].Finish=95;
+        m.Phase=EPlay::Loose;
+        m.RimHit=true;
+        m.Selected=i+1;
+        p.P=p.Prev=m.Ball=rim-in*(scenario==1 ? 1.8 : .8);
+        if (scenario==2) m.A[3-i].P=rim;
+        if (scenario==3 || scenario==4) p.Air=.15f;
+        if (scenario==5) m.Human=m.Selected=-1;
+        m.Secure(i);
+        if (scenario==5) {
+            TestTrue("CPU keeps second effort",m.Put && p.Finish==EFinish::Putback);
+            continue;
+        }
+        TestTrue("Control follows the rebound without a forced layup",m.Selected==i && !p.Lay);
+        if (scenario==3) m.A[3-i].P=rim;
+        for (int t=0;t<90 && m.Phase==EPlay::Carry;++t) {
+            FCommands c;
+            if (scenario==6 && !t) { c.Pass=true; c.PassTarget=i+1; }
+            p.Lock=FMath::Max(0.f,p.Lock-1.f/60);
+            m.Act(i,c,1.f/60);
+            if (p.Air) TestTrue("Land before dunking",m.Phase!=EPlay::Dunk);
+        }
+        if (scenario==4) TestTrue("Open board becomes a real dunk",m.Phase==EPlay::Dunk && m.Put);
+        else if (scenario==6) TestTrue("Explicit outlet wins",p.Throw.Left || m.Phase==EPlay::Pass);
+        else TestTrue("Keep the ball",m.Owner==i && m.Phase==EPlay::Carry && !p.Committed && !p.Lay && !m.Put);
+    }
+    return true;
+}
+
 CORE_TEST(ScoringRebound,"Core.ScoringRebound")
 bool ScoringRebound::RunTest(const FString&) {
     for (int hz:{60}) for (int team:{0,1}) for (bool hook:{false,true}) {
