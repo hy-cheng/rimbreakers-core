@@ -73,6 +73,7 @@ enum class ERoute
     Box,
     Crash, Outlet, Leak, Pop, Closeout, PostSeal
 };
+enum class EBoardAction : uint8 { None, Dunk, Lay, Fake };
 struct FCommands
 {
     V2 Move{}, Flick{};
@@ -95,6 +96,7 @@ struct FCommands
     V2 ShotAxis{}, ShotTravel{};
     bool ShotStep=false;
     bool ScoreMove=false;
+    EBoardAction BoardAction=EBoardAction::None;
     bool ScoreConflict() const
     {
         return Pause || Pass || Jump || Ultimate || Spin || Stance || Palm || Reach ||
@@ -322,6 +324,7 @@ struct FHooper
         Throw={};
         if (!Air) BoardCarry=BlockCarry=false;
         PutbackDunk=false;
+        ReadBoard=false;
         CatchJumper=false;
         MoveClip=NAME_None;
         CardHopActive=false;
@@ -358,6 +361,7 @@ struct FHooper
     bool SpinFollow=false;
     bool NormalJump = false, BoostedBlock = false, JumpBlocked = false, BoardCarry = false;
     bool PutbackDunk=false;
+    bool ReadBoard=false;
     bool BlockCarry=false;
     // Active until the authored landing, including the first frames of inbound.
     FName FinishClip;
@@ -1336,6 +1340,8 @@ struct FMatch
     void UltimateReaches(float Dt);
     void SeekFinish(int I,float Age);
     void Act(int I, FCommands C, float Dt);
+    bool SecondEffort(int I,const FMatch& View,FCommands& C);
+    void StartPutback(int I);
     FCommands Bot(int I, float Dt);
     void Step(float Delta, FCommands Input);
     void Travel(float Dt, const FCommands* Direct=nullptr);

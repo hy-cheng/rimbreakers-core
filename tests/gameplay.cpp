@@ -1416,6 +1416,43 @@ bool ScoringRecovery::RunTest(const FString&) {
 
 CORE_TEST(UserPutback,"Core.UserPutback")
 bool UserPutback::RunTest(const FString&) {
+    for (int i:{0,3}) for (int scenario=0;scenario<5;++scenario)
+    {
+        FMatch m;
+        RetreatStart(m,i);
+        m.Human=m.Selected=-1;
+        auto& p=m.A[i];
+        const V2 rim=m.Rim(m.Team), in=rim.GetSafeNormal();
+        p.P=p.Prev=m.Ball=rim-in*.8;
+        m.Data[i].Finish=scenario==1 ? 95 : 42;
+        m.Data[i].Power=90;
+        m.Data[i].Style.Dunk=0;
+        for (int j:m.Opponents(i)) m.A[j].P=m.A[j].Prev=-rim;
+        for (int j:m.Teammates(i)) m.A[j].Down=1;
+        auto& mark=m.A[3-i];
+        mark.P=mark.Prev=rim;
+        mark.Face=-in;
+        mark.Fuel=m.T.MaxTurbo;
+        if (scenario==0) mark.P=mark.Prev=-rim;
+        if (scenario==3) {
+            auto& wing=m.A[i+1];
+            wing.Down=0;
+            wing.P=wing.Prev=rim-in*(m.ThreeLine()+.2);
+            m.Data[i+1].Range=98;
+        }
+        m.Phase=EPlay::Loose;
+        m.RimHit=true;
+        m.Secure(i);
+        if (scenario==4) m.Clock=.45f;
+        m.Decide(i,m,1.f/60,nullptr);
+        const auto c=m.Plans[i].Edge;
+        if (scenario==3) TestTrue("Safe kick to open shooter",c.Pass && c.PassTarget==i+1);
+        else if (scenario==2) TestTrue("Weak finisher sells a fake",c.BoardAction==EBoardAction::Fake);
+        else TestTrue("Open, powerful or urgent finish",c.BoardAction==EBoardAction::Lay);
+        m.Act(i,c,1.f/60);
+        TestTrue("Choice is consumed once",!p.ReadBoard);
+        if (scenario==2) TestTrue("Fake avoids automatic layup",p.Pose=="PumpFake" && !p.Lay);
+    }
     for (int i:{0,3}) for (int scenario=0;scenario<7;++scenario)
     {
         FMatch m;
@@ -1434,7 +1471,10 @@ bool UserPutback::RunTest(const FString&) {
         if (scenario==5) m.Human=m.Selected=-1;
         m.Secure(i);
         if (scenario==5) {
-            TestTrue("CPU keeps second effort",m.Put && p.Finish==EFinish::Putback);
+            TestTrue("CPU waits for the second effort read",!m.Put && !p.Lay && p.ReadBoard);
+            m.Decide(i,m,1.f/60,nullptr);
+            m.Act(i,m.Plans[i].Edge,1.f/60);
+            TestTrue("CPU dunks the open board",m.Put && m.Phase==EPlay::Dunk);
             continue;
         }
         TestTrue("Control follows the rebound without a forced layup",m.Selected==i && !p.Lay);

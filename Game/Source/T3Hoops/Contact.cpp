@@ -919,6 +919,18 @@ void FMatch::Act(int I, FCommands C, float Dt)
         }
     }
     bool Has = Phase == EPlay::Carry && Owner == I;
+    if (Has && C.BoardAction!=EBoardAction::None && !HumanControlled(I) && P.Free() &&
+        !P.Stun && !P.Broken && !C.Pass && !C.Ultimate && V2::Distance(P.P,Rim(Team))<=T.Under)
+    {
+        if (C.BoardAction==EBoardAction::Fake) { PumpFake(I,false); return; }
+        if (C.BoardAction==EBoardAction::Lay) { StartPutback(I); return; }
+        if (Open(I) && MayDunk(I) && InsideSeatPlant(I,P.P))
+        {
+            P.Finish=EFinish::Auto;
+            if (LaunchGather(I)) { Put=true; ++Audit.Automatic; Event(TEXT("PUTBACK"),I); return; }
+        }
+        return;
+    }
     if (P.PutbackDunk)
     {
         // Check once at the first legal plant. Never substitute a layup
