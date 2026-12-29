@@ -269,6 +269,8 @@ static bool TimedJump(EFinish Finish)
 float FMatch::ShotTarget(int I, float RangeM) const
 {
     const auto& P=A[I];
+    if (P.Finish==EFinish::StepBack && !Ultimate && HumanControlled(I))
+        if (const auto* Step=T.StepBacks.Find(P.MoveClip)) return Step->ShotReleaseS;
     if (P.Lay || P.Finish==EFinish::StepBack || Ultimate)
         return T.Perfect;
     if (SeatRules[I].ShootingWindowScale && P.Finish==EFinish::Jumper)

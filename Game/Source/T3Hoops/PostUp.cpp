@@ -86,6 +86,9 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     if (S.Drop || S.Hook)
     {
         S.Age+=Dt;
+        // Starting Lay before hand exit would route hooks through the running layup.
+        if (S.Hook && C.Release && P.LayButton<0 && HumanControlled(I) && !Ultimate)
+            P.LayButton=FMath::Min(S.Age,R.HookS);
         Turn(P,PostRim,Dt);
         if (S.Drop)
         {
@@ -95,7 +98,8 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         }
         else if (S.Age+UE_KINDA_SMALL_NUMBER>=R.HookS)
         {
-            // Ordinary close attempt.
+            // Holding past hand exit misses the timing window.
+            if (P.LayButton<0 && HumanControlled(I) && !Ultimate) P.LayButton=R.HookS+R.FollowS;
             P.Lay=UE_SMALL_NUMBER;
             const auto Style=S.Style;
             Shoot();
@@ -135,6 +139,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         if (Range<=R.HookM && !(SeatRules[I].ForceFade && !Ultimate))
         {
             S.Active=S.Hook=true;
+            P.LayButton=C.Release && !C.ShootHeld && HumanControlled(I) && !Ultimate ? 0.f : -1.f;
             if (C.ContextFamily==SigMoves::EFamily::ShoulderBump)
                 S.Style=FPostState::EStyle::Bump;
             else if (C.ContextFamily==SigMoves::EFamily::PowerDribble || C.ContextFamily==SigMoves::EFamily::PowerLay)

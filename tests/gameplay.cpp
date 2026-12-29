@@ -1584,7 +1584,7 @@ bool OneLegRelease::RunTest(const FString&) {
         const bool tap=path==OneLeg && edge<9;
         const int last=tap?edge:path==Spin?37:path==Step?77:
             FMath::Clamp(edge,36,60);
-        float offset=0;
+        float offset=0,stepRelease=0;
         int shots=0;
         const auto hook=ShotOpenness::OnRelease.AddLambda([&](const FMatch& game,int who,
             const FShotGrade&,const ShotOpenness::FRead& read){
@@ -1600,6 +1600,12 @@ bool OneLegRelease::RunTest(const FString&) {
             c.Release=t==edge;
             const float h=m.Height(i),z=m.Z;
             m.Step(scoreDt,c);
+            if(path==Step && !t)
+            {
+                const auto* profile=m.T.StepBacks.Find(p.MoveClip);
+                if(!TestTrue("Step release profile",profile!=nullptr)) return false;
+                stepRelease=profile->ShotReleaseS;
+            }
             if(team==0 && edge==12 && (t==0 || t==12 || t==22 || t==36))
                 std::printf("lift path=%d t=%d shot=%d h=%.4f z=%.4f edge=%.4f offset=%.4f\n",
                     int(path),t,int(m.Phase==EPlay::Shot),m.Height(i),m.Z,p.JumperButtonS,offset);
@@ -1615,7 +1621,9 @@ bool OneLegRelease::RunTest(const FString&) {
         ShotOpenness::OnRelease.Remove(hook);
         TestTrue("Release or tap",tap?(!shots && p.Pose=="PumpFake"):
             (shots==1 && m.Phase==EPlay::Shot));
-        if(!tap && path!=Spin)
+        if(path==Step)
+            TestEqual("First edge graded against step clip",offset,edge*scoreDt-stepRelease,.0002f);
+        else if(!tap && path!=Spin)
             TestEqual("First edge graded",offset,FMath::Min(edge,60)*scoreDt-.6f,.0002f);
         TestTrue("Latch cleared",!p.JumperButtonS && p.ScoreStyle==EScoreStyle::Ordinary);
     }

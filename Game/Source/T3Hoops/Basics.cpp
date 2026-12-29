@@ -353,6 +353,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
                 Attempt=0;
                 P.Finish=EFinish::Lay;
                 P.Post.Active=P.Post.Hook=P.Committed=true;
+                P.LayButton=C.Release && !C.ShootHeld && HumanControlled(I) ? 0.f : -1.f;
                 ++SeatEvents[I].Shot;
                 return;
             }

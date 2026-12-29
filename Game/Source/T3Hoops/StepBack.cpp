@@ -133,7 +133,12 @@ void FMatch::AdvanceStepBack(int I,float Dt,bool CardHop)
         P.MoveClip=NAME_None;
         P.StepBonusS=P.CardWindowS;
     }
-    else Shoot();
+    else
+    {
+        // Hand exit is the green target. Holding through it is still a timeout.
+        if (!P.StepButtonS && HumanControlled(I) && !Ultimate) P.StepButtonS=ShotLimit(I);
+        Shoot();
+    }
 }
 
 bool FMatch::ShotContested(int I,V2 At,bool Jumper) const

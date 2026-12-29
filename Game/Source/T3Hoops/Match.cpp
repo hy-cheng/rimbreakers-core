@@ -1884,7 +1884,12 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
                     const float Reach=HandAtRelease-Step->Sample(Step->ShotReleaseS).Z;
                     Z=Height(Owner)+FMath::Lerp(1.18f,Reach,FMath::SmoothStep(Step->LandS,Step->ShotReleaseS,P.Hold));
                 }
-                else Z=FMath::Lerp(1.18f,HandAtRelease,P.GatherProgress(ShotTarget(Owner)));
+                else
+                {
+                    // The stock step-back raises the ball before the hop ends.
+                    const float Hands=P.Finish==EFinish::StepBack ? T.Perfect : ShotTarget(Owner);
+                    Z=FMath::Lerp(1.18f,HandAtRelease,P.GatherProgress(Hands));
+                }
             }
         }
         else if (P.Pose=="PumpFake" && P.Lock)

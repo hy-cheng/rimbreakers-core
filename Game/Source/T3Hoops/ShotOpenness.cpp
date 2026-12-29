@@ -111,7 +111,7 @@ FRead Read(const FMatch& M, int Shooter, FVector2D At, EFinish Finish)
 static FRead LiveRead(const FMatch& M, int Shooter)
 {
     const auto& P = M.A[Shooter];
-    const EFinish Finish = P.Lay > 0 ? EFinish::Lay :
+    const EFinish Finish = P.Lay > 0 || P.Post.Hook ? EFinish::Lay :
         P.Finish == EFinish::Fade || P.Finish == EFinish::StepBack ? P.Finish : EFinish::Jumper;
     return Read(M, Shooter, P.P, Finish);
 }
@@ -143,8 +143,9 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
 {
     FWindows W;
     const auto& P = M.A[I];
-    // A running layup only: P.Finish can still read Lay on a later jumper.
-    const bool Lay = P.Lay > 0;
+    // Use the active gather. P.Finish can still read Lay on a later jumper.
+    const bool Hook = P.Post.Hook && M.HumanControlled(I) && !M.Ultimate;
+    const bool Lay = P.Lay > 0 || Hook;
     const float Range = RangeM >= 0 ? RangeM : float(FVector2D::Distance(P.P, M.Rim(M.TeamOf(I))));
     const float R = M.ZoneRating(I,Range,RangeM<0 ? P.P.Y : LateralM,Lay) + (P.Hot ? M.T.RailBoost : 0.f);
     const float C = Open.Team;
@@ -176,7 +177,9 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
         const float Skill=FMath::Clamp((R-35.f)/55.f,0.f,1.f);
         W.GreenS=FMath::Min(W.GoodS,W.GreenS*(.22f+.78f*Skill));
     }
-    if (Lay)
+    if (Hook)
+        W.TargetS = M.PostRules.HookS;
+    else if (Lay)
     {
         // Running layup: the target sits at Peak of the real span.
         const float Span = P.LaySpan > 0 ? P.LaySpan : M.LayTiming.Span(M.MoveTiming(P.MoveClip).LayTime);
