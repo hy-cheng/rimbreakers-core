@@ -537,7 +537,7 @@ bool FMatch::Commit(int I, V2 Move)
         if (D.UltimatePrimary=="DoubleSpinFade") AdvanceFinish(0);
         // A manual pickup carries the last stride. Authored root tracks
         // and the approach dribble already move the carrier themselves.
-        if (HumanControlled(I) && !RunningToDunk() && P.FinishClip.IsNone() &&
+        if ((HumanControlled(I) || Kind=="ProtectedDunk") && !RunningToDunk() && P.FinishClip.IsNone() &&
             Kind!="PivotSpinDunk" && Kind!="DoubleSpinFade")
             P.Velocity=Entry;
         if (!RunningToDunk())

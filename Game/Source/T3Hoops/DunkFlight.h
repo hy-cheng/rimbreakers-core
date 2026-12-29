@@ -80,6 +80,13 @@ inline float PowerBeat(const FMatch& M,float Beat,float TravelLimit)
     return FMath::Lerp(Beat,FMath::Min(Beat,TravelLimit/M.DunkRunRate),Short);
 }
 
+// Match the last gather stride at launch and still arrive at rest at the rim.
+inline constexpr double ProtectedSlope=.55;
+inline double ProtectedTravel(double U)
+{
+    return U*(U*(3.-2.*U)+ProtectedSlope*(1.-U)*(1.-U));
+}
+
 inline FPath Path(const FMatch& M)
 {
     const auto& P=M.A[M.Owner];
@@ -100,7 +107,8 @@ inline FPath Path(const FMatch& M)
         {
             const double Plant=FMath::Clamp(double(D.UltimateTakeoffS),0.,End);
             const auto From=M.Caller==M.Owner ? M.Origin : M.FeedSpot;
-            const double Run=FMath::SmoothStep(0.,FMath::Max(End,1.e-6),Plant);
+            const double Run=D.UltimatePrimary=="ProtectedDunk" && End>0 ?
+                ProtectedTravel(Plant/End) : FMath::SmoothStep(0.,FMath::Max(End,1.e-6),Plant);
             return {Plant,End,M.T.Hand,M.T.RimHeight,V2::Distance(From,Hoop)*(1-Run)};
         }
     }

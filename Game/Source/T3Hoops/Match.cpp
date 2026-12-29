@@ -1523,8 +1523,9 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         const bool Pass=K=="BlindGlassLob" || K=="SplitLaser";
         const bool Drive=!Pass && UltimateDunks(K);
         const bool AutoDrive=Drive && !ProtectedTell() && K!="UpAndUnder";
-        if ((HumanControlled(Owner) || AutoDrive) && Carrier.FinishClip.IsNone() && K!="PivotSpinDunk" &&
-            K!="DoubleSpinFade" && !Carrier.Velocity.IsNearlyZero())
+        const bool CarryDunk=K=="ProtectedDunk";
+        if ((HumanControlled(Owner) || AutoDrive || CarryDunk) && Carrier.FinishClip.IsNone() && K!="PivotSpinDunk" &&
+            K!="DoubleSpinFade" && (CarryDunk || !Carrier.Velocity.IsNearlyZero()))
         {
             // Integrate the last stride through the plant. A CPU run-up
             // enters at sprint speed and loads more firmly than a stick pickup.
@@ -1538,7 +1539,12 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             const V2 RimAxis=(Goal-Carrier.P).GetSafeNormal();
             const double Closing=FMath::Max(0.,Carrier.Velocity|RimAxis);
             const double Pace=FMath::Min(Closing,V2::Distance(Carrier.P,Goal)/T.DunkTime);
-            const V2 Next=Swing ? FMath::Lerp(RimAxis*Pace,Carrier.Velocity,Ratio) :
+            // Absorb the sprint early in the load, leaving space for the
+            // defender. Match the flight's opening tangent as the feet plant.
+            const double Launch=V2::Distance(Carrier.P,Goal)*DunkFlight::ProtectedSlope/
+                FMath::Max(.01f,Data[Owner].UltimateFlightS);
+            const V2 Next=CarryDunk ? FMath::Lerp(RimAxis*Launch,Carrier.Velocity,Ratio*Ratio*Ratio) :
+                Swing ? FMath::Lerp(RimAxis*Pace,Carrier.Velocity,Ratio) :
                 Carrier.Velocity*(AutoDrive ? Ratio*Ratio : Ratio);
             const V2 Step=AutoDrive && !Swing ? Carrier.Velocity*(Dt*(1.+Ratio+Ratio*Ratio)/3.) :
                 (Carrier.Velocity+Next)*(.5*Dt);
@@ -2057,7 +2063,9 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             else if(Dunk && !SwingUltimate())
             {
                 const V2 StartPos=Owner==Caller?Origin:FeedSpot;
-                const V2 TargetPos=FMath::Lerp(StartPos,Goal,FMath::SmoothStep(0.f,1.f,U));
+                const double Travel=D.UltimatePrimary=="ProtectedDunk" ?
+                    DunkFlight::ProtectedTravel(U) : FMath::SmoothStep(0.f,1.f,U);
+                const V2 TargetPos=FMath::Lerp(StartPos,Goal,Travel);
                 MoveBy(Owner,TargetPos-A[Owner].P,V2::Distance(StartPos,Goal)*1.5*Dt/Duration+.001);
             }
             if(D.UltimatePrimary=="ApexThree")
