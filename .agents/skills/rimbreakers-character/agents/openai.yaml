@@ -1,0 +1,4 @@
+interface:
+  display_name: "RimBreakers Character Creator"
+  short_description: "Fit new 3D athletes to approved RimBreakers art"
+  default_prompt: "Use $rimbreakers-character to build a player from approved art and check the result in game."
