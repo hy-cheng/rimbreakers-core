@@ -1038,7 +1038,7 @@ struct FMatch
     bool PressAnywhere(int I) const { return IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
     // Latch control at the accepted press. A later switch must neither
     // expose a manual windup nor protect a CPU teammate's move.
-    bool ProtectedTell() const { return Phase==EPlay::Tell && Caller==Owner && (ManualUltimate || (IsPlayer(Owner) && ShotSetup[Owner])); }
+    bool ProtectedTell() const { return Phase==EPlay::Tell && Caller==Owner && (ManualUltimate || (IsPlayer(Owner) && (ShotSetup[Owner] || Data[Owner].UltimatePrimary=="ProtectedDunk"))); }
     // Scoring Ultimates built on a scripted pass: Return to Sender, Ricochet and Air Mail.
     static bool PassUltimate(const FString& Kind) { return Kind=="PartnerMonsterDunk" || Kind=="BlindGlassLob" || Kind=="SplitLaser"; }
     // Activation range is separate from the takeoff limit. Use a radius

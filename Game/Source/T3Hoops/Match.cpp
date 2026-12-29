@@ -2091,7 +2091,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             // The counter window closed during the tell. A defender who
             // actually meets the finisher in the air loses this contact,
             // without replacing the ultimate track or adding hang time.
-            if (Dunk && Made && !PosterLocked && Height(Owner)>.05f)
+            if (Dunk && Made && !PosterLocked && D.UltimatePrimary!="ProtectedDunk" && Height(Owner)>.05f)
             {
                 for (int J : Opponents(Owner))
                 {
@@ -2730,6 +2730,7 @@ void FMatch::Step(float Delta, FCommands Input)
         for(int J=0;J<PlayerCount();++J)
         {
             auto& Q=A[J];
+            if (Phase==EPlay::Dunk && Data[Owner].UltimatePrimary=="ProtectedDunk" && A[Owner].TargetMark==J) continue;
             if (!Q.FinishClip.IsNone()) continue;
             if (Q.Air && J!=Owner)
             {

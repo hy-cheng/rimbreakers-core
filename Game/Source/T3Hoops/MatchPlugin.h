@@ -26,6 +26,8 @@ struct FMatchPlugin
     virtual void Read(FMatch& View,int I) {}
     // CPU seat I's finished decision. Movement and legality checks still apply to the result.
     virtual void Plan(const FMatch& View,int I,FIntent& Plan) {}
+    // Optional paired reaction at the actual plant, after the running approach.
+    virtual void DunkLaunch(FMatch& Match,int I) {}
     // An Ultimate whose Data[I].UltimatePrimary is FMatchPlugin::Custom. Return false to decline
     // and keep the charge. The plugin owns all of its effects.
     virtual bool Ultimate(FMatch& Match,int I) { return false; }
