@@ -273,7 +273,7 @@ float FMatch::ShotTarget(int I, float RangeM) const
         if (const auto* Step=T.StepBacks.Find(P.MoveClip)) return Step->ShotReleaseS;
     if (P.Lay || P.Finish==EFinish::StepBack || Ultimate)
         return T.Perfect;
-    if (SeatRules[I].ShootingWindowScale && P.Finish==EFinish::Jumper)
+    if ((SeatRules[I].ShootingWindowScale || HumanGreens(I)) && P.Finish==EFinish::Jumper)
     {
         const float Range=RangeM>=0 ? RangeM : float(V2::Distance(P.P,Rim(TeamOf(I))));
         if (BeyondThree(Range,P.P.Y))

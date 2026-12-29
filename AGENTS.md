@@ -11,6 +11,10 @@ Core is clean basketball. Team, player, court and Ultimate gimmicks belong in pr
 
 For studio work also follow the workspace rules (local `private-docs/STUDIO.md`) and repository guide (local `private-docs/REPOSITORIES.md`). The bundled movement skill requires private art and the playable client. It does not apply to standalone simulations.
 
+## Circuit and localhost gameplay
+
+For RIMBREAKERS gameplay requests, default to the Circuit roguelike unless the user specifies another mode. The playable at localhost:5173/ is its development test surface. Implement each shared mechanic once and enable it in both Circuit and Quickplay. Verify the actual Circuit build and compare matched 3v3 inputs at 60 Hz in both modes. Document any differences due to rosters, gear or run modifiers. Keep the separate Live league broadcast independent unless explicitly requested.
+
 ## Game clock
 
 Use 60 Hz only for game logging, gameplay tests, animation QA and replay regression tests. Record each simulation tick. Derive slow motion from that recording.
