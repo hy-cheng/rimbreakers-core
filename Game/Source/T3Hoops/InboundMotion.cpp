@@ -75,13 +75,13 @@ void FMatch::InboundMotion(float Dt)
         }
         if (P.Air > 0)
         {
-            if (P.BoardCarry)
+            if (P.BoardCarry || P.BlockCarry)
             {
                 P.Velocity=P.Stride;
                 MoveBy(I,P.Velocity*Dt,P.Velocity.Size()*Dt);
             }
             P.Air = P.Air + Dt >= AirTime(P) ? 0 : P.Air + Dt;
-            if (!P.Air) P.NormalJump=P.BoardCarry=false;
+            if (!P.Air) P.NormalJump=P.BoardCarry=P.BlockCarry=false;
             continue;
         }
         if (ContinueRun(I,Dt)) continue;

@@ -397,8 +397,10 @@ bool FPlanRead::Block(int J, float &Start, V2 &Move) const
             // Aim the leading hand at the flight path, not the defender's feet.
             const V2 Target = Challenge ? Hoop : Protector ? Aim-Q.Face*T.HandOffset : Aim;
             V2 Dir = Unit(Target - Q.P);
-            Trial.P = M.Bound(
-                Q.P + (Air ? Q.Stride * FMath::Max(0.f,At-FMath::Max(0.f,Delay-Q.Air)) : (Target - Q.P).GetClampedToMaxSize(M.AirSpeed(Q) * (Age-Delay))));
+            const V2 Flight=Air ? Q.Stride*FMath::Max(0.f,At-FMath::Max(0.f,Delay-Q.Air)) :
+                M.MomentumBlock(J) && !Q.RearClaw ? M.BlockDrift(Q.Velocity)*(Age-Delay) :
+                (Target-Q.P).GetClampedToMaxSize(M.AirSpeed(Q)*(Age-Delay));
+            Trial.P=M.Bound(Q.P+Flight);
             const bool AtRim = Edge && Gap(Aim, Hoop) <= M.PosterReachM &&
                 Gap(Trial.P, Hoop) <= M.PosterReachM && Gap(Aim, Trial.P) <= M.PosterReachM;
             if (Challenge && !AtRim)

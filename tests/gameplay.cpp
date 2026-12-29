@@ -66,6 +66,54 @@ bool BaselineRebound::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(BlockMomentum,"Core.BlockMomentum")
+bool BlockMomentum::RunTest(const FString&) {
+    for(int hz:{60}) for(int side:{0,1}) for(bool cpu:{false,true}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
+        const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
+        const int i=side*3;
+        const float dt=1.f/hz;
+        FMatch m;
+        m.Start(side,119,six,180,cpu);
+        m.Live=3;
+        m.Gain(3-i);
+        m.Selected=cpu ? -1 : i;
+        TestTrue("Controller setup",m.HumanControlled(i)!=cpu);
+        auto& p=m.A[i];
+        p.Cancel();p.P=p.Prev={};p.Velocity=v;
+        FCommands c;
+        c.Jump=true;c.Move=V2(-1,0);
+        FMatch replay=m;
+        auto advance=[&](FCommands cmd){
+            replay.A[i].Prev=replay.A[i].P;
+            replay.Act(i,cmd,dt);
+            m.Act(i,cmd,dt);
+            const auto& q=replay.A[i];
+            TestTrue("Exact replay through plant, flight and brake",p.P.Equals(q.P,0) &&
+                p.Velocity.Equals(q.Velocity,0) && p.Air==q.Air && p.Lock==q.Lock);
+        };
+        advance(c);
+        const V2 expected=v*.70;
+        TestTrue("Plant uses approach, independent of stick",p.NormalJump && p.Stride.Equals(expected,.0001));
+        for(int k=0;k<hz && p.Air;++k){
+            p.Prev=p.P;
+            advance({});
+            TestTrue("70 percent approach speed on each flight tick",p.P.Equals(p.Prev+expected*dt,.0001));
+        }
+        // The plant consumes one tick. A sprint can outlast the landing lock.
+        TestTrue("Landing within one stride tick",!p.Air && p.P.Equals(expected*m.T.Jump,expected.Size()*dt+.0001));
+        const double stop=m.StopTime(i,expected.Size());
+        for(int k=0;k*dt<stop+dt;++k){
+            const double speed=p.Velocity.Size();
+            replay.A[i].Lock=p.Lock=FMath::Max(0.f,p.Lock-dt);
+            p.Prev=p.P;
+            advance({});
+            TestTrue("No acceleration after landing",p.Velocity.Size()<=speed+.001);
+        }
+        TestTrue("Stop within normal braking time",p.Velocity.IsNearlyZero());
+    }
+    return true;
+}
+
 CORE_TEST(PostSize, "Core.PostSize")
 bool PostSize::RunTest(const FString&) {
     for (int team : {0,1}) {

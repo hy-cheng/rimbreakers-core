@@ -275,7 +275,7 @@ struct FHooper
         RunIn={}; LayButton=-1; LayAim=LaySpan=LayElapsed=0; GroundRate=1;
         Post={};
         Throw={};
-        if (!Air) BoardCarry=false;
+        if (!Air) BoardCarry=BlockCarry=false;
         CatchJumper=false;
         MoveClip=NAME_None;
         CardHopActive=false;
@@ -304,7 +304,7 @@ struct FHooper
         return FMath::Min(Follow,FMath::Sqrt(2.f*LayPeakM/9.81f));
     }
     float LayReleaseLift=0, LayFollowSpan=0;
-    bool NormalJump = false, JumpBlocked = false, BoardCarry = false;
+    bool NormalJump = false, JumpBlocked = false, BoardCarry = false, BlockCarry = false;
     // Active until the authored landing, including the first frames of inbound.
     FName FinishClip;
     float FinishAge=0, FinishLift=0, FinishLand=0;
@@ -563,7 +563,10 @@ struct FMatch
     float AirTime(const FHooper& P) const { return P.NormalJump &&
         !P.FinishClip.IsNone() ? P.FinishLand : P.RearClaw ? SkillAirS : T.Jump+Windup(P); }
     float BlockRecovery(const FHooper& P) const { return T.Land+Legs.LandingS*BlockLoad(P); }
-    float AirSpeed(const FHooper& P) const { return P.RearClaw ? SkillSpeedMps : T.JumpSpeed; }
+    float AirSpeed(const FHooper& P) const {
+        if (P.BlockCarry) return float(P.Stride.Size());
+        return P.RearClaw ? SkillSpeedMps : T.JumpSpeed;
+    }
     float AirHeight(const FHooper& P) const
     {
         return JumpLift(P)*(P.TurboExhausted() ? .85f : 1.f);
@@ -1181,7 +1184,11 @@ struct FMatch
     bool TryPoster(int Defender,bool HandContact=false);
     void Launch(int I, int Planned=INDEX_NONE, bool CuttingForLob=false);
     void Shoot();
-    void BeginJump(int I,V2 Direction,float Dt,bool Forced);
+    static V2 BlockDrift(V2 Approach) { return Approach*.70; }
+    bool MomentumBlock(int I) const {
+        return !Ultimate && !Alley.Valid() && Runout[I].Kind==FRunout::None;
+    }
+    void BeginJump(int I,V2 Direction,float Dt,bool Forced,V2 Approach={});
     void AdvanceFinish(float Dt);
     void UltimateReaches(float Dt);
     void SeekFinish(int I,float Age);

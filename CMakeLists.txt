@@ -54,7 +54,7 @@ if(BUILD_SIMULATION)
             target_precompile_headers(gameplay_tests PRIVATE <CoreMinimal.h>)
         endif()
         target_link_libraries(gameplay_tests PRIVATE match_engine)
-        add_test(NAME match.gameplay COMMAND gameplay_tests
+        add_test(NAME match.gameplay COMMAND gameplay_tests Core.BlockMomentum
             Core.Downcourt Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
             Core.Plugins.Activation Core.Plugins.Equip Core.Plugins.ShotSetup T3.Policy.Three.UltimateSpot
             T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
