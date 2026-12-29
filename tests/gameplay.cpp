@@ -116,7 +116,11 @@ bool StepRecovery::RunTest(const FString&)
         {
             FCommands c;
             c.Analog=true;
-            const float axis=t>=press ? (path==Jumper ? 0.f : -1.f) :
+            // The stock step uses a backward flick released into the shot.
+            // Holding backward selects a fade. Keep the split recording intact.
+            const float axis=path==StockStep && t>=press-11*scale ?
+                (t>=press-10*scale && t<press-2*scale ? -1.f : 0.f) :
+                t>=press ? (path==Jumper ? 0.f : -1.f) :
                 t>=110*scale && t<260*scale ? .8f : 0.f;
             c.Move=V2(side ? -axis : axis,0);
             c.Pick=c.ScoreMove=path==Between && t==260*scale;

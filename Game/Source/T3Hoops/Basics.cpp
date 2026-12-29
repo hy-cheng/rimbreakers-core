@@ -86,7 +86,9 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
     const bool Paint=PaintDunk(I,C);
     int J = NearestOpponent(I);
     V2 Away = P.P - A[J].P;
-    bool Lean = !HumanControlled(I) && !Attack && C.Move.Size() >= T.StepStickMinimum &&
+    // The split buffers its retreat before the ordinary shot-stick reader runs.
+    const bool SplitRetreat=P.ScoreStyle==EScoreStyle::BetweenRetreat && Dot<=T.StepAwayDot;
+    bool Lean = (!HumanControlled(I) || SplitRetreat) && !Attack && C.Move.Size() >= T.StepStickMinimum &&
                 (Dot <= T.StepAwayDot || (!Drive && !Power && Away.Size() <= 2.25 && (U | Away.GetSafeNormal()) >= .7));
     bool Inside = Drive || D <= T.Under || Attack;
     const bool Big=Data[I].Finish>=80 || Data[I].Power>=75;
