@@ -90,6 +90,7 @@ bool FClockFadeTest::RunTest(const FString&)
         for (bool GameHorn:{false,true})
         {
             auto M=Possession(1.5f,1.4,GameHorn ? 90. : 0.);
+            M.Dribbling=true;
             if (GameHorn) { M.Time=.65f; M.Clock=11; }
             auto &P=M.A[I];
             const V2 Start=P.P, Away=(Start-M.A[J].P).GetSafeNormal();
@@ -106,6 +107,35 @@ bool FClockFadeTest::RunTest(const FString&)
             TestTrue("Normal gathering and release create space before either horn",
                 M.Phase==EPlay::Shot && M.Fading && M.Clock>0 && M.Time>0 &&
                 ((P.P-Start)|Away)>.4);
+        }
+        for (double Angle:{-90.,90.})
+        {
+            auto M=Possession(1.65f,1.4,Angle);
+            M.Dribbling=true;
+            auto &P=M.A[I];
+            const V2 Start=P.P, Away=(Start-M.A[J].P).GetSafeNormal();
+            for (int Tick=0; Tick<30 && !P.Hold && !P.CrossShot.Side; ++Tick)
+                M.Step(Dt,{});
+            TestTrue("A live dribbler steps across the open shoulder before gathering",
+                P.CrossShot.Side && (P.CrossShot.Step|Away)>.55 && !P.Hold);
+            int StepTicks=0;
+            for (int Tick=0; Tick<90 && M.Phase==EPlay::Carry; ++Tick)
+            {
+                if (P.CrossShot.Side) ++StepTicks;
+                M.Step(Dt,{});
+            }
+            TestEqual("Exactly one complete setup dribble",StepTicks,FMath::RoundToInt(P.CrossShot.Span/Dt));
+            TestTrue("The sidestep leads to an ordinary jumper before the horn",
+                M.Phase==EPlay::Shot && !M.Fading && P.Finish==EFinish::Jumper &&
+                M.Clock>0 && ((P.P-Start)|Away)>.55);
+
+            auto Picked=Possession(1.65f,1.4,Angle);
+            Picked.A[I].DeadDribble=true;
+            const auto &Q=Picked.A[I];
+            for (int Tick=0; Tick<30 && !Q.Hold && !Q.CrossShot.Side; ++Tick)
+                Picked.Step(Dt,{});
+            TestTrue("After pickup keep the directional fade without restarting the dribble",
+                !Q.CrossShot.Side && Q.Hold && Q.Finish==EFinish::Fade && (Q.Lean|Away)>.7);
         }
         auto Open=Possession(1.5f,3.5);
         auto C=Open.Bot(I,Dt);

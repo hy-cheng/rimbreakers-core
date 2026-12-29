@@ -1374,6 +1374,11 @@ static void FadeUnderPressure(const HoopsAI::FPlanRead &R, FIntent &N)
     {
         N.Edge=Best.Cmd;
         N.Hold=Best.Hold;
+        // Keep the lean as the fallback. A lateral escape can spend the
+        // last live bounce if that shoulder is still clear at the press.
+        const V2 To=R.Hoop-R.P.P;
+        N.Edge.ShotStep=!R.P.DeadDribble &&
+            FMath::Abs(To^N.Edge.Move)>FMath::Abs(To|N.Edge.Move);
     }
 }
 

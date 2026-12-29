@@ -794,8 +794,12 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
     {
         const bool RandomSide=M.SeatRules[I].ShotMode==5 && !M.Ultimate;
         if (!C.Shoot || !P.Free() || P.DeadDribble || P.Stun || C.Pass || C.Ultimate) return false;
+        // The AI holds stance for the fallback fade. Step has already
+        // copied that input into Brace, so use the actual live dribble here.
+        const bool FadeStep=C.ShotStep && C.Stance && !M.HumanControlled(I);
+        if (FadeStep && (!M.Dribbling || P.Sealed || P.StepBonusS>0)) return false;
         if (!RandomSide && (M.SeatRules[I].ForceFade || M.SeatRules[I].ShotMode || (!M.Dribbling && !C.ShotStep) || P.Post.Active ||
-            C.Post || C.Pick || C.SigHeld || C.Stance || P.RimPress>0 ||
+            C.Post || C.Pick || C.SigHeld || (C.Stance && !FadeStep) || P.RimPress>0 ||
             M.ThreatState.Holding() || !C.Flick.IsNearlyZero() || C.Spin)) return false;
         const V2 To=M.Rim(M.Team)-P.P;
         if (!RandomSide && !C.ShotStep && To.Size()<=M.DunkLimits.RimAttackM) return false;
@@ -823,7 +827,7 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
         else
         {
             const auto& Plan=M.Plans[I];
-            if (Plan.FollowFake || Plan.Hold<M.T.ReadTime || M.Choose(I,C)!=EFinish::Jumper ||
+            if (Plan.FollowFake || Plan.Hold<M.T.ReadTime || M.Choose(I,C)!=(FadeStep ? EFinish::Fade : EFinish::Jumper) ||
                 FMath::Min(M.Time,M.Clock)<Plan.Hold+X.Span+.2f || P.Caught<.45f ||
                 M.Live-P.LastCross<M.T.CooldownS) return false;
             // Only spend a dribble on a committed jumper if the new shoulder
@@ -839,6 +843,7 @@ static bool CrossIntoShot(FMatch& M,int I,const FCommands& C,float Dt)
             if (Best>2.1) return false;
             for (int Sign:{-1,1})
             {
+                if (FadeStep && (C.Move|Across)*Sign<=0) continue;
                 const V2 End=M.Bound(P.P+Across*(Sign*Width));
                 const double Gap=Space(End);
                 if (Gap>Best && V2::Distance(End,M.Rim(M.Team))<=M.T.Shot.OrdinaryThreeMaxM)
