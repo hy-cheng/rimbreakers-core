@@ -735,7 +735,13 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
     P.LayButton=-1;
     const float Spread=LayTiming.Spread(ZoneRating(I,0,0,true));
     P.LayElapsed=0;
+    // The direct spin has its own planted pickup and pivot before release.
+    // Compressing it like a stock reverse lifts the hand before the live
+    // return and removes the braking interval used by SpinSupport.
+    const bool SpinPlant=P.ScoreStyle==EScoreStyle::SpinLayup && P.LeadS<=0;
+    constexpr float SpinReleaseS=.62f;
     P.LaySpan=LayTiming.Span(Profile.LayTime)+P.LeadS;
+    if (SpinPlant) P.LaySpan=FMath::Max(P.LaySpan,SpinReleaseS);
     if (P.MidDrive==EMidDrive::None && Clip!="OB_Euro_Step")
         P.TravelM=HoopsAI::LayTravel(*this,I,P.RunIn,Range,P.LaySpan);
     P.GroundRate=FMath::Max(Profile.LayTime/(P.LaySpan-P.LeadS),float(P.RunIn.Size())*Profile.LayTime/FMath::Max(.01f,P.TravelM));
@@ -791,7 +797,7 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
             if (End>0) P.LeadS=FMath::Max(UE_SMALL_NUMBER,End-Early/P.GroundRate);
         }
     }
-    else
+    else if (!SpinPlant)
     {
         // A quicker plant brings the release forward. Keep airborne frames at
         // native speed and include only the actual run-in on the meter.
