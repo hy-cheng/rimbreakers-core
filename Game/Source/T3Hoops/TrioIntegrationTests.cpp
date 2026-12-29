@@ -350,6 +350,33 @@ bool FTrioInboundRead::RunTest(const FString&)
 {
     using namespace TrioIntegration;
     for (int Side:{0,1})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,180,false);
+        M.ConfigureQuickMatch();
+        M.Gain(M.First(1-Side));
+        M.NextReceiver=M.First(Side);
+        M.Ball=M.Rim(1-Side);
+        M.Z=.135f;
+        M.Restart(Side,false,true);
+        const int R=M.PassReceiver;
+        const double Sign=Side ? -1. : 1.;
+        for (int I:M.Players()) M.A[I].P=M.A[I].Prev=M.Formation[I];
+        M.A[R].P=M.A[R].Prev={-3.*Sign,4.};
+        for (int N=0;N<260 && M.Phase==EPlay::Inbound;++N)
+        {
+            FCommands C;
+            if (N<60) C.Move={Sign,0.};
+            C.Pass=N==130;
+            M.Step(Tick,C);
+        }
+        const int D=M.InboundRead.OutletGuard;
+        TestTrue(TEXT("Point guard follows the released outlet on the basket side"),
+            M.Phase==EPlay::Carry && M.Owner==R && M.IsPlayer(D) && M.TeamOf(D)!=Side &&
+            M.A[R].P.X*Sign>0 && V2::Distance(M.A[D].P,M.A[R].P)<M.DefenseRules.EngageM &&
+            ((M.A[D].P-M.A[R].P)|(M.Rim(Side)-M.A[R].P))>0);
+    }
+    for (int Side:{0,1})
     for (bool Manual:{false,true})
     {
         FMatch M;

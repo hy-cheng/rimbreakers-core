@@ -1311,6 +1311,7 @@ struct FMatch
     void Restart(int Side, bool Out = false, bool AfterMake = false, bool DeadBall = false);
     struct FInboundRead
     {
+        int OutletGuard=-1;
         bool Called=false;
         float Wait=0, CutLeft=0;
         V2 Cut{};
@@ -1336,8 +1337,9 @@ struct FMatch
     bool TryPoster(int Defender,bool HandContact=false);
     void Launch(int I, int Planned=INDEX_NONE, bool CuttingForLob=false);
     void Shoot();
+    static V2 BlockDrift(V2 Approach) { return Approach*.70; }
     bool MomentumBlock(int I) const {
-        return HumanControlled(I) && !Ultimate && SeatRules[I].BlockPower<=0 &&
+        return !Ultimate && SeatRules[I].BlockPower<=0 &&
             !Alley.Valid() && Runout[I].Kind==FRunout::None;
     }
     void BeginJump(int I,V2 Direction,float Dt,bool Forced,V2 Approach={});

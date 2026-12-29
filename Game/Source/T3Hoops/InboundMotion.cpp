@@ -129,6 +129,13 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     // Take one common obstacle position before either player moves.
     const V2 Feet=Landing ? A[Actor].P : V2{};
     const V2 Drift=Landing && Runout[Actor].Kind==FRunout::Finish ? Runout[Actor].Travel : V2{};
+    // Keep the paint protector home. The point defender picks up the
+    // receiver approaching half court, then closes on the released pass.
+    const V2 Runner=A[PassReceiver].P;
+    const V2 Catch=BeforeRelease ? Bound(Runner+A[PassReceiver].Velocity*T.Decision.PerceptionS) : Goal;
+    const V2 In=(Rim(Team)-Catch).GetSafeNormal();
+    const bool Leak=Retreat && IsPlayer(InboundRead.OutletGuard) &&
+        (Team ? -Catch.X : Catch.X)>=-DefenseRules.EngageM;
     for (int I = 0; I<PlayerCount(); ++I)
     {
         auto &P = A[I];
@@ -163,6 +170,13 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         const bool Steer=Receiving && Manual;
         const bool Plant=Elapsed>0 && (I==Owner || (I==PassReceiver && !Steer && !Cut));
         V2 To=(Cut ? InboundRead.Cut : Formation[I])-P.P;
+        const bool Track=Leak && I==InboundRead.OutletGuard && !HumanControlled(I);
+        if (Track)
+        {
+            const double Cushion=FMath::Min(DefenseRules.SpotM+DefenseRules.DropM,
+                V2::Distance(Catch,Rim(Team)));
+            To=HoopsAI::CourtTarget(*this,Catch+In*Cushion)-P.P;
+        }
         if (Steer) To=Input.Move.GetClampedToMaxSize(1)*Speed(I);
         const bool Return=Retreat && I==Actor && TeamOf(I)!=Team && !HumanControlled(I) &&
             To.Size()>T.Gap;
@@ -188,7 +202,7 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
             CanSprint(I) && To.Size() > T.Defense.RecoveredM &&
             (P.Hot || Time<=T.Possession ||
              P.Fuel>=TurboCapacity(I)*.20f + T.SprintCost*(P.Sprinting ? Dt : .25f)));
-        const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Ball-P.P;
+        const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Track ? Runner-P.P : Ball-P.P;
         // Start opening to the receiver while braking into pickup range.
         // The pickup itself can be shorter than a turn at this player's rate.
         const bool Outlet=I==Owner && V2::Distance(P.P,Ball)<=

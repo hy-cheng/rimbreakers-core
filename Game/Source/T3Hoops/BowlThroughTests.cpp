@@ -36,6 +36,16 @@ bool FBowlDriveTest::RunTest(const FString&)
             P.P.Y=Q.P.Y=Lane;
             M.Data[I].Power=85;
             P.Sprinting=true;
+            M.Sweep(I,P.Velocity*Dt,Dt);
+            TestTrue(TEXT("A square guard stops a straight power sprint"),!Q.Stun &&
+                Q.GuardState.SealLeft>0 && M.AngleDrive(I,Dir*7).Size()<1.5 &&
+                M.AngleDrive(I,M.AngleDirection(I)).Size()>.8);
+            Reset(I,D,Dir,7);
+            P.P.Y=Q.P.Y=Lane;
+            M.Data[I].Power=85;
+            P.Sprinting=true;
+            // Power can still run through a late, unplanted challenge.
+            Q.Plant=Q.Stance=0;
             M.Sweep(I,P.Velocity*Dt,Dt,true);
             TestTrue(TEXT("Launch probe changes neither athlete"),!Q.Stun && !P.Bowl.SlowLeft && !P.P.X);
             FCommands Drive;
@@ -60,6 +70,7 @@ bool FBowlDriveTest::RunTest(const FString&)
     {
         Reset(0,3,{1,0},Speed);
         M.Data[0].Power=Power;
+        M.A[3].Plant=M.A[3].Stance=0;
         M.A[0].Sprinting=Turbo;
         M.Sweep(0,M.A[0].Velocity*Dt,Dt);
         return M.A[3].Stun;

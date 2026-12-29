@@ -100,7 +100,12 @@ bool Ground3Contact::RunTest(const FString&)
             c.Shoot=c.ScoreMove=t==0;
             c.ShootHeld=true;
             m.Step(1.f/hz,c);
-            if (p.Bowl.Keep<1 && m.Height(i)==0) checked=true;
+            if (p.Bowl.Keep<1 && m.Height(i)==0)
+            {
+                checked=true;
+                TestTrue("Gather contact leaves the helper able to contest",
+                    !m.A[3-i].Bowl.StumbleSpan && !m.A[3-i].Stun);
+            }
         }
         TestTrue("Late helper can still check the planted drive",checked);
         TestTrue("No forced catch-up",((p.P-start)|dir)<1.23);

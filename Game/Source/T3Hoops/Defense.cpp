@@ -452,10 +452,26 @@ V2 FMatch::AngleDrive(int H,V2 Desired)
         const V2 Gap=A[D].P-A[H].P;
         const auto& B=A[D].Bowl;
         const bool Sealed=B.Driver==H && B.DriveId==Id && B.Resolved && !B.Shoulder && GuardReady(A[D]);
+        // A live inside shoulder can guide a sprint, but can't pull a
+        // player back once beaten. Preserve the chosen lateral exit.
+        if (!Sealed && TeamSize==3 && A[H].Sprinting && !A[H].CrossAge && !A[H].Extra &&
+            ThreatState.Move!=TripleThreat::EMove::BlowBy && A[D].Stance && GuardReady(A[D]) &&
+            (Gap|In)>0 && Gap.Size()<DefenseRules.EnterM && Facing(A[D],A[H].P) &&
+            !IsLockedDown(D) && (Desired|Gap)>0)
+        {
+            const double Cover=FMath::Clamp((Gap|In)/DefenseRules.LaneM,0.,1.);
+            const double Into=Desired|Gap.GetSafeNormal();
+            return Desired-In*FMath::Min(Toward,Into*Cover*DefenseRules.Redirect);
+        }
         if ((!IsLockedDown(D) && !Sealed) || Gap.Size()>DefenseRules.EnterM || (Gap|In)<=0 ||
             FMath::Abs(Gap^In)>DefenseRules.LaneM) continue;
         const V2 Across=Desired-In*Toward;
         const V2 Out=AngleDirection(H);
+        // Don't turn straight Turbo input into an automatic cut. The
+        // guard must still own the lane and face the oncoming sprint.
+        if (Sealed && TeamSize==3 && A[H].Sprinting && Facing(A[D],A[H].P) &&
+            (A[D].GuardState.SealLeft>0 || A[D].Stance) &&
+            (Desired.GetSafeNormal()|Gap.GetSafeNormal())>.95) return Across;
         if (Sealed) return Out*FMath::Clamp((Across|Out)+Toward*DefenseRules.Redirect,0.,Desired.Size());
         return (Across+Out*(Toward*DefenseRules.Redirect*DefenseRules.Brake))
             .GetClampedToMaxSize(Desired.Size());
