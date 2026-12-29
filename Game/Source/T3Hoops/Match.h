@@ -1318,7 +1318,7 @@ struct FMatch
     bool TryPoster(int Defender,bool HandContact=false);
     void Launch(int I, int Planned=INDEX_NONE, bool CuttingForLob=false);
     void Shoot();
-    V2 BlockDrift(V2 Approach) const { return (Approach*.15).GetClampedToMaxSize(FMath::Min(1.f,T.JumpSpeed)); }
+    V2 BlockDrift(V2 Approach) const { return (Approach*.30).GetClampedToMaxSize(FMath::Min(2.f,T.JumpSpeed)); }
     bool MomentumBlock(int I) const {
         return HumanControlled(I) && !Ultimate && SeatRules[I].BlockPower<=0 &&
             !Alley.Valid() && Runout[I].Kind==FRunout::None;

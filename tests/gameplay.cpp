@@ -471,14 +471,14 @@ bool BlockMomentum::RunTest(const FString&) {
                 p.Velocity.Equals(q.Velocity,0) && p.Air==q.Air && p.Lock==q.Lock);
         };
         advance(c);
-        const V2 expected=(v*.15).GetClampedToMaxSize(1.);
+        const V2 expected=(v*.30).GetClampedToMaxSize(2.);
         TestTrue("Plant uses approach, independent of stick",p.NormalJump && p.Stride.Equals(expected,.0001));
         for(int k=0;k<hz && p.Air;++k){
             p.Prev=p.P;
             advance({});
         }
         TestTrue("Bounded flight to landing",!p.Air && p.P.Equals(expected*m.T.Jump,2.1*dt));
-        for(int k=0;k<hz/5;++k){
+        for(int k=0;(k+1)*dt<p.Lock;++k){
             const double speed=p.Velocity.Size();
             p.Prev=p.P;
             advance({});
