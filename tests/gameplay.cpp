@@ -501,6 +501,24 @@ bool BlockMomentum::RunTest(const FString&) {
         TestTrue("Skill changes reach only",sample.OrdinaryReach(0)>reach &&
             sample.AirHeight(guard)==lift && sample.VerticalPlant(0)==plant);
     }
+    // Keep the same low target relative to the palm at each contact age.
+    row.Block=35;
+    guard.Face={1,0};
+    auto fold=[&](int vertical,int ticksFromPeak) {
+        row.Vertical=vertical;
+        guard.VerticalM=row.VerticalBonusM();
+        guard.Air=sample.T.Jump*.5f+ticksFromPeak/60.f;
+        FBlockContact hand;
+        hand.Player=0;
+        const auto target=hand.Palm(sample,guard)-FVector(0,0,.50);
+        hand.FitPalm(sample,guard,target);
+        return -hand.PalmOffsetM;
+    };
+    const float timed=fold(95,0);
+    TestTrue("High jump can meet a low finish at the apex",
+        timed>.45f && timed>fold(55,0) && timed>fold(95,-1) && timed>fold(95,1));
+    TestTrue("Timing credit expires on both sides of the peak",
+        fold(95,-3)<.01f && fold(95,3)<.01f);
     for(int hz:{60}) for(int side:{0,1}) for(bool cpu:{false,true}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
         const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
         const int i=side*3;

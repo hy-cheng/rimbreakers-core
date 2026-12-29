@@ -340,10 +340,16 @@ bool FBlockContact::FitPalm(const FMatch& Game,const FHooper& P,FVector Target,f
     // A rim defender can fold the elbow for a low scoop and reach across
     // the shoulder. Limit both adjustments before checking the untouched arc.
     const float Control=float(FMath::Max(0.,2*RimProtection::Technique(Game,Player)-1.));
-    if (Height<0) PalmOffsetM=FMath::Max(Height,-.22f*Control);
-    if (Control>0 && !P.TurboExhausted() && !Game.BlockLoad(P))
+    // A high jumper can meet a low finish on the way up instead of
+    // overshooting it. Use the predicted contact age, including windup.
+    const bool Fresh=!P.TurboExhausted() && !Game.BlockLoad(P);
+    const float ApexError=FMath::Abs(Game.BlockAge(P)-Game.T.Jump*.5f);
+    const float Timing=FMath::Clamp(1.f-ApexError/.035f,0.f,1.f);
+    const float TimedLift=Fresh && Height<0 ? Timing*FMath::Clamp(P.VerticalM/.45f,0.f,1.f) : 0.f;
+    if (Height<0) PalmOffsetM=FMath::Max(Height,-FMath::Max(.22f*Control,.52f*TimedLift));
+    if (Fresh && (Control>0 || TimedLift>0))
     {
-        PalmLean=V2(Target-Palm(Game,P)).GetClampedToMaxSize(.14*Control);
+        PalmLean=V2(Target-Palm(Game,P)).GetClampedToMaxSize(.14*Control+.075f*TimedLift);
         PalmOffsetM-=float(.65*PalmLean.SizeSquared());
     }
     return FVector::Distance(Palm(Game,P),Target)<=RimProtection::PalmAllowance(Game,Player)-LateM;
