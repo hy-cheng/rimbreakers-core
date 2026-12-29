@@ -73,13 +73,27 @@ bool FClockFadeTest::RunTest(const FString&)
             M.Z=M.T.Hand;
             return M;
         };
+        auto ReadShot=[&](FMatch &M)
+        {
+            // Feed the match's delayed decision path a stationary matchup.
+            // The first decision falls on the requested game and shot clocks.
+            const float Now=M.Live, Time=M.Time, Clock=M.Clock;
+            for (int Ticks=FMath::CeilToInt(M.T.Decision.PerceptionS/Dt); Ticks>=0; --Ticks)
+            {
+                M.Live=Now-Ticks*Dt;
+                M.Time=Time+Ticks*Dt;
+                M.Clock=Clock+Ticks*Dt;
+                M.ObserveCourt(Dt);
+            }
+            return M.Steer(I,Dt);
+        };
         for (bool GameHorn:{false,true})
         {
             auto M=Possession(1.5f,1.4,GameHorn ? 90. : 0.);
             if (GameHorn) { M.Time=.65f; M.Clock=11; }
             auto &P=M.A[I];
             const V2 Start=P.P, Away=(Start-M.A[J].P).GetSafeNormal();
-            auto C=M.Bot(I,Dt);
+            auto C=ReadShot(M);
             TestTrue("Covered shooter fades away from the actual mark",
                 C.Shoot && M.Choose(I,C)==EFinish::Fade && (C.Move|Away)>=.7);
             for (int Tick=0; Tick<90 && M.Phase==EPlay::Carry; ++Tick)
@@ -104,7 +118,7 @@ bool FClockFadeTest::RunTest(const FString&)
         TestFalse("Coverage alone does not force this shooter to shoot",C.Shoot);
         auto League=Possession(1.5f,1.4);
         RimBridge::ConfigureLive(League);
-        C=League.Bot(I,Dt);
+        C=ReadShot(League);
         TestTrue("The league keeps its own shot selection",C.Shoot && League.Choose(I,C)==EFinish::Jumper);
         auto Corner=Possession(1.5f,1.4);
         const V2 Out=Corner.Rim(Side).GetSafeNormal();

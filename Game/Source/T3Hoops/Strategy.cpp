@@ -632,6 +632,7 @@ void FMatch::ObserveCourt(float Dt)
     }
     FMatch View;
     View.DunkLimits = DunkLimits;
+    View.LateClockFades = LateClockFades;
     if (Seen.Phase == EPlay::Carry) View.FinishHistory=FinishHistory;
     View.PostRules = PostRules;
     View.PassFacing = PassFacing;
