@@ -322,9 +322,18 @@ bool FHandlePostHelpTest::RunTest(const FString &)
         TestFalse(TEXT("A stunt has not committed two defenders"),M.TrapPair(J,J+1));
         M.Decide(I,M,3*Dt);
         TestTrue(TEXT("Keep the seal through a feint"),N.HoldPost && N.Edge.Post && !N.Edge.Pass);
+        // Projection can show two defenders even after one has turned away.
+        // The handler must feel pressure before passing up the one-on-one.
+        FMatch Projected=M;
+        Projected.A[J+1].P=P.P+Wing*1.2;
+        Projected.A[J+1].Velocity={};
+        TestTrue(TEXT("The projected lane looks doubled"),Projected.TrapPair(J,J+1));
+        M.Decide(I,Projected,3*Dt);
+        TestTrue(TEXT("A projected closeout cannot invent a double"),N.HoldPost && !N.Edge.Pass);
         // Once the helper actually steps in, play the safe kick-out on this read.
         Helper.P=P.P+Wing*1.2;
         Helper.Velocity={};
+        M.TrackContainment(Dt);
         TestTrue(TEXT("The second defender is now guarding the ball"),M.TrapPair(J,J+1));
         Shooter.P-=Wing*2.;
         const auto Denied=FPlanRead(M,I).DeliveryTo(I+1);
@@ -341,10 +350,13 @@ bool FHandlePostHelpTest::RunTest(const FString &)
         Third.P=P.P-Wing*1.2;
         Third.Face=Wing;
         Helper.Face=Wing;
+        M.Containment={};
+        M.TrackContainment(Dt);
         TestTrue(TEXT("The third player completes the trap"),M.TrapPair(J,J+2) && !M.TrapPair(J,J+1));
         M.Decide(I,M,3*Dt);
         TestTrue(TEXT("A crossing defender cannot hide the kick-out"),N.Edge.Pass && N.Edge.PassTarget==I+1);
         Third=Before;
+        M.Containment={};
         Helper.P=P.P+Wing*5.;
         Shooter.Lock=10;
         for (double Sign:{-1.,1.})

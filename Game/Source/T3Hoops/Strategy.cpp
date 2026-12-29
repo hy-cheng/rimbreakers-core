@@ -1098,25 +1098,16 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
     const auto& T=M.T;
     const auto& Ratings=M.Data[H].Ratings();
     const double Horizon=.12+.002*Ratings.Vision;
-    // Screen navigation and a rotating tag can put two guards beside a
-    // ballhandler for a beat. Preserve those reads until the guards stay.
-    const bool Press=FLatePress(M).Point>=0;
-    const bool SetTrap=G.Containment.Handler==H && G.Containment.GapS==0 &&
-        G.Containment.Age>=(Press ? T.Decision.PerceptionS : .60f);
     const bool Posting=I==H && Ball.Post.Backing();
     int A=-1,B=-1;
     if (Posting)
     {
-        // Wait out a stunt, then find the actual pair on the observed court.
-        // A third guard running through the lane can be first in slot order.
-        const auto Guards=M.Opponents(H);
-        for (int J:Guards)
-        {
-            for (int K:Guards)
-                if (J<K && M.TrapPair(J,K)) { A=J; B=K; break; }
-            if (B>=0) break;
-        }
-        if (B<0 && SetTrap) { A=G.Containment.First; B=G.Containment.Second; }
+        // The motor already tracks the two guards applying pressure, even
+        // with a third crossing the lane. A projected closeout is not contact.
+        const auto& Trap=G.Containment;
+        if (Trap.Handler!=H || Trap.GapS>0) return false;
+        A=Trap.First;
+        B=Trap.Second;
     }
     else for (int J:M.RivalOrder(H))
     {
@@ -1137,6 +1128,14 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
         return (D.Velocity|Unit(Ball.P-D.P))>2. && M.Facing(D,Ball.P);
     };
     const double Near=FMath::Min(Gap(M.A[A].P,Ball.P),Gap(M.A[B].P,Ball.P));
+    // Screen navigation and a rotating tag can put two guards beside a
+    // ballhandler for a beat. Preserve those reads until the guards stay.
+    const bool Press=FLatePress(M).Point>=0;
+    const bool SetTrap=G.Containment.Handler==H && G.Containment.GapS==0 &&
+        G.Containment.Age>=(Press ? T.Decision.PerceptionS : .60f);
+    // React as soon as the post also sees the pair. Keep using the
+    // delayed court for the open teammate and the passing lane.
+    if (Posting && !SetTrap && !M.TrapPair(A,B)) return false;
     if (!Posting && !SetTrap)
     {
         if (Near>1.25 || (!Closing(A) && !Closing(B)) || Gap(Ball.P,M.Rim(M.Team))<T.Defense.HelpInM) return false;
