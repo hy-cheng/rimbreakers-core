@@ -4,6 +4,8 @@
 struct FLockdownRules
 {
     void Load();
+    bool TurboLockdown=false;
+    static constexpr double ContainedRedirect=.25;
     float StickRangeM=2.0f;
     float StickGuard=0.0016f;
     float StickPace=0.0012f;
@@ -40,7 +42,6 @@ struct FLockdownRules
     float ScoringRangeM=8.f;
     float PoorShooterBelow=60.f;
     TArray<FName> ScoutedDrivers;
-    float ExitM=1.8f;
     float EngageM=2.5f;
     float SpotM=0.93f;
     float LaneM=0.62f;

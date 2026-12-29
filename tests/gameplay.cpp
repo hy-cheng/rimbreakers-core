@@ -109,6 +109,8 @@ bool StepRecovery::RunTest(const FString&)
         if (side) for (int k=0;k<3;++k) Swap(six[k],six[k+3]);
         FMatch m;
         m.Start(side,side ? 7 : 1,six,180,false);
+        // This recorded input sequence depends on the original paid defender approach.
+        m.DefenseRules.TurboLockdown=true;
         RimBridge::ConfigureMatch(m,false);
         RimBridge::ConfigureLive(m);
         auto& p=m.A[i];
@@ -2293,6 +2295,8 @@ bool SplitLossLive::RunTest(const FString&)
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
         FMatch m;
         m.Start(side,side?7:1,six,180,false);
+        // This recorded input sequence depends on the original paid defender approach.
+        m.DefenseRules.TurboLockdown=true;
         RimBridge::ConfigureMatch(m,false);
         RimBridge::ConfigureLive(m);
         const int i=3*side, at=(ordinary?255:292)*r;

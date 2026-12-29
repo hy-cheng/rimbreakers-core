@@ -283,6 +283,40 @@ bool FHelpStayHome::RunTest(const FString &)
         M.ThreatState.Mark = Size;
         HelpTests::Read(M);
         TestTrue(TEXT("Recovered containment supersedes stale bite"), M.IsContained(0) && M.Audit.Help.Helper < 0);
+        D.GuardState.Handler = -1;
+        const V2 In=M.Rim(0).GetSafeNormal(), Out=M.AngleDirection(0);
+        for (bool Human : {false,true})
+        {
+            FCommands C;
+            C.Turbo = C.Stance = true;
+            M.AssistLockdown(Size,C,Human);
+            TestTrue(TEXT("Turbo stance cannot attach"), !M.IsLockedDown(Size) && !C.Turbo);
+        }
+        TestTrue(TEXT("Ordinary containment redirects one quarter of a drive"),
+            M.AngleDrive(0,In).Equals(In*.75+Out*.25,1.e-5));
+        TestTrue(TEXT("Shade follows the chosen side without altering retreats"),
+            M.AngleDrive(0,In*.8-Out*.2).Equals(In*.6-Out*.4,1.e-5) &&
+            M.AngleDrive(0,-In)==-In && M.AngleDrive(0,Out)==Out);
+        M.RefreshDefense(1.f/60);
+        TestTrue(TEXT("Set defender establishes containment"), M.HeldDefender == Size);
+        D.P = M.A[0].P + V2(1.4, 0);
+        TestFalse(TEXT("Stepping outside reach releases containment immediately"), M.IsContained(0));
+        M.RefreshDefense(1.f/60);
+        TestTrue(TEXT("No residual steering outside reach"), M.HeldDefender < 0 && M.AngleDrive(0,In)==In);
+        D.P = M.A[0].P + V2(.9, 0);
+        M.RefreshDefense(1.f/60);
+        TestTrue(TEXT("Reestablishing position earns containment again"), M.HeldDefender == Size);
+        auto &H = M.A[0];
+        H.CrossAge = 1.f/60;
+        H.GuardState.Pressured = true;
+        TestTrue(TEXT("Current pressure raises move risk"), M.FumbleMultiplier(0)>1 && M.PokeMultiplier(0)>1);
+        H.Velocity = V2(0, M.DefenseRules.SetSpeedMps + .1);
+        TestTrue(TEXT("Acceleration releases pressure during a move"), !M.IsContained(0) &&
+            M.FumbleMultiplier(0)==1 && M.PokeMultiplier(0)==1);
+        H.Velocity = {};
+        H.CrossAge = 0;
+        H.GuardState.Pressured = false;
+        D.GuardState.Handler = 0;
         D.Stance = 0;
         HelpTests::Read(M);
         TestTrue(TEXT("Attached lockdown keeps help home"), M.IsLockedDown(Size) && M.Audit.Help.Helper < 0);

@@ -722,7 +722,7 @@ FCommands FMatch::Steer(int I, float Dt)
         const float LockLimit = R.LockSpotM + R.DropM * R.LockFineTune * R.ReleaseDot;
         const bool GiveRoom = Point && !Navigate && !C.Reach && Plan.GuardDepthM > LockLimit &&
             !(Call.Id == Id && Call.Retreating);
-        C.Turbo = !GiveRoom && (MatchSprint || Holding || (P.Fuel >= Budget && Pick.FRand() < Chance));
+        C.Turbo = DefenseRules.TurboLockdown && !GiveRoom && (MatchSprint || Holding || (P.Fuel >= Budget && Pick.FRand() < Chance));
         C.Palm = Plan.Palm;
         if (C.Turbo)
             C.Move = Plan.PressureAssist ? Plan.PressureStick : V2::ZeroVector;

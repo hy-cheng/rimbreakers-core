@@ -17,6 +17,8 @@ void StartPostRoute(FMatch& m, int rotation) {
     FName slots[6];
     for (int j=0; j<6; ++j) slots[j]=PostSix[(j+rotation)%6];
     m.Start(rotation ? 1 : -1,rotation ? 7 : 1,slots,180,!rotation);
+    // This recorded input sequence depends on the original paid defender approach.
+    m.DefenseRules.TurboLockdown=true;
     RimBridge::ConfigureMatch(m,false);
 }
 

@@ -290,7 +290,7 @@ float DribbleRead::CrossLossPct(const FMatch& M,int I)
     if (Pressure>1.f)
         return FMath::Min(Base*Pressure*R.FumbleWeight,100.f*FrameMods(P.ForwardRig).FumbleCap);
     // A paid blow-by beats the containment penalty, not the need for handles.
-    if (P.Repeat || P.CurtainChain || P.GuardState.Pressured || P.GuardState.Burst || M.IsPlayer(P.TargetMark))
+    if (P.Repeat || P.CurtainChain || P.GuardState.Burst || M.IsPlayer(P.TargetMark))
         return Base;
     return Base*FMath::Clamp(R.FreeFumbleWeight,0.f,1.f);
 }
