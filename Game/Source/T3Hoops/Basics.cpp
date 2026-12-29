@@ -457,7 +457,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         const bool LongTrack=DunkLimits.Enabled && P.Finish==EFinish::Power && P.PressD>SeatRadius(I);
         // An extended plant spends its extra distance at takeoff. A normal
         // run-in would walk the sprinter back inside the stock radius.
-        const bool Extended=SeatRules[I].PlantExtraM>0 && P.PressD>DunkPlantM;
+        const bool Extended=SeatRules[I].PlantExtraM>0 && P.PressD>DunkPlantM+VerticalPlant(I);
         if (!Extended && !LongTrack && P.Finish!=EFinish::Lay && P.Hold<T.ReadTime && To.Size()>.65+P.RunIn.Size()*Dt)
         {
             if (AtCatch) return; // The receiver already moved this tick.

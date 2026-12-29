@@ -290,6 +290,8 @@ bool FTrioStopFlow::RunTest(const FString&)
         M.Selected=D;
         const int Trip=M.Id;
         auto& Guard=M.A[D];
+        M.Data[D].Vertical=70;
+        Guard.VerticalM=M.Data[D].VerticalBonusM();
         Guard.Face=-M.A[H].Face;
         Guard.P=M.A[H].P+V2(M.ReleaseOffset(H,EFinish::Jumper))-Guard.Face*.52;
         Guard.NormalJump=true;

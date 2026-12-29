@@ -244,6 +244,7 @@ void FMatch::Load(const FName *Lineup)
         if (Inches>0) Row.HeightInches=CourtHeight::Representative(Inches);
         A[i].StrongLeft=Row.LeftHanded;
         A[i].ForwardRig=Row.ForwardRig;
+        A[i].VerticalM=Row.VerticalBonusM();
         if(Level>=1)
         {
             auto Raise=[&](FName Stat,int32& Rating)
@@ -1136,7 +1137,7 @@ void FMatch::Launch(int I, int Planned, bool CuttingForLob)
     if (!OopFinish && !DunkTrack() && Distance>UE_KINDA_SMALL_NUMBER &&
         (A[I].Velocity|(Goal-Origin))>0)
         DunkRunRate=FMath::Max(1.f,float(A[I].Velocity.Size())*Duration/Distance);
-    if (!CuttingForLob && !Ultimate && SeatRules[I].PlantExtraM>0 && Distance>DunkPlantM)
+    if (!CuttingForLob && !Ultimate && SeatRules[I].PlantExtraM>0 && Distance>DunkPlantM+VerticalPlant(I))
         ++SeatEvents[I].ExtendedPlants;
     Event(TEXT("TAKEOFF"), I);
 }

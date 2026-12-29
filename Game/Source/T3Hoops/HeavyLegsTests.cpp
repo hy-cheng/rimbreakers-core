@@ -66,7 +66,7 @@ bool FHeavyLegsTest::RunTest(const FString&)
         D.Air=M.BlockOpen(D);
         TestEqual(TEXT("Fresh active window unchanged"),M.BlockActive(D),Load==0);
         D.Air=M.T.Jump*.5f+.04f*Load;
-        TestTrue(TEXT("Reduced apex"),FMath::IsNearlyEqual(M.AirHeight(D),M.T.JumpLift*(1-.12f*Load),KINDA_SMALL_NUMBER));
+        TestTrue(TEXT("Reduced apex"),FMath::IsNearlyEqual(M.AirHeight(D),(M.T.JumpLift+D.VerticalM)*(1-.12f*Load),KINDA_SMALL_NUMBER));
         TestTrue(TEXT("Animation peaks with hands"),FMath::IsNearlyEqual(M.BlockPhase(D),.5f,KINDA_SMALL_NUMBER));
         const FVector Hand(D.P+D.Face*M.T.HandOffset,M.T.Hand+M.AirHeight(D));
         float Gap;

@@ -354,7 +354,7 @@ struct FHooper
     int Chain = 0;
     FBlockHistory Blocks;
     bool LobLay=false;
-    float AlleyLift=0;
+    float AlleyLift=0, VerticalM=0;
     // The follow pose and vertical recovery share one release clock.
     static constexpr float LayPeakM=.62f;
     static float LayLandingS(float Follow)
@@ -644,7 +644,7 @@ struct FMatch
         if (P.RearClaw)
             return T.JumpLift*FMath::Sin(PI*FMath::Clamp(P.Air/SkillAirS,0.f,1.f));
         const float U=BlockPhase(P);
-        return 4*(T.JumpLift+P.AlleyLift)*U*(1-U)*FMath::Max(0.f,1-Legs.HeightLoss*BlockLoad(P));
+        return 4*(T.JumpLift+P.VerticalM+P.AlleyLift)*U*(1-U)*FMath::Max(0.f,1-Legs.HeightLoss*BlockLoad(P));
     }
     V2 Motor(int I,V2 Previous,V2 Desired,float Dt) const;
     V2 Motor(int I,V2 Previous,V2 Desired,float Dt,bool Turbo) const;
@@ -1354,11 +1354,17 @@ struct FMatch
     FCommands Bot(int I, float Dt);
     void Step(float Delta, FCommands Input);
     void Travel(float Dt, const FCommands* Direct=nullptr);
+    double VerticalPlant(int I) const {
+        const auto& P=A[I];
+        const int Delta=FMath::Clamp(Data[I].Vertical,0,99)-70;
+        if (Delta>0 && (P.Velocity|(Rim(Team)-P.P).GetSafeNormal())<T.DriveSpeed) return 0.;
+        return .02*Delta;
+    }
     bool InsideSeatPlant(int I,V2 At) const
     {
-        return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM+SeatRules[I].PlantExtraM;
+        return InsideDunkArc(At) && V2::Distance(At,Rim(Team))<=DunkPlantM+VerticalPlant(I)+SeatRules[I].PlantExtraM+1.e-7;
     }
-    double SeatRadius(int I) const { return T.DunkRadius+SeatRules[I].PlantExtraM; }
+    double SeatRadius(int I) const { return T.DunkRadius+FMath::Max(0.,VerticalPlant(I))+SeatRules[I].PlantExtraM; }
     bool InShotModeRange(int I) const
     {
         const auto At=A[I].P;

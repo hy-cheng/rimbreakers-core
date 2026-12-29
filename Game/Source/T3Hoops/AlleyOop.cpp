@@ -272,6 +272,7 @@ FAlleyOopPlan FMatch::SolveAlleyOop(int I,V2 Aim,int Requested,bool HumanCut) co
         Plan.Reaction=R.ReactionS;
         Plan.GripOffset=Plan.Catch-K->Ball(Rim(TeamOf(I))-Dir*K->RimM,Dir,Q.ForwardRig,K->Apex,Q.P);
         Plan.SetFeed(Q.P,Rim(Team),T.RimHeight,K->Takeoff,K->Contact);
+        Plan.Catch.Z+=FMath::Clamp(Data[Target].Vertical-70,-30,29)*.004;
         Plan.ScreenedChance=AlleyChance(I,true,Target);
         const float Edge=Paired ? Paid-A[Plan.PosterMark].Fuel : -1.f;
         Plan.Chance=AlleyLane(I,Target,Plan.PosterMark) ? Plan.ScreenedChance : AlleyChance(I,false,Target,Edge);

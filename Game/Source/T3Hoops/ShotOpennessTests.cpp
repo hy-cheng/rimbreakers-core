@@ -210,6 +210,8 @@ bool FGatherContactTest::RunTest(const FString&)
         M.Selected=M.Owner;
         M.Data[0].Finish=90;
         M.Data[0].Style.Dunk=100;
+        M.Data[0].Vertical=70;
+        M.A[0].VerticalM=M.Data[0].VerticalBonusM();
         auto& H=M.A[0];
         const V2 Dir=V2(.5,.8660254*Side).GetSafeNormal();
         M.Ball=H.P=H.Prev=M.Rim(0)-Dir*2.47;

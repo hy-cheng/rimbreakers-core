@@ -478,6 +478,29 @@ bool RecoverySteering::RunTest(const FString&) {
 
 CORE_TEST(BlockMomentum,"Core.BlockMomentum")
 bool BlockMomentum::RunTest(const FString&) {
+    // Change only Block on one body. It must never buy more elevation or a longer plant.
+    FMatch sample;
+    sample.Start(0,119,nullptr,180,false);
+    auto& guard=sample.A[0];
+    auto& row=sample.Data[0];
+    guard.Cancel();
+    guard.Fuel=sample.T.MaxTurbo;
+    guard.NormalJump=true;
+    guard.Air=sample.T.Jump*.5f;
+    guard.P=sample.Rim(0)-V2(3,0);
+    guard.Velocity={6,0};
+    sample.Team=0;
+    for(int rating:{50,55,95,99}){
+        row.Vertical=rating;
+        guard.VerticalM=row.VerticalBonusM();
+        row.Block=35;
+        const float lift=sample.AirHeight(guard),reach=sample.OrdinaryReach(0);
+        const double plant=sample.VerticalPlant(0);
+        TestEqual("Rated jump apex",lift,.95+(rating-50)*.45/49,.0001);
+        row.Block=95;
+        TestTrue("Skill changes reach only",sample.OrdinaryReach(0)>reach &&
+            sample.AirHeight(guard)==lift && sample.VerticalPlant(0)==plant);
+    }
     for(int hz:{60}) for(int side:{0,1}) for(bool cpu:{false,true}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
         const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
         const int i=side*3;
@@ -1855,7 +1878,13 @@ bool OneLegInterrupt::RunTest(const FString&) {
         auto& q=m.A[3-i];
         if(mode==Expired)m.Clock=.35f;
         if(mode==GameExpired){m.Time=.35f; m.Score[0]=1;}
-        if(mode==Block){q.P=q.Prev=p.P+dir*.72; q.Face=-dir;}
+        if(mode==Block){
+            auto& defender=m.Data[3-i];
+            defender.Block=95;
+            defender.Vertical=85;
+            q.VerticalM=defender.VerticalBonusM();
+            q.P=q.Prev=p.P+dir*.72; q.Face=-dir;
+        }
         for(int t=0;t<=40;t++){
             FCommands c;
             c.Move=-dir;

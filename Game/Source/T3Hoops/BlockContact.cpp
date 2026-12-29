@@ -229,7 +229,7 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
     const V2 Side(Trial.Face.Y,-Trial.Face.X);
     const bool Left=((V2(Nominal)-Trial.P)|Side)>0;
     const float Lift=FMath::Clamp(float(Nominal.Z-Standing),AirHeight(Trial),
-        T.JumpLift*FMath::Max(1.f,Boost.LiftScale));
+        (T.JumpLift+P.VerticalM)*FMath::Max(1.f,Boost.LiftScale));
     const bool High=Boost.Late && (Counter || !AtRelease || From.Z>3.65 || Nominal.Z>3.95);
     if (High)
     {
@@ -288,6 +288,14 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
             const double Bonus=.27*Slow+.13*Timing+Size+Lock;
             Bend=FMath::Min(Bend,2*BallRadius+.15*Skill+Tight*FMath::Min(.4,Bonus));
         }
+    }
+    if (!Counter && !Boost.Late && OrdinaryBlock(Trial))
+    {
+        // Vertical locates the palm. Block controls how far off centre the
+        // defender can still turn a contest into a swat, including scoops.
+        const double Control=FMath::Clamp((Kit.Block-30.)/65.,0.,1.);
+        Bend=FMath::Min(Bend,.35+.30*Control);
+        if (Nominal.Z-Hit.Point.Z>.245+.165*Control) return false;
     }
     if ((V2(Hit.Point-From)|(Goal-Ball))<-.02 || From.Z>Hit.Point.Z+BallRadius ||
         FVector::Distance(Hit.Point,Nominal)>Bend-DelayPenalty) return false;

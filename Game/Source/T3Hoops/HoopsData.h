@@ -139,6 +139,10 @@ struct FAthleteRow
     int32 Range {};
     int32 Steal {};
     int32 Block {};
+    int32 Vertical = 50;
+    float VerticalBonusM() const {
+        return (FMath::Clamp(Vertical,0,99)-50)*(.45f/49.f);
+    }
     int32 Power {};
 
     float PosterEdge(const FAthleteRow& Defender) const
@@ -734,7 +738,7 @@ struct FCourtRules
     float Dilation = 0.3f;
     float Help = 3.0f;
     float Body = 0.62f;
-    float JumpLift = 1.25f;
+    float JumpLift = .95f;
     float JumpSpeed = 3.0f;
     float ShotTime = 0.82f;
     float ShotLift = 2.1f;

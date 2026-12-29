@@ -46,7 +46,7 @@ FCommands PostInput(FMatch& m, const PostRoute& r, int t) {
 CORE_TEST(PostFlight, "Core.PostFlight")
 bool PostFlight::RunTest(const FString&) {
     for (auto r : {PostRoute{0,-15,322,354,385,404,432,457,false},
-                   PostRoute{4,-2,303,330,360,379,407,432,true},
+                   PostRoute{4,-1,303,330,360,379,407,432,true},
                    PostRoute{3,-2,300,327,358,377,405,430,false}}) {
         FMatch m;
         StartPostRoute(m,r.rotation);
@@ -92,6 +92,11 @@ bool PostFlightAccess::RunTest(const FString&) {
     // Natural defender block on the opposite approach angle.
     FMatch m;
     StartPostRoute(m,0);
+    for (int j : m.Opponents(0)) {
+        m.Data[j].Vertical=70;
+        m.Data[j].Block=75;
+        m.A[j].VerticalM=m.Data[j].VerticalBonusM();
+    }
     const PostRoute block{0,20,320,349,380,399,442,0,true};
     const int denial=block.release+4;
     for (int t=0; t<=denial; ++t) {

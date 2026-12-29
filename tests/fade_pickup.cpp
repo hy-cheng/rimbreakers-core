@@ -58,6 +58,10 @@ bool FadePickup::RunTest(const FString&)
             m.LocalTeams=true;
             const auto& p=m.A[i];
             auto& q=m.A[j];
+            // Keep the defender's reach constant across the timing and gap controls.
+            m.Data[j].Block=95;
+            m.Data[j].Vertical=85;
+            q.VerticalM=m.Data[j].VerticalBonusM();
             bool returned=false;
             for (int t=0;t<hz+hz/2 && !m.BlockedAttempt;++t)
             {
