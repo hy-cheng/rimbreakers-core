@@ -98,23 +98,60 @@ void FMatch::FinishRun(int I,V2 Entry)
     R.Kind=FRunout::Finish;
 }
 
+// The normal carrier sweep can trigger screens or pushes and skips airborne
+// bodies. A released spin has no such rights. Sweep its in-court stride to
+// first body contact; ResolveTraffic still handles other players' movement.
+static void SpinStride(FMatch& M,int I,float Dt)
+{
+    auto& P=M.A[I];
+    const double Length=P.Velocity.Size()*Dt;
+    if (Length<=UE_SMALL_NUMBER) return;
+    const V2 Dir=P.Velocity.GetSafeNormal();
+    double Clear=Length;
+    V2 Normal{};
+    for (int J:M.Players())
+    {
+        if (J==I || M.A[J].Down || M.OffCourt(J)) continue;
+        const V2 To=M.A[J].P-P.P;
+        const double Along=To|Dir;
+        if (Along<=0 || Along>Clear+M.T.Body) continue;
+        const double Side=To^Dir;
+        const double Root=M.T.Body*M.T.Body-Side*Side;
+        if (Root<=0) continue;
+        const double At=FMath::Max(0.,Along-FMath::Sqrt(Root));
+        if (At>Clear) continue;
+        Clear=At;
+        Normal=(Dir*At-To).GetSafeNormal();
+    }
+    M.MoveBy(I,Dir*Clear,Length);
+    P.Velocity-=Normal*FMath::Min(0.,P.Velocity|Normal);
+}
+
 bool FMatch::ContinueRun(int I,float Dt)
 {
     auto& R=Runout[I];
     auto& P=A[I];
+    if (P.SpinFollow && (!P.Lock || P.Down || P.Air || P.Stun || P.Broken || P.Whiff ||
+        R.Kind!=FRunout::None || (Owner==I && Phase==EPlay::Carry) ||
+        (P.Pose!="Layup_L" && P.Pose!="Layup_R"))) P.SpinFollow=false;
     if (R.Kind==FRunout::None)
     {
         // Even a short finish has a last stride. Preserve its in-court
         // velocity in flight, then brake on the loading step. It does
         // not grant the permission to cross a line that a full run earns.
         if (!P.Lock || P.LayReleaseLift<=0 || P.Velocity.IsNearlyZero() ||
-            P.Air || P.Down || P.Stun || P.Broken || HumanControlled(I) || Basics ||
+            P.Air || P.Down || P.Stun || P.Broken ||
+            (P.MoveClip!="OB_Euro_Step" && ((HumanControlled(I) && !P.SpinFollow) || Basics)) ||
             (P.Pose!="Layup_L" && P.Pose!="Layup_R" && P.Pose!="Putback")) return false;
+        // AdvanceLay offers the unused fraction of its last step. Spin recovery
+        // starts with the pose clock at release, not before its first advance.
+        if (P.SpinFollow && P.PoseTime>=P.LayFollowSpan) return false;
         if (P.PoseTime<=P.LayFollowSpan-FHooper::LayLandingS(P.LayFollowSpan))
             P.Velocity=Motor(I,P.Velocity,{},Dt,false);
         P.Velocity=HoopsAI::CourtVelocity(*this,I,P.Velocity.GetClampedToMaxSize(Speed(I,true)),Dt);
         P.Sprinting=false;
-        MoveBy(I,P.Velocity*Dt,P.Velocity.Size()*Dt);
+        if (P.SpinFollow) SpinStride(*this,I,Dt);
+        else MoveBy(I,P.Velocity*Dt,P.Velocity.Size()*Dt);
         return true;
     }
     if ((Owner==I && Phase==EPlay::Carry) || (!OffCourt(I) && R.Kind==FRunout::Finish &&

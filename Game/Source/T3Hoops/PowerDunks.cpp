@@ -262,6 +262,9 @@ bool FMatch::FinishNow(int I,const FCommands& C) const
     if (MidRangeDrive(I,C)!=EMidDrive::None || !AttackingRim(I,C)) return true;
     const EFinish Kind=Choose(I,C);
     if (Kind!=EFinish::Lay) return true;
+    // A non-dunker can spend a full legal stride now instead of queuing a shorter lay.
+    if (C.ScoreMove && !MayDunk(I) && V2::Distance(A[I].P,Rim(Team))<=T.LayTravel+.6f &&
+        ScoreRequest(I,C,Kind)==EScoreStyle::SpinLayup) return true;
     const V2 To=Rim(Team)-A[I].P, Dir=To.GetSafeNormal();
     const double D=To.Size();
     // A stick still driving at an open rim is closing on it while the run builds to drive speed

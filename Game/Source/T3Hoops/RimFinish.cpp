@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "SpinSupport.h"
 #include "AITravel.h"
 #include "DunkFlight.h"
 
@@ -84,6 +85,18 @@ HoopsAI::FGatherStride HoopsAI::GatherStride(const FMatch& M,int I,const FHooper
         double MaxSlope=0;
         for (int K=1;K<Profile.Root.Num();++K)
             MaxSlope=FMath::Max(MaxSlope,FMath::Abs(Profile.Root[K].Y-Profile.Root[K-1].Y)*(Profile.Root.Num()-1));
+        if (P.MoveClip=="OB_Euro_Step" && Next>Profile.LaneOpenS)
+        {
+            // Keep both authored cuts on the floor. In flight drift along
+            // the chord to the release instead of steering back midair.
+            auto Side=[&](float Age)
+            {
+                if (Age<=Profile.LaneOpenS) return Profile.Travel(Age).Y;
+                return Profile.Travel(Profile.LaneOpenS).Y*
+                    FMath::Max(0.f,Profile.LayTime-Age)/(Profile.LayTime-Profile.LaneOpenS);
+            };
+            Change.Y=Side(Next)-Side(P.Lay);
+        }
         Change.X=Step/Profile.LayTime;
         if (MaxSlope>.5) Change.Y*=.5/MaxSlope;
     }
@@ -94,10 +107,30 @@ HoopsAI::FGatherStride HoopsAI::GatherStride(const FMatch& M,int I,const FHooper
     const float Early=LeadEnd>0 ? (LeadEnd-P.LeadS)*P.GroundRate : 0.f;
     const double Ground=Lift-LeadEnd, Flight=P.LaySpan-Lift;
     const double Pace=P.TravelM*P.GroundRate/FMath::Max(.0001f,Profile.LayTime-Early);
-    const double Entry=LeadEnd<=0 && Profile.Root.IsEmpty() ? FMath::Max(Pace,P.RunIn.Size()) : Pace;
+    const bool Euro=P.MoveClip=="OB_Euro_Step" && Ground>.0001 && Flight>0 && P.TravelM>.0001f;
+    double Entry=LeadEnd<=0 && Profile.Root.IsEmpty() ? FMath::Max(Pace,P.RunIn.Size()) : Pace;
+    if (Euro)
+    {
+        // GroundRate maps markers, not metres per second. Match ApproachAt
+        // at the handoff, or the actual downhill component on a direct cut.
+        Entry=FMath::Max(0.,P.RunIn|P.Lean);
+        if (LeadEnd>0)
+            Entry=M.HumanControlled(I) || M.Basics ? P.LeadM/LeadEnd :
+                HoopsAI::PushSpeed(M,I,Entry,M.Speed(I,P.LeadTurbo),LeadEnd,P.LeadTurbo);
+    }
     const double Excess=Entry*(Ground+Flight)-P.TravelM;
     double Window=0, Brake=0;
-    if (Excess>.0001 && Ground>.0001 && Flight>.0001 && P.TravelM>.0001f &&
+    if (Euro)
+    {
+        // Start loading at the gather. Integrate a linear change of speed
+        // over W, then coast to release. Limit W to the travel budget at entry
+        // pace so even a short gather reserves forward travel for flight.
+        Window=Ground;
+        if (Excess>0)
+            Window=FMath::Min(Ground,FMath::Min(Entry/M.Braking(I),P.TravelM/Entry));
+        Brake=Excess/(Window*(Ground+Flight-.5*Window));
+    }
+    else if (Excess>.0001 && Ground>.0001 && Flight>.0001 && P.TravelM>.0001f &&
         !P.RunIn.IsNearlyZero() && !M.Basics && !M.HumanControlled(I))
     {
         Window=FMath::Min(Ground,FMath::Sqrt(Flight*Flight+2*Excess/M.Braking(I))-Flight);
@@ -107,12 +140,22 @@ HoopsAI::FGatherStride HoopsAI::GatherStride(const FMatch& M,int I,const FHooper
     {
         if (Window<=0) return double(P.TravelM*FMath::Max(0.f,Age-Early)/FMath::Max(.0001f,Profile.LayTime-Early));
         const double At=FMath::Clamp(double(Seconds-LeadEnd),0.,Ground+Flight);
+        if (Euro)
+        {
+            const double Load=FMath::Min(At,Window);
+            return Entry*At-Brake*Load*(At-.5*Load);
+        }
         const double Plant=FMath::Clamp(At-Ground+Window,0.,Window);
         return Entry*At-Brake*(.5*Plant*Plant+Window*FMath::Max(0.,At-Ground));
     };
     if (Window>0 && LeadEnd<=0)
         Change.X=(FinishAt(P.LayElapsed,Next)-FinishAt(BeforeS,P.Lay))/P.TravelM;
+    const double Extra=SpinSupport::Extra(P,Profile);
+    if (Euro && LeadEnd<=0 && P.LayLeft) Change.Y=-Change.Y;
     V2 Delta=(P.Lean*Change.X+V2(-P.Lean.Y,P.Lean.X)*Change.Y)*P.TravelM;
+    if (Extra>0)
+        Delta=SpinSupport::Offset(P,Profile,Extra,P.LayElapsed)-
+            SpinSupport::Offset(P,Profile,Extra,BeforeS);
     const bool Handoff=P.MidDrive==EMidDrive::Running && BeforeS<LeadEnd && P.LayElapsed>=LeadEnd;
     V2 ToHandoff{};
     if (LeadEnd>0)
@@ -168,9 +211,11 @@ HoopsAI::FGatherStride HoopsAI::GatherStride(const FMatch& M,int I,const FHooper
     }
     // Sweep pays a body check on the last grounded step. Expiration of
     // that slowdown cannot give the runner a new push in midair.
-    if (P.Lay>=Profile.LaneOpenS && Profile.Root.IsEmpty() && P.Bowl.Keep<1 &&
-        P.LayElapsed>BeforeS && !P.LobLay && !M.Basics && !M.HumanControlled(I))
+    if (P.Lay>=Profile.LaneOpenS && (Euro || Profile.Root.IsEmpty()) && P.Bowl.Keep<1 &&
+        P.LayElapsed>BeforeS && !P.LobLay && (Euro || (!M.Basics && !M.HumanControlled(I))))
         Delta=Delta.GetClampedToMaxSize(P.Velocity.Size()*(P.LayElapsed-BeforeS));
+    if (Extra>0 && BeforeS>=Lift+Extra && P.LayElapsed>BeforeS)
+        Delta=Delta.GetClampedToMaxSize(FMath::Max(0.,P.Velocity|P.Lean)*(P.LayElapsed-BeforeS));
     return {Delta,ToHandoff,Step,LeadEnd,Handoff};
 }
 
@@ -232,7 +277,32 @@ void FMatch::AdvanceLay(int I,bool Release,float Dt)
     }
     if (Remaining>UE_SMALL_NUMBER)
     {
-        if (P.Lay < Profile.LaneOpenS-UE_SMALL_NUMBER)
+        const double Extra=SpinSupport::Extra(P,Profile);
+        if (Extra>0)
+        {
+            const double End=Profile.LaneOpenS/P.GroundRate+Extra;
+            if (BeforeS>=End) MoveBy(I,Delta,Delta.Size());
+            else if (P.LayElapsed<=End) Sweep(I,Delta,Remaining);
+            else
+            {
+                // Only sweep the grounded part of the crossing tick. A check
+                // can take momentum away but never create a second push.
+                auto Partial=P;
+                Partial.LayElapsed=float(End);
+                const V2 Plant=HoopsAI::GatherStride(*this,I,Partial,BeforeS).Delta;
+                const float Support=Partial.LayElapsed-BeforeS;
+                if (Support>0) Sweep(I,Plant,Support);
+                if (P.Stun || P.Down || Owner!=I || Phase!=EPlay::Carry) return;
+                V2 Air=Delta-Plant;
+                if (Support>UE_SMALL_NUMBER)
+                {
+                    const double Forward=FMath::Max(0.,(P.P-Before)|P.Lean);
+                    Air=Air.GetClampedToMaxSize(Forward*(P.LayElapsed-Partial.LayElapsed)/Support);
+                }
+                MoveBy(I,Air,Air.Size());
+            }
+        }
+        else if (P.Lay < Profile.LaneOpenS-UE_SMALL_NUMBER)
             Sweep(I,Delta,Remaining);
         else
             MoveBy(I,Delta,Delta.Size());
@@ -242,7 +312,8 @@ void FMatch::AdvanceLay(int I,bool Release,float Dt)
     // speed for the landing instead of treating the unused time as a stop.
     const float Used=P.LayElapsed-BeforeS;
     const bool ForwardLay=P.Finish==EFinish::Lay;
-    P.Velocity=(P.P-Before)/(!HumanControlled(I) && (ForwardLay || P.Finish==EFinish::Putback || !P.RunIn.IsNearlyZero()) &&
+    P.Velocity=(P.P-Before)/((P.MoveClip=="OB_Euro_Step" || P.ScoreStyle==EScoreStyle::SpinLayup ||
+        (!HumanControlled(I) && (ForwardLay || P.Finish==EFinish::Putback || !P.RunIn.IsNearlyZero()))) &&
         Used>UE_KINDA_SMALL_NUMBER && P.LayElapsed>=P.LaySpan ? Used : Dt);
     if (P.MidDrive==EMidDrive::Euro && BeforeS<LeadEnd && P.LayElapsed>=LeadEnd)
         BeginRead(I); // Help may have rotated during the run-in.

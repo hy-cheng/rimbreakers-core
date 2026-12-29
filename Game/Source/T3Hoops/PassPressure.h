@@ -57,6 +57,7 @@ struct FPassSpill
     int Passer=-1;
     // Non-pass deflections share the flight, never the passer's turnover accounting.
     bool Bounced=false, Footrace=false, Stripped=false;
+    bool FailedPickup=false; // Last owns a loss only on opponent recovery or out.
     double Restitution=.56, Retention=.78;
     float RollDecel=3.2f, RollRadians=0;
     bool Moving() const { return Footrace || Active(); }

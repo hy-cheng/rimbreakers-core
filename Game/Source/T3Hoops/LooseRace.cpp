@@ -75,7 +75,7 @@ V2 Pursuit(const FMatch& M)
     return M.Bound(Target);
 }
 
-void Launch(FMatch& M,FVector Exit)
+static void Begin(FMatch& M,FVector Exit,bool Continuing)
 {
     if (M.Phase!=EPlay::Loose) return;
     static const FTuning R;
@@ -90,6 +90,13 @@ void Launch(FMatch& M,FVector Exit)
     Flight.Retention=FMath::Clamp(R.FloorGrip,0.f,1.f);
     Flight.RollDecel=FMath::Max(.1f,R.RollingDecel);
     M.LooseVelocityZ=float(Exit.Z);
+    if (Continuing)
+    {
+        // No new impulse. Use the normal floor, boundary and pursuit rules.
+        Flight.Velocity=Exit;
+        M.ReboundSpot=M.Goal=Pursuit(M);
+        return;
+    }
     Flight.Velocity=FVector(V2(Exit).GetClampedToMaxSize(R.MaxMps),Exit.Z);
 
     // Limit energy at release. Never turn a ball away from a boundary.
@@ -106,4 +113,6 @@ void Launch(FMatch& M,FVector Exit)
     Advance(M,Copy,End,Height,M.Duration);
     M.ReboundSpot=M.Goal=M.Bound(End);
 }
+void ContinueFlight(FMatch& M,FVector Velocity) { Begin(M,Velocity,true); }
+void Launch(FMatch& M,FVector Exit) { Begin(M,Exit,false); }
 }

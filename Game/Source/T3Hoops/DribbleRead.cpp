@@ -157,7 +157,7 @@ bool PlainOpen(const FMatch& M,int H,float Ahead)
 {
     const auto& P=M.A[H];
     // A move or a gather ends plain-dribble exposure; its own windows take over.
-    if (!M.Dribbling || P.CrossAge || P.Lay || P.Extra || P.Committed || PlainGuard(M,H)<0) return false;
+    if (!M.Dribbling || (P.CrossAge && !(M.Split.I==H && M.Split.Stage==1)) || P.Lay || P.Extra || P.Committed || PlainGuard(M,H)<0) return false;
     const float Rate=BounceRate(M,H);
     return FMath::Frac(M.DribbleBeat.Phase+Ahead*Rate)/Rate<=Rules().PlainWindowS+UE_KINDA_SMALL_NUMBER;
 }
