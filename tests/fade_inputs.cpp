@@ -41,7 +41,7 @@ FCommands Approach(EApproach path,int t,int scale,int press,int edge,bool fade)
 CORE_TEST(FadeInputs,"Core.FadeInputs")
 bool FadeInputs::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (auto path:{EApproach::Malik,EApproach::Nour,EApproach::ValAway})
+    for (int hz:{60}) for (auto path:{EApproach::Malik,EApproach::Nour,EApproach::ValAway})
     {
         FMatch m;
         StartApproach(m,path);
@@ -117,7 +117,7 @@ bool FadeInputs::RunTest(const FString&)
 CORE_TEST(OrdinaryPlant,"Core.OrdinaryPlant")
 bool OrdinaryPlant::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (bool late:{false,true})
+    for (int hz:{60}) for (bool late:{false,true})
     {
         FMatch m;
         StartApproach(m,EApproach::Malik);
@@ -147,7 +147,7 @@ bool OrdinaryPlant::RunTest(const FString&)
 CORE_TEST(FadeReach,"Core.FadeReach")
 bool FadeReach::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (auto path:{EApproach::Malik,EApproach::Nour,EApproach::ValAway})
+    for (int hz:{60}) for (auto path:{EApproach::Malik,EApproach::Nour,EApproach::ValAway})
     {
         FMatch m;
         StartApproach(m,path);

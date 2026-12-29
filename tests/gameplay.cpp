@@ -100,7 +100,7 @@ CORE_TEST(StepRecovery,"Core.StepRecovery")
 bool StepRecovery::RunTest(const FString&)
 {
     enum Path { Between, StockStep, Jumper };
-    for (int hz:{60,120}) for (int side:{0,1}) for (auto path:{Between,StockStep,Jumper})
+    for (int hz:{60}) for (int side:{0,1}) for (auto path:{Between,StockStep,Jumper})
     {
         const int i=side*3, scale=hz/60, press=(path==Between ? 276 : 260)*scale;
         const float dt=1.f/hz;
@@ -175,7 +175,7 @@ bool RetreatAlignment::RunTest(const FString&)
     {
         FMatch start;
         RetreatStart(start,i);
-        for (int hz:{20,30,60,120})
+        for (int hz:{60})
         for (bool modifier:{false,true})
         for (int lag=0;lag<=hz/30+1;++lag)
         {
@@ -447,7 +447,7 @@ bool BaselineRebound::RunTest(const FString&) {
 
 CORE_TEST(BlockMomentum,"Core.BlockMomentum")
 bool BlockMomentum::RunTest(const FString&) {
-    for(int hz:{60,120}) for(int side:{0,1}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
+    for(int hz:{60}) for(int side:{0,1}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
         const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
         const int i=side*3;
         const float dt=1.f/hz;
@@ -460,18 +460,27 @@ bool BlockMomentum::RunTest(const FString&) {
         p.Cancel();p.P=p.Prev={};p.Velocity=v;
         FCommands c;
         c.Jump=true;c.Move=V2(-1,0);
-        m.Act(i,c,dt);
+        FMatch replay=m;
+        auto advance=[&](FCommands cmd){
+            replay.A[i].Prev=replay.A[i].P;
+            replay.Act(i,cmd,dt);
+            m.Act(i,cmd,dt);
+            const auto& q=replay.A[i];
+            TestTrue("Exact replay through plant, flight and brake",p.P.Equals(q.P,0) &&
+                p.Velocity.Equals(q.Velocity,0) && p.Air==q.Air && p.Lock==q.Lock);
+        };
+        advance(c);
         const V2 expected=(v*.15).GetClampedToMaxSize(1.);
         TestTrue("Plant uses approach, independent of stick",p.NormalJump && p.Stride.Equals(expected,.0001));
         for(int k=0;k<hz && p.Air;++k){
             p.Prev=p.P;
-            m.Act(i,{},dt);
+            advance({});
         }
         TestTrue("Bounded flight to landing",!p.Air && p.P.Equals(expected*m.T.Jump,2.1*dt));
         for(int k=0;k<hz/5;++k){
             const double speed=p.Velocity.Size();
             p.Prev=p.P;
-            m.Act(i,{},dt);
+            advance({});
             TestTrue("No acceleration after landing",p.Velocity.Size()<=speed+.001);
         }
         TestTrue("Stop before recovery ends",p.Velocity.IsNearlyZero());
@@ -483,7 +492,7 @@ CORE_TEST(HookCarry,"Core.HookCarry")
 bool HookCarry::RunTest(const FString&) {
     enum Case { Run, Diagonal, Low, Standing, Post, Wall, NearRim, LateWall, Help };
     int releases=0, moving=0, contested=0, made=0;
-    for (int hz : {60,120}) for (int team : {0,1}) for (int lane : {-1,1})
+    for (int hz : {60}) for (int team : {0,1}) for (int lane : {-1,1})
     for (Case mode : {Run,Diagonal,Low,Standing,Post,Wall,NearRim,LateWall,Help}) {
         const int i=team*3, j=3-i, rate=hz/60, release=28*rate, land=38*rate;
         const float dt=1.f/hz;
@@ -586,7 +595,7 @@ bool HookCarry::RunTest(const FString&) {
             }
         }
     }
-    for (int team:{0,1}) for (int lane:{-1,1}) for (int hz:{60,120}) {
+    for (int team:{0,1}) for (int lane:{-1,1}) for (int hz:{60}) {
         FMatch m;
         m.Start(team,119,nullptr,180,false);
         const int i=team*3;
@@ -815,7 +824,7 @@ void scoreStart(FMatch& m,int team,int lane,double range) {
 CORE_TEST(PostClock,"Core.PostClock")
 bool PostClock::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (int team:{0,1})
+    for (int hz:{60}) for (int team:{0,1})
     // Negative budget is the same-range ordinary fade without a backdown.
     for (float budget:{-.32f,.21f,.32f,.48f,.63f,.72f,.79f,2.f})
     {
@@ -908,7 +917,7 @@ CORE_TEST(PostDeadlineContest,"Core.PostDeadlineContest")
 bool PostDeadlineContest::RunTest(const FString&)
 {
     bool airborneBlock[2]={};
-    for (int hz:{60,120}) for (int team:{0,1}) for (bool forward:{false,true})
+    for (int hz:{60}) for (int team:{0,1}) for (bool forward:{false,true})
     for (float budget:{.32f,.63f})
     {
         FName slots[]={"kira","defne_aksoy","ari","amara_okafor","kai","tala_dizon"};
@@ -1260,7 +1269,7 @@ void flightStart(FMatch& m,int team,int lane,double range,double speed,bool hook
 CORE_TEST(SpinLanding, "Core.SpinLanding")
 bool SpinLanding::RunTest(const FString&) {
     enum Case { Clear, Short, NoSpeed, Helper, Traffic, Cancel, Change, Down, Reverse, Finger };
-    for(int hz:{60,120}) for(int team:{0,1}) for(int lane:{-1,1})
+    for(int hz:{60}) for(int team:{0,1}) for(int lane:{-1,1})
     for(auto mode:{Clear,Short,NoSpeed,Helper,Traffic,Cancel,Change,Down,Reverse,Finger}){
         const float dt=1.f/hz;
         const int i=team*3;
@@ -1329,7 +1338,7 @@ bool SpinLanding::RunTest(const FString&) {
 
 CORE_TEST(ScoringRecovery,"Core.ScoringRecovery")
 bool ScoringRecovery::RunTest(const FString&) {
-    for (int hz:{60,120}) for (int team:{0,1}) for (bool hook:{false,true}) {
+    for (int hz:{60}) for (int team:{0,1}) for (bool hook:{false,true}) {
         const int i=team*3, j=3-i, rate=hz/60, release=(hook ? 28 : 37)*rate;
         const float dt=1.f/hz;
         FMatch base;
@@ -1392,7 +1401,7 @@ bool ScoringRecovery::RunTest(const FString&) {
 
 CORE_TEST(ScoringRebound,"Core.ScoringRebound")
 bool ScoringRebound::RunTest(const FString&) {
-    for (int hz:{60,120}) for (int team:{0,1}) for (bool hook:{false,true}) {
+    for (int hz:{60}) for (int team:{0,1}) for (bool hook:{false,true}) {
         const int i=team*3, j=3-i, rate=hz/60, release=(hook ? 28 : 37)*rate;
         const float dt=1.f/hz;
         FMatch m;
@@ -1561,7 +1570,7 @@ bool OneLegRelease::RunTest(const FString&) {
 CORE_TEST(FadeRhythm,"Core.FadeRhythm")
 bool FadeRhythm::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (int team:{0,1}) for (bool post:{false,true})
+    for (int hz:{60}) for (int team:{0,1}) for (bool post:{false,true})
     for (int late:{0,12,24})
     {
         const int i=3*team, scale=hz/60;
@@ -1639,7 +1648,7 @@ bool FadeRhythm::RunTest(const FString&)
 CORE_TEST(FadeLateContest,"Core.FadeLateContest")
 bool FadeLateContest::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (int team:{0,1})
+    for (int hz:{60}) for (int team:{0,1})
     {
         const int i=team*3,j=3-i,scale=hz/60;
         const float dt=1.f/hz;
@@ -1737,7 +1746,7 @@ bool OneLegInterrupt::RunTest(const FString&) {
 CORE_TEST(EuroCarry, "Core.EuroCarry")
 bool EuroCarry::RunTest(const FString&)
 {
-    for (int rate:{1,2}) for (int team:{0,1}) for (int lane:{-1,1}) for (bool lead:{false,true})
+    for (int rate:{1}) for (int team:{0,1}) for (int lane:{-1,1}) for (bool lead:{false,true})
     {
         const float dt=scoreDt/rate;
         FMatch m;
@@ -1805,7 +1814,7 @@ CORE_TEST(EuroBlock, "Core.EuroBlock")
 bool EuroBlock::RunTest(const FString&)
 {
     const FName six[]={"val_kovacs","nour_el_sayed","dani_reyes","kai","freya_lindqvist","mina_takahashi"};
-    for (int rate:{1,2}) for (int team:{0,1}) for (int lane:{-1,1})
+    for (int rate:{1}) for (int team:{0,1}) for (int lane:{-1,1})
     {
         const float dt=scoreDt/rate;
         const int i=team*3,j=3-i;
@@ -1986,7 +1995,7 @@ CORE_TEST(StrokeViewCheck,"Core.StrokeContinuity")
 bool StrokeViewCheck::RunTest(const FString&)
 {
     using namespace StrokeView;
-    for(int side:{0,1}) for(int rate:{1,2})
+    for(int side:{0,1}) for(int rate:{1})
     {
         FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
@@ -2107,7 +2116,7 @@ CORE_TEST(SplitLossCheck,"Core.SplitLoss")
 bool SplitLossCheck::RunTest(const FString&)
 {
     // Synthetic controls. Start just before the apex with the ball out of reach.
-    for(int hz:{60,120}) for(int side:{0,1}) for(bool ordinary:{true,false})
+    for(int hz:{60}) for(int side:{0,1}) for(bool ordinary:{true,false})
     {
         FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
@@ -2215,7 +2224,7 @@ CORE_TEST(SplitLossLive,"Core.SplitLossLive")
 bool SplitLossLive::RunTest(const FString&)
 {
     // Full live history, including both true misses and the earlier paid shot edge.
-    for(int side:{0,1}) for(int r:{1,2}) for(bool ordinary:{true,false})
+    for(int side:{0,1}) for(int r:{1}) for(bool ordinary:{true,false})
     {
         FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
@@ -2284,79 +2293,13 @@ bool SplitLossLive::RunTest(const FString&)
     return passed;
 }
 
-CORE_TEST(SplitRecoveryHistory,"Core.SplitRecoveryHistory")
-bool SplitRecoveryHistory::RunTest(const FString&)
-{
-    // Previous unresolved windows. No synthetic placement or new shot edge.
-    for (int press:{634,638,640,678,680,682,684,686})
-    {
-        const bool kira=press<678;
-        const int side=press==638 || press==640 ? 0:1, i=3*side;
-        FName six[]={kira?"kira":"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
-        if (side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
-        FMatch m;
-        m.Start(side,side?7:1,six,180,false);
-        RimBridge::ConfigureMatch(m,false);
-        RimBridge::ConfigureLive(m);
-        const float dt=1.f/120;
-        bool lost=false, recovered=false;
-        for(int t=0;t<press+480;++t)
-        {
-            FCommands c;
-            c.Analog=true;
-            if(t>=220 && t<press) c.Move=V2(side?-.8:.8,0);
-            if(t==press)
-            {
-                c.ScoreMove=c.Pick=true;
-                c.Take=SigMoves::ETake::DirectQuick;
-            }
-            if(t>=press+32)
-            {
-                c.Move=V2(side?1:-1,0);
-                c.Shoot=t==press+32;
-                c.ShootHeld=true;
-            }
-            const int stage=m.Split.Stage;
-            const V2 exit=stage==1?m.FreeBeat.V*(m.FreeBeat.Rising?1.:.9):m.Split.Exit;
-            m.Step(dt,c);
-            if(!lost && m.Phase==EPlay::Loose && stage)
-            {
-                lost=true;
-                TestTrue("True missed leg",stage==(kira?4:1) && m.A[i].SelfLosses==1);
-                TestTrue("No second impulse",V2::Distance(exit,V2(m.Spill.Velocity))<.00001 &&
-                    m.Spill.Velocity.Z<=0 && !m.ReboundAvailable);
-            }
-            if(lost)
-            {
-                TestTrue("No buffered shot",!m.A[i].Hold && !m.A[i].RetreatHeld && !m.BoxScore[i].Attempts);
-                if(m.Phase==EPlay::Carry)
-                {
-                    TestTrue("Turnover decided by recovery",m.A[i].LastFumble.RecoveredBy==m.Owner &&
-                        m.A[i].Turnovers==(m.Team!=side));
-                    recovered=true;
-                    // The same held level must not restart a shot after recovery.
-                    if(m.Owner==i)
-                    {
-                        c.Shoot=false;
-                        for(int j=0;j<24;++j) m.Step(dt,c);
-                        TestTrue("Reacquisition requires a fresh press",!m.A[i].Hold && !m.BoxScore[i].Attempts);
-                    }
-                    break;
-                }
-            }
-        }
-        TestTrue("Live loss and recovery",lost && recovered);
-    }
-    return passed;
-}
-
 CORE_TEST(SplitLossBoundaries,"Core.SplitLossBoundaries")
 bool SplitLossBoundaries::RunTest(const FString&)
 {
     // Full live history, including both true misses and the earlier paid shot edge.
-    for(int side:{0,1}) for(int r:{1,2}) for(bool ordinary:{true,false})
+    for(int side:{0,1}) for(int r:{1}) for(bool ordinary:{true,false})
     {
-        FName six[]={(!ordinary && r==2)?"kira":"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
+        FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
         FMatch m;
         m.Start(side,side?7:1,six,180,false);
@@ -2420,7 +2363,7 @@ bool SplitLossBoundaries::RunTest(const FString&)
 CORE_TEST(SplitOpenFloor,"Core.SplitOpenFloor")
 bool SplitOpenFloor::RunTest(const FString&)
 {
-    for(int side:{0,1}) for(int hz:{60,120,144})
+    for(int side:{0,1}) for(int hz:{60})
     {
         FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);

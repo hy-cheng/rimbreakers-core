@@ -11,6 +11,10 @@ Core is clean basketball. Team, player, court and Ultimate gimmicks belong in pr
 
 For studio work also follow the workspace rules (local `private-docs/STUDIO.md`) and repository guide (local `private-docs/REPOSITORIES.md`). The bundled movement skill requires private art and the playable client. It does not apply to standalone simulations.
 
+## Game clock
+
+Use 60 Hz only for game logging, gameplay tests, animation QA and replay regression tests. Record each simulation tick. Derive slow motion from that recording.
+
 ## Cleanup for all tasks
 
 Every lead and delegated agent must follow this rule on every machine, including cloud VMs. Include it in every assignment. Each agent removes its own temporary files, scratch directories, intermediate renders and disposable QA outputs as soon as they are no longer needed. Use unique temporary directories and verify cleanup, including after failure or interruption. The lead checks for leftovers at handoff and resumes unfinished cleanup after a restart.

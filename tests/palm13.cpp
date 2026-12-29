@@ -6,7 +6,7 @@ CORE_TEST(Palm13, "Core.SpinPickup.Presentation")
 bool Palm13::RunTest(const FString&)
 {
     // Replay from tipoff. No placement, timing or possession overrides.
-    for (int hz : {60,120,144}) for (bool angled : {false,true})
+    for (int hz : {60}) for (bool angled : {false,true})
     {
         const FName slots[]={"kai","nour_el_sayed","dani_reyes","freya_lindqvist",
                              "mina_takahashi","val_kovacs"};
@@ -52,10 +52,7 @@ bool Palm13::RunTest(const FString&)
                 secured=true;
             }
         }
-        if (angled && hz==144)
-            TestTrue("Rim queue still owns the long entry",queued && !seen && !secured);
-        else
-            TestTrue("Exposed return reaches the hand",seen && secured && !queued);
+        TestTrue("Exposed return reaches the hand",seen && secured && !queued);
     }
     return passed;
 }

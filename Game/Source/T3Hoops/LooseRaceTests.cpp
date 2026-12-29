@@ -15,13 +15,13 @@ bool FLooseRaceTest::RunTest(const FString&)
     {
         const V2 Start=M.Ball;
         TestTrue(Case,M.Phase==EPlay::Loose && M.Spill.Moving() && M.Spill.Velocity.Size2D()<=4.201);
-        const float Dt=1.f/120;
+        const float Dt=1.f/60;
         auto Forecast=M.Spill;
         V2 End=Start;
         float Height=M.Z;
         LooseRace::Advance(M,Forecast,End,Height,5.f);
         double Peak=0;
-        for (int Tick=0;Tick<600 && M.Phase==EPlay::Loose;++Tick)
+        for (int Tick=0;Tick<300 && M.Phase==EPlay::Loose;++Tick)
         {
             const V2 Before=M.Ball;
             M.Travel(Dt);
@@ -43,7 +43,7 @@ bool FLooseRaceTest::RunTest(const FString&)
         M.Goal=V2(Axis.Y,-Axis.X)*12.;
         M.Duration=.3f;
         M.SpillPass(4,{},true);
-        for (int Tick=0;Tick<60 && M.Phase==EPlay::Loose;++Tick) M.Travel(1.f/120);
+        for (int Tick=0;Tick<30 && M.Phase==EPlay::Loose;++Tick) M.Travel(1.f/60);
         TestTrue(TEXT("Outward tip crosses the line off the defender"),M.Phase==EPlay::Inbound &&
             M.Team==0 && M.Origin.Equals(M.Bound(M.Ball),.001));
     }

@@ -35,7 +35,7 @@ void approach(FMatch& m, int team, int lane, double speed, double range)
 CORE_TEST(Ground3Timing,"Core.Ground3.Timing")
 bool Ground3Timing::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (int team:{0,1}) for (int lane:{-1,1})
+    for (int hz:{60}) for (int team:{0,1}) for (int lane:{-1,1})
     for (bool fast:{false,true}) for (int edge:{1,hz*3/5})
     {
         const int i=3*team;
@@ -78,7 +78,7 @@ bool Ground3Timing::RunTest(const FString&)
 CORE_TEST(Ground3Contact,"Core.Ground3.Contact")
 bool Ground3Contact::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (int team:{0,1}) for (int lane:{-1,1})
+    for (int hz:{60}) for (int team:{0,1}) for (int lane:{-1,1})
     {
         FMatch m;
         approach(m,team,lane,6.5,1.85);

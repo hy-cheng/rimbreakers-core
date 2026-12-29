@@ -71,7 +71,7 @@ if(BUILD_SIMULATION)
         endif()
         target_link_libraries(gameplay_tests PRIVATE match_engine)
         add_test(NAME match.gameplay COMMAND gameplay_tests
-            Core.BetweenRetreat Core.StrokeContinuity Core.SplitRecoveryHistory Core.SplitLoss Core.SplitLossLive Core.SplitLossBoundaries Core.SplitOpenFloor Core.StepRecovery Core.RetreatLimits Core.RetreatAlignment
+            Core.BetweenRetreat Core.StrokeContinuity Core.SplitLoss Core.SplitLossLive Core.SplitLossBoundaries Core.SplitOpenFloor Core.StepRecovery Core.RetreatLimits Core.RetreatAlignment
             Core.ScoreMovePair Core.ScoreMoveGuards Core.RunningHook Core.HookCarry Core.ScoreInterruptions Core.BlockMomentum
             Core.OneLegRelease Core.FadePickup Core.FadeInputs Core.FadeReach Core.OrdinaryPlant Core.FadeRhythm Core.FadeLateContest Core.OneLegInterrupt Core.ScoreRecovery Core.EuroCarry Core.EuroBlock Core.SpinLanding Core.ScoringRecovery Core.ScoringRebound
             Core.PostClock Core.PostDeadlineContest

@@ -27,7 +27,7 @@ bool FAICourtTest::RunTest(const FString&)
             M.Steer(I, 1.f/60);
             TestTrue(TEXT("Both teams aim inside the court"), Plan.Target.Equals(Edge-Out*M.T.Decision.ArrivalM,1.e-5));
             const V2 Along(-Out.Y, Out.X);
-            for (float Dt : {1.f/30, 1.f/60, 1.f/120})
+            for (float Dt : {1.f/60})
             {
                 const V2 V = HoopsAI::CourtVelocity(M,I,Out*8.+Along,Dt);
                 TestTrue(TEXT("Brake before line and preserve tangent"),

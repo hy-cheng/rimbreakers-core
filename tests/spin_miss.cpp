@@ -50,7 +50,7 @@ void advanceReturn(FMatch& m,float dt)
 CORE_TEST(SpinMiss,"Core.SpinPickup.Miss")
 bool SpinMiss::RunTest(const FString&)
 {
-    for(int hz:{60,120,144}) for(int kind=0;kind<5;++kind)
+    for(int hz:{60}) for(int kind=0;kind<5;++kind)
     {
         const float dt=1.f/hz;
         FMatch m;
@@ -105,7 +105,7 @@ bool SpinMiss::RunTest(const FString&)
 CORE_TEST(SpinCrossing,"Core.SpinPickup.Crossing")
 bool SpinCrossing::RunTest(const FString&)
 {
-    for(int hz:{60,120,144})
+    for(int hz:{60})
     {
         const float dt=1.f/hz;
         for(double phase:{.36,.5,.64,.640001})

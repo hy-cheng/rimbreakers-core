@@ -6,7 +6,7 @@
 CORE_TEST(SpinExclusion,"Core.SpinPickup.Exclusion")
 bool SpinExclusion::RunTest(const FString&)
 {
-    for (int hz:{60,120,144})
+    for (int hz:{60})
     {
         const float dt=1.f/hz;
         const FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};

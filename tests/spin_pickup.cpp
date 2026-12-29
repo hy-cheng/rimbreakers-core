@@ -60,7 +60,7 @@ void move(FMatch& m,float dt)
 CORE_TEST(SpinPickupMotion,"Core.SpinPickup.Motion")
 bool SpinPickupMotion::RunTest(const FString&)
 {
-    for(int hz:{60,120,144}) for(bool left:{false,true})
+    for(int hz:{60}) for(bool left:{false,true})
     {
         const float dt=1.f/hz;
         FMatch m;
@@ -69,11 +69,11 @@ bool SpinPickupMotion::RunTest(const FString&)
         spin(m);
         double fraction=-1,lastAge=-1;
         bool pending=false,joined=false;
-        for(int n=0;n<144*.55;n++)
+        for(int n=0;n<hz*.55;n++)
         {
             const V2 before=m.Ball;
             const float old=m.Z;
-            const float step=lastAge>0 ? 1.f/144 : dt;
+            const float step=dt;
             move(m,step);
             const auto a=SpinPickup::Read(m,0);
             if(!a)
@@ -127,7 +127,7 @@ bool SpinPickupMotion::RunTest(const FString&)
 CORE_TEST(SpinPickupGuards,"Core.SpinPickup.Guards")
 bool SpinPickupGuards::RunTest(const FString&)
 {
-    for(int hz:{60,120,144})
+    for(int hz:{60})
     {
         const float dt=1.f/hz;
         for(int mode=0;mode<6;mode++)
@@ -200,7 +200,7 @@ bool SpinPickupInterrupt::RunTest(const FString&)
 CORE_TEST(SpinPickupRaces,"Core.SpinPickup.Races")
 bool SpinPickupRaces::RunTest(const FString&)
 {
-    for(int hz:{60,120,144}) for(bool left:{false,true})
+    for(int hz:{60}) for(bool left:{false,true})
     {
         const float dt=1.f/hz;
         FMatch m;

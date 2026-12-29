@@ -5,7 +5,7 @@
 CORE_TEST(BetweenScope,"Core.BetweenScope")
 bool BetweenScope::RunTest(const FString&)
 {
-    for (int side:{0,1}) for (int rate:{1,2}) for (bool kira:{false,true})
+    for (int side:{0,1}) for (int rate:{1}) for (bool kira:{false,true})
     {
         FName six[]={kira?"kira":"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if (side) for (int j=0;j<3;++j) Swap(six[j],six[j+3]);

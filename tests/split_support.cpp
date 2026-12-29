@@ -5,7 +5,7 @@
 CORE_TEST(SplitSupport,"Core.SplitSupport")
 bool SplitSupport::RunTest(const FString&)
 {
-    for (int hz:{60,120,144}) for (int side:{0,1})
+    for (int hz:{60}) for (int side:{0,1})
     {
         FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if (side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
@@ -64,8 +64,8 @@ bool SplitSupport::RunTest(const FString&)
             if(hold>=0 && lift<0 && m.Height(i)>.0001) lift=t;
             if(m.Phase==EPlay::Shot) { shot=t; break; }
         }
-        TestTrue("Keep input and release clocks",hold==(hz==60?217:hz==120?433:520) &&
-            shot==(hz==60?294:hz==120?587:705));
+        TestTrue("Keep input and release clocks",hold==217 &&
+            shot==294);
         TestTrue("Load through receipt before first hop",moving && receive>hold && lift>receive &&
             shot>lift && !m.A[i].SelfLosses);
     }
@@ -77,12 +77,12 @@ bool SplitExposure::RunTest(const FString&)
 {
     // Unassisted live negatives. A sideline drive loses the opposite return.
     // Stopping on the diagonal loses the first return, before any split grip.
-    for (int hz:{60,120,144}) for(int side:{0,1}) for(int route:{0,1,2})
+    for (int hz:{60}) for(int side:{0,1}) for(int route:{0,1,2})
     {
         const bool first=route!=0, wrong=route==2;
         // This particular mirror reversal sends the return behind the
-        // receiving side at 60/120. At 144 the incoming beat is different.
-        if (wrong && (!side || hz==144)) continue;
+        // receiving side at 60 Hz.
+        if (wrong && !side) continue;
         FName six[]={"kenzo","nour_el_sayed","kai","camille_laurent","amara_okafor","soraia_vance"};
         if(side) for(int j=0;j<3;++j) Swap(six[j],six[j+3]);
         FMatch m;

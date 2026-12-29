@@ -33,7 +33,7 @@ void scoreStart(FMatch& m,int team,int lane,double range) {
 CORE_TEST(FadePickup,"Core.FadePickup")
 bool FadePickup::RunTest(const FString&)
 {
-    for (int hz:{60,120}) for (int team:{0,1}) for (bool rising:{false,true})
+    for (int hz:{60}) for (int team:{0,1}) for (bool rising:{false,true})
     {
         const int i=team*3,j=3-i;
         const float dt=1.f/hz;
