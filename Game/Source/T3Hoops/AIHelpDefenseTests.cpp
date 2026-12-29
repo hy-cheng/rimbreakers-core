@@ -292,10 +292,10 @@ bool FHelpStayHome::RunTest(const FString &)
             M.AssistLockdown(Size,C,Human);
             TestTrue(TEXT("Turbo stance cannot attach"), !M.IsLockedDown(Size) && !C.Turbo);
         }
-        TestTrue(TEXT("Ordinary containment redirects one quarter of a drive"),
-            M.AngleDrive(0,In).Equals(In*.75+Out*.25,1.e-5));
+        TestTrue(TEXT("Ordinary containment redirects 40 percent of a drive"),
+            M.AngleDrive(0,In).Equals(In*.60+Out*.40,1.e-5));
         TestTrue(TEXT("Shade follows the chosen side without altering retreats"),
-            M.AngleDrive(0,In*.8-Out*.2).Equals(In*.6-Out*.4,1.e-5) &&
+            M.AngleDrive(0,In*.8-Out*.2).Equals(In*.48-Out*.52,1.e-5) &&
             M.AngleDrive(0,-In)==-In && M.AngleDrive(0,Out)==Out);
         M.RefreshDefense(1.f/60);
         TestTrue(TEXT("Set defender establishes containment"), M.HeldDefender == Size);

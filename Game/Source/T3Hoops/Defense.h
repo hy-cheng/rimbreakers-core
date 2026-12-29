@@ -5,7 +5,7 @@ struct FLockdownRules
 {
     void Load();
     bool TurboLockdown=false;
-    static constexpr double ContainedRedirect=.25;
+    static constexpr double ContainedRedirect=.40;
     float StickRangeM=2.0f;
     float StickGuard=0.0016f;
     float StickPace=0.0012f;
