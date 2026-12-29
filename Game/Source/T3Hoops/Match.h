@@ -1297,7 +1297,13 @@ struct FMatch
     void SetBoundaryDefense();
     V2 Formation[MaxPlayers]{};
     void Restart(int Side, bool Out = false, bool AfterMake = false, bool DeadBall = false);
-    void InboundMotion(float Dt);
+    struct FInboundRead
+    {
+        bool Called=false;
+        float Wait=0, CutLeft=0;
+        V2 Cut{};
+    } InboundRead;
+    void InboundMotion(float Dt,const FCommands* Direct=nullptr);
     void Gain(int I);
     void Break(int I);
     void Basket();

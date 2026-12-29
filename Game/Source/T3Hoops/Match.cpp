@@ -514,6 +514,7 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
     BackcourtLeft=-1;
     MadeBackcourt=MadePossession=AfterMake;
     ResetAge=0;
+    InboundRead={};
     FallSpeed=-2.0f;
     RollSpeed=.64f;
     ClearGlass();
@@ -1416,7 +1417,7 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
     if (Dt<=0) return;
     if (Phase==EPlay::Inbound && Resetting)
     {
-        InboundMotion(Dt);
+        InboundMotion(Dt,Direct);
         return;
     }
     if (RunningToDunk())
@@ -2542,15 +2543,19 @@ void FMatch::Step(float Delta, FCommands Input)
         if (BackcourtLeft>=0) Dec(BackcourtLeft,Delta);
         if (Clock<UE_KINDA_SMALL_NUMBER) Clock=0;
     }
-    // Whistled restarts hold regulation through the catch. Keep Live
-    // advancing for the inbound animation, including at the last tick.
-    const bool WhistledInbound=Phase==EPlay::Inbound && Resetting && !ScoredReset;
+    // Capture a tap even during the score hold, but never while paused.
+    const bool ManualInbound=Phase==EPlay::Inbound && Resetting && HumanControlled(PassReceiver);
+    if (ManualInbound && !Elapsed)
+        InboundRead.Called|=(LocalTeams ? Script[PassReceiver] : Input).Pass;
+    // Keep Live advancing while waiting for the catch. Withholding a pass
+    // must not let a human receiver run out regulation.
+    const bool StopClock=ManualInbound || (Phase==EPlay::Inbound && Resetting && !ScoredReset);
     const double Remaining=Time+RegulationResidual;
-    const double Wall=WhistledInbound ? Delta : FMath::Min(Remaining,double(Delta));
+    const double Wall=StopClock ? Delta : FMath::Min(Remaining,double(Delta));
     const double NextLive=Live+LiveResidual+Wall;
     Live=float(NextLive);
     LiveResidual=NextLive-Live;
-    if (!WhistledInbound)
+    if (!StopClock)
     {
         const double Left=FMath::Max(0.,Remaining-Wall);
         Time=Left<.00001 ? 0.f : float(Left);
@@ -2669,7 +2674,7 @@ void FMatch::Step(float Delta, FCommands Input)
             if (PosterDunker==DunkActor && PosterSlamAt>0 && A[PosterDefender].Down)
                 Follow(PosterDefender,Track->Contact+PosterElapsed-PosterSlamAt,true);
         }
-        Travel(Delta);
+        Travel(Delta,&Input);
         return;
     }
     Plugins.Each([&](FMatchPlugin& Plugin) { Plugin.Tick(*this,Dt); });

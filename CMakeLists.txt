@@ -80,7 +80,7 @@ if(BUILD_SIMULATION)
             T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline
             T3.Trio.Integration.Regulation T3.Trio.Integration.ReleaseAndSuddenDeath
-            T3.Trio.Integration.ScoreAndRestart T3.Trio.Integration.SwitchStealPass
+            T3.Trio.Integration.ScoreAndRestart T3.Trio.Integration.InboundRead T3.Trio.Integration.SwitchStealPass
             T3.Trio.Integration.IronAndRecovery T3.Trio.Integration.BlockTipAndCounter
             T3.Trio.Integration.ContactKeepsPossession
             T3.Policy.Help.Possessions T3.Policy.Help.VisibleRun

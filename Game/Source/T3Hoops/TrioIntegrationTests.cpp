@@ -9,7 +9,15 @@ constexpr float Tick=1.f/60;
 
 bool FinishInbound(FMatch& M)
 {
-    for (int Frame=0;Frame<600 && M.Phase==EPlay::Inbound;++Frame) M.Step(Tick,{});
+    for (int Frame=0;Frame<600 && M.Phase==EPlay::Inbound;++Frame)
+    {
+        FCommands C;
+        C.Pass=M.Resetting && M.HumanControlled(M.PassReceiver) && !M.InboundRead.Called;
+        const int Receiver=M.PassReceiver;
+        if (M.LocalTeams) M.Script[Receiver].Pass=C.Pass;
+        M.Step(Tick,C);
+        if (M.LocalTeams) M.Script[Receiver].Pass=false;
+    }
     return M.Phase==EPlay::Carry && !M.Resetting;
 }
 
@@ -333,6 +341,63 @@ bool FTrioStopFlow::RunTest(const FString&)
         M.Time=Tick;
         M.Step(Tick,{});
         TestTrue(TEXT("No new budget in OT"),M.OT && !M.Charge(D));
+    }
+    return true;
+}
+
+CORE_TEST(FTrioInboundRead, "T3.Trio.Integration.InboundRead")
+bool FTrioInboundRead::RunTest(const FString&)
+{
+    using namespace TrioIntegration;
+    for (int Side:{0,1})
+    for (bool Manual:{false,true})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,180,!Manual);
+        M.ConfigureQuickMatch();
+        M.Gain(M.First(1-Side));
+        M.NextReceiver=M.First(Side)+2;
+        M.Ball=M.Rim(1-Side);
+        M.Z=.135f;
+        M.Restart(Side,false,true);
+        const int R=M.PassReceiver,D=M.First(1-Side);
+        for (int I:M.Players()) M.A[I].P=M.A[I].Prev=M.Formation[I];
+        // Hold a defender on the passing shoulder in a full-court press.
+        const V2 Start=M.A[R].P;
+        const V2 Lane=(M.A[M.Owner].P-Start).GetSafeNormal();
+        M.A[D].P=M.A[D].Prev=M.Formation[D]=Start+Lane*.94;
+        const float Time=M.Time;
+        double Travel=0;
+        for (int N=0;N<130 && M.Phase==EPlay::Inbound;++N)
+        {
+            FCommands C;
+            if (Manual && N<50) C.Move={0,Side ? 1. : -1.};
+            M.Step(Tick,C);
+            Travel=FMath::Max(Travel,V2::Distance(Start,M.A[R].P));
+            if (Manual && (M.Time!=Time || M.Selected!=R || M.Phase!=EPlay::Inbound))
+                return TestTrue(TEXT("Wait on selected receiver without burning regulation"),false);
+        }
+        TestTrue(TEXT("Receiver runs clear of denial"),Travel>1.2);
+        if (Manual)
+        {
+            TestTrue(TEXT("Wait with ball planted"),M.InboundRead.Wait>0 && M.Clock==M.T.Possession);
+            FCommands Call;
+            Call.Pass=true;
+            M.Step(Tick,Call);
+            TestTrue(TEXT("A single press releases"),M.Elapsed>M.PickupS);
+            for (int N=0;N<120 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
+        }
+        TestTrue(TEXT("Moving outlet receives once"),M.Phase==EPlay::Carry && M.Owner==R &&
+            M.Clock==M.T.Possession && (Manual || V2::Distance(M.A[R].P,M.A[D].P)>1.4));
+        if (!Manual) continue;
+        M.Ball=M.A[R].P;
+        M.Restart(Side,true);
+        M.HoldFrame=Tick*2;
+        FCommands Early;
+        Early.Pass=true;
+        M.Step(Tick,Early);
+        for (int N=0;N<360 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
+        TestTrue(TEXT("One early sideline call survives pickup"),M.Phase==EPlay::Carry && M.Time==Time);
     }
     return true;
 }

@@ -19,7 +19,68 @@ void FMatch::SetBoundaryDefense()
     }
 }
 
-void FMatch::InboundMotion(float Dt)
+namespace
+{
+constexpr double DenialM=1.55;
+
+// Judge both the catch point and the last stretch of the passing lane.
+double OutletSpace(const FMatch& M,V2 At)
+{
+    const V2 To=M.A[M.Owner].P-At;
+    const V2 Aim=To.GetSafeNormal();
+    double Space=3.;
+    for (int J:M.Opponents(M.PassReceiver))
+    {
+        const auto& D=M.A[J];
+        if (D.Down || D.Stun || D.Air) continue;
+        const V2 Gap=D.P-At;
+        const double Along=FMath::Clamp(Gap|Aim,0.,FMath::Min(3.,To.Size()));
+        Space=FMath::Min(Space,FMath::Min(Gap.Size(),(Gap-Aim*Along).Size()+.5));
+    }
+    return Space;
+}
+
+void ReadOutlet(FMatch& M,float Dt)
+{
+    auto& Read=M.InboundRead;
+    Read.CutLeft=FMath::Max(0.f,Read.CutLeft-Dt);
+    const int I=M.PassReceiver;
+    const V2 Here=M.A[I].P;
+    if (Read.CutLeft>0 || M.InFrontcourt(Here) || !M.CanReceive(I) ||
+        M.Runout[I].Kind!=FMatch::FRunout::None || M.A[I].Air || M.A[I].Landing ||
+        OutletSpace(M,Here)>=DenialM) return;
+
+    // The regular outlet is already a cut if the defender is leaving it open.
+    const V2 Normal=M.Formation[I];
+    if (V2::Distance(Here,Normal)<2.8 && OutletSpace(M,Normal)>2.1) return;
+
+    // Commit to one side long enough to separate, even as the guard moves.
+    const V2 Upcourt(M.Team ? -1. : 1.,0);
+    const V2 In=(M.Formation[M.Owner]-Here).GetSafeNormal();
+    const V2 Across(-In.Y,In.X);
+    double Best=OutletSpace(M,Here)+.25;
+    for (double Sign:{-1.,1.})
+    for (double Curl:{-.8,.8,-2.})
+    {
+        const V2 Spot=HoopsAI::CourtTarget(M,Here+Across*(Sign*2.6)+In*Curl);
+        if (V2::Distance(Spot,M.Formation[M.Owner])<1.8) continue;
+        const double Space=OutletSpace(M,Spot);
+        if (Space<DenialM) continue;
+        // Prefer a clean release up the floor over an equally open baseline trap.
+        const double Progress=(Spot-Here)|Upcourt;
+        double Score=Space+.24*Progress;
+        if ((Spot|Upcourt)<-M.T.Length*.5+2.5) Score-=1.5;
+        for (int J:M.Teammates(I))
+            if (J!=M.Owner && V2::Distance(M.A[J].P,Spot)<M.T.Gap*2) Score-=2;
+        if (Score<=Best) continue;
+        Best=Score;
+        Read.Cut=Spot;
+        Read.CutLeft=.85f;
+    }
+}
+}
+
+void FMatch::InboundMotion(float Dt,const FCommands* Direct)
 {
     // The scored ball is still at the rim. Resolve the floor collision at its time of impact.
     constexpr float Gravity = 9.81f, Radius = .135f;
@@ -30,6 +91,15 @@ void FMatch::InboundMotion(float Dt)
         COURT_REPORT(TEXT("DEAD RETURN id=%d live=%.3f scored=%d team=%d inbounder=%d receiver=%d ball=%.3f,%.3f reset=%.3f,%.3f"),
             Id,Live,int(ScoredReset),Team,Owner,PassReceiver,Ball.X,Ball.Y,Origin.X,Origin.Y);
     ResetAge += Dt;
+    const bool Manual=HumanControlled(PassReceiver);
+    const FCommands Empty{};
+    const auto& Input=LocalTeams ? Script[PassReceiver] : Direct ? *Direct : Empty;
+    const bool BeforeRelease=Elapsed<Pickup || (Elapsed==Pickup && InboundRead.Wait>0);
+    if (BeforeRelease)
+    {
+        if (Manual) InboundRead.Called|=Input.Pass;
+        else ReadOutlet(*this,Dt);
+    }
     const float Sign = Team ? 1.f : -1.f;
     if (!Elapsed && !ScoredReset)
     {
@@ -88,8 +158,12 @@ void FMatch::InboundMotion(float Dt)
         if (P.Down || P.Landing > 0) continue;
         // A pickup asks the passing pair to plant. Neither player can
         // erase momentum on that tick, and the third runner stays live.
-        const bool Plant=Elapsed>0 && (I==Owner || I==PassReceiver);
-        V2 To=Formation[I]-P.P;
+        const bool Receiving=I==PassReceiver && BeforeRelease;
+        const bool Cut=Receiving && !Manual && InboundRead.CutLeft>0;
+        const bool Steer=Receiving && Manual;
+        const bool Plant=Elapsed>0 && (I==Owner || (I==PassReceiver && !Steer && !Cut));
+        V2 To=(Cut ? InboundRead.Cut : Formation[I])-P.P;
+        if (Steer) To=Input.Move.GetClampedToMaxSize(1)*Speed(I);
         const bool Return=Retreat && I==Actor && TeamOf(I)!=Team && !HumanControlled(I) &&
             To.Size()>T.Gap;
         if (Return) To=HoopsAI::ReturnLane(*this,I,To);
@@ -109,10 +183,11 @@ void FMatch::InboundMotion(float Dt)
             To=HoopsAI::ReentryLane(*this,I,To);
         // No live dribble or chase passive during a reset. Charge the
         // normal sprint cost only while the CPU has ground left to cover.
-        const bool Burn = Retreat && TeamOf(I) != Team && (LocalTeams ? Cpu[I] : I != Selected) &&
+        const bool Burst=Steer && Input.Turbo && To.Size()>T.InputMin && CanSprint(I);
+        const bool Burn = Burst || (Retreat && TeamOf(I) != Team && (LocalTeams ? Cpu[I] : I != Selected) &&
             CanSprint(I) && To.Size() > T.Defense.RecoveredM &&
             (P.Hot || Time<=T.Possession ||
-             P.Fuel>=TurboCapacity(I)*.20f + T.SprintCost*(P.Sprinting ? Dt : .25f));
+             P.Fuel>=TurboCapacity(I)*.20f + T.SprintCost*(P.Sprinting ? Dt : .25f)));
         const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Ball-P.P;
         // Start opening to the receiver while braking into pickup range.
         // The pickup itself can be shorter than a turn at this player's rate.
@@ -129,7 +204,8 @@ void FMatch::InboundMotion(float Dt)
         // Arrive under control even if the made basket caught us at speed.
         const V2 Aim=To.GetSafeNormal();
         const double Room=FMath::Max(0.,To.Size()-StopDistance(I,P.Velocity|Aim));
-        const V2 Desired=Plant ? V2::ZeroVector : FootSpeed(P.Face,Aim*FMath::Min(Room*8.,Speed));
+        const V2 Desired=Steer ? FootSpeed(P.Face,Input.Move.GetClampedToMaxSize(1)*Speed) :
+            Plant ? V2::ZeroVector : FootSpeed(P.Face,Aim*FMath::Min(Room*8.,Speed));
         P.Velocity=Motor(I,P.Velocity,Desired,Dt,P.Sprinting);
         if (TeamOf(I)==Team) P.Velocity=HoopsAI::CourtVelocity(*this,I,P.Velocity,Dt);
         if (Landing && I==Owner && Dt>0)
@@ -154,7 +230,6 @@ void FMatch::InboundMotion(float Dt)
         Goal = A[PassReceiver].P;
         if (!BoundaryReset) Matchups(PassReceiver);
     }
-    const bool PickingUp=!Elapsed || Elapsed<Pickup;
     Elapsed += Dt;
     if (Elapsed < Pickup)
     {
@@ -163,10 +238,21 @@ void FMatch::InboundMotion(float Dt)
         Z = FMath::Lerp(LooseZ, T.InboundHeight, U);
         return;
     }
-    // Lock the flight to the actual throwing point and lead the last
-    // braking steps. A moving thrower must not drag a released pass.
-    if (PickingUp)
+    if (BeforeRelease)
     {
+        const bool Denied=!Manual && InboundRead.CutLeft>0 && OutletSpace(*this,A[PassReceiver].P)<DenialM;
+        if ((Manual && !InboundRead.Called) || (Denied && InboundRead.Wait<.75f))
+        {
+            InboundRead.Wait+=Dt;
+            Elapsed=Pickup;
+            Ball=A[Owner].P;
+            Z=T.InboundHeight;
+            return;
+        }
+        if (Manual || InboundRead.Wait>0 || InboundRead.CutLeft>0)
+            Duration=FMath::Max(Duration,float(V2::Distance(A[Owner].P,A[PassReceiver].P)/T.PassSpeed));
+
+        // Lock the flight at release and lead the last braking steps.
         Origin=A[Owner].P;
         Goal=A[PassReceiver].P;
         V2 Travel=A[PassReceiver].Velocity;
