@@ -519,6 +519,33 @@ bool BlockMomentum::RunTest(const FString&) {
         timed>.45f && timed>fold(55,0) && timed>fold(95,-1) && timed>fold(95,1));
     TestTrue("Timing credit expires on both sides of the peak",
         fold(95,-3)<.01f && fold(95,3)<.01f);
+    {
+        const FName six[]={"val_kovacs","nour_el_sayed","dani_reyes","kai","freya_lindqvist","mina_takahashi"};
+        FMatch m;
+        m.Start(-1,119,six,300,true);
+        m.Live=3;
+        m.Gain(0);
+        auto& guard=m.A[3];
+        guard.Cancel();
+        guard.Fuel=m.T.MaxTurbo;
+        m.Data[3].Vertical=95;
+        guard.VerticalM=m.Data[3].VerticalBonusM();
+        m.Data[3].Block=95;
+        TestEqual("No reduced lift before a gather",m.BlockTrim(3),0.f,.0001);
+        m.A[0].Lay=.15f;
+        m.A[0].MoveClip="OB_Floater";
+        m.Data[3].Block=35;
+        TestEqual("Bounce alone does not confer control",m.BlockTrim(3),0.f,.0001);
+        m.Data[3].Block=95;
+        m.BeginJump(3,{},1.f/60,false);
+        guard.Air=m.T.Jump*.5f;
+        TestTrue("Skilled defender trims a low scoop",guard.BlockTrimM>0);
+        TestEqual("Controlled apex",m.AirHeight(guard),m.T.JumpLift,.0001);
+        m.A[0].Lay=0;
+        m.Phase=EPlay::Dunk;
+        TestEqual("In-flight effort stays locked",m.AirHeight(guard),m.T.JumpLift,.0001);
+        TestEqual("Dunk attempt retains full reach",m.BlockTrim(3),0.f,.0001);
+    }
     for(int hz:{60}) for(int side:{0,1}) for(bool cpu:{false,true}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
         const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
         const int i=side*3;

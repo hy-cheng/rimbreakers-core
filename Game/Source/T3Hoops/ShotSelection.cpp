@@ -306,6 +306,7 @@ bool FPlanRead::Block(int J, float &Start, V2 &Move) const
     if (!Air)
     {
         Q.NormalJump=true;
+        Q.BlockTrimM=M.BlockTrim(J);
         Q.Blocks.Load=Q.Blocks.Next(M.Live,M.Legs);
     }
     const float Delay=M.Windup(Q);

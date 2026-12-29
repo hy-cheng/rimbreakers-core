@@ -599,6 +599,7 @@ void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced,V2 Approach)
     const bool BlockJump=Forced || (TeamOf(I)!=Team && Phase!=EPlay::Loose && Phase!=EPlay::Inbound &&
         (Phase!=EPlay::Shot || Rising()) && !Ultimate && !P.RearClaw);
     P.BoostedBlock=BlockJump && !Forced && SeatRules[I].BlockPower>0;
+    P.BlockTrimM=BlockJump && !Forced ? BlockTrim(I) : 0.f;
     if (P.BoostedBlock) ++SeatEvents[I].Block;
     P.AlleyLift=BlockJump && Alley.Valid() && Elapsed<=Alley.Apex ? AlleyRules.BlockLiftM : 0.f;
     P.Stride = Direction * AirSpeed(P);
@@ -1116,6 +1117,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
             P.NormalJump=false;
             P.RearClaw=false;
             P.BlockPeakS=0;
+            P.BlockTrimM=0;
             if (Passives && !P.JumpBlocked)
                 for (int J:RivalOrder(I))
                     if (Data[J].SkillKit()=="Skill_Lantern_Drop" && V2::Distance(P.P,A[J].P)<=2) A[J].Buff=1.5f;

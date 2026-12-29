@@ -145,7 +145,7 @@ struct FHooper
     float Fallen=0, PriorSide=0;
     bool Planted=false, CatchJumper=false, RearClaw=false;
     uint8 PullUpLocks=0; // Defender bits at the press, retained through shot flight.
-    float BlockPeakS=0, BlockLiftM=0;
+    float BlockPeakS=0, BlockLiftM=0, BlockTrimM=0;
     float Down=0, Stationary=0, Pinch=0, Buff=0, Near=0;
     bool Passive=false;
     float Fuel = 0, Rest = 0, Lock = 0, Immune = 0, Caught = 100, Air = 0, Hold = 0,
@@ -629,6 +629,20 @@ struct FMatch
         if (P.BlockCarry) return float(P.Stride.Size());
         return P.RearClaw ? SkillSpeedMps : T.JumpSpeed;
     }
+    // Choose the effort at the plant. Never change the arc of a jump in progress.
+    float BlockTrim(int I) const
+    {
+        const auto& P=A[I];
+        if (Ultimate || P.RearClaw || TeamOf(I)==Team || P.VerticalM<=0 ||
+            !((Phase==EPlay::Carry && A[Owner].Lay>0) || (Phase==EPlay::Shot && Scoop && Rising())))
+            return 0;
+        // Floater poses can still use the ordinary scoop trajectory.
+        if (A[Owner].Post.Hook || A[Owner].PostReleaseLift>0) return 0;
+        // Keep a rim-high hand for the scoop. Better readers can save more
+        // of their excess lift without giving up any reach on higher shots.
+        const float Read=FMath::Clamp((Data[I].Block-40.f)/50.f,0.f,1.f);
+        return Read*P.VerticalM;
+    }
     float AirHeight(const FHooper& P) const
     {
         return JumpLift(P)*(P.TurboExhausted() ? .85f : 1.f);
@@ -644,7 +658,7 @@ struct FMatch
         if (P.RearClaw)
             return T.JumpLift*FMath::Sin(PI*FMath::Clamp(P.Air/SkillAirS,0.f,1.f));
         const float U=BlockPhase(P);
-        return 4*(T.JumpLift+P.VerticalM+P.AlleyLift)*U*(1-U)*FMath::Max(0.f,1-Legs.HeightLoss*BlockLoad(P));
+        return 4*(T.JumpLift+P.VerticalM-P.BlockTrimM+P.AlleyLift)*U*(1-U)*FMath::Max(0.f,1-Legs.HeightLoss*BlockLoad(P));
     }
     V2 Motor(int I,V2 Previous,V2 Desired,float Dt) const;
     V2 Motor(int I,V2 Previous,V2 Desired,float Dt,bool Turbo) const;
