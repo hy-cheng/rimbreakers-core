@@ -242,6 +242,13 @@ struct FHooper
     // Negative lift selects the regular authored fade tail.
     float PostReleaseLift=-1, PostReleaseSpeed=0;
     EScoreStyle ScoreStyle=EScoreStyle::Ordinary;
+    // Post turns and one-leg finishes share the fade clip. Cancel clears
+    // their gather state at release, when the custom lift takes over.
+    bool OrdinaryFade() const
+    {
+        return !PostTurnS && ScoreStyle!=EScoreStyle::PostTurn &&
+            ScoreStyle!=EScoreStyle::OneLegFade && (Hold || PostReleaseLift<0);
+    }
     float GatherProgress(float Target) const
     {
         return FMath::Clamp((Hold-PostTurnS)/FMath::Max(UE_SMALL_NUMBER,Target-PostTurnS),0.f,1.f);

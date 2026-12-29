@@ -374,7 +374,8 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
                        Angle <= S.ShotBankAngleDeg[1]);
     const float LayBase=S.ShotLayBasePct;
     const float LayScale=S.ShotLayScale;
-    const float FadeCost = Fade ? T.FadePenalty * (MidrangeFade(I,From) ? .5f : 1.f) : 0.f;
+    const float FadePenalty = !Ultimate && A[I].OrdinaryFade() ? T.FadePenalty : T.FadeSpecialPenalty;
+    const float FadeCost = Fade ? FadePenalty * (MidrangeFade(I,From) ? .5f : 1.f) : 0.f;
     float Chance = Lay ? LayBase + LayScale * G.Rating -
                              S.ShotLayPerM * FMath::Max(0.f, Press - S.ShotLayDistanceM)
                        : T.BaseMake + T.RatingScale * G.Rating +
@@ -561,8 +562,10 @@ float FMatch::HandGap(int J, const FHooper &Q, FVector Before, FVector AfterBall
         T.Reach + T.BlockScale * Data[J].Block + T.BlockPowerScale * Data[J].Power;
     if(Q.RearClaw) Reach+=Data[J].MoveReachM;
     if (Q.TurboExhausted()) Reach*=.8f;
+    // The forecast and live palm sweep both have to reach the drifting
+    // release. A well timed jump can still get there. Keep special counters.
     if (Fade)
-        Reach *= T.FadeReach;
+        Reach *= OrdinaryBlock(Q) && A[Owner].OrdinaryFade() ? T.FadeReach : T.FadeSpecialReach;
     Reach*=FMath::Max(0.f,1-Legs.ReachLoss*BlockLoad(Q));
     FVector Hand(Q.P + Q.Face * T.HandOffset, T.Hand + AirHeight(Q));
     Hand.Z+=FMath::Clamp(FMath::Max(Before.Z,AfterBall.Z)-Hand.Z,0.,double(RimProtection::Extension(*this,J,Q)));

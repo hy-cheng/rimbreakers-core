@@ -592,6 +592,9 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     if (Mid!=EMidDrive::None) Delay+=M.LeadSeconds(I,Mid,R);
     FMatch Trial = M;
     Trial.A[I].Finish = Finish;
+    // A turn out of a backdown shares the fade clip. Price its own release
+    // without adding a second pivot to the planned gather.
+    if (Fade && P.Post.Backing()) Trial.A[I].ScoreStyle=EScoreStyle::PostTurn;
     if (!Dunk && !Lay)
         Trial.PrepareJumper(I);
     V2 Drift{};
@@ -860,6 +863,19 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     return L;
 }
 
+// EV already includes the block forecast. Keep a routine contest on the
+// ordinary shot. Against heavy pressure require a clear gain, unless the
+// lean actually lowers the risk of a block.
+bool FPlanRead::PreferFade(const FLook& Straight, const FLook& Fade) const
+{
+    if (P.Post.Backing() || Straight.Finish!=EFinish::Jumper || Straight.Hopeless ||
+        Straight.Release+T.Decision.ReleaseMarginS>Deadline(M)) return true;
+    if (Fade.Risk>Straight.Risk || Fade.Points<Straight.Points) return false;
+    if (Fade.Risk<Straight.Risk) return Fade.EV>=Straight.EV;
+    if (ShotOpenness::Read(M,I,P.P,EFinish::Jumper).Team<.75f) return false;
+    return Fade.EV>Straight.EV+.025f*Straight.Points;
+}
+
 // Price the same natural gather for the passer and receiver. A closing
 // hand changes the shot decision, never the centre of the timing roll.
 FLook FPlanRead::CatchJumper() const
@@ -900,6 +916,7 @@ FLook FPlanRead::BestShot() const
         }
         return L;
     };
+    FLook Straight;
     V2 Dir = Unit(Hoop - P.P);
     for (int K = 0; K < 4; ++K)
     {
@@ -940,6 +957,10 @@ FLook FPlanRead::BestShot() const
                     break;
             }
         }
+        // After a pickup the retreat input can itself resolve to a fade.
+        if (K==0) Straight=L;
+        else if (L.Finish==EFinish::Fade && !((DownTwo || NeedThree) && L.Points>Straight.Points) &&
+            !PreferFade(Straight,L)) continue;
         if ((DownTwo || NeedThree) && L.Utility > 0 && Best.Utility > 0 && L.Points != Best.Points)
         {
             if (L.Points > Best.Points)
@@ -970,7 +991,7 @@ FLook FPlanRead::BestShot() const
         Lean.Move = -Dir;
         const auto Fade = Price(Lean);
         if (Fade.Finish == EFinish::Fade && Fade.Points == T.Inside && !Fade.Contested &&
-            !Fade.Risk && Fade.Utility > 0 && Fade.Utility > Best.Utility)
+            !Fade.Risk && Fade.Utility > 0 && Fade.Utility > Best.Utility && PreferFade(Straight,Fade))
             Best = Fade;
     }
     // A strong stationary catch with the mark sealed on the back shoulder

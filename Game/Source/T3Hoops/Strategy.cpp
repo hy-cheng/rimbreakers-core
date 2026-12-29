@@ -96,11 +96,16 @@ static FHooper PublicPose(const FHooper &P)
     Q.CrossShot=P.CrossShot;
     Q.Hold = P.Hold;
     Q.Committed = P.Committed;
+    if (P.Pose=="Fadeaway") Q.PostReleaseLift=P.PostReleaseLift;
     Q.Broken = P.Broken;
     if (P.Committed || P.Lay)
     {
         Q.Finish = P.Finish;
         Q.Lean = P.Lean;
+        // The defender can recognize the post turn. Copying its meter
+        // offset too would make the defender wait through the turn twice.
+        if (P.Finish==EFinish::Fade)
+            Q.ScoreStyle=P.PostTurnS>0 ? EScoreStyle::PostTurn : P.ScoreStyle;
     }
     // The handler can see a pick arriving on the same delayed sample as
     // the plant. Do not expose the requested target or the caller's input.
@@ -1365,9 +1370,8 @@ static void FadeUnderPressure(const HoopsAI::FPlanRead &R, FIntent &N)
         auto Fade=R.Look(Lean);
         if (Fade.Hold>N.Hold) Fade=R.Look(Lean,N.Hold);
         if (Fade.Finish!=EFinish::Fade || Fade.Hold<Gather || Fade.Hopeless ||
-            Fade.Release+R.T.Decision.ReleaseMarginS>Left || Fade.Risk>Straight.Risk ||
-            Fade.Points<Straight.Points || (Fade.Points>Straight.Points && Fade.EV<Straight.EV) ||
-            Fade.EV<=Best.EV) continue;
+            Fade.Release+R.T.Decision.ReleaseMarginS>Left || Fade.EV<=Best.EV ||
+            !R.PreferFade(Straight,Fade)) continue;
         Best=Fade;
     }
     if (Best.Cmd.Shoot)

@@ -199,6 +199,8 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
         }
     }
     const bool HumanGreen=M.HumanGreens(I);
+    const bool Fade=!Lay && P.Finish==EFinish::Fade;
+    const bool OrdinaryFade=Fade && P.OrdinaryFade();
     if ((M.SeatRules[I].ShootingWindowScale || HumanGreen) && !M.Ultimate && !Lay)
     {
         // Keep the release grade and the displayed meter on one interval.
@@ -207,12 +209,18 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
     }
     if (HumanGreen && !Lay)
     {
-        // Beyond the arc or on a fade, convert the usual make penalty into
-        // a tighter release. Leave at least one reachable tick at 60 Hz.
+        // Beyond the arc convert the range penalty into a tighter release.
         const float Extra=FMath::Max(0.f,Range-FMath::Min(M.T.Arc,M.ThreeLine())-M.SeatRules[I].DeepExtraM);
         const float Deep=Extra*M.T.Deep*M.Data[I].Ratings().DeepScale();
-        const float Fade=P.Finish==EFinish::Fade ? M.T.FadePenalty : 0.f;
-        W.GreenS=FMath::Max(1.f/120.f,W.GreenS*FMath::Max(0.f,1.f-(Deep+Fade)/100.f));
+        const float Special=Fade && !OrdinaryFade ? M.T.FadeSpecialPenalty : 0.f;
+        W.GreenS=FMath::Max(1.f/120.f,W.GreenS*FMath::Max(0.f,1.f-(Deep+Special)/100.f));
+    }
+    // Both human meters charge for leaning, including when a green is a
+    // guaranteed make. Preserve the target and a reachable 60 Hz release.
+    if (OrdinaryFade && !M.Ultimate && M.HumanControlled(I))
+    {
+        W.GreenS=FMath::Min(W.GreenS,FMath::Max(1.f/120.f,.60f*W.GreenS));
+        W.GoodS*=.8f;
     }
     if (Hook)
         W.TargetS = M.PostRules.HookS;

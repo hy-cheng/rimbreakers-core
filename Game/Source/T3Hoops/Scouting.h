@@ -274,6 +274,7 @@ struct FPlanRead
     // The help runner and the block sweep describe the same potential stop.
     float HelpRisk(float Seconds, int Helper = -1) const;
     FLook Look(FCommands C, float Hold = 0) const;
+    bool PreferFade(const FLook& Straight, const FLook& Fade) const;
     FLook CatchJumper() const;
     bool WideMidrange() const;
     FLook BestShot() const;

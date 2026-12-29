@@ -140,6 +140,21 @@ bool FClockFadeTest::RunTest(const FString&)
         auto Open=Possession(1.5f,3.5);
         auto C=Open.Bot(I,Dt);
         TestTrue("Open jumper stays planted",C.Shoot && Open.Choose(I,C)==EFinish::Jumper);
+        for (bool Picked:{false,true})
+        {
+            auto Marked=Possession(1.5f,1.9);
+            Marked.Dribbling=!Picked;
+            Marked.A[I].DeadDribble=Picked;
+            const auto Cover=ShotOpenness::Read(Marked,I,Marked.A[I].P,EFinish::Jumper);
+            C=ReadShot(Marked);
+            TestTrue("Take a normal jumper through a manageable contest, even after pickup",
+                Cover.Band==ShotOpenness::EBand::Contested && C.Shoot &&
+                Marked.Choose(I,C)==EFinish::Jumper);
+        }
+        auto Crowded=Possession(1.5f,.85);
+        C=ReadShot(Crowded);
+        TestTrue("Keep the jumper when the lean still leaves a worse look",
+            C.Shoot && Crowded.Choose(I,C)==EFinish::Jumper);
         auto Rushed=Possession(.26f,1.4);
         C=Rushed.Bot(I,Dt);
         TestTrue("Leave time for the last quick release",C.Shoot && Rushed.Choose(I,C)==EFinish::Jumper);
@@ -171,6 +186,60 @@ CORE_TEST(FShotOpennessTest, "T3.Rules.ShotOpenness")
 bool FShotOpennessTest::RunTest(const FString&)
 {
     using namespace ShotOpenness;
+    // Match the release spot, defense and timing. Drift earns space separately.
+    for (bool Guaranteed:{false,true})
+    {
+        auto Game=OpenCourt();
+        Game.Selected=0;
+        Game.SeatRules[0].HumanGreens=Guaranteed;
+        auto& P=Game.A[0];
+        const auto Space=Read(Game,0,P.P,EFinish::Jumper);
+        P.Finish=EFinish::Jumper;
+        const auto Normal=Windows(Game,0,Space);
+        const auto Base=Game.Grade(0,P.P,P.Finish,Normal.TargetS+.1f,5,false,&Space);
+        P.Finish=EFinish::Fade;
+        const auto Lean=Windows(Game,0,Space);
+        const auto Fade=Game.Grade(0,P.P,P.Finish,Lean.TargetS+.1f,5,false,&Space);
+        TestTrue("Fades have a smaller timing window and a reachable green",
+            Lean.GreenS<Normal.GreenS && Lean.GoodS<Normal.GoodS &&
+            TimingPct(Lean,FMath::RoundToInt(Lean.TargetS*60)/60.f-Lean.TargetS)>0);
+        TestTrue("A good fade still scores but costs accuracy",
+            Base.Band==FShotGrade::EBand::Good && Fade.Band==Base.Band &&
+            Fade.Pct>40 && FMath::IsNearlyEqual(Base.Pct-Fade.Pct,16.f,.01f));
+    }
+    auto Swat=[](EFinish Kind,double Gap)
+    {
+        constexpr float Dt=1.f/60;
+        FName Six[]={"mina_takahashi","camille_laurent","soraia_vance",
+                     "amara_okafor","ishani_menon","sina_taufa"};
+        FMatch Game;
+        Game.Start(-1,73,Six,300,true);
+        RimBridge::ConfigureMatch(Game,false);
+        Game.Gain(0);
+        Game.Live=11;
+        auto& P=Game.A[0];
+        P.Face=Game.Rim(0).GetSafeNormal();
+        P.P=P.Prev=Game.Ball=Game.Rim(0)-P.Face*5.2;
+        P.PressD=5.2f;
+        P.Finish=Kind;
+        P.Hold=Game.ShotTarget(0);
+        if (Kind==EFinish::Fade) P.Lean=-P.Face;
+        auto& D=Game.A[3];
+        D.P=D.Prev=P.P+P.Face*Gap;
+        D.Face=-P.Face;
+        D.NormalJump=true;
+        D.Air=12*Dt;
+        Game.Shoot();
+        for (int Tick=0;Tick<24 && Game.Phase==EPlay::Shot;++Tick)
+        {
+            Game.Act(3,{},Dt);
+            Game.Travel(Dt);
+        }
+        return Game.Swat.Active(Game) && Game.Swat.Player==3;
+    };
+    TestTrue("The same jump catches the ordinary release but misses the fade",
+        Swat(EFinish::Jumper,1.3) && !Swat(EFinish::Fade,1.3));
+    TestTrue("A defender close enough can still block a fade",Swat(EFinish::Fade,.9));
     auto M=OpenCourt();
     const V2 At=M.A[0].P;
     auto C=[&](int J){ return Contest(M,0,J,At,EFinish::Jumper); };
