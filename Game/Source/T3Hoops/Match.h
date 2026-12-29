@@ -125,6 +125,7 @@ struct FHooper
     {
         V2 Facing{}, Direction{};
         float Held=0, Window=0;
+        void Read(const FHooper& P,FCommands& C,float Dt);
     } ShotStick;
     bool DirectionLocked=false;
     FGuardState GuardState;

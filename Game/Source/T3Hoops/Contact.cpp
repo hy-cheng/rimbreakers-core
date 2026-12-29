@@ -718,9 +718,9 @@ void FMatch::ReadCarryTurn(int I,FCommands& C,float Dt)
 
 // Left-stick gestures are independent of right-stick dribble moves.
 // Capture the facing before steering can turn a lateral cut into a drive.
-static void ReadShotStick(FHooper& P,FCommands& C,float Dt)
+void FHooper::FShotStick::Read(const FHooper& P,FCommands& C,float Dt)
 {
-    auto& G=P.ShotStick;
+    auto& G=*this;
     const double Strength=C.Move.Size();
     if (Strength>=.45)
     {
@@ -931,8 +931,8 @@ void FMatch::Act(int I, FCommands C, float Dt)
     if (P.CrossShot.Side && (!Has || P.Down || P.Stun || P.Lock)) { P.CrossShot={}; P.DirectionLocked=false; }
     const bool Plant=P.DeadDribble && P.Pose=="PumpFake" && !P.Hold;
     if (Has && HumanControlled(I) && LivePlay() && (P.Free() || Plant) && !Ultimate && !P.Stun &&
-        !C.ScoreMove && P.ScoreStyle==EScoreStyle::Ordinary && !P.FadePickup.Waiting)
-        ReadShotStick(P,C,Dt);
+        (!C.ScoreMove || Height(I)>UE_KINDA_SMALL_NUMBER) && P.ScoreStyle==EScoreStyle::Ordinary && !P.FadePickup.Waiting)
+        P.ShotStick.Read(P,C,Dt);
     else P.ShotStick={};
     if (C.Pass && P.CrossShot.Side && P.DirectionLocked && TryJumpPass(I,C)) return;
     // Only a new press during this transfer can survive to the first free tick.

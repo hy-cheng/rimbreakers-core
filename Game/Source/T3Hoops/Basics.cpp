@@ -88,7 +88,10 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
     V2 Away = P.P - A[J].P;
     // The split buffers its retreat before the ordinary shot-stick reader runs.
     const bool SplitRetreat=P.ScoreStyle==EScoreStyle::BetweenRetreat && Dot<=T.StepAwayDot;
-    bool Lean = (!HumanControlled(I) || SplitRetreat) && !Attack && C.Move.Size() >= T.StepStickMinimum &&
+    // A modified retreat skips the ordinary stick reader. Expose the same
+    // retreat to the live pickup probe that the gather will see.
+    const bool ModifiedRetreat=C.ScoreMove && Dot<=T.StepAwayDot;
+    bool Lean = (!HumanControlled(I) || SplitRetreat || ModifiedRetreat) && !Attack && C.Move.Size() >= T.StepStickMinimum &&
                 (Dot <= T.StepAwayDot || (!Drive && !Power && Away.Size() <= 2.25 && (U | Away.GetSafeNormal()) >= .7));
     bool Inside = Drive || D <= T.Under || Attack;
     const bool Big=Data[I].Finish>=80 || Data[I].Power>=75;
@@ -136,6 +139,13 @@ EFinish FMatch::Choose(int I, const FCommands &C) const
         return EFinish::Fade;
     return Inside && D <= T.BigRadius ? EFinish::Lay : EFinish::Jumper;
 }
+static EFinish DirectionalFinish(const FCommands& C,bool Planted)
+{
+    const double Along=C.ShotAxis|C.ShotTravel;
+    const bool Back=Along<0 && -Along>=FMath::Abs(C.ShotAxis^C.ShotTravel);
+    return C.ShotStep && Back && !Planted ? EFinish::StepBack : EFinish::Fade;
+}
+
 FString FMatch::Preview(int I, const FCommands &C) const
 {
     const TCHAR *Names[] = {TEXT("JUMPER"),    TEXT("FADEAWAY"),   TEXT("LAYUP"),
@@ -146,6 +156,16 @@ FString FMatch::Preview(int I, const FCommands &C) const
         return Names[int(P.Finish)];
 
     auto Kind=Choose(I,C);
+    // Preview the same stick gesture without consuming the live flick.
+    if ((!C.ScoreMove || Height(I)>UE_KINDA_SMALL_NUMBER) && HumanControlled(I) && !Ultimate &&
+        !SeatRules[I].ShotMode && !SeatRules[I].ForceFade && !AttackingRim(I,C))
+    {
+        auto Stick=P.ShotStick;
+        auto Press=C;
+        Press.Shoot=true;
+        Stick.Read(P,Press,1.f/60);
+        if (!Press.ShotTravel.IsNearlyZero()) Kind=DirectionalFinish(Press,CatchPumpPlanted);
+    }
     // Only a fresh press can select a variant. Cross-shot replay strips the modifiers.
     if (C.Shoot && !P.CardHopActive && I==Owner && Phase==EPlay::Carry && LivePlay() &&
         !(P.CrossShot.Released && !P.CrossShot.Side))
@@ -357,9 +377,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         }
         else if (!Returned && !Mode && HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
         {
-            const double Along=C.ShotAxis|C.ShotTravel;
-            const bool Back=Along<0 && -Along>=FMath::Abs(C.ShotAxis^C.ShotTravel);
-            P.Finish=C.ShotStep && Back && !CatchPumpPlanted ? EFinish::StepBack : EFinish::Fade;
+            P.Finish=DirectionalFinish(C,CatchPumpPlanted);
             P.DirectionLocked=true;
         }
         else if (!Mode && !P.DirectionLocked && (P.Finish==EFinish::StepBack || P.Finish==EFinish::Jumper) && PullingAway())

@@ -2,6 +2,7 @@
 #include "fixture.h"
 #include <string_view>
 #include "LooseRace.h"
+#include "AICourt.h"
 #include "ShotOpenness.h"
 
 static void RetreatStart(FMatch& m,int i,FName guard="kira",double gap=4)
@@ -1126,7 +1127,7 @@ bool ScoreMovePair::RunTest(const FString&) {
             const auto& shot=actual.A[i];
             TestTrue("Press under pressure",shot.Hold && shot.ScoreStyle==
                 (modified ? EScoreStyle::OneLegFade : EScoreStyle::Ordinary));
-            TestTrue("Retreat preview follows the press",preview==(modified ? "FADEAWAY" : "STEP-BACK") &&
+            TestTrue("Retreat preview follows the press",preview=="FADEAWAY" && shot.DirectionLocked==!modified &&
                 preview==actual.Preview(i,{}));
         }
     }
@@ -1139,12 +1140,15 @@ bool ScoreMovePair::RunTest(const FString&) {
         const auto start=p.P,in=p.Face;
         const bool on=mode==2;
         const auto style=!on?EScoreStyle::Ordinary:fade?EScoreStyle::OneLegFade:EScoreStyle::SpinLayup;
-        const int release=fade?(on?36:77):37;
+        // Ordinary lay timing is .38 s. The spin reserves its .62 s support.
+        const int release=fade?(on?36:77):(on?37:22);
+        // The ordinary step is a released backward flick, not a held fade.
+        if (fade && !on) p.ShotStick={in,-in,0,.15f};
         int lift=-1;
         double speed=0;
         for(int t=0;t<=release;t++){
             FCommands c;
-            c.Move=fade?-in:in;
+            c.Move=fade?(on?-in:V2()):in;
             c.Shoot=t==0;
             c.ShootHeld=t<36;
             c.Release=t==36;
@@ -1170,7 +1174,9 @@ bool ScoreMovePair::RunTest(const FString&) {
             }
         }
         if(on)TestTrue("Lift after support",lift==(fade?17:11));
-        TestEqual("Travel",(p.P-start)|in,fade?(on?-.75:-1.17):1.65,.002);
+        // A native lay spends the unused fraction of the release tick in flight.
+        const double follow=!fade && !on ? (23*scoreDt-.38)*(p.Velocity|in) : 0.;
+        TestEqual("Travel",(p.P-start)|in,fade?(on?-.75:-1.17):1.65+follow,.002);
     }
     return passed;
 }
@@ -1227,7 +1233,7 @@ bool ScoreMoveGuards::RunTest(const FString&) {
             c.Release=mode==Tap;
             c.ShootHeld=!c.Release;
             m.Step(scoreDt,c);
-            TestTrue("Tap or late modifier",mode==Tap?p.Pose=="PumpFake":p.Finish==EFinish::StepBack);
+            TestTrue("Tap or late modifier",mode==Tap?p.Pose=="PumpFake":p.Finish==EFinish::Fade && p.DirectionLocked && p.ScoreStyle==EScoreStyle::Ordinary);
         }
         if(mode==Lost)m.Gain(3-i);
         if(mode==Restart)scoreStart(m,team,-1,2.25);
@@ -1279,7 +1285,7 @@ bool SpinLanding::RunTest(const FString&) {
         auto& p=m.A[i];
         const V2 in=p.Face;
         const int edge=mode==Short?1:hz*3/5;
-        const int release=37*(hz/60);
+        const int release=(spin?37:22)*(hz/60);
         for(int t=0;t<=release;t++){
             if(t==hz/3 && (mode==Helper || mode==Traffic)){
                 auto& q=m.A[mode==Helper?3-i:i+1];
@@ -1296,8 +1302,9 @@ bool SpinLanding::RunTest(const FString&) {
                 p.ScoreStyle==(spin?EScoreStyle::SpinLayup:EScoreStyle::Ordinary));
             if(t<release)TestTrue("Carry",m.Phase==EPlay::Carry);
         }
-        TestTrue("One legal release",m.Phase==EPlay::Shot && m.Scoop && p.P==m.Origin &&
-            p.ScoreStyle==EScoreStyle::Ordinary);
+        TestTrue("One legal release",m.Phase==EPlay::Shot && m.Scoop &&
+            p.P.Equals(m.Origin+p.Velocity*(spin?0.:23*dt-.38),.0001) &&
+            p.SpinFollow==spin && p.ScoreStyle==EScoreStyle::Ordinary);
         const V2 at=p.P,origin=m.Origin;
         const double speed=p.Velocity|in;
         const float lock=p.Lock;
@@ -1309,8 +1316,11 @@ bool SpinLanding::RunTest(const FString&) {
         if(mode==Change){m.Gain(3-i); control.Gain(3-i);}
         if(mode==NoSpeed)p.Velocity={};
         if(mode==Down)p.Down=.15f;
-        const bool carry=mode==Clear || mode==Short;
+        const bool carry=mode==Clear || mode==Short || !spin;
         for(int t=1;t<=int(lock*hz)+1;t++){
+            // A full-speed finger roll can meet the baseline braking
+            // limit just before landing. Spin still has clear floor.
+            const V2 next=p.P+HoopsAI::CourtVelocity(m,i,p.Velocity,dt)*dt;
             FCommands c;
             m.Step(dt,c);
             control.Step(dt,c);
@@ -1320,8 +1330,10 @@ bool SpinLanding::RunTest(const FString&) {
             if(mode!=Change)TestTrue("Independent flight",m.Ball==control.Ball &&
                 m.Z==control.Z && m.Origin==origin && m.Made==control.Made &&
                 m.ChancePct==control.ChancePct && m.Phase==control.Phase);
-            if(carry && m.Height(i)>0)
-                TestEqual("Ballistic carry",(p.P-at)|in,speed*t*dt,.001);
+            if(carry && m.Height(i)>0) {
+                if(spin) TestEqual("Ballistic carry",(p.P-at)|in,speed*t*dt,.001);
+                else TestTrue("Ordinary flight preserves its own bounded stride",p.P.Equals(next,.0001));
+            }
             if(mode==Traffic || mode==Helper){
                 const auto& q=m.A[mode==Helper?3-i:i+1];
                 TestTrue("No crossing",((q.P-p.P)|in)>=m.T.Body-.001);
@@ -1526,9 +1538,12 @@ bool OneLegRelease::RunTest(const FString&) {
         const int i=team*3;
         const auto& p=m.A[i];
         const auto dir=p.Face;
-        const bool tap=path!=Spin && edge<9;
+        // Directional shots latch even an early edge. Only the unlocked
+        // one-leg request may still cancel into a pump.
+        if (path==Step) m.A[i].ShotStick={dir,-dir,0,.15f};
+        const bool tap=path==OneLeg && edge<9;
         const int last=tap?edge:path==Spin?37:path==Step?77:
-            FMath::Clamp(edge,path==OneLeg?36:9,60);
+            FMath::Clamp(edge,36,60);
         float offset=0;
         int shots=0;
         const auto hook=ShotOpenness::OnRelease.AddLambda([&](const FMatch& game,int who,
@@ -1537,7 +1552,7 @@ bool OneLegRelease::RunTest(const FString&) {
         });
         for(int t=0;t<=last;t++){
             FCommands c;
-            c.Move=path==Spin?dir:-dir;
+            c.Move=path==Step?V2():path==Spin?dir:-dir;
             c.Stance=path==StockFade;
             c.Shoot=t==0;
             c.ScoreMove=!t && (path==OneLeg || path==Spin);

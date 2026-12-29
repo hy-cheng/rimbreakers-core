@@ -51,7 +51,7 @@ bool FadePickup::RunTest(const FString&)
         if (!TestTrue("Live approach",start.Dribbling && start.Owner==i &&
             (rising ? phase>=.10f && phase<.20f : phase>=.77f && phase<.88f))) continue;
 
-        if (!rising) for (int lead:{8,12})
+        if (!rising) for (double gap:{.70,1.25}) for (int lead:{8,12})
         {
             // A late held edge still leaves a live block window after pickup.
             FMatch m=start;
@@ -69,7 +69,8 @@ bool FadePickup::RunTest(const FString&)
                 m.Script[i]=shot;
                 if (t==hz-lead*(hz/60))
                 {
-                    q.P=q.Prev=p.P+in*1.25;
+                    // A planted block cannot borrow speed from a fresh stick input.
+                    q.P=q.Prev=p.P+in*gap;
                     q.Face=-in;
                     q.Lock=0;
                     m.Script[j].Jump=true;
@@ -84,11 +85,11 @@ bool FadePickup::RunTest(const FString&)
             for (int k=0;k<2*hz && m.Phase==EPlay::Shot && !m.BlockedAttempt;++k)
                 m.Step(dt,{});
             TestTrue("One attempt after pickup",returned && m.BoxScore[i].Attempts==1);
-            if (lead==12)
+            if (lead==12 && gap<1.)
                 TestTrue("Timed jump swats the delayed pickup",m.BlockedAttempt &&
                     m.Phase==EPlay::Loose && m.ReboundAvailable && m.BoxScore[j].Blocks==1);
             else
-                TestTrue("Later reach misses",!m.BlockedAttempt && !m.BoxScore[j].Blocks);
+                TestTrue("Late or distant reach misses",!m.BlockedAttempt && !m.BoxScore[j].Blocks);
         }
         for (bool tap:{false,true}) {
             FMatch m=start, plain=start;
