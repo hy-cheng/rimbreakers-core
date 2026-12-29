@@ -1331,6 +1331,51 @@ static bool KeepClearDrive(FMatch &G, const HoopsAI::FPlanRead &R)
     return true;
 }
 
+// Once the offense has chosen a jumper, give any shooter a way to escape
+// the last contest. Leave the decision to drive, pass or fake untouched.
+static void FadeUnderPressure(const HoopsAI::FPlanRead &R, FIntent &N)
+{
+    using namespace HoopsAI;
+    const auto &M=R.M;
+    const auto &C=N.Edge;
+    if (!C.Shoot || !M.LateClockFades) return;
+    const float Left=Deadline(M);
+    // Preserve a quick release when there isn't time for half the lean.
+    const float Gather=R.T.ReadTime+.5f*R.T.FadeTime;
+    if (Left>R.T.Shot.DesperationBelowS || N.Hold<Gather ||
+        Left<Gather+R.T.Decision.ReleaseMarginS || N.FollowFake || C.Post || C.Pass ||
+        C.Ultimate || C.SigHeld || C.ScoreMove || R.P.Hold || R.P.Committed ||
+        M.Choose(R.I,C)!=EFinish::Jumper) return;
+
+    const auto Cover=ShotOpenness::Read(M,R.I,R.P.P,EFinish::Jumper);
+    if (Cover.Band!=ShotOpenness::EBand::Contested || !M.IsPlayer(Cover.Defender)) return;
+    const auto Straight=R.Look(C,N.Hold);
+    const V2 Away=Unit(R.P.P-M.A[Cover.Defender].P);
+    FLook Best;
+    // Leave room inside the lean input cone for a moving mark between
+    // the perceived position and the press. Check both shoulders for help.
+    for (double Angle:{0.,-30.,30.})
+    {
+        FCommands Lean;
+        Lean.Shoot=Lean.Stance=true;
+        Lean.Move=Away.GetRotated(Angle);
+        const V2 End=R.P.P+Lean.Move*R.T.FadeTravel;
+        if (M.Bound(End)!=End) continue;
+        auto Fade=R.Look(Lean);
+        if (Fade.Hold>N.Hold) Fade=R.Look(Lean,N.Hold);
+        if (Fade.Finish!=EFinish::Fade || Fade.Hold<Gather || Fade.Hopeless ||
+            Fade.Release+R.T.Decision.ReleaseMarginS>Left || Fade.Risk>Straight.Risk ||
+            Fade.Points<Straight.Points || (Fade.Points>Straight.Points && Fade.EV<Straight.EV) ||
+            Fade.EV<=Best.EV) continue;
+        Best=Fade;
+    }
+    if (Best.Cmd.Shoot)
+    {
+        N.Edge=Best.Cmd;
+        N.Hold=Best.Hold;
+    }
+}
+
 void FMatch::Decide(int I, const FMatch &View, float Dt)
 {
     V2 Spot{};
@@ -1485,6 +1530,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         {
             N.Edge=Look.Cmd;
             N.Hold=Look.Hold;
+            FadeUnderPressure(Read,N);
             return;
         }
     }
@@ -1778,6 +1824,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
             N.Hold=Shot.Hold;
         }
     }
+    if (Handler) FadeUnderPressure(Read,N);
     // An earned bite can take the advantage path ahead of PlayInterior.
     if (Handler && P.DeadDribble && N.Edge.Shoot && View.IsPlayer(N.FakeMark) &&
         (View.A[N.FakeMark].Air || !View.A[N.FakeMark].Bite.Clip.IsNone()) &&

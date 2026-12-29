@@ -94,7 +94,7 @@ if(BUILD_SIMULATION)
             T3.Policy.Three.OpenBackcut T3.Policy.Three.BackcutDelivery
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference
-            T3.Rules.ShotOpenness T3.Rules.ShoulderContest T3.Rules.RimAttack.GatherContact
+            T3.Rules.ShotOpenness T3.Rules.ShoulderContest T3.Rules.RimAttack.GatherContact T3.Policy.Three.ClockFade
             T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
             T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
             T3.Policy.Transition.ShowForRecovery T3.Policy.Three.Initiator
