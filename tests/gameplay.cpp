@@ -478,15 +478,16 @@ bool RecoverySteering::RunTest(const FString&) {
 
 CORE_TEST(BlockMomentum,"Core.BlockMomentum")
 bool BlockMomentum::RunTest(const FString&) {
-    for(int hz:{60}) for(int side:{0,1}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
+    for(int hz:{60}) for(int side:{0,1}) for(bool cpu:{false,true}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
         const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
         const int i=side*3;
         const float dt=1.f/hz;
         FMatch m;
-        m.Start(side,119,six,180,false);
+        m.Start(side,119,six,180,cpu);
         m.Live=3;
         m.Gain(3-i);
-        m.Selected=i;
+        m.Selected=cpu ? -1 : i;
+        TestTrue("Controller setup",m.HumanControlled(i)!=cpu);
         auto& p=m.A[i];
         p.Cancel();p.P=p.Prev={};p.Velocity=v;
         FCommands c;
@@ -501,16 +502,16 @@ bool BlockMomentum::RunTest(const FString&) {
                 p.Velocity.Equals(q.Velocity,0) && p.Air==q.Air && p.Lock==q.Lock);
         };
         advance(c);
-        const V2 expected=v;
+        const V2 expected=v*.70;
         TestTrue("Plant uses approach, independent of stick",p.NormalJump && p.Stride.Equals(expected,.0001));
         for(int k=0;k<hz && p.Air;++k){
             p.Prev=p.P;
             advance({});
-            TestTrue("Full approach speed on each flight tick",p.P.Equals(p.Prev+expected*dt,.0001));
+            TestTrue("70 percent approach speed on each flight tick",p.P.Equals(p.Prev+expected*dt,.0001));
         }
         // The plant consumes one tick. A sprint can outlast the landing lock.
-        TestTrue("Landing within one stride tick",!p.Air && p.P.Equals(expected*m.T.Jump,v.Size()*dt+.0001));
-        const double stop=m.StopTime(i,v.Size());
+        TestTrue("Landing within one stride tick",!p.Air && p.P.Equals(expected*m.T.Jump,expected.Size()*dt+.0001));
+        const double stop=m.StopTime(i,expected.Size());
         for(int k=0;k*dt<stop+dt;++k){
             const double speed=p.Velocity.Size();
             replay.A[i].Lock=p.Lock=FMath::Max(0.f,p.Lock-dt);
@@ -1007,7 +1008,7 @@ bool PostDeadlineContest::RunTest(const FString&)
             c.Release=t==9*hz/60;
             if (t==due-hz/6) {
                 q.Lock=0;
-                m.BeginJump(j,-in,dt,false);
+                m.BeginJump(j,-in,dt,false,-in*4.3);
             }
             const float before=m.Height(i);
             m.Step(dt,c);
@@ -1863,7 +1864,7 @@ bool OneLegInterrupt::RunTest(const FString&) {
             c.ShootHeld=t<12 || (mode==Repeat && t>=16 && t<36);
             c.Release=t==12 || (mode==Repeat && t==36);
             if(t==16 && mode==Lost)m.Gain(3-i);
-            if(t==26 && mode==Block){q.Lock=0; m.BeginJump(3-i,-dir,scoreDt,false);}
+            if(t==26 && mode==Block){q.Lock=0; m.BeginJump(3-i,-dir,scoreDt,false,-dir*4.3);}
             m.Step(scoreDt,c);
             if(t==12)TestTrue("Committed input",p.ScoreStyle==EScoreStyle::OneLegFade &&
                 FMath::Abs(p.JumperButtonS-.2f)<.0001f);

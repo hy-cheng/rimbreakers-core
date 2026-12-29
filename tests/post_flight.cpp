@@ -47,7 +47,7 @@ CORE_TEST(PostFlight, "Core.PostFlight")
 bool PostFlight::RunTest(const FString&) {
     for (auto r : {PostRoute{0,-15,322,354,385,404,432,457,false},
                    PostRoute{4,-2,303,330,360,379,407,432,true},
-                   PostRoute{3,-6,300,327,358,377,405,430,false}}) {
+                   PostRoute{3,-2,300,327,358,377,405,430,false}}) {
         FMatch m;
         StartPostRoute(m,r.rotation);
         const int i=r.rotation ? 3 : 0;
@@ -92,12 +92,13 @@ bool PostFlightAccess::RunTest(const FString&) {
     // Natural defender block on the opposite approach angle.
     FMatch m;
     StartPostRoute(m,0);
-    const PostRoute block{0,15,322,346,377,396,439,0,true};
-    for (int t=0; t<=400; ++t) {
+    const PostRoute block{0,20,320,349,380,399,442,0,true};
+    const int denial=block.release+4;
+    for (int t=0; t<=denial; ++t) {
         m.Step(PostDt,PostInput(m,block,t));
-        if (t==346) TestTrue("Turn accepted",m.A[0].PostTurnS>0);
-        if (t==396) TestTrue("Contested release",m.Phase==EPlay::Shot && m.Contested);
-        if (t>=396) TestTrue("First block on time",bool(m.BlockedAttempt)==(t==400));
+        if (t==block.shoot) TestTrue("Turn accepted",m.A[0].PostTurnS>0);
+        if (t==block.release) TestTrue("Contested release",m.Phase==EPlay::Shot && m.Contested);
+        if (t>=block.release) TestTrue("First block on time",bool(m.BlockedAttempt)==(t==denial));
     }
     // An early button-up after commitment still owes the full post turn.
     FMatch committed;
