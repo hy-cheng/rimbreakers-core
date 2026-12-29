@@ -11,6 +11,10 @@ Read `AGENTS.md`, `Art/ART_REVIEW.md` and the playbook (studio reference `../../
 
 ## Motion Library
 
+Keep the [Gameplay tab](http://127.0.0.1:5173/experiments/toon/library.html#gameplay) current with each animation handoff. Add or update the move's stable key in `Art/Motion/FlowReview/Capture/Recovered/Gameplay.json` using the final local 60 Hz game film, its path relative to `Art/Motion/FlowReview`, action IDs and inclusive zero-based movie frame ranges. Label derived slow motion and distinguish paired, solo and defensive plays. Replace superseded ranges before cleaning up old films. Keep original research and tracked sources on their own clocks.
+
+Run the catalog rebuild and check below for gameplay changes too. Verify the move appears in search and plays the intended frames from its direct link in the local library. Keep private footage and generated indexes local.
+
 Use the existing [Motion Library](http://127.0.0.1:5173/experiments/toon/library.html) for animation reference searches, cataloguing and handoffs. Give the owner a direct library link ending in `#<source-id>`. Do not create separate Markdown catalogues, galleries or contact sheets for delivery unless requested. Private review films and the required provenance manifest serve separate purposes.
 
 For a new study, preserve the original ID and source clock. Add named ranges, movement notes and limitations to the existing library inputs. Use reviewed source windows for film-only material and the capture workflow for tracked motion. Rebuild with `python -B -I Art/Motion/FlowReview/Capture/Recovered/catalog.py`, repeat with `--check`, and confirm the source ID and ranges in the generated library.
