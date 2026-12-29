@@ -895,7 +895,7 @@ void FMatch::ObserveCourt(float Dt)
         }
         // Legacy manual cards need a perceived opportunity. Live uses
         // the automatic activation check after normal commands are built.
-        Choice.ActivateOnRead = !EarnedSpecials() && !AutoUltimate(I) &&
+        Choice.ActivateOnRead = !EarnedSpecials() && !RequiresDefensiveUltPress(I) && !AutoUltimate(I) &&
             Court.CanAfford(I) && HoopsAI::FPlanRead(Court,I).Ultimate();
         Choice.ChosenAt=MovingPlan(*this,I) ? Live : -1;
         Choice.ChoiceMark=A[I].Mark;

@@ -1064,15 +1064,20 @@ struct FMatch
     bool PickSixFallback(int I) const;
     bool WaitingForInbound(int I) const;
     bool CanUltimate(int I, V2 Move) const;
-    // Whether a card fires with no press for a person. Since 19 Dec (director) a person's scoring
-    // (offensive) Ultimate always waits for the Ultimate button; defensive AUTO answers stay automatic.
-    static bool AutoForPerson(const FAthleteRow& D) { return D.Trigger=="Auto" && !D.UltimatePoints; }
     // A person drives this athlete: the selected athlete, or an occupied local seat.
     bool HumanControlled(int I) const { return (Basics || LocalTeams) ? !Cpu[I] : I==Selected; }
-    // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
-    // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
     bool HumanGreens(int I) const { return SeatRules[I].HumanGreens && HumanControlled(I) && !Ultimate; }
-    bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
+    // A controller owns defensive spending for the entire side, even while
+    // switching players. Spectating hands those decisions back to the CPU.
+    bool RequiresDefensiveUltPress(int I) const
+    {
+        const int Side=TeamOf(I);
+        if (Side==Team) return false;
+        if (!Basics && !LocalTeams) return Side==Human;
+        for (int J:TeamPlayers(Side)) if (!Cpu[J]) return true;
+        return false;
+    }
+    bool AutoUltimate(int I) const { return HasUltimate(I) && !HumanControlled(I) && !RequiresDefensiveUltPress(I) && Data[I].Trigger=="Auto"; }
     // A manual scoring press can use a card's optional ManualZone. Possession
     // and role always apply. Receiver and shot-track requirements are separate.
     bool PressAnywhere(int I) const { return IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }
