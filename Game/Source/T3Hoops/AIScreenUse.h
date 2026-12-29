@@ -12,6 +12,9 @@ struct FScreenUse
     int Trip=-1, User=-1, Guard=-1, Ball=-1, Result=-1;
     float At=-1, Passed=-1, Still=-1, Before=0, Clearance=0;
     FVector2D Axis{}, Side{};
+    // A rolling player no longer occupies the gate the handler is turning through.
+    FVector2D Plant{};
+    float ReleaseAt=-1;
     bool Human=false, Rejected=false, Reported=false, Switched=false;
     bool Active(int Id) const { return Trip==Id && User>=0; }
 };

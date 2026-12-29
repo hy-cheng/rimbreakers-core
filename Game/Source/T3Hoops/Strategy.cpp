@@ -1338,6 +1338,90 @@ void FMatch::Decide(int I, const FMatch &View, float Dt)
     Decide(I, View, Dt, I == Outlet ? &Spot : nullptr);
 }
 
+// Keep the pair together through the turn. Only an on-ball plant can
+// start this read. Off-ball cutters still follow the scripted play.
+static bool ContinueScreen(FMatch& G,const HoopsAI::FPlanRead& R)
+{
+    using namespace HoopsAI;
+    const auto& M=R.M;
+    const int H=G.Owner, I=R.I;
+    if (G.Phase!=EPlay::Carry || M.Owner!=H || M.Phase!=EPlay::Carry ||
+        G.TeamOf(I)!=G.Team || G.HumanControlled(H) || !R.P.Free() ||
+        Deadline(M)<=M.T.Shot.DesperationBelowS || ProtectLead(M)) return false;
+    const auto& Call=G.Audit.Set;
+    if (Call.Trip==G.Id && Call.Phase>=0 && !Book::BallScreen(Call.Index)) return false;
+    auto& N=G.Plans[I];
+    for (int S:G.Teammates(H))
+    {
+        if (I!=H && I!=S) continue;
+        auto& P=G.A[S];
+        const auto& F=G.Audit.Picks[S];
+        const auto& W=P.ScreenWindow;
+        const bool Released=W.Trip==G.Id && W.SetUntil>G.Live &&
+            (P.Route==ERoute::Roll || P.Route==ERoute::Pop) && P.RouteTime>0;
+        if (Released)
+        {
+            if (I==S)
+            {
+                N.Target=P.Destination;
+                N.Run=N.Urgent=true;
+                return true;
+            }
+            if (M.CanReceive(S) && Gap(R.P.P,M.A[S].P)>=1.4)
+            {
+                const auto Pass=R.DeliveryTo(S);
+                if (Pass.Open && Pass.LiveLane && Pass.ExchangeLane && !Pass.Unsafe &&
+                    Pass.Risk<=M.T.Pass.MaxRisk && Pass.Value>0 &&
+                    Pass.Flight+M.T.Decision.ReleaseMarginS+M.T.Perfect<Deadline(M))
+                {
+                    N.Edge.Pass=true;
+                    N.Edge.PassTarget=S;
+                    N.Edge.Move=Unit(M.A[S].P-R.P.P);
+                    return true;
+                }
+            }
+        }
+        if (!F.Active(G.Id) || F.Ball!=H || F.User!=H || F.Rejected || F.Reported ||
+            (P.Route!=ERoute::Set && F.ReleaseAt<0) || F.Human) continue;
+        if (I==H)
+        {
+            if (F.Passed>=0 || G.Live-F.At>=ScreenUse::MaxHoldS || R.Delivery().Mandatory ||
+                M.Breakaway(I) || R.P.DeadDribble) continue;
+            return ScreenUse::Route(G,R);
+        }
+        if (F.ReleaseAt>=0) continue;
+        if (F.Passed<0 && F.Result!=int(EScreenResult::Caught) && F.Result!=int(EScreenResult::LaidOut))
+        {
+            // Over, under and switch are coverage reads, not contact.
+            if (G.Live-F.At>=ScreenUse::MaxHoldS) continue;
+            N.Target=P.P;
+            P.RouteTime=M.T.Partner.ScreenHoldS;
+            return true;
+        }
+        auto& Pick=G.Audit.Picks[S];
+        Pick.ReleaseAt=G.Live;
+        Pick.Plant=P.P;
+        // Pick the open side away from the dribble unless a play already
+        // assigned a side. A shooter lifts outside the drive instead.
+        const bool Named=Call.Trip==G.Id && Call.Phase==0 && Book::BallScreen(Call.Index);
+        const bool Pop=Book::CanPop(M,S) && ((Named && Call.Index==Book::PickPopIndex) ||
+            R.D.BestJumper()>R.D.InsideShot());
+        FSetCall Exit;
+        Exit.Slots[Book::Post]=S;
+        Exit.Mirror=Named ? Call.Mirror : (P.P.Y>=M.A[H].P.Y ? 1 : -1);
+        Exit.Index=Pop ? Book::PickPopIndex : Book::PickRollIndex;
+        P.Route=Pop ? ERoute::Pop : ERoute::Roll;
+        P.RouteTime=M.T.Partner.CutS;
+        P.Cool=M.T.Partner.CutCooldownS;
+        N.Target=P.Destination=Book::ScreenExit(M,Exit);
+        N.Run=N.Urgent=true;
+        N.CalledPick=false;
+        return true;
+    }
+    return false;
+}
+
+
 void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
 {
     using namespace HoopsAI;
@@ -1568,8 +1652,9 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         N.FollowFake = false;
         N.EscapeUntil = 0;
     }
-    const bool PlayedHelp = OpenPaint || (HelpFirst && PlayAdvantage(*this, Read, Edge));
-    const bool Riding = !PlayedHelp && (!Handler || (!Downhill && Edge.Receiver<0)) && ScreenUse::Route(*this, Read);
+    const bool Pair = PlayThroughScreens && !OpenPaint && ContinueScreen(*this, Read);
+    const bool PlayedHelp = OpenPaint || Pair || (HelpFirst && PlayAdvantage(*this, Read, Edge));
+    const bool Riding = Pair || (!PlayedHelp && (!Handler || (!Downhill && Edge.Receiver<0)) && ScreenUse::Route(*this, Read));
     const bool ScoringPass = Handler && !PlayedHelp && !Riding && !Downhill && !Edge.Continuation &&
         Edge.Receiver < 0 && TakeOpenShooter(*this, Read);
     const bool Isolation = Handler && !PlayedHelp && !Riding && !ScoringPass && !Downhill &&

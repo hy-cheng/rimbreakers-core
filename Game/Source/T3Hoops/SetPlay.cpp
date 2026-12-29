@@ -732,7 +732,11 @@ void UpdateSet(FMatch &G, const FMatch &M)
         const auto Edge=Advantage(M,I);
         const FPlanRead Read(M,I);
         const bool Attacking=Edge.Beaten || Edge.Continuation || AttackInProgress(G,Read,true);
-        if (Edge.Receiver>=0) return End(G,FSetCall::Advantage);
+        const auto& Pick=G.Audit.Picks[Setter];
+        const bool Turning=G.PlayThroughScreens && BallScreen(S.Index) && !S.Phase &&
+            Pick.Active(G.Id) && Pick.User==I && Pick.Ball==I && !Pick.Rejected &&
+            !Pick.Reported && Pick.Passed<0 && G.Live-Pick.At<ScreenUse::MaxHoldS;
+        if (Edge.Receiver>=0 && !Turning) return End(G,FSetCall::Advantage);
         if (Read.Delivery().Mandatory) return End(G,FSetCall::Advance);
         if (Range<M.T.LayTravel || OpenSetShot(Read,Range)) return End(G,FSetCall::OpenLook);
         if (S.Index==IsoIndex)

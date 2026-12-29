@@ -952,6 +952,7 @@ struct FMatch
     bool ManualDefense=false;
     int TurboAimOwner=-1;
     bool FirstStepEnabled=false;
+    bool PlayThroughScreens=false;
     int PossessionReceiver=INDEX_NONE;
     int Initiator=INDEX_NONE; // AI preference for this possession, independent of the current owner.
     double CatchBoundaryUntil=-1;

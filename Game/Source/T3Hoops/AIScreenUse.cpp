@@ -257,8 +257,9 @@ void Track(FMatch& G)
             if (B.ScreenId==F.Trip && B.ScreenBy==S && B.ScreenLeft>0) F.Result=int(B.ScreenResult);
             const auto& H=G.Audit.Help;
             F.Switched|=H.Id==F.Trip && H.Screen==S && H.Switched;
+            const bool Turning=F.ReleaseAt>=0 && !F.Rejected && G.Live-F.ReleaseAt<.55f;
             if (!F.Active(G.Id) || F.Ball!=G.Owner || !Live || F.Human!=Human ||
-                (!Set && F.Passed<0))
+                (!Set && !Turning && F.Passed<0))
             {
                 Report(G,S,F);
                 F={};
@@ -271,7 +272,7 @@ void Track(FMatch& G)
                 if (!Set && !(B.ScreenId==F.Trip && B.ScreenBy==S && B.ScreenLeft>0)) F={};
                 continue;
             }
-            const V2 Offset=G.A[F.User].P-P.P;
+            const V2 Offset=G.A[F.User].P-(F.ReleaseAt>=0 ? F.Plant : P.P);
             const float Hip=FMath::Max(0.,Offset.Size()-G.T.Body*.5);
             if (F.Passed<0 && !F.Rejected && (Offset|F.Axis)>=0 && Hip<=MaxGapM)
             {
@@ -388,7 +389,7 @@ bool Route(FMatch& G,const FPlanRead& R)
             return false;
         const bool Ball=I==M.Owner;
         if (Ball && (M.Breakaway(I) || R.Delivery().Mandatory)) return false;
-        const V2 Plant=G.A[S].P;
+        const V2 Plant=F.ReleaseAt>=0 ? F.Plant : G.A[S].P;
         const auto& Q=M.A[F.Guard];
         auto& N=G.Plans[I];
         const V2 In=Unit(R.Hoop-Plant);
@@ -420,6 +421,10 @@ bool Route(FMatch& G,const FPlanRead& R)
         {
             // Lead through the outside hip. Do not brake at the screen.
             V2 Through=Gate+F.Axis*FMath::Max(Ball ? -Radius : .15,Radius-Along);
+            // A fast handler needs an aim point beyond the shoulder. A
+            // target on the near side makes steering brake before the gate.
+            if (Ball && G.PlayThroughScreens)
+                Through=Gate+F.Axis*Radius;
             // A dribble handoff starts beside the setter. Carry the next
             // stride beyond her hip instead of braking on the approach.
             if (Ball && Call.Trip==G.Id && Call.Index==Book::WeaveIndex &&

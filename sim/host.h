@@ -76,6 +76,7 @@ inline void ConfigureMatch(FMatch& match, bool fastPullUp) {
 
 inline void ConfigureLive(FMatch& match) {
     match.FirstStepEnabled = true;
+    match.PlayThroughScreens = true;
     // Normal clock speed except for each ultimate's authored CinemaRate.
     match.T.Dilation = 1.f;
 }
