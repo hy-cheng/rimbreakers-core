@@ -42,6 +42,7 @@ enum class EFinish
     StepBack
 };
 enum class EShotCue { None, Jumper, Layup };
+enum class EScoreStyle : uint8 { Ordinary=0, RunningHook=1, SpinLayup=2, OneLegFade=3, PostTurn=4, BetweenRetreat=5 };
 
 namespace ShotOpenness { struct FRead; }
 
@@ -93,6 +94,12 @@ struct FCommands
     SigMoves::EFamily ContextFamily=SigMoves::EFamily::None;
     V2 ShotAxis{}, ShotTravel{};
     bool ShotStep=false;
+    bool ScoreMove=false;
+    bool ScoreConflict() const
+    {
+        return Pause || Pass || Jump || Ultimate || Spin || Stance || Palm || Reach ||
+            Lob || PlainLob || CallScreen || ScreenEdge || Release;
+    }
 };
 // Per-player event survives a same-frame recovery and subsequent notices.
 struct FHandleLoss
@@ -207,16 +214,42 @@ struct FHooper
     FScreenPassWindow ScreenWindow;
     bool CurtainChain=false, ForwardRig=false;
     bool DeadDribble=false, StrongLeft=false, StepBackCard=false, CardHopActive=false;
+    float SupportS=0; // Grounded withdrawal already spent awaiting split receipt.
     float StepButtonS=0, StepBonusS=0, CardDistanceM=0, CardWindowS=0, CardGapM=0;
     // Button time drives grading while Hold continues through the lift.
     float JumperButtonS=0;
+    // The first button edge belongs to the press. Hold begins at palm return.
+    struct FFadePickup
+    {
+        bool Waiting=false, Descending=false, Follow=false;
+        // Ground support fraction for the renderer. ReachS remains independent
+        // of secure possession and the ordinary dribble owns contact.
+        static constexpr float SupportS=16.f/60;
+        static constexpr double MaxBrake=27.;
+        float Load=0, PalmVz=0, HeldS=0, ExtraS=0;
+        V2 PalmVelocity{};
+        float ReachS=0, WaitS=0, EdgeS=0, GripZ=0, ReadS=0, EntryMps=0;
+        V2 Away{}, GripOffset{};
+    } FadePickup;
     // Charged on the meter, excluded from the shared fade animation clock.
     float PostTurnS=0;
+    float HookCarryS=0; // Remaining horizontal travel after a running hook.
+    // Negative lift selects the regular authored fade tail.
+    float PostReleaseLift=-1, PostReleaseSpeed=0;
+    EScoreStyle ScoreStyle=EScoreStyle::Ordinary;
     float GatherProgress(float Target) const
     {
         return FMath::Clamp((Hold-PostTurnS)/FMath::Max(UE_SMALL_NUMBER,Target-PostTurnS),0.f,1.f);
     }
     float SpinClearanceM=0;
+    bool RetreatHeld=false;
+    float RetreatWaitS=-1; // Elapsed since a neutral press, negative when inactive.
+    void CancelRetreat()
+    {
+        RetreatHeld=false;
+        RetreatWaitS=-1;
+        if (!Hold && ScoreStyle==EScoreStyle::BetweenRetreat) ScoreStyle=EScoreStyle::Ordinary;
+    }
     // Live time of the last completed transfer. Its clip is gone by the first free read.
     float CrossExitAt=-100;
     struct FHandleLink
@@ -278,6 +311,8 @@ struct FHooper
         StickCross=DoubleSide=0;
         DrivingCross=false;
         CrossEntryMps={};
+        RetreatHeld=false;
+        RetreatWaitS=-1;
         CrossExitAt=-100;
         Committed = false;
         MidDrive=EMidDrive::None; LeadTurbo=false; LeadM=LeadS=CutAtM=CutSideM=0;
@@ -288,7 +323,11 @@ struct FHooper
         CatchJumper=false;
         MoveClip=NAME_None;
         CardHopActive=false;
-        StepButtonS=JumperButtonS=PostTurnS=0;
+        FadePickup={};
+        SupportS=StepButtonS=JumperButtonS=PostTurnS=HookCarryS=0;
+        PostReleaseLift=-1;
+        PostReleaseSpeed=0;
+        ScoreStyle=EScoreStyle::Ordinary;
         if (!Bite.Clip.IsNone()) { Bite={}; Broken=false; Lock=0; }
         GuardState.Reaction={};
         GuardState.LastStop=GuardState.LastContact=-1;
@@ -298,6 +337,7 @@ struct FHooper
         CurtainChain=false;
         Link={};
         LayReleaseLift=LayFollowSpan=0;
+        SpinFollow=false;
         CrossAge = Extra = Lay = Swipe = 0;
         Hold = Reach = Exposed = Plant = 0;
         TrapReach = PressureReach = false;
@@ -313,6 +353,7 @@ struct FHooper
         return FMath::Min(Follow,FMath::Sqrt(2.f*LayPeakM/9.81f));
     }
     float LayReleaseLift=0, LayFollowSpan=0;
+    bool SpinFollow=false;
     bool NormalJump = false, BoostedBlock = false, JumpBlocked = false, BoardCarry = false;
     // Active until the authored landing, including the first frames of inbound.
     FName FinishClip;
@@ -740,6 +781,9 @@ struct FMatch
     bool Breakaway(int I) const;
     bool AttackingRim(int I,const FCommands& C) const;
     bool FinishNow(int I,const FCommands& C) const;
+    bool RunningHookPress(int I,const FCommands& C) const;
+    bool RunningHookStride(int I,const FCommands& C,V2 Previous) const;
+    EScoreStyle ScoreRequest(int I,const FCommands& C,EFinish Kind) const;
     int PickLongDunk(int I,FRandomStream& Stream) const;
     bool PosterRange() const
     {
@@ -785,7 +829,50 @@ struct FMatch
     bool SwingUltimate() const { return Ultimate && IsPlayer(Caller) && Data[Caller].UltimatePrimary=="BreakawaySwing"; }
     const PowerDunks::FTiming* DunkTrack() const { return PowerDunks::Timing(DunkIndex); }
     FRandomStream Rand, HandleRolls, BiteRolls, ReadRolls;
+    // One released stroke. A spin request does not imply a received ball.
+    struct FApproachStroke {
+        int I=-1;
+        bool Left=false, Requested=false, Caught=false;
+        V2 Origin{}, V{}, Grip{};
+        // ContactFraction replaces the unused G5 Floor slot. It belongs to
+        // the crossing step even when later step sizes differ.
+        double Z0=0, T=0, ContactFraction=0, V0=0, GripZ=0, GripVz=0, Age=0;
+        // Two ordinary samples, independent of the selected action.
+        int Previous=-1;
+        bool Valid=false, Side=false;
+        // After receipt Last/LastZ and Step describe the latest centre interval.
+        V2 Last{}, Incoming{};
+        double LastZ=0, Secant=0, Step=0, Phase=0, Hz=0;
+    } Stroke;
+    bool ApproachBall(float Dt,V2 Before,float BeforeZ,bool WasDribbling);
     CarryBounce::FBeat DribbleBeat;
+    // Scratch-only physical channel. Deliberately separate from input/retreat ownership.
+    struct FSplitStudy {
+        int I=-1, Stage=0;
+        bool Left=false;
+        float Age=0, Drop=0, Rise=0;
+        V2 V{}, Contact{}, Launch{}, Exit{};
+        float Gap=0, Side=0, ReturnGap=0;
+        float ContactZ=0, IncomingZ=0, Started=0, LaunchZ=0, Vz=0;
+        CarryBounce::FBeat Motor{}; bool MotorLeft=false, MotorDribbling=false;
+        bool Miss=false;
+    } Split;
+    struct FFreeBeat {
+        int I=-1;
+        bool Left=false, Rising=false;
+        V2 Origin{}, V{};
+        double Z0=0,T=0,Floor=0,V0=0;
+        double Sample(V2& xy, auto& z) const {
+            const double b=Rising?0.:FMath::Max(0.,T-Floor), a=T-b;
+            xy=Origin+V*(a+.90*b);
+            z=Z0+a*(V0-4.905*a)+b*(.77*(9.81*Floor-V0)-4.905*b);
+            return b>0?.77*(9.81*Floor-V0)-9.81*b:V0-9.81*a;
+        }
+    } FreeBeat;
+    int PalmOwner=-1;
+    bool PalmLeft=false;
+    bool LowReach(int I, bool Left, double Vz, double Load) const;
+    bool StrokeStep(float Dt);
     CarryBounce::FTurn CarryTurn;
     // A contact stops the feet immediately. Keep the incoming release rate
     // until the same bounce reaches its receiving hand.
@@ -1042,7 +1129,7 @@ struct FMatch
     // The authored dribble behind player I's Signature handle, if it can start from the current hand.
     const SigMoves::FMove* SigDribble(int I) const;
     void AddSigTimings();
-    void StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly=false,int8 Spin=0,bool TurboHeld=false,SigMoves::ETake Take=SigMoves::ETake::Auto);
+    void StartCross(int I,V2 Flick,bool Chained,bool PreviewOnly=false,int8 Spin=0,bool TurboHeld=false,SigMoves::ETake Take=SigMoves::ETake::Auto,bool DirectBetween=false);
     void StartLay(int I,FName Clip,bool Chained);
     void BeginHandle(int I,bool Chained);
     bool RollHandle(int I,float Before,float After);
@@ -1210,6 +1297,7 @@ struct FMatch
     void Break(int I);
     void Basket();
     void Horn();
+    void BeginLoose(int Touch, bool Iron);
     void Loose(int Touch, bool Iron);
     void Steal(int I);
     float PosterAge=0, PosterMarginPct=5, PosterReachM=1.35f;

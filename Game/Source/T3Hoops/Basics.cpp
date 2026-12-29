@@ -138,9 +138,28 @@ FString FMatch::Preview(int I, const FCommands &C) const
 {
     const TCHAR *Names[] = {TEXT("JUMPER"),    TEXT("FADEAWAY"),   TEXT("LAYUP"),
                             TEXT("AUTO DUNK"), TEXT("POWER DUNK"), TEXT("PUTBACK"), TEXT("STEP-BACK")};
-    auto Kind = A[I].Hold || A[I].Lay ? A[I].Finish : Choose(I, C);
+    const auto& P=A[I];
+    if (P.FadePickup.Waiting) return TEXT("FADEAWAY");
+    if (P.Hold || P.Lay || (P.Post.Hook && P.ScoreStyle==EScoreStyle::RunningHook))
+        return Names[int(P.Finish)];
+
+    auto Kind=Choose(I,C);
+    // Only a fresh press can select a variant. Cross-shot replay strips the modifiers.
+    if (C.Shoot && !P.CardHopActive && I==Owner && Phase==EPlay::Carry && LivePlay() &&
+        !(P.CrossShot.Released && !P.CrossShot.Side))
+    {
+        if (RunningHookPress(I,C))
+        {
+            const double Range=V2::Distance(P.P,Rim(Team));
+            if (Range<=PostRules.RangeM && Range<=PostRules.HookM && RunningHookStride(I,C,P.Velocity))
+                return Names[int(EFinish::Lay)];
+        }
+        if (C.ScoreMove && MidRangeDrive(I,C)==EMidDrive::None &&
+            ScoreRequest(I,C,Kind)==EScoreStyle::OneLegFade)
+            Kind=EFinish::Fade;
+    }
     FString Out = Names[int(Kind)];
-    if (!A[I].Hold && !A[I].Lay && Kind != EFinish::Auto && Kind != EFinish::Power &&
+    if (Kind != EFinish::Auto && Kind != EFinish::Power &&
         V2::Distance(A[I].P, Rim(Team)) <= T.DunkRadius)
         Out += A[I].Fuel < T.DunkCost ? TEXT("  / NEED 20") : TEXT("  / TURBO + DRIVE");
     return Out;
@@ -170,7 +189,9 @@ void FMatch::PumpFake(int I,bool FromCatch)
     P.CatchJumper=false;
     P.Pose=FromCatch ? "OB_Pump_Fake" : "PumpFake";
     P.PoseTime=FromCatch ? ThreatRules.PumpS+ThreatRules.ReadS : P.Lock;
+    P.FadePickup={};
     P.Hold=P.PostTurnS=0;
+    P.ScoreStyle=EScoreStyle::Ordinary;
     Event(TEXT("PUMP FAKE"),I);
 }
 
@@ -247,11 +268,49 @@ void FMatch::PrepareJumper(int I)
     P.Planted=Passives && Data[I].SkillKit()=="Skill_Left_Margin" && (P.Stationary>=.5f || CatchPlant);
 }
 
+// Pure preview shared by the rim press and the actual gather.
+EScoreStyle FMatch::ScoreRequest(int I,const FCommands& C,EFinish Kind) const
+{
+    const auto& P=A[I];
+    constexpr auto No=EScoreStyle::Ordinary;
+    if (!C.ScoreMove || !C.Shoot || C.ScoreConflict() || C.Post || C.Pick || P.Brace ||
+        !C.Flick.IsNearlyZero() || C.SigHeld || C.ContextFamily!=SigMoves::EFamily::None ||
+        I!=Owner || !HumanControlled(I) || Phase!=EPlay::Carry || !LivePlay() || Ultimate || Oop ||
+        StopLeft>0 || HoldFrame>0 || Freeze>0 || LegendaryFrozen() || P.Landing || !P.Free() || P.Stun || P.Sealed || P.Post.Active ||
+        P.DeadDribble || P.Committed || P.RimPress || P.BoardCarry || P.SigMove!=SigMoves::EMove::Empty ||
+        P.Link.Queued || !P.Link.Clip.IsNone() || CatchPumpPlanted) return No;
+    // Layup follow-through can still carry lift after the action lock clears.
+    if (!P.FinishClip.IsNone() || Height(I)>UE_KINDA_SMALL_NUMBER) return No;
+    const V2 To=Rim(Team)-P.P;
+    const double D=To.Size(),Speed=P.Velocity.Size();
+    const V2 In=To.GetSafeNormal();
+    if ((Kind==EFinish::StepBack || Kind==EFinish::Fade) && D>T.Close && Speed>=T.DriveSpeed &&
+        P.StepBonusS<=0 && C.Move.Size()>=T.StepStickMinimum && (C.Move.GetSafeNormal()|In)<=T.StepAwayDot)
+        return EScoreStyle::OneLegFade;
+    if (Split.I<0 && !P.RetreatHeld && P.RetreatWaitS<0 && Kind==EFinish::Lay && D>=1.8 && D<=T.BigRadius && Driving(I,C) &&
+        (P.Velocity|In)>=FMath::Max(3.,.75*Speed) && Open(I))
+        return EScoreStyle::SpinLayup;
+    return No;
+}
+
 void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
 {
     auto &P = A[I];
     if (P.Lay) return AdvanceLay(I,C.Release,Dt);
     const int Mode=Ultimate ? 0 : SeatRules[I].ShotMode;
+    bool spinLay=false;
+    // The stick can cross the dead zone just after the shoot button. Read
+    // the retreat until the gather commits, without restarting its clock.
+    const auto PullingAway = [&] {
+        return HumanControlled(I) && !Ultimate &&
+            C.Move.Size()>=.45f && (C.Move.GetSafeNormal() | (Rim(Team)-P.P).GetSafeNormal())<=T.StepAwayDot;
+    };
+    // A pump after picking up the dribble locks the pivot. A catch fake
+    // also plants the feet, but leaves a first dribble available.
+    const auto RetreatFinish = [&] {
+        return P.DeadDribble || CatchPumpPlanted || P.Sealed || C.Stance || P.Brace || P.StepBonusS>0
+            ? EFinish::Fade : EFinish::StepBack;
+    };
     if (!P.Hold)
     {
         // A restricted press outside its legal range leaves the dribble live.
@@ -277,12 +336,16 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         }
         // Price the edge at the press. The long approach supplies this tick's
         // movement itself, so probing forward here would consume a second stride.
-        const auto Route=Mode || P.DeadDribble ? EMidDrive::None : MidRangeDrive(I,C);
+        const bool Returned=P.FadePickup.GripZ>0;
+        const auto Route=Mode || Returned || P.DeadDribble ? EMidDrive::None : MidRangeDrive(I,C);
         if (!Mode && !AtCatch && !P.DeadDribble && Route==EMidDrive::None && Sweep(I, C.Move * Speed(I,C.Turbo && P.Fuel>0) * Dt, Dt,
                   true))
+        {
+            P.FadePickup={};
             return;
+        }
         // A lateral step has already spent its bounce, even near the rim.
-        P.Finish = P.DirectionLocked ? EFinish::Jumper : Choose(I, C);
+        P.Finish = Returned ? EFinish::Fade : P.DirectionLocked ? EFinish::Jumper : Choose(I, C);
         if (SeatRules[I].ForceFade && !Ultimate)
         {
             P.Finish=EFinish::Fade;
@@ -290,21 +353,46 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             C.ShotTravel=(P.P-Rim(Team)).GetSafeNormal();
             if (C.ShotTravel.IsNearlyZero()) C.ShotTravel=-Rim(Team).GetSafeNormal();
         }
-        else if (!Mode && HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
+        else if (!Returned && !Mode && HumanControlled(I) && !Ultimate && !C.ShotTravel.IsNearlyZero() && !AttackingRim(I,C))
         {
             const double Along=C.ShotAxis|C.ShotTravel;
             const bool Back=Along<0 && -Along>=FMath::Abs(C.ShotAxis^C.ShotTravel);
             P.Finish=C.ShotStep && Back && !CatchPumpPlanted ? EFinish::StepBack : EFinish::Fade;
             P.DirectionLocked=true;
         }
+        else if (!Mode && !P.DirectionLocked && (P.Finish==EFinish::StepBack || P.Finish==EFinish::Jumper) && PullingAway())
+            P.Finish=RetreatFinish();
         P.MidDrive=P.Finish==EFinish::Lay ? Route : EMidDrive::None;
+        if (Returned) P.ScoreStyle=EScoreStyle::OneLegFade;
+        else if (C.ScoreMove && !AtCatch && Route==EMidDrive::None)
+        {
+            const auto Style=ScoreRequest(I,C,P.Finish);
+            spinLay=Style==EScoreStyle::SpinLayup;
+            if (Style==EScoreStyle::OneLegFade)
+            {
+                P.Finish=EFinish::Fade;
+                P.ScoreStyle=Style;
+            }
+        }
         P.RunIn=P.Velocity;
         P.SigBuffered=!Mode && C.SigHeld;
         PrepareJumper(I);
         P.PressD = V2::Distance(P.P, Rim(Team));
         P.Lean = P.DirectionLocked ? C.ShotTravel : C.Move.GetSafeNormal();
         P.JumperButtonS = 0;
-        P.Hold = UE_SMALL_NUMBER;
+        // Only the grounded read can overlap the live return. Never skip the
+        // retreat sweep or commit before the ball is back in the hand.
+        auto& Pickup=P.FadePickup;
+        if (Returned)
+        {
+            // Spend additional ground time rather than forcing an impulse
+            // through a shortened plant. The input clock stays independent.
+            const V2 Exit=P.Lean*(T.FadeTravel/(T.Perfect-T.ReadTime));
+            const float Required=float((Exit-P.RunIn).Size()/Pickup.MaxBrake);
+            Pickup.ExtraS=FMath::Max(0.f,Required-(Pickup.SupportS-Pickup.ReadS));
+        }
+        const float Read=Pickup.ReadS;
+        P.Hold = Read+UE_SMALL_NUMBER;
         if (P.Finish==EFinish::StepBack)
         {
             BeginStepBack(I,P.Lean,false);
@@ -314,7 +402,21 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     }
     else
     {
-        P.Hold += Dt;
+        if (!Mode && !P.DirectionLocked && !P.Committed && P.Hold<T.ReadTime && P.Finish==EFinish::Jumper && C.ShootHeld && PullingAway())
+        {
+            P.Finish=RetreatFinish();
+            P.Lean=C.Move.GetSafeNormal();
+            if (P.Finish==EFinish::StepBack) BeginStepBack(I,C.Move,false);
+            P.CatchJumper=false;
+        }
+        auto& Pickup=P.FadePickup;
+        if (Pickup.GripZ>0)
+        {
+            Pickup.HeldS+=Dt;
+            const float Ground=Pickup.SupportS-Pickup.ReadS+Pickup.ExtraS;
+            P.Hold=Pickup.ReadS+Pickup.HeldS-Pickup.ExtraS*FMath::Min(1.f,Pickup.HeldS/Ground);
+        }
+        else P.Hold += Dt;
     }
     if (P.RimFinish())
     {
@@ -358,14 +460,38 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         {
             P.MoveClip=NAME_None;
             if (Mode) ++SeatEvents[I].Shot;
-            StartLay(I,Mode==1 ? FName("OB_Floater") : Mode==3 ? FName("OB_Reverse") :
+            auto Clip=Mode==1 ? FName("OB_Floater") : Mode==3 ? FName("OB_Reverse") :
                 P.MidDrive==EMidDrive::None ? OffenseView::Pick(*this,I,"Layup_L",NAME_None) :
-                DriveProfile(P.MidDrive),false);
+                DriveProfile(P.MidDrive);
+            if (!Mode && spinLay && (Clip=="OB_Finger_Roll" || Clip=="OB_Floater" || Clip=="OB_Reverse"))
+            {
+                Clip="OB_Reverse";
+                P.ScoreStyle=EScoreStyle::SpinLayup;
+            }
+            StartLay(I,Clip,false);
             // The regular shot picker has already decided this is a legal lay.
             if (C.ContextFamily==SigMoves::EFamily::UpAndUnder || (C.Post && P.DeadDribble))
                 P.Post.Style=FPostState::EStyle::Under;
             if (!AtCatch && !P.RunIn.IsNearlyZero()) AdvanceLay(I,C.Release,Dt);
             return;
+        }
+    }
+    if (P.FadePickup.GripZ>0)
+    {
+        auto& Pickup=P.FadePickup;
+        const float Button=Pickup.HeldS+Pickup.WaitS;
+        if (!Pickup.EdgeS && (C.Release || Button+.0001f>=ShotLimit(I)))
+            Pickup.EdgeS=FMath::Min(Button,ShotLimit(I));
+        if (Pickup.EdgeS)
+        {
+            C.Release=Pickup.EdgeS+.0001f<T.ReadTime;
+            if (C.Release)
+            {
+                P.Velocity={};
+                PumpFake(I,false);
+                return;
+            }
+            P.JumperButtonS=Pickup.EdgeS;
         }
     }
     // Stop on the pump edge, before spending any more of the final stride.
@@ -378,7 +504,35 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     // Decelerate through one step. Use actual displacement so a collision
     // cannot restore the incoming speed on the next gather frame.
     constexpr float PlantS=.15f;
-    if (!Pump && Dt>0 && P.Finish==EFinish::Jumper && P.Hold<PlantS && !AtCatch && !P.CatchJumper &&
+    const bool ReturnFade=P.FadePickup.GripZ>0 && P.ScoreStyle==EScoreStyle::OneLegFade;
+    if (ReturnFade && Dt>0)
+    {
+        // Use the grounded part of FadeLift to redirect the actual swept
+        // velocity. Once airborne only contact can change that tangent.
+        auto& Pickup=P.FadePickup;
+        const float Support=Pickup.SupportS;
+        const float Ground=Support-Pickup.ReadS+Pickup.ExtraS;
+        const float Left=FMath::Max(0.f,Ground-Pickup.HeldS);
+        const float Step=FMath::Min(Dt,Left);
+        const V2 Start=P.P, Prior=P.Velocity;
+        if (Step>0)
+        {
+            const V2 Out=P.Lean*(T.FadeTravel/(T.Perfect-T.ReadTime));
+            const V2 Gap=Out-Prior;
+            // Price support once from entry. A late collision cannot create
+            // unlimited catch-up acceleration on the last grounded sample.
+            const double Rate=(Out-P.RunIn).Size()/Ground;
+            const double Brake=FMath::Min(Pickup.MaxBrake,FMath::Max(PlantBrake(I,Prior.Size()),Rate));
+            P.Velocity+=Gap.GetClampedToMaxSize(Brake*Step);
+        }
+        Pickup.Load=FMath::SmoothStep(0.f,T.ReadTime,Pickup.WaitS+P.Hold-Pickup.ReadS)*
+            (1.f-FMath::SmoothStep(T.ReadTime,Support,P.Hold));
+        const V2 Delta=P.Velocity*Dt+(Prior-P.Velocity)*(.5*Step);
+        Sweep(I,Delta,Dt);
+        if (P.Stun || P.Down || Owner!=I || Phase!=EPlay::Carry) return;
+        if (!(P.P-Start).Equals(Delta,UE_KINDA_SMALL_NUMBER)) P.Velocity=(P.P-Start)/Dt;
+    }
+    else if (!Pump && Dt>0 && P.Finish==EFinish::Jumper && P.Hold<PlantS && !AtCatch && !P.CatchJumper &&
         !P.DeadDribble && !P.PostTurnS && !C.Post && !P.SigBuffered && !P.Velocity.IsNearlyZero() && P.RunIn.Size()>1.5 &&
         (P.RunIn|(Rim(Team)-P.P).GetSafeNormal())>.65*P.RunIn.Size())
     {
@@ -388,7 +542,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         Sweep(I,P.Velocity*(Step*(1.-.5*Step/Left)),Step);
         P.Velocity=(P.P-Before)*((Left-Step)/(Step*(Left-.5*Step)));
     }
-    else P.Velocity={};
+    else if (!P.PostTurnS || !P.Committed) P.Velocity={};
     if (P.Hold + .0001f < T.ReadTime)
     {
         if (Pump) PumpFake(I,false);
@@ -418,20 +572,53 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             return;
         }
     }
-    if (P.Finish == EFinish::Fade)
+    if (P.Finish == EFinish::Fade && !ReturnFade)
     {
         const float Age=P.Hold-P.PostTurnS;
-        float Now = FMath::Clamp(Age - T.ReadTime, 0.f, T.FadeTime);
-        float Prev = FMath::Clamp(Age - Dt - T.ReadTime, 0.f, T.FadeTime);
-        Sweep(I, P.Lean * (T.FadeTravel * (Now - Prev) / T.FadeTime), Dt);
+        // Keep the legacy sweep for ordinary fades and clock-shortened turns.
+        const float Target=P.PostTurnS>0 ? ShotTarget(I) : 0.f;
+        const double Support=P.FadePickup.SupportS;
+        if (P.PostTurnS>0 && P.Committed && Dt>0 && Age>0 &&
+            Target>P.PostTurnS+Support && P.Hold+FMath::Min(Clock,Time)+.0001f>=Target)
+        {
+            const V2 Start=P.P;
+            V2 Delta=P.Velocity*Dt;
+            if (Age-Dt<Support-UE_SMALL_NUMBER)
+            {
+                // Preserve the nominal distance at toe-off. A cubic push starts
+                // from rest and reaches the remaining distance / time at lift.
+                const double Plant=T.FadeTravel*(Support-T.ReadTime)/T.FadeTime;
+                const double ExitSpeed=(T.FadeTravel-Plant)/(Target-P.PostTurnS-Support);
+                auto Distance=[&](double age) {
+                    const double Span=(Support+T.ReadTime)*.5;
+                    const double u=FMath::Clamp((age-Support+Span)/Span,0.,1.);
+                    return Plant*u*u*(3-2*u)+ExitSpeed*Span*u*u*(u-1)+ExitSpeed*FMath::Max(0.,age-Support);
+                };
+                Delta=P.Lean*(Distance(Age)-Distance(Age-Dt));
+                P.Velocity=P.Lean*ExitSpeed;
+            }
+            // Carry the swept tangent through flight. Contact consumes travel.
+            Sweep(I,Delta,Dt);
+            if (P.Stun || P.Down || Owner!=I || Phase!=EPlay::Carry) return;
+            if (Age<Support-UE_KINDA_SMALL_NUMBER || !(P.P-Start).Equals(Delta,UE_KINDA_SMALL_NUMBER))
+                P.Velocity=(P.P-Start)/Dt;
+        }
+        else
+        {
+            float Now = FMath::Clamp(Age - T.ReadTime, 0.f, T.FadeTime);
+            float Prev = FMath::Clamp(Age - Dt - T.ReadTime, 0.f, T.FadeTime);
+            Sweep(I, P.Lean * (T.FadeTravel * (Now - Prev) / T.FadeTime), Dt);
+        }
         if (P.Stun)
             return;
     }
-    // Grade the first edge but allow the turn and fade to finish unless rushed.
-    if ((P.PostTurnS>0 || P.DirectionLocked) && (C.Release || P.JumperButtonS))
+    // Grade the first edge. A committed one-leg fade needs its actual lift
+    // even at the horn. Only a post turn can use the existing rushed finish.
+    const bool OneLeg=P.ScoreStyle==EScoreStyle::OneLegFade;
+    if ((OneLeg || P.DirectionLocked || P.PostTurnS>0) && (C.Release || P.JumperButtonS))
     {
         if (!P.JumperButtonS) P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
-        if (P.Hold+.0001f<ShotTarget(I) && FMath::Min(Clock,Time)>Dt+.0001f) return;
+        if (P.Hold+.0001f<ShotTarget(I) && (OneLeg || FMath::Min(Clock,Time)>Dt+.0001f)) return;
         Shoot();
         return;
     }
@@ -577,10 +764,29 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
                 (T.Gap-float(FMath::Abs(Side))+.1f*P.TravelM);
         }
     }
-    // A quicker plant brings the release forward. Keep airborne frames at
-    // native speed and include only the actual run-in on the meter.
-    const float Lift=P.LeadS+Profile.LaneOpenS/P.GroundRate;
-    P.LaySpan=FMath::Min(P.LaySpan,Lift+(Profile.LayTime-Profile.LaneOpenS));
+    if (Clip=="OB_Euro_Step" && P.TravelM>0)
+    {
+        // The release is the apex. Reserve the same free-flight time as
+        // the descent, spending excess time on the two grounded supports.
+        // Preserve the paid approach end and the inverse chain clock.
+        const float End=P.LeadS>0 ? P.LeadEnd(Profile) : 0.f;
+        const float Early=(End-P.LeadS)*P.GroundRate;
+        const float Ground=P.LaySpan-End-FHooper::LayLandingS(P.LaySpan);
+        if (Ground>0)
+        {
+            float Rate=(Profile.LaneOpenS-Early)/Ground;
+            if (End>0) Rate=FMath::Max(Rate,Early/(End-UE_SMALL_NUMBER));
+            P.GroundRate=FMath::Min(P.GroundRate,Rate);
+            if (End>0) P.LeadS=FMath::Max(UE_SMALL_NUMBER,End-Early/P.GroundRate);
+        }
+    }
+    else
+    {
+        // A quicker plant brings the release forward. Keep airborne frames at
+        // native speed and include only the actual run-in on the meter.
+        const float Lift=P.LeadS+Profile.LaneOpenS/P.GroundRate;
+        P.LaySpan=FMath::Min(P.LaySpan,Lift+(Profile.LayTime-Profile.LaneOpenS));
+    }
     P.LayAim=FMath::Clamp(P.LaySpan*LayTiming.Peak+LayRolls.FRandRange(-Spread,Spread),0.f,P.LaySpan);
     if (P.LeadS>0 && (Harness || OffenseView::LayFilmProof()))
         COURT_REPORT(TEXT("MID_DRIVE seed=%d live=%.3f actor=%d route=%d range=%.3f clip=%s lead=%.3f travel=%.3f span=%.3f"),
@@ -660,7 +866,22 @@ void FMatch::CrossMove(int I, float Dt)
         return;
     }
     const auto& Profile=MoveTiming(P.MoveClip);
-    Sweep(I,HandleDelta(P,P.CrossAge,P.CrossAge+Dt),Dt);
+    V2 stride=HandleDelta(P,P.CrossAge,P.CrossAge+Dt);
+    if(Split.I==I && Split.Stage==1)
+    {
+        // Weight transfer remains over the supporting leg until the returning ball is reachable.
+        const V2 side=V2(-P.Face.Y,P.Face.X)*(Split.Left?-1.:1.);
+        const double H=Data[I].CourtInches()*.0254;
+        const V2 offset=Ball-P.P;
+        // Keep tangential footwork. Only resist increasing extension at the edge of support.
+        const V2 arm=offset-P.Face*(.135*H)-side*(.14*H);
+        const V2 outward=arm.GetSafeNormal();
+        const V2 impulse=FreeBeat.V*(!FreeBeat.Rising && FreeBeat.T>FreeBeat.Floor?.9:1.);
+        const double separating=(impulse*Dt-stride)|outward;
+        if(separating>0)
+            stride+=outward*(separating*FMath::SmoothStep(.185*H,.255*H,arm.Size()));
+    }
+    Sweep(I,stride,Dt);
     if (P.Stun)
         return;
     if (!P.Read.Finish && RollHandle(I,P.CrossAge,P.CrossAge+Dt)) return;
