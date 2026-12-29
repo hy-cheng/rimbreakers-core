@@ -236,6 +236,14 @@ bool FHandlePostCommitmentTest::RunTest(const FString &)
         M.Clock=M.T.Shot.BestLookByS;
         M.Decide(I,M,3*Dt);
         TestTrue(TEXT("The late clock still permits an earned bump"),N.HoldPost && N.Edge.Post);
+        FMatch Late=M;
+        Late.Clock=Late.T.Shot.DesperationBelowS+Dt;
+        Late.Decide(I,Late,3*Dt);
+        TestTrue(TEXT("One more read on the last pressure beat"),Late.Plans[I].HoldPost);
+        for (int Tick=0;Tick<125 && Late.Phase==EPlay::Carry && Late.Owner==I;++Tick)
+            Late.Step(Dt,{});
+        TestTrue(TEXT("Release before the clock expires after a productive seal"),
+            Late.Phase==EPlay::Shot && Late.Clock>0);
         M.Clock=M.T.Shot.DesperationBelowS;
         TestFalse(TEXT("Leave time for the last shot"), PlayInterior(FPlanRead(M,I),N));
         M.Clock=7;
@@ -326,6 +334,17 @@ bool FHandlePostHelpTest::RunTest(const FString &)
         M.Decide(I,M,3*Dt);
         TestTrue(TEXT("Feed the open shooter without waiting for a trap timer"),
             N.Edge.Pass && N.Edge.PassTarget==I+1 && !N.HoldPost && !N.Edge.Post);
+        // A defender crossing in front of a real double is not part of
+        // the trap. Read the other two even if this player is listed first.
+        auto &Third=M.A[J+2];
+        const auto Before=Third;
+        Third.P=P.P-Wing*1.2;
+        Third.Face=Wing;
+        Helper.Face=Wing;
+        TestTrue(TEXT("The third player completes the trap"),M.TrapPair(J,J+2) && !M.TrapPair(J,J+1));
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("A crossing defender cannot hide the kick-out"),N.Edge.Pass && N.Edge.PassTarget==I+1);
+        Third=Before;
         Helper.P=P.P+Wing*5.;
         Shooter.Lock=10;
         for (double Sign:{-1.,1.})
