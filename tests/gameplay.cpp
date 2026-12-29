@@ -473,20 +473,24 @@ bool BlockMomentum::RunTest(const FString&) {
                 p.Velocity.Equals(q.Velocity,0) && p.Air==q.Air && p.Lock==q.Lock);
         };
         advance(c);
-        const V2 expected=(v*.30).GetClampedToMaxSize(2.);
+        const V2 expected=v;
         TestTrue("Plant uses approach, independent of stick",p.NormalJump && p.Stride.Equals(expected,.0001));
         for(int k=0;k<hz && p.Air;++k){
             p.Prev=p.P;
             advance({});
+            TestTrue("Full approach speed on each flight tick",p.P.Equals(p.Prev+expected*dt,.0001));
         }
-        TestTrue("Bounded flight to landing",!p.Air && p.P.Equals(expected*m.T.Jump,2.1*dt));
-        for(int k=0;(k+1)*dt<p.Lock;++k){
+        // The plant consumes one tick. A sprint can outlast the landing lock.
+        TestTrue("Landing within one stride tick",!p.Air && p.P.Equals(expected*m.T.Jump,v.Size()*dt+.0001));
+        const double stop=m.StopTime(i,v.Size());
+        for(int k=0;k*dt<stop+dt;++k){
             const double speed=p.Velocity.Size();
+            replay.A[i].Lock=p.Lock=FMath::Max(0.f,p.Lock-dt);
             p.Prev=p.P;
             advance({});
             TestTrue("No acceleration after landing",p.Velocity.Size()<=speed+.001);
         }
-        TestTrue("Stop before recovery ends",p.Velocity.IsNearlyZero());
+        TestTrue("Stop within normal braking time",p.Velocity.IsNearlyZero());
     }
     return true;
 }

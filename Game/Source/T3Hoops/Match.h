@@ -623,7 +623,10 @@ struct FMatch
     float AirTime(const FHooper& P) const { return P.NormalJump &&
         !P.FinishClip.IsNone() ? P.FinishLand : P.RearClaw ? SkillAirS : T.Jump+Windup(P); }
     float BlockRecovery(const FHooper& P) const { return T.Land+Legs.LandingS*BlockLoad(P)+(P.BoostedBlock ? .20f : 0.f); }
-    float AirSpeed(const FHooper& P) const { return P.RearClaw ? SkillSpeedMps : T.JumpSpeed; }
+    float AirSpeed(const FHooper& P) const {
+        if (P.BlockCarry) return float(P.Stride.Size());
+        return P.RearClaw ? SkillSpeedMps : T.JumpSpeed;
+    }
     float AirHeight(const FHooper& P) const
     {
         return JumpLift(P)*(P.TurboExhausted() ? .85f : 1.f);
@@ -1333,7 +1336,6 @@ struct FMatch
     bool TryPoster(int Defender,bool HandContact=false);
     void Launch(int I, int Planned=INDEX_NONE, bool CuttingForLob=false);
     void Shoot();
-    V2 BlockDrift(V2 Approach) const { return (Approach*.30).GetClampedToMaxSize(FMath::Min(2.f,T.JumpSpeed)); }
     bool MomentumBlock(int I) const {
         return HumanControlled(I) && !Ultimate && SeatRules[I].BlockPower<=0 &&
             !Alley.Valid() && Runout[I].Kind==FRunout::None;

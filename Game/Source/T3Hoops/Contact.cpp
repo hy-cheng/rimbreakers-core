@@ -574,7 +574,7 @@ void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced,V2 Approach)
     // Scripted closes, alley contests and board jumps have their own paths.
     if (BlockJump && !Forced && MomentumBlock(I))
     {
-        P.Stride=BlockDrift(Approach);
+        P.Stride=Approach;
         P.BlockCarry=!P.Stride.IsNearlyZero();
     }
     P.Blocks.Load=0;
