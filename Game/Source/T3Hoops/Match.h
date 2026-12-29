@@ -744,6 +744,9 @@ struct FMatch
         V2 Travel[5]; // 30 Hz frames 12,24,36,54,73
         V2 Bite;
         FKey Hand[12]; // absolute frame, offset from current feet, ball height
+        // Optional product-authored root in metres at elapsed seconds.
+        // X is lateral, Y is forward and Z is height above the court.
+        FVector (*RootAt)(float Seconds)=nullptr;
     };
     const FShotSetup* ShotSetup[MaxPlayers]{};
     FAthleteRow Data[MaxPlayers];

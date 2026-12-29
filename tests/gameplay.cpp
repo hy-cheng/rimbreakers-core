@@ -640,7 +640,8 @@ bool RunningHook::RunTest(const FString&) {
                 TestTrue("Same live hook clock",p.Post.Hook && p.Committed && std::abs(p.Post.Age-tick*dt)<.0001);
                 TestTrue("Style only on downhill chord",(p.ScoreStyle==EScoreStyle::RunningHook)==run);
                 if (run) TestTrue("Active hook uses committed finish",p.Finish==EFinish::Lay && m.Preview(i,{})=="LAYUP");
-                TestTrue("Grounded brake",m.Height(i)==0 && p.Velocity.Size()<=speed+.001);
+                TestTrue("Brake before lift",p.Velocity.Size()<=speed+.001);
+                TestTrue("Only running hooks lift after the plant",(m.Height(i)>0)==(run && tick>=17));
                 speed=p.Velocity.Size();
                 TestTrue("Measured stride",V2::Distance(p.P-before,p.Velocity*dt)<.0001);
                 if (run) {
@@ -653,7 +654,8 @@ bool RunningHook::RunTest(const FString&) {
                 } else TestTrue("Ordinary seal",p.P==start && speed<.001);
             }
             TestTrue("Hook release",m.Phase==EPlay::Shot && m.Scoop && p.Pose=="Hook_Left" &&
-                p.ScoreStyle==EScoreStyle::Ordinary && !p.Post.Active && m.Origin==p.P && m.Z>2 && m.Height(i)==0);
+                p.ScoreStyle==EScoreStyle::Ordinary && !p.Post.Active && m.Origin==p.P && m.Z>2 &&
+                (run ? m.Height(i)>.24f && m.Height(i)<=.25f : m.Height(i)==0));
             if (run) TestTrue("Hand survives release",((p.P-start)|side)*lane<-.01 && p.Left==(lane<0) && ((p.P-start)|f)>.1);
         }
         auto reject=[&](auto setup) {

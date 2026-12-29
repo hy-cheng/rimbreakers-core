@@ -609,7 +609,16 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         {
             float Now = FMath::Clamp(Age - T.ReadTime, 0.f, T.FadeTime);
             float Prev = FMath::Clamp(Age - Dt - T.ReadTime, 0.f, T.FadeTime);
-            Sweep(I, P.Lean * (T.FadeTravel * (Now - Prev) / T.FadeTime), Dt);
+            // Directional fades load into the push. Preserve the same total
+            // travel and clock, and report the velocity after contact.
+            auto Travel=[&](float Time) {
+                const float U=Time/T.FadeTime;
+                return T.FadeTravel*(P.DirectionLocked ? FMath::SmoothStep(0.f,1.f,U) : U);
+            };
+            const V2 Before=P.P;
+            Sweep(I, P.Lean * (Travel(Now)-Travel(Prev)), Dt);
+            if (Dt>0 && !P.Stun && !P.Down && Owner==I && P.Hold)
+                P.Velocity=(P.P-Before)/Dt;
         }
         if (P.Stun)
             return;

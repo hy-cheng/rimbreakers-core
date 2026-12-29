@@ -390,6 +390,16 @@ float FMatch::Height(int I) const
         if (Elapsed>=Flight.Takeoff) return float(Flight.Lift(Elapsed));
     }
     if (!P.FinishClip.IsNone()) return P.FinishLift;
+    // Both running hooks share one 25 cm arc across the release. A
+    // stationary post hook keeps its grounded seal.
+    const bool HookGather=P.Post.Hook && P.ScoreStyle==EScoreStyle::RunningHook;
+    if (HookGather || (P.Pose=="Hook_Left" && P.PostReleaseLift>0 && P.PoseTime>0 && !P.Air))
+    {
+        const float Span=PostRules.HookS+PostRules.FollowS;
+        const float Age=HookGather ? P.Post.Age : Span-P.PoseTime;
+        const float Air=(Age/Span-.61f)/.235f;
+        return .25f*FMath::Max(0.f,1.f-Air*Air);
+    }
     // MoveClip can outlive the shot. Only the jumper follow-through owns
     // its recovery clock. A reaction pose or new jump has its own height.
     if (const auto* D=T.StepBacks.Find(P.MoveClip);
@@ -1209,7 +1219,9 @@ void FMatch::Shoot()
     const float GatherS=P.Hold+(P.LayElapsed>0 ? P.LayElapsed : P.Lay);
     // Both moves use the same upward gather. Capture the actual lift
     // before Cancel clears the clip so a putback lands from release too.
-    const bool LayFlight=P.Finish==EFinish::Lay || P.Finish==EFinish::Putback;
+    const bool RunningHook=P.Post.Hook && P.ScoreStyle==EScoreStyle::RunningHook;
+    const float HookLift=RunningHook ? Height(Owner) : 0.f;
+    const bool LayFlight=!RunningHook && (P.Finish==EFinish::Lay || P.Finish==EFinish::Putback);
     const float ReleaseLift=Scoop && LayFlight && !P.Air ? Height(Owner) : 0.f;
     const FName Released=Scoop || StepShot ? P.MoveClip : NAME_None;
     const auto Route=Scoop ? P.MidDrive : EMidDrive::None;
@@ -1232,7 +1244,7 @@ void FMatch::Shoot()
         P.Velocity=Takeoff;
         P.FadePickup.Follow=true;
     }
-    P.PostReleaseLift=Lift.Height;
+    P.PostReleaseLift=RunningHook ? HookLift : Lift.Height;
     P.PostReleaseSpeed=Lift.Speed;
     P.CatchJumper=CatchTail; // Keep the release tail on the same track.
     P.MidDrive=Route;

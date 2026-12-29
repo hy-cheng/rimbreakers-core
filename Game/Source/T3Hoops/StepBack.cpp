@@ -120,8 +120,10 @@ void FMatch::AdvanceStepBack(int I,float Dt,bool CardHop)
         const auto load=[&](float t) { return .10*t/(span+t); };
         local=local*(1.-load(P.SupportS))+D.HopDisplacementM*(load(P.SupportS)-load(before));
     }
+    const V2 Before=P.P;
     Sweep(I,StepWorld(P.Lean,local)*Scale,Dt);
     if (P.Stun || P.MoveClip.IsNone()) return;
+    if (Dt>0 && !P.Down && Owner==I) P.Velocity=(P.P-Before)/Dt;
     if (P.StepBackCard && Age>=D.LandS && Age-Dt<D.LandS) P.StepBonusS=P.CardWindowS;
     if (Age+UE_KINDA_SMALL_NUMBER<End) return;
     if (CardHop)
