@@ -51,7 +51,6 @@ bool FClockFadeTest::RunTest(const FString&)
             FMatch M;
             M.Start(-1,73,Six,180,false);
             RimBridge::ConfigureMatch(M,false);
-            M.FirstStepEnabled=true;
             M.Gain(I);
             M.Live=11;
             M.Time=96;
@@ -161,10 +160,17 @@ bool FClockFadeTest::RunTest(const FString&)
         auto Early=Possession(4.f,1.4);
         C=Early.Bot(I,Dt);
         TestFalse("Coverage alone does not force this shooter to shoot",C.Shoot);
-        auto League=Possession(1.5f,1.4);
-        RimBridge::ConfigureLive(League);
-        C=ReadShot(League);
-        TestTrue("The league keeps its own shot selection",C.Shoot && League.Choose(I,C)==EFinish::Jumper);
+        for (double Gap:{1.4,1.9})
+        {
+            auto Game=Possession(1.5f,Gap);
+            Game.Dribbling=true;
+            auto League=Game;
+            RimBridge::ConfigureLive(League);
+            const auto Play=ReadShot(Game), Air=ReadShot(League);
+            TestTrue("The same late contest produces the same shot and escape direction on air",
+                Play.Shoot && Air.Shoot && Game.Choose(I,Play)==League.Choose(I,Air) &&
+                Play.ShotStep==Air.ShotStep && Play.Move==Air.Move);
+        }
         auto Corner=Possession(1.5f,1.4);
         const V2 Out=Corner.Rim(Side).GetSafeNormal();
         const V2 Spot=Out*(Corner.T.Length*.5-.15)+V2(0,5);

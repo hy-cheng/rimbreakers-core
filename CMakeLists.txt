@@ -58,7 +58,7 @@ if(BUILD_SIMULATION)
         target_sources(gameplay_tests PRIVATE tests/split_support.cpp)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
-        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIScreens AIUltimateSpot
+        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIHandle AIScreens AIUltimateSpot
                                SetPlay HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
@@ -75,7 +75,7 @@ if(BUILD_SIMULATION)
             Core.ScoreMovePair Core.ScoreMoveGuards Core.RunningHook Core.HookCarry Core.ScoreInterruptions Core.BlockMomentum
             Core.OneLegRelease Core.FadePickup Core.FadeInputs Core.FadeReach Core.OrdinaryPlant Core.FadeRhythm Core.FadeLateContest Core.OneLegInterrupt Core.ScoreRecovery Core.EuroCarry Core.EuroBlock Core.SpinLanding Core.ScoringRecovery Core.ScoringRebound Core.UserPutback
             Core.PostClock Core.PostDeadlineContest
-            Core.CrossShot Core.Downcourt Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
+            Core.CrossShot Core.Downcourt Core.SharedGameplay Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
             Core.Plugins.Activation Core.Plugins.Equip Core.Plugins.ShotSetup Core.Plugins.SeatGear T3.Policy.Three.UltimateSpot
             T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline

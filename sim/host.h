@@ -69,17 +69,13 @@ inline constexpr float JumperTargetS = .60f;
 inline void ConfigureMatch(FMatch& match, bool fastPullUp) {
     match.ConfigureQuickMatch();
     match.ManualDefense = match.TeamSize == 3;
-    match.LateClockFades = match.TeamSize == 3;
     match.T.Spin.Enabled = false;
     match.LegendaryDurationS = 0.f;
     match.T.Perfect = fastPullUp ? .5f : JumperTargetS;
 }
 
 inline void ConfigureLive(FMatch& match) {
-    match.FirstStepEnabled = true;
-    match.PlayThroughScreens = true;
-    match.LateClockFades = false;
-    // Normal clock speed except for each ultimate's authored CinemaRate.
+    // Broadcast timing only. Match gameplay and AI use the Core defaults.
     match.T.Dilation = 1.f;
 }
 

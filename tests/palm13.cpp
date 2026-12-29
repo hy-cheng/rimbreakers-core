@@ -13,6 +13,8 @@ bool Palm13::RunTest(const FString&)
         FMatch m;
         m.Start(0,1,slots,180,false);
         RimBridge::ConfigureMatch(m,false);
+        // Preserve the recorded approach to the spin pickup, before First Step.
+        m.FirstStepEnabled=false;
         const int press=angled ? 275 : 274;
         const V2 approach=angled ? V2(.9902680516243f,.13917310535908f)
                                  : V2(.996129850025381f,.08789381029635715f);

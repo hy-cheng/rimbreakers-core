@@ -385,15 +385,57 @@ bool RetreatLimits::RunTest(const FString&)
     return passed;
 }
 
-CORE_TEST(LiveFirstStep, "Core.LiveFirstStep")
-bool LiveFirstStep::RunTest(const FString&) {
-    FMatch match;
-    match.Start(-1, 1863403328, nullptr, 300, true);
-    RimBridge::ConfigureMatch(match, false);
-    TestTrue(TEXT("Ordinary matches retain their opt-in setting"), !match.FirstStepEnabled);
-    RimBridge::ConfigureLive(match);
-    TestTrue(TEXT("Live enables First Step for CPU players"), match.FirstStepEnabled);
-    return true;
+CORE_TEST(SharedGameplay, "Core.SharedGameplay")
+bool SharedGameplay::RunTest(const FString&) {
+    constexpr float Dt=1.f/60;
+    const FName six[]={"val_kovacs","mina_takahashi","dani_reyes","camille_laurent","amara_okafor","soraia_vance"};
+    for (int side : {0,1}) for (bool cpu : {false,true}) {
+        FMatch match;
+        match.Start(cpu ? -1 : side,1622068365,six,180,cpu);
+        RimBridge::ConfigureMatch(match,false);
+        TestTrue("All 3v3 games start with the same AI and burst",
+            match.FirstStepEnabled && match.PlayThroughScreens && match.LateClockFades);
+        const int slot=match.First(side);
+        match.Live=3;
+        match.Gain(slot);
+        match.Selected=slot;
+        const auto forward=match.Rim(side).GetSafeNormal();
+        for (int i:match.Players()) {
+            auto& p=match.A[i];
+            p.P=p.Prev=i==slot ? V2{} : V2(-6,2*i-5);
+            p.Velocity={};
+            p.Face=forward;
+            p.Caught=2;
+        }
+        match.Ball=match.A[slot].P;
+        FMatch league=match, disabled=match;
+        RimBridge::ConfigureLive(league);
+        TestTrue("Broadcast startup preserves shared decisions",
+            league.FirstStepEnabled && league.PlayThroughScreens && league.LateClockFades);
+        disabled.FirstStepEnabled=false;
+        TestTrue("The forecast includes the burst",
+            match.Acceleration(slot,true)>disabled.Acceleration(slot,true));
+        FCommands run;
+        run.Move=forward;
+        run.Turbo=true;
+        for (int tick=0;tick<15;++tick) {
+            for (auto *game:{&match,&league,&disabled}) {
+                game->Act(slot,run,Dt);
+                game->Live+=Dt;
+            }
+            const auto& actual=match.A[slot];
+            const auto& other=league.A[slot];
+            TestTrue("Launch, motion and fuel agree on each frame",
+                actual.LaunchAt==other.LaunchAt && actual.P==other.P &&
+                actual.Velocity==other.Velocity && actual.Fuel==other.Fuel);
+        }
+        TestTrue("First Step buys more speed with extra fuel",
+            match.A[slot].Velocity.Size()>disabled.A[slot].Velocity.Size() &&
+            match.A[slot].Fuel<disabled.A[slot].Fuel);
+        disabled.Start(-1,1622068365,six,180,true);
+        TestTrue("Replay opt-out does not persist across restarts",disabled.FirstStepEnabled);
+    }
+    return passed;
 }
 
 CORE_TEST(BaselineRebound, "Core.BaselineRebound")

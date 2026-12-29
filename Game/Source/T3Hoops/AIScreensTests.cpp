@@ -704,7 +704,7 @@ bool FScreenPassHookTest::RunTest(const FString &)
         M.Start(-1,404,nullptr,180,false);
         M.Gain(0);
         M.Live=5;
-        M.PlayThroughScreens=true;
+        TestTrue(TEXT("Ball screens use the shared release rule by default"),M.PlayThroughScreens);
         constexpr int Setter=2;
         M.Decide(Setter,M,1.f/60);
         auto& P=M.A[Setter];

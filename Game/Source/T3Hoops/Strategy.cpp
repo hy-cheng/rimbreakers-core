@@ -637,6 +637,10 @@ void FMatch::ObserveCourt(float Dt)
     }
     FMatch View;
     View.DunkLimits = DunkLimits;
+    // Forecast with the movement rules in effect, even on a replay
+    // recorded with the first-step burst disabled.
+    View.FirstStepEnabled = FirstStepEnabled;
+    View.PlayThroughScreens = PlayThroughScreens;
     View.LateClockFades = LateClockFades;
     if (Seen.Phase == EPlay::Carry) View.FinishHistory=FinishHistory;
     View.PostRules = PostRules;

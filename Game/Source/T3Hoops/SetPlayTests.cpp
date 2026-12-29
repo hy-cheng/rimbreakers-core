@@ -16,12 +16,14 @@ bool FOpenBackcutTest::RunTest(const FString &)
     const FName Players[] = {"zane", "nour_el_sayed", "mina_takahashi", "saran_batbayar", "kenzo", "roxy"};
     for (int Side : {0, 1})
     for (int Flank : {-1, 1})
+    for (bool Burst : {false, true})
     {
         FMatch M;
         FName Lineup[6];
         for (int J : M.Players()) Lineup[J] = Players[(J + 3 * Side) % 6];
         M.Start(-1, 276601974, Lineup, 300, true);
         M.ConfigureQuickMatch();
+        M.FirstStepEnabled = Burst;
         const int C = M.First(Side), H = C + 1, W = C + 2, D = M.First(1 - Side);
         M.Phase = EPlay::Loose;
         M.Gain(H);
@@ -99,6 +101,14 @@ bool FOpenBackcutTest::RunTest(const FString &)
         TestTrue(TEXT("Keep the far corner out of the lane"),
             RunRimCut(M, {M, W}) && M.Plans[W].Target == M.A[W].P);
         Ball.CrossAge = .90f;
+        // First Step gets the cutter there earlier, so he can wait a beat
+        // longer for the passer to finish the dribble.
+        if (Burst)
+        {
+            TestTrue(TEXT("A faster cutter waits for the same catch window"),
+                RunRimCut(M, {M, C}) && P.Route == ERoute::Space && M.Plans[C].Target == P.P);
+            Ball.CrossAge = 1.10f;
+        }
         M.Decide(C, M, 1.f / M.T.Decision.Hz);
         TestTrue(TEXT("Break on the last dribble before the passer is free"),
             !Ball.Free() && P.Route == ERoute::Backdoor && M.Plans[C].Run && P.Cut > 0 &&
@@ -321,7 +331,7 @@ bool FSetPassingTest::RunTest(const FString &)
         };
         // A defender facing the ball can pressure the passer even when
         // there is no hand directly between the two teammates.
-        M.PlayThroughScreens=true;
+        TestTrue(TEXT("Quick matches use the shared screen read"),M.PlayThroughScreens);
         const auto Pressed=FPlanRead(M,W).DeliveryTo(H);
         TestTrue(TEXT("There is pressure on the release"),Pressed.ExchangeLane && Pressed.Read.Risk>0);
         TestFalse(TEXT("A pressured return gets no early release"),Throws(W,H));
@@ -330,8 +340,8 @@ bool FSetPassingTest::RunTest(const FString &)
         TestTrue(TEXT("Clean return is inside the ordinary no-repeat interval"),
             Lane.ExchangeLane && !Lane.Unsafe && !Lane.Read.Risk && M.A[W].Caught<M.T.Pass.ReturnLockS);
         M.PlayThroughScreens=false;
-        TestFalse(TEXT("Other modes keep their original set timing"),Throws(W,H));
-        TestTrue(TEXT("The non-Live handler is still waiting for the return"),S.Phase==2);
+        TestFalse(TEXT("Without the screen read the return lock applies"),Throws(W,H));
+        TestTrue(TEXT("The control stays on the return beat"),S.Phase==2);
         M.PlayThroughScreens=true;
         TestTrue(TEXT("Return to the lead on the first safe read"),Throws(W,H));
         TestTrue(TEXT("A pass request is not a completed catch"),S.Phase==2 && !S.Screens);

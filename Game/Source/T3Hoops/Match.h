@@ -958,9 +958,11 @@ struct FMatch
     // offense FollowReceiver always follows the teammate securing the ball.
     bool ManualDefense=false;
     int TurboAimOwner=-1;
-    bool FirstStepEnabled=false;
-    bool PlayThroughScreens=false;
-    bool LateClockFades=false;
+    // One 3v3 policy for every host. Tests and replay controls can still
+    // turn individual rules off without changing the next match.
+    bool FirstStepEnabled=TeamSize==3;
+    bool PlayThroughScreens=TeamSize==3;
+    bool LateClockFades=TeamSize==3;
     int PossessionReceiver=INDEX_NONE;
     int Initiator=INDEX_NONE; // AI preference for this possession, independent of the current owner.
     double CatchBoundaryUntil=-1;
