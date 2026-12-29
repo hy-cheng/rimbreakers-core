@@ -185,6 +185,16 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
         // clipping the late edge or leaving no selectable 60 Hz release.
         const float Scale=FMath::Min(1.f,Span/.6f);
         W.GreenS=FMath::Min(Span-W.TargetS,FMath::Max(1.f/120.f,W.GreenS*Scale));
+        // Return some of the timing margin lost on quick, open takes.
+        // Blend toward the late edge so better finishers keep an advantage
+        // without moving the peak or extending the gather. At a contested
+        // read (0.5+) the normal pressure window applies in full.
+        if (M.HumanControlled(I) && !M.Ultimate && Scale<1.f && C<.5f)
+        {
+            const float Space=Open.WideOpen ? 1.f : .5f*(1.f-2.f*C);
+            const float Relief=FMath::Min(.65f,1.2f*(1.f-Scale))*Space;
+            W.GreenS+=Relief*(Span-W.TargetS-W.GreenS);
+        }
     }
     else
         W.TargetS = M.ShotTarget(I, Range);
