@@ -171,11 +171,21 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
             W.MistimeCost = 10.f;
         }
     }
-    if (M.SeatRules[I].ShootingWindowScale && !M.Ultimate && !Lay)
+    const bool HumanGreen=M.HumanGreens(I);
+    if ((M.SeatRules[I].ShootingWindowScale || HumanGreen) && !M.Ultimate && !Lay)
     {
         // Keep the release grade and the displayed meter on one interval.
         const float Skill=FMath::Clamp((R-35.f)/55.f,0.f,1.f);
         W.GreenS=FMath::Min(W.GoodS,W.GreenS*(.22f+.78f*Skill));
+    }
+    if (HumanGreen && !Lay)
+    {
+        // Beyond the arc or on a fade, convert the usual make penalty into
+        // a tighter release. Leave at least one reachable tick at 60 Hz.
+        const float Extra=FMath::Max(0.f,Range-FMath::Min(M.T.Arc,M.ThreeLine())-M.SeatRules[I].DeepExtraM);
+        const float Deep=Extra*M.T.Deep*M.Data[I].Ratings().DeepScale();
+        const float Fade=P.Finish==EFinish::Fade ? M.T.FadePenalty : 0.f;
+        W.GreenS=FMath::Max(1.f/120.f,W.GreenS*FMath::Max(0.f,1.f-(Deep+Fade)/100.f));
     }
     if (Hook)
         W.TargetS = M.PostRules.HookS;

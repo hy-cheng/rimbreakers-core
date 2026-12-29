@@ -221,6 +221,7 @@ struct FHooper
     float StepButtonS=0, StepBonusS=0, CardDistanceM=0, CardWindowS=0, CardGapM=0;
     // Button time drives grading while Hold continues through the lift.
     float JumperButtonS=0;
+    bool GreenRelease=false;
     // The first button edge belongs to the press. Hold begins at palm return.
     struct FFadePickup
     {
@@ -329,6 +330,7 @@ struct FHooper
         MoveClip=NAME_None;
         CardHopActive=false;
         FadePickup={};
+        GreenRelease=false;
         SupportS=StepButtonS=JumperButtonS=PostTurnS=HookCarryS=0;
         PostReleaseLift=-1;
         PostReleaseSpeed=0;
@@ -1039,6 +1041,7 @@ struct FMatch
     bool HumanControlled(int I) const { return (Basics || LocalTeams) ? !Cpu[I] : I==Selected; }
     // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
     // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
+    bool HumanGreens(int I) const { return SeatRules[I].HumanGreens && HumanControlled(I) && !Ultimate; }
     bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
     // A manual scoring press can use a card's optional ManualZone. Possession
     // and role always apply. Receiver and shot-track requirements are separate.
@@ -1204,7 +1207,7 @@ struct FMatch
     struct FSeatRules
     {
         bool ForceSpin=false, ForceFade=false, UninterceptablePass=false;
-        bool GuaranteeOpenGreen=false, ShootingWindowScale=false;
+        bool GuaranteeOpenGreen=false, ShootingWindowScale=false, HumanGreens=false;
         float PassReachScale=1;
         float DeepExtraM=0, CloseBonus=0, PlantExtraM=0;
         float FadeBonus=0, SprintSpeedScale=1, SprintCostScale=1;

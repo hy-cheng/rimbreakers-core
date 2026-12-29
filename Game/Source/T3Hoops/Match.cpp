@@ -1169,6 +1169,10 @@ void FMatch::Shoot()
     if (TimedLay)
         GradeAtRelease.Band=LayTimingPct>0 ? FShotGrade::EBand::Perfect : LayTimingPct==0 ? FShotGrade::EBand::Good :
             Open.OffsetS<0 ? FShotGrade::EBand::Early : FShotGrade::EBand::Late;
+    // A controller can release on the last displayed green tick. The
+    // gather may advance or coverage may change before the ball leaves.
+    if (HumanGreens(Owner) && P.GreenRelease && GradeAtRelease.Band!=FShotGrade::EBand::Untimed)
+        GradeAtRelease.Band=FShotGrade::EBand::Perfect;
     const bool CatchTail=P.CatchJumper && Kind==EFinish::Jumper;
     const auto& Jump=JumpShots::Track(*this,Owner,Kind);
     ShotSocketOffset=ReleaseOffset(Owner,Kind);
@@ -1205,7 +1209,8 @@ void FMatch::Shoot()
         ChancePct=FMath::Max(T.MinMake,ChancePct-4.5f*(Fading ? 1.f : FMath::Min(1.f,Open.Team*2)));
     // A guaranteed green applies to the live release, never the AI's assumed
     // perfect hold when comparing attempts. Keep the draw and physical blocks.
-    if (SeatRules[Owner].GuaranteeOpenGreen && !Ultimate && Perfect && Open.WideOpen)
+    if (Perfect && (HumanGreens(Owner) ||
+        (SeatRules[Owner].GuaranteeOpenGreen && !Ultimate && Open.WideOpen)))
         ChancePct=100.f;
     COURT_REPORT(TEXT("SHOT GRADE actor=%d kind=%d band=%s c=%.2f top=%.2f defender=%d gap=%.2f open=%d earned=%s target=%.3f green=%.3f good=%.3f offset=%.3f pct=%.1f"),
         Owner,int(Kind),GradeAtRelease.TimingLabel(),Open.Team,Open.Top,Open.Defender,Open.GapM,int(Open.Band),Open.EarnedSource,
