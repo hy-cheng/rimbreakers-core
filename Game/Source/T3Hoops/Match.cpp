@@ -2325,6 +2325,9 @@ void ResolveTraffic(FMatch& M,const V2* Start,float Dt,int Stopper,int Victim)
     if (M.Phase==EPlay::Final || Dt<=0) return;
     const int Count=M.PlayerCount();
     const double Width=M.T.Body;
+    // The planted partner is below the flight, not in its path on the floor.
+    const int Planted=M.Phase==EPlay::Dunk && M.Ultimate && M.IsPlayer(M.Owner) &&
+        M.Data[M.Owner].UltimatePrimary=="ProtectedDunk" ? M.A[M.Owner].TargetMark : INDEX_NONE;
     const bool Carry=M.Phase==EPlay::Carry && M.Owner>=0 && M.Owner<Count;
     const V2 Before=Carry ? M.A[M.Owner].P : V2::ZeroVector;
     auto Mobility=[&](int I)
@@ -2332,7 +2335,7 @@ void ResolveTraffic(FMatch& M,const V2* Start,float Dt,int Stopper,int Victim)
         const auto& P=M.A[I];
         // Let the runner go around a set body. A held ball, plant or
         // airborne path must not be shoved off its intended mark.
-        if (I==Stopper || I==Victim || P.Air || P.Landing || P.Hold || P.Lay || P.Throw.Left || P.Post.Active ||
+        if (I==Planted || I==Stopper || I==Victim || P.Air || P.Landing || P.Hold || P.Lay || P.Throw.Left || P.Post.Active ||
             P.Sealed || P.Plant>=M.T.PlantTime || !P.FinishClip.IsNone() ||
             (I==M.Owner && (M.Phase==EPlay::Inbound || M.Phase==EPlay::Dunk ||
                 M.Phase==EPlay::Tell || P.DeadDribble || M.ThreatState.Holding())) ||
@@ -2351,6 +2354,7 @@ void ResolveTraffic(FMatch& M,const V2* Start,float Dt,int Stopper,int Victim)
             auto& P=M.A[I];
             auto& Q=M.A[J];
             const V2 D=P.P-Q.P;
+            if ((I==M.Owner && J==Planted) || (J==M.Owner && I==Planted)) continue;
             if ((I==Stopper && J==Victim) || (J==Stopper && I==Victim)) continue;
             if (D.SizeSquared()>=Width*Width || P.Down || Q.Down ||
                 ContactOwned(M,I,J) || ContactOwned(M,J,I)) continue;
