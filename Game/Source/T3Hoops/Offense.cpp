@@ -366,7 +366,8 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
                                 (Defender.Face | Unit(LastGap)) < T.Cone)
                                 continue;
                             float Radius =
-                                ReleaseLane.Radius(J,M.PickReach(I,J,Swipe,ScreenEdge),ActiveHand);
+                                ReleaseLane.Radius(J,M.PickReach(I,J,Swipe,ScreenEdge),ActiveHand,
+                                    Jump || Swipe || Defender.Reach>0);
                             const float Margin = float(LineGap({}, First, LastGap)) - Radius;
                             if (Margin < Hand) MotionId = Motion;
                             Hand = FMath::Min(Hand, Margin);

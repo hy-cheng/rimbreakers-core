@@ -1156,7 +1156,7 @@ void FMatch::PassFlight(float U, float Dt, const FCommands* Direct)
         float Earliest=ReleaseLane.Earliest(J,StealRating(J),ActiveHand,Duration);
         Earliest=ReleaseLane.StandingWindow(Data[Owner].CourtInches(),Data[J].CourtInches(),Jump,Earliest);
         if (JumpFlight && HighOutlet) Earliest=ReleaseLane.OutletWindow(Jump,Earliest);
-        const double Reach=ReleaseLane.Radius(J,PickReach(Owner,J,Swipe),ActiveHand);
+        const double Reach=ReleaseLane.Radius(J,PickReach(Owner,J,Swipe),ActiveHand,Jump || Swipe || Q.Reach>0);
         // Start the existing interception take before the catch when the lane
         // is reachable. No teleport or extra reach: steering still owns feet.
         if (!ReleaseLane.Close(J) && Q.Free() && LengthM>0)
