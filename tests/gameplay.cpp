@@ -620,7 +620,8 @@ bool HookCarry::RunTest(const FString&) {
         }
     }
     std::printf("hook releases %d moving %d contested %d made %d\n",releases,moving,contested,made);
-    TestTrue("Every paired stroke accounted for",releases==72 && moving==48);
+    // At 60 Hz each end and lane runs nine cases, six with a moving press.
+    TestTrue("Every paired stroke accounted for",releases==2*2*9 && moving==2*2*6);
     return passed;
 }
 

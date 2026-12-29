@@ -157,7 +157,8 @@ FString FMatch::Preview(int I, const FCommands &C) const
 
     auto Kind=Choose(I,C);
     // Preview the same stick gesture without consuming the live flick.
-    if ((!C.ScoreMove || Height(I)>UE_KINDA_SMALL_NUMBER) && HumanControlled(I) && !Ultimate &&
+    if (P.ScoreStyle==EScoreStyle::Ordinary && (!C.ScoreMove || Height(I)>UE_KINDA_SMALL_NUMBER) &&
+        HumanControlled(I) && !Ultimate &&
         !SeatRules[I].ShotMode && !SeatRules[I].ForceFade && !AttackingRim(I,C))
     {
         auto Stick=P.ShotStick;
