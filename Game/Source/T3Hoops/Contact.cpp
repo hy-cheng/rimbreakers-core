@@ -543,7 +543,7 @@ void FMatch::Steal(int I)
     }
 }
 
-void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced)
+void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced,V2 Approach)
 {
     auto& P=A[I];
     const auto& D=Data[I];
@@ -560,7 +560,7 @@ void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced)
     P.Seal = 0;
     P.BlockPeakS=0;
     P.Air = Dt;
-    P.BoardCarry=false;
+    P.BoardCarry=P.BlockCarry=false;
     P.NormalJump = true;
     P.RearClaw=!Forced && D.ReplacesMove=="Jump:RearClaw" && TeamOf(I)!=Team && ((A[Owner].P-P.P)|(Rim(Team)-A[Owner].P))>0;
     // A descending shot or loose ball is a rebound opportunity, not a block.
@@ -570,6 +570,13 @@ void FMatch::BeginJump(int I,V2 Direction,float Dt,bool Forced)
     if (P.BoostedBlock) ++SeatEvents[I].Block;
     P.AlleyLift=BlockJump && Alley.Valid() && Elapsed<=Alley.Apex ? AlleyRules.BlockLiftM : 0.f;
     P.Stride = Direction * AirSpeed(P);
+    // A stick reversal at the button edge cannot redirect a planted jump.
+    // Scripted closes, alley contests and board jumps have their own paths.
+    if (BlockJump && !Forced && MomentumBlock(I))
+    {
+        P.Stride=BlockDrift(Approach);
+        P.BlockCarry=!P.Stride.IsNearlyZero();
+    }
     P.Blocks.Load=0;
     if (BlockJump)
     {
@@ -976,7 +983,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     if (C.Pass && TryJumpPass(I,C)) return;
     if (P.JumpPassAge>=0 && (P.Throw.Left>0 || P.JumpPassAge<P.JumpPassLandS)) return;
     if (!P.Air) P.JumpBlocked=false;
-    if (!P.Air && !P.Lock) P.BoardCarry=false;
+    if (!P.Air && !P.Lock) P.BoardCarry=P.BlockCarry=false;
     if (P.HookCarryS>0 && (Phase!=EPlay::Shot || Owner!=I || !Scoop || !P.Lock ||
         P.Stun || P.Down || P.Broken || P.Air || P.Whiff || P.Pose!="Hook_Left" || !P.PoseTime))
         P.HookCarryS=0;
@@ -1030,7 +1037,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
             const float Fly=FMath::Clamp(P.Air+Dt-Windup(P),0.f,Dt);
             MoveBy(I,P.Stride.GetClampedToMaxSize(AirSpeed(P))*Fly,AirSpeed(P)*Fly);
         }
-        if (P.BoardCarry && Dt>0) P.Velocity=(P.P-P.Prev)/Dt;
+        if ((P.BoardCarry || P.BlockCarry) && Dt>0) P.Velocity=(P.P-P.Prev)/Dt;
         P.Air += Dt;
         if (P.Air >= AirTime(P))
         {
@@ -1075,7 +1082,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
             if (!P.HookCarryS) P.Velocity={};
             return;
         }
-        if (P.BoardCarry && !P.Stun && !P.Broken && !P.Whiff)
+        if ((P.BoardCarry || P.BlockCarry) && !P.Stun && !P.Broken && !P.Whiff)
         {
             P.Velocity=Motor(I,Previous,{},Dt,false);
             MoveBy(I,P.Velocity*Dt,P.Velocity.Size()*Dt);
@@ -1288,7 +1295,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
     }
     if (C.Jump)
     {
-        BeginJump(I,C.Move,Dt,false);
+        BeginJump(I,C.Move,Dt,false,Previous);
         // A rebounder can plant into a vertical jump but cannot erase the
         // approach. Keep room both for the flight and the braking step.
         const bool Board=(Phase==EPlay::Shot && !Rising()) || (Phase==EPlay::Loose && ReboundAvailable);

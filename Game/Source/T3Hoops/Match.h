@@ -319,7 +319,7 @@ struct FHooper
         RunIn={}; LayButton=-1; LayAim=LaySpan=LayElapsed=0; GroundRate=1;
         Post={};
         Throw={};
-        if (!Air) BoardCarry=false;
+        if (!Air) BoardCarry=BlockCarry=false;
         CatchJumper=false;
         MoveClip=NAME_None;
         CardHopActive=false;
@@ -355,6 +355,7 @@ struct FHooper
     float LayReleaseLift=0, LayFollowSpan=0;
     bool SpinFollow=false;
     bool NormalJump = false, BoostedBlock = false, JumpBlocked = false, BoardCarry = false;
+    bool BlockCarry=false;
     // Active until the authored landing, including the first frames of inbound.
     FName FinishClip;
     float FinishAge=0, FinishLift=0, FinishLand=0;
@@ -1316,7 +1317,12 @@ struct FMatch
     bool TryPoster(int Defender,bool HandContact=false);
     void Launch(int I, int Planned=INDEX_NONE, bool CuttingForLob=false);
     void Shoot();
-    void BeginJump(int I,V2 Direction,float Dt,bool Forced);
+    V2 BlockDrift(V2 Approach) const { return (Approach*.15).GetClampedToMaxSize(FMath::Min(1.f,T.JumpSpeed)); }
+    bool MomentumBlock(int I) const {
+        return HumanControlled(I) && !Ultimate && SeatRules[I].BlockPower<=0 &&
+            !Alley.Valid() && Runout[I].Kind==FRunout::None;
+    }
+    void BeginJump(int I,V2 Direction,float Dt,bool Forced,V2 Approach={});
     void AdvanceFinish(float Dt);
     void UltimateReaches(float Dt);
     void SeekFinish(int I,float Age);

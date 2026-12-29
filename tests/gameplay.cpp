@@ -445,6 +445,40 @@ bool BaselineRebound::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(BlockMomentum,"Core.BlockMomentum")
+bool BlockMomentum::RunTest(const FString&) {
+    for(int hz:{60,120}) for(int side:{0,1}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {
+        const FName six[]={"mina_takahashi","val_kovacs","ari","malik","kai","tala_dizon"};
+        const int i=side*3;
+        const float dt=1.f/hz;
+        FMatch m;
+        m.Start(side,119,six,180,false);
+        m.Live=3;
+        m.Gain(3-i);
+        m.Selected=i;
+        auto& p=m.A[i];
+        p.Cancel();p.P=p.Prev={};p.Velocity=v;
+        FCommands c;
+        c.Jump=true;c.Move=V2(-1,0);
+        m.Act(i,c,dt);
+        const V2 expected=(v*.15).GetClampedToMaxSize(1.);
+        TestTrue("Plant uses approach, independent of stick",p.NormalJump && p.Stride.Equals(expected,.0001));
+        for(int k=0;k<hz && p.Air;++k){
+            p.Prev=p.P;
+            m.Act(i,{},dt);
+        }
+        TestTrue("Bounded flight to landing",!p.Air && p.P.Equals(expected*m.T.Jump,2.1*dt));
+        for(int k=0;k<hz/5;++k){
+            const double speed=p.Velocity.Size();
+            p.Prev=p.P;
+            m.Act(i,{},dt);
+            TestTrue("No acceleration after landing",p.Velocity.Size()<=speed+.001);
+        }
+        TestTrue("Stop before recovery ends",p.Velocity.IsNearlyZero());
+    }
+    return true;
+}
+
 CORE_TEST(HookCarry,"Core.HookCarry")
 bool HookCarry::RunTest(const FString&) {
     enum Case { Run, Diagonal, Low, Standing, Post, Wall, NearRim, LateWall, Help };
