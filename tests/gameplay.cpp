@@ -448,6 +448,34 @@ bool BaselineRebound::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(RecoverySteering,"Core.RecoverySteering")
+bool RecoverySteering::RunTest(const FString&) {
+    const FName six[]={"val_kovacs","mina_takahashi","dani_reyes","camille_laurent","amara_okafor","soraia_vance"};
+    FMatch m;
+    m.Start(-1,6,six,300,false);
+    m.Gain(2);
+    m.SetBite(5,{0,1},false,false);
+    auto& p=m.A[5];
+    const auto* track=m.T.DefenderReads.Profiles.Find(p.Bite.Clip);
+    if (!track) return false;
+    const float dt=1.f/60;
+    const double speed=p.Bite.Speed;
+    const double rate=p.Bite.Rate;
+    auto straight=p;
+    int t=0;
+    while (!p.Bite.Clip.IsNone() && t<180) {
+        const auto before=p.Velocity;
+        m.BiteDelta(p,dt,t%2 ? V2(-1,0) : V2(1,0));
+        m.BiteDelta(straight,dt,{1,0});
+        TestTrue("No full-speed recovery reversal",(p.Velocity-before).Size()<speed*.5);
+        TestTrue("Steering preserves recovery timing",p.Bite.Clip==straight.Bite.Clip);
+        ++t;
+    }
+    TestTrue("Full recovery on schedule",p.Bite.Clip.IsNone() &&
+        FMath::Abs(t*dt*rate-track->RecoverEnd)<dt*rate+.0001 && straight.Velocity.Equals({speed,0},.001));
+    return true;
+}
+
 CORE_TEST(BlockMomentum,"Core.BlockMomentum")
 bool BlockMomentum::RunTest(const FString&) {
     for(int hz:{60}) for(int side:{0,1}) for(V2 v:{V2(0,0),V2(1,0),V2(-3,0),V2(0,-2),V2(3,4),V2(8,0)}) {

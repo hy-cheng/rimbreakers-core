@@ -250,7 +250,12 @@ V2 FMatch::BiteDelta(FHooper& P,float Dt,V2 Input) const
     const float Control=FMath::SmoothStep(D.RecoverStart,D.RecoverEnd,B.Age);
     P.Lock=BiteRecovery(P);
     P.Broken=P.Lock>0;
-    P.Velocity=Input.GetClampedToMaxSize(1)*B.Speed*Control;
+    // Contact can stop the defender or flip the recovery target each tick.
+    // Keep the authored wrong step, but rebuild steering no faster than the
+    // peak slope of the smoothstep above, including in projected poses.
+    const V2 Wanted=Input.GetClampedToMaxSize(1)*B.Speed*Control;
+    const double Push=1.5*B.Speed*Dt*B.Rate/FMath::Max(UE_SMALL_NUMBER,D.RecoverEnd-D.RecoverStart);
+    P.Velocity=Control>0 ? P.Velocity+(Wanted-P.Velocity).GetClampedToMaxSize(Push) : V2::ZeroVector;
     const V2 Delta=Right*Shift.X+B.Facing*Shift.Y+P.Velocity*FMath::Min(Dt,FMath::Max(0.f,(B.Age-D.RecoverStart)/B.Rate));
     if (B.Age+UE_SMALL_NUMBER>=D.RecoverEnd) B={};
     return Delta;
