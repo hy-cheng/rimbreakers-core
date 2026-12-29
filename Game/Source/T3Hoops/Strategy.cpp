@@ -1123,7 +1123,11 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
     const bool Press=FLatePress(M).Point>=0;
     const bool SetTrap=G.Containment.Handler==H && G.Containment.GapS==0 &&
         G.Containment.Age>=(Press ? T.Decision.PerceptionS : .60f);
-    if (!SetTrap)
+    // A post waits out a stunt. As soon as a second defender actually
+    // commits, read both safe outlets before trying to escape off the dribble.
+    const bool Posting=I==H && Ball.Post.Backing();
+    if (Posting && !SetTrap && !M.TrapPair(A,B)) return false;
+    if (!Posting && !SetTrap)
     {
         if (Near>1.25 || (!Closing(A) && !Closing(B)) || Gap(Ball.P,M.Rim(M.Team))<T.Defense.HelpInM) return false;
         if (!Press)
@@ -1161,7 +1165,7 @@ static bool BreakDouble(FMatch& G, const HoopsAI::FPlanRead& R)
     if (G.TipEscapeUntil>G.Live || R.P.JumpPassAge>=0) return false;
     // In the frontcourt a good handler can take the open shoulder before
     // throwing over the top. Do not override an open finish or a set shot.
-    if (SetTrap && Closed && G.BackcourtLeft<0 && M.SecureHandle(H)>=75 &&
+    if (!Posting && SetTrap && Closed && G.BackcourtLeft<0 && M.SecureHandle(H)>=75 &&
         !R.P.DeadDribble && Deadline(M)>2 && Gap(Ball.P,M.Rim(M.Team))>T.Defense.HelpInM)
     {
         const V2 Ahead=Unit(M.Rim(M.Team)-Ball.P);

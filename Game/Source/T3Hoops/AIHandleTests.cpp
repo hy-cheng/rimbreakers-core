@@ -190,3 +190,163 @@ bool FHandlePostSequenceTest::RunTest(const FString &)
     }
     return true;
 }
+
+CORE_TEST(FHandlePostCommitmentTest, "T3.Policy.Handle.PostCommitment")
+bool FHandlePostCommitmentTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    using SigMoves::EFamily;
+    for (int Side : {0,1})
+    for (bool Power : {true,false})
+    {
+        FMatch M;
+        HandleCourt(M,Side,3.8f);
+        const int I=M.Owner;
+        auto &P=M.A[I];
+        const int J=P.Mark;
+        auto &N=M.Plans[I];
+        const V2 In=Unit(M.Rim(Side));
+        P.Face=-In;
+        P.Post.Active=P.Post.Armed=true;
+        N.PostStarted=M.Live;
+        M.Data[I].Power=Power ? 57 : 42;
+        M.Data[I].Finish=Power ? 91 : 39;
+        M.Data[J].Power=Power ? 42 : 39;
+        const float Dt=1.f/M.T.Verification.SimulationHz;
+        // The planted hips move on the loaded part of each beat. Each
+        // recovery is stationary. Three bumps have not yet reached the hook.
+        bool Held=true;
+        for (int Tick=1; Tick<=126; ++Tick)
+        {
+            M.Live+=Dt;
+            P.Post.Age+=Dt;
+            M.Clock-=Dt;
+            P.P+=In*(Dt*2.*P.Post.Impact());
+            const bool Contact=Tick>=20;
+            P.Post.Contact=Contact ? J : INDEX_NONE;
+            M.A[J].P=P.P+In*(Contact ? .8 : 1.2);
+            M.Ball=P.P;
+            if (Tick%3) continue;
+            M.Decide(I,M,3*Dt);
+            if (Tick==18) TestTrue(TEXT("The approach alone earns no extra bump"),N.PostGainAt<0);
+            Held &= N.HoldPost && N.Edge.Post && !N.Edge.Shoot && !N.Edge.Pass;
+        }
+        TestTrue(TEXT("Keep gaining against one defender beyond three beats"),Held);
+        const auto Hold=N;
+        M.Clock=M.T.Shot.BestLookByS;
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("The late clock still permits an earned bump"),N.HoldPost && N.Edge.Post);
+        M.Clock=M.T.Shot.DesperationBelowS;
+        TestFalse(TEXT("Leave time for the last shot"), PlayInterior(FPlanRead(M,I),N));
+        M.Clock=7;
+        N=Hold;
+        // Back-and-forth contact at the same depth cannot renew the hold.
+        for (int Tick=1; Tick<=60; ++Tick)
+        {
+            M.Live+=Dt;
+            P.Post.Age+=Dt;
+            P.P+=In*(Tick%2 ? .02 : -.02);
+            M.A[J].P=P.P+In*.8;
+            if (Tick%3) continue;
+            N.Edge={};
+            N.HoldPost=false;
+            PlayInterior(FPlanRead(M,I),N);
+            if (!N.HoldPost) break;
+        }
+        TestFalse(TEXT("A stopped post returns to the regular exit reads"),N.HoldPost);
+        N=Hold;
+        P.P=M.Rim(Side)-In*(M.PostRules.HookM-.05f);
+        M.A[J].P=P.P+In*.8;
+        M.Ball=P.P;
+        M.Decide(I,M,3*Dt);
+        if (!Power)
+        {
+            TestTrue(TEXT("Do not force a contested hook at maximum range"),N.HoldPost && !N.Edge.Shoot);
+            P.P=M.Rim(Side)-In*(M.T.Under-.05f);
+            M.A[J].P=P.P+In*.8;
+            M.Ball=P.P;
+            M.Decide(I,M,3*Dt);
+            TestTrue(TEXT("Still have a close move after earning deep position"),
+                N.Edge.Post && !N.HoldPost && !N.Edge.Pass && N.Edge.ContextFamily!=EFamily::None);
+            continue;
+        }
+        TestTrue(TEXT("Punish the mismatch on the next decision"),
+            N.Edge.Post && N.Edge.Shoot && N.Edge.ContextFamily==EFamily::PowerLay);
+        M.Act(I,M.Steer(I,Dt),Dt);
+        TestTrue(TEXT("The existing post motor accepts the shot"),P.Post.Hook && P.Committed);
+    }
+    return true;
+}
+
+CORE_TEST(FHandlePostHelpTest, "T3.Policy.Handle.PostHelp")
+bool FHandlePostHelpTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Side : {0,1})
+    {
+        FMatch M;
+        HandleCourt(M,Side,3.f);
+        const int I=M.Owner, J=M.A[I].Mark;
+        const V2 In=Unit(M.Rim(Side)), Wing=Across(In);
+        auto &P=M.A[I];
+        auto &N=M.Plans[I];
+        const float Dt=1.f/M.T.Verification.SimulationHz;
+        P.Face=-In;
+        P.Post.Active=P.Post.Armed=true;
+        P.Post.Age=1;
+        P.Caught=2;
+        N.PostStarted=N.SealedAt=M.Live-1;
+        N.PostDepthM=3;
+        N.PostGainAt=M.Live-.10f;
+        M.A[J].P=P.P+In*.85;
+        M.Data[I].Power=90;
+        M.Data[I].Finish=90;
+        M.Data[I].Hidden.Vision=90;
+        M.Passer=-1;
+        auto &Shooter=M.A[I+1];
+        Shooter.Lock=0;
+        Shooter.P=P.P-In*4.2;
+        M.Data[I+1].Range=95;
+        auto &Helper=M.A[J+1];
+        Helper.P=P.P+Wing*2.;
+        Helper.Face=-Wing;
+        Helper.Velocity=-Wing*4.;
+        TestFalse(TEXT("A stunt has not committed two defenders"),M.TrapPair(J,J+1));
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("Keep the seal through a feint"),N.HoldPost && N.Edge.Post && !N.Edge.Pass);
+        // Once the helper actually steps in, play the safe kick-out on this read.
+        Helper.P=P.P+Wing*1.2;
+        Helper.Velocity={};
+        TestTrue(TEXT("The second defender is now guarding the ball"),M.TrapPair(J,J+1));
+        Shooter.P-=Wing*2.;
+        const auto Denied=FPlanRead(M,I).DeliveryTo(I+1);
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("A covered passing angle still vetoes the throw"),!Denied.ExchangeLane && !N.Edge.Pass);
+        Shooter.P=P.P-In*4.2;
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("Feed the open shooter without waiting for a trap timer"),
+            N.Edge.Pass && N.Edge.PassTarget==I+1 && !N.HoldPost && !N.Edge.Post);
+        Helper.P=P.P+Wing*5.;
+        Shooter.Lock=10;
+        for (double Sign:{-1.,1.})
+        {
+            N.PostDepthM=N.PostGainAt=-1;
+            M.A[J].P=P.P+In*.4+Wing*(Sign*1.1);
+            M.Decide(I,M,3*Dt);
+            TestTrue(TEXT("Take an overplayed shoulder even on the first bump"),
+                N.Edge.ContextFamily==SigMoves::EFamily::DropStep && N.Edge.Post && (N.Edge.Move|Wing)*Sign<0);
+            FMatch Turn=M;
+            Turn.Act(I,Turn.Steer(I,Dt),Dt);
+            TestTrue(TEXT("The motor steps toward the open side"),
+                Turn.A[I].Post.Drop && (Turn.A[I].Stride|Wing)*Sign<0);
+            N.PostDepthM=3;
+            N.PostGainAt=M.Live-.10f;
+            Helper.P=P.P+In*.9-Wing*(Sign*.85);
+            Helper.Face=In;
+            M.Decide(I,M,3*Dt);
+            TestTrue(TEXT("Stay on the block if the turn runs into help"),N.HoldPost && N.Edge.Move.IsNearlyZero());
+            Helper.P=P.P+Wing*5.;
+        }
+    }
+    return true;
+}
