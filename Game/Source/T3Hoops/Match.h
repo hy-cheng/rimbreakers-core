@@ -168,6 +168,7 @@ struct FHooper
     int8 DoubleSide=0;   // A buffered flick back (side of the attack line) for the double crossover.
     // Contested layup take, latched at StartLay from ShotOpenness::Read (A21 presentation). One byte.
     ContestedLayup::ETake LayContest=ContestedLayup::ETake::Base;
+    int8 GatherDefender=-1; // The body that stopped this dunk run-up, through layup release only.
     // Dribble read (DribbleRead.h): a defender's last stick and turbo, and an AI defender's
     // plan for the handler's current move (keyed by its LastCross).
     V2 ReadMove{};
@@ -313,6 +314,7 @@ struct FHooper
         SigMove={}; SigId=NAME_None; SigBuffered=false;
         CrossShot={}; ShotStick={}; DirectionLocked=false;
         StickCross=DoubleSide=0;
+        GatherDefender=-1;
         DrivingCross=false;
         CrossEntryMps={};
         RetreatHeld=false;

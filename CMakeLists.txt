@@ -59,7 +59,7 @@ if(BUILD_SIMULATION)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
         foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIScreens AIUltimateSpot
-                               SetPlay HeavyLegs RimAttack DriveRace AIInitiator TrioUltimates PolicySetup)
+                               SetPlay HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -94,6 +94,7 @@ if(BUILD_SIMULATION)
             T3.Policy.Three.OpenBackcut T3.Policy.Three.BackcutDelivery
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference
+            T3.Rules.ShotOpenness T3.Rules.ShoulderContest T3.Rules.RimAttack.GatherContact
             T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
             T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
             T3.Policy.Transition.ShowForRecovery T3.Policy.Three.Initiator

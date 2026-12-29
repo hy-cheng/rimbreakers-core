@@ -1,5 +1,6 @@
 #include "ShotOpenness.h"
 #include "GameDifficulty.h"
+#include "RimProtection.h"
 
 namespace ShotOpenness
 {
@@ -37,11 +38,26 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     if (Q.Down > 0 || M.OffCourt(Defender)) return 0;
     const FVector2D To = At - Q.P;
     const double Gap = To.Size();
-    if (Gap > .01 && (Q.Face | To.GetSafeNormal()) < FacingCos) return 0;
+    const double Dot = Gap > .01 ? (Q.Face | To.GetSafeNormal()) : 1.;
     const bool Hand = Q.Palm > 0;
-    if (HandUp) *HandUp = Hand;
+    const bool Active = M.TeamSize==3 && !Q.Stun && !Q.Broken &&
+        (Q.Air ? M.OrdinaryBlock(Q) && M.BlockActive(Q) : Hand);
+    if (Dot <= 0 || (!Active && Dot < FacingCos)) return 0;
     const bool Paint=Finish==EFinish::Lay || Finish==EFinish::Power || Finish==EFinish::Putback ||
         FVector2D::Distance(At,M.Rim(M.TeamOf(Shooter)))<=M.T.Close;
+    float Angle=1, Extra=0;
+    if (Active)
+    {
+        // A shooter can cross a jumping defender's shoulder in a few ticks.
+        // Taper the pressure rather than losing all of it at 60 degrees.
+        const auto Profile=RimProtection::Challenge(M,Defender);
+        const float Scale=Paint ? 1.f : .5f;
+        const float Weight=Profile.Shoulder*Scale;
+        Angle=FMath::SmoothStep(.14f*(1-Weight),FacingCos-.21f*Weight,float(Dot));
+        if (Angle<=0) return 0;
+        Extra=Profile.ReachM*Scale;
+    }
+    if (HandUp) *HandUp = Hand;
     float Reach = (Hand ? HandUpM : 0.f)+M.Data[Defender].ContestBonus(Paint), Cap = 1;
     if (Q.Palm > 0 && !Q.Air && Q.Plant >= M.T.PlantTime && M.Data[Defender].MoveRadiusM > M.T.HandRange)
     {
@@ -51,9 +67,12 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     // Vertical term. G3's FMatch::ContestShortfall owns the frame credit; it applies here only.
     const double Shortfall = M.ContestShortfall(Defender, VerticalShortfall(M, Shooter, Defender, Finish));
     const double Near = FMath::Sqrt(Gap * Gap + Shortfall * Shortfall);
-    float C = FMath::Clamp(float((ZeroM + Reach - Near) / (ZeroM - FullM)), 0.f, 1.f);
+    // Extend the strong part of the contest without reaching past the wide-open line.
+    const float Extension=FMath::Clamp(WideOpenM-(ZeroM+Reach),0.f,Extra);
+    const float FadeM=ZeroM-FullM+Extension-Extra;
+    float C=FMath::Clamp(float((ZeroM+Reach+Extension-Near)/FadeM),0.f,1.f);
     if (C > 0 && Gap > .01 && (Q.Velocity | To.GetSafeNormal()) >= ClosingMps) C += ClosingAdd;
-    return FMath::Min(C * (Cap > 1 ? Cap : 1.f), Cap);
+    return Angle * FMath::Min(C * (Cap > 1 ? Cap : 1.f), Cap);
 }
 
 static void SetBand(FRead& R)
@@ -71,13 +90,21 @@ FRead Read(const FMatch& M, int Shooter, FVector2D At, EFinish Finish)
         if (FVector2D::Distance(M.A[J].P, At) <= WideOpenM) R.WideOpen = false;
         bool Hand = false;
         float C = Contest(M, Shooter, J, At, Finish, &Hand);
-        if (C <= 0) continue;
+        const bool Contact=Finish==EFinish::Lay && M.A[Shooter].Lay && M.A[Shooter].GatherDefender==J;
+        if (C<=0 && !Contact) continue;
         const FEarned Space = Earned(M, J);
         if (Space.Scale < 1)
         {
             C *= Space.Scale;
             R.Earned = true;
             R.EarnedSource = Space.Source;
+        }
+        if (Contact)
+        {
+            // The shot was already disrupted on the ground. Credit the
+            // stronger of that contact and the live challenge, never both.
+            C=FMath::Max(C,.8f+.2f*RimProtection::Challenge(M,J).Shoulder);
+            R.WideOpen=false;
         }
         R.Contesters += C >= .5f ? 1 : 0;
         if (C > R.Top)

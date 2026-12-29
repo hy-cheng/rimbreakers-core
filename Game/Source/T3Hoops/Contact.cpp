@@ -231,9 +231,12 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
         if (SeatRules[I].PostShoveChance>0 && Len>Near) TryPostShove(I,Hit,Dir);
         return true;
     }
-    // Only a committed power drive displaces a square defender.
+    // During a grounded dunk gather, Hold makes this a non-dribble. Sending
+    // it through the power-move branch would automatically stun the helper.
+    const bool DunkGather=Carrier && TeamSize==3 && !Ultimate && !P.Post.Drop && P.Hold>0 &&
+        (P.Finish==EFinish::Power || P.Finish==EFinish::Auto);
     const auto& Touch=P.Bowl.Touch;
-    if (Carrier && Attack && TeamOf(Hit)!=Team && Closing>=BowlRules.MinClosingMps &&
+    if (Carrier && !DunkGather && Attack && TeamOf(Hit)!=Team && Closing>=BowlRules.MinClosingMps &&
         !(Touch.JoltLeft>0 && Touch.JammedBy==Hit) &&
         !(P.Post.Hook && P.ScoreStyle==EScoreStyle::RunningHook) &&
         !Q.Stun && !Q.Down && !Q.Landing && !Q.Broken && ResolveDrive(I,Hit,Dir,Closing))
@@ -308,6 +311,27 @@ bool FMatch::Sweep(int I, V2 Delta, float Dt, bool Probe)
         }
     }
     MoveBy(I,Dir*Near+Slide,Len);
+    if (DunkGather && Dt>0 && TeamOf(Hit)!=Team)
+    {
+        // A glancing hit can slide by. A body that takes away the run-up
+        // forces a layup. Never restore the pre-impact sprint on the next tick.
+        const V2 In=(Rim(Team)-Start).GetSafeNormal();
+        const V2 Incoming=Delta/Dt;
+        const double Entry=Incoming|In;
+        // Use velocity after impact, independent of how late in the tick
+        // the bodies met. Keep the tangent and follow a retreating guard.
+        const double Limit=FMath::Min(0.,Q.Velocity|N);
+        P.RunIn=Incoming+N*FMath::Max(0.,Limit-(Incoming|N));
+        const double Kept=P.RunIn|In;
+        const bool Disrupted=Entry>=T.DriveSpeed && (Kept<T.DriveSpeed || Entry-Kept>=T.DriveSpeed);
+        if (!SeatRules[I].ShotMode && !P.Committed && Disrupted && ((Q.P-Impact)|In)>0 &&
+            Q.Free() && !Q.Stun && !Q.Broken && !Q.Landing &&
+            ShotOpenness::Contest(*this,I,Hit,Impact,EFinish::Lay)>=.5f)
+        {
+            P.Finish=EFinish::Lay;
+            P.GatherDefender=Hit;
+        }
+    }
     if (Carrier && TeamOf(Hit)!=Team) ProtectContact(I,Hit,Dir);
     return true;
 }

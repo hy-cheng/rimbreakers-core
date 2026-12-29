@@ -1152,7 +1152,7 @@ void FMatch::Shoot()
     const auto* StepShot=!Scoop && P.Finish==EFinish::StepBack ?
         T.StepBacks.Find(P.MoveClip) : nullptr;
     Economy.Blocker=-1;
-    Economy.Challenger=BestContest(Owner,Origin,!Scoop && !Fading);
+    Economy.Challenger=Scoop && P.GatherDefender>=0 ? P.GatherDefender : BestContest(Owner,Origin,!Scoop && !Fading);
     Contested=Economy.Challenger>=0;
     const auto Kind=Scoop ? EFinish::Lay : Fading ? EFinish::Fade : StepShot ? EFinish::StepBack : EFinish::Jumper;
     // One openness read for the roll, the meter windows and OnRelease, taken before any state clears.

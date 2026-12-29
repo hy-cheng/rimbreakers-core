@@ -17,6 +17,21 @@ namespace RimProtection
         return FMath::Clamp((Rating-30.)/60.,0.,1.);
     }
 
+    // Lateral pressure from a real challenge. This never enlarges the
+    // collision body or the blocking hand.
+    struct FContest
+    {
+        float ReachM, Shoulder;
+    };
+
+    inline FContest Challenge(const FMatch& M,int J)
+    {
+        const float Size=.5f*(1+CourtHeight::Tier(M.Data[J].CourtInches()));
+        const float Skill=float(Technique(M,J));
+        const float Frame=Size*(.25f+.75f*Skill);
+        return {.24f*Frame,.25f*Skill+.75f*Frame};
+    }
+
     // Maximum correction from the unassisted ball path to the reaching palm.
     // Even matchups keep a contest. Each tier up makes the release harder
     // to reach. A taller defender still has to read and time the play.

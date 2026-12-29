@@ -7,6 +7,7 @@
 #include "DribbleRead.h"
 #include "AITravel.h"
 #include "ShotOpenness.h"
+#include "RimProtection.h"
 #include "CourtReport.h"
 #include "StealSkills.h"
 #include <algorithm>
@@ -218,8 +219,7 @@ void FMatch::PumpFake(int I,bool FromCatch)
     Event(TEXT("PUMP FAKE"),I);
 }
 
-// Only a planted defender between the gather and the hoop can take
-// away the dunk. A second defender does not buy a second roll.
+// One wall read before takeoff. A second defender does not buy another roll.
 static float PaintWallChance(const FMatch& M,int I)
 {
     const auto& H=M.A[I];
@@ -232,16 +232,23 @@ static float PaintWallChance(const FMatch& M,int I)
     for (int J:M.Opponents(I))
     {
         const auto& D=M.A[J];
-        if (D.Plant<M.T.PlantTime || !D.Free() || D.Stun || D.Broken || D.Velocity.Size()>M.T.PlantSpeed) continue;
+        if (!D.Free() || D.Stun || D.Broken) continue;
         const V2 Gap=D.P-H.P;
         const double Along=Gap|In;
         const float Offset=FMath::Abs(float(Gap^In));
-        if (Along<=0 || Along>Range || Offset>=M.T.Body || (D.Face|-In)<.8) continue;
-        const float Pressure=ShotOpenness::Contest(M,I,J,H.P,EFinish::Lay);
-        if (Pressure<.65f) continue;
+        if (Along<=0 || Along>Range) continue;
+        const bool Set=D.Plant>=M.T.PlantTime && D.Velocity.Size()<=M.T.PlantSpeed && (D.Face|-In)>=.8;
+        // A rotating helper with a hand up must actually meet the takeoff lane.
+        const float Extra=RimProtection::Challenge(M,J).ReachM;
+        const bool Meeting=M.TeamSize==3 && !M.Ultimate && D.Palm>0 && Gap.Size()<=M.T.Gap+Extra;
+        const float Width=M.T.Body+(Meeting ? Extra : 0.f);
+        if ((!Set && !Meeting) || Offset>=Width) continue;
+        float Pressure=ShotOpenness::Contest(M,I,J,H.P,EFinish::Lay);
+        if (Meeting) Pressure*=ShotOpenness::Earned(M,J).Scale;
+        if (Pressure<=0 || (!Meeting && Pressure<.65f)) continue;
         const int Edge=M.Data[J].Block+M.Data[J].Power-M.Data[I].Finish-M.Data[I].Power;
         const float Fuel=(D.Fuel-H.Fuel)/M.T.MaxTurbo;
-        const float Square=1.f-FMath::Square(Offset/M.T.Body);
+        const float Square=1.f-FMath::Square(Offset/Width);
         // At even ratings and fuel a square wall turns about 45% of
         // standing attempts into lays. Keep a chance to beat any wall.
         const float Chance=FMath::Clamp(.45f+.004f*Edge+.18f*Fuel-.22f*Momentum,.08f,.80f);
