@@ -179,6 +179,10 @@ float PlainStripChance(const FMatch& M,int H,int D)
     if (H<0 || D<0) return 0;
     const V2 Origin=M.A[H].P;
     const float Side=FMath::Clamp(float((M.Ball-Origin).GetSafeNormal()|(M.A[D].P-Origin).GetSafeNormal()),0.f,1.f);
+    // Manual timing has already cleared the bounce, facing and pocket tests.
+    // Keep rating differences even when the handler wins the matchup.
+    if (M.HumanControlled(D))
+        return FMath::Clamp(.32f+.0035f*(M.StealRating(D)-M.SecureHandle(H))+.12f*Side,.09f,.55f);
     const float Base=FMath::Clamp(R.PlainStripBase+R.PlainStripSlope*(M.StealRating(D)-M.SecureHandle(H)),R.PlainStripMin,R.PlainStripMax);
     return .017f*Base+.16f*Side;
 }

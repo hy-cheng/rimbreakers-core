@@ -80,6 +80,34 @@ bool FFrameModsHandleTest::RunTest(const FString&)
         TestTrue(TEXT("Reaching on the exposed side earns a bonus"),FMath::IsNearlyEqual(DribbleRead::PlainStripChance(G,0,J),.67f,.001f));
     }
     {
+        FMatch G=M;
+        Setup(G,false,.8,Early);
+        G.Selected=J;
+        G.Human=G.TeamOf(J);
+        G.Data[J].Steal=55;
+        G.Data[0].Handle=55;
+        G.Ball=G.A[0].P;
+        const float Even=DribbleRead::PlainStripChance(G,0,J);
+        G.Data[J].Steal=90;
+        const float Strong=DribbleRead::PlainStripChance(G,0,J);
+        G.Data[0].Handle=90;
+        TestTrue(TEXT("Manual reach rewards hands and respects handle"),
+            Strong>Even && DribbleRead::PlainStripChance(G,0,J)<Strong);
+        G.Data[0].Handle=40;
+        G.Z=.35f;
+        G.A[J].Victim=0;
+        int Wins=0;
+        for (int Seed=1;Seed<=100;++Seed)
+        {
+            FMatch Trial=G;
+            Trial.ReadRolls.Initialize(Seed);
+            Trial.Steal(J);
+            if (Trial.Owner==J && Trial.BoxScore[J].Steals==1) ++Wins;
+            TestTrue(TEXT("Manual low pocket is secured or defended"),Trial.Phase==EPlay::Carry);
+        }
+        TestTrue(TEXT("Even a specialist can miss a clean pocket"),Wins>0 && Wins<100);
+    }
+    {
         // One roll per bounce: the second poke in the same bounce is an ordinary miss.
         FMatch G=M;
         Setup(G,true,.8,Early);

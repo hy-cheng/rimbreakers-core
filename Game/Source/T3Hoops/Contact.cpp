@@ -525,13 +525,16 @@ void FMatch::Steal(int I)
     const bool Held=Handle && ReadRolls.FRand()>=DribbleRead::StripChance(*this,Owner,I);
     DribbleRead::TraceContact(*this,I,Ok);
     // One roll per exposed bounce. Reward reaching on the ball side.
-    bool Strip=true, Guarded=false;
+    bool Strip=true, Guarded=false, CleanRead=false;
     if (Ok && Phase==EPlay::Carry && !Q.CrossAge && !Q.Lay && DribbleRead::PlainOpen(*this,Owner,0))
     {
         const float Bounce=DribbleRead::BounceAt(*this,Owner);
         const float Pct=DribbleRead::PlainStripChance(*this,Owner,I);
         const bool Fresh=FMath::Abs(Bounce-Q.PlainRolledAt)>.05f;
         Strip=Fresh && ReadRolls.FRand()<Pct;
+        // A timed hand inside the pocket can take the ball off the bounce.
+        // A fingertip reach still dislodges a low ball.
+        CleanRead=Strip && HumanControlled(I) && V2::Distance(P.P,Ball)<=1.;
         Guarded=Fresh && !Strip;
         Q.PlainRolledAt=Bounce;
         if (Harness) COURT_REPORT(TEXT("PLAIN POKE actor=%d defender=%d live=%.3f pct=%.1f strip=%d"),Owner,I,Live,100*Pct,int(Strip));
@@ -555,7 +558,7 @@ void FMatch::Steal(int I)
         P.PoseTime = T.Recovery;
         // A poke at a low moving dribble knocks it away. Clean catches,
         // scripted counters still take possession directly.
-        if (Phase==EPlay::Carry && (Dribbling || Handle) && Z<.55f)
+        if (!CleanRead && Phase==EPlay::Carry && (Dribbling || Handle) && Z<.55f)
         {
             PokeLoose(I);
             return;
