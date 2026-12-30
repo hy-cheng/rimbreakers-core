@@ -51,9 +51,11 @@ class RosterTests(unittest.TestCase):
         styles = {p["Id"]: p["Style"] for p in load("players.json")}
         for name, style in styles.items():
             with self.subTest(player=name):
-                self.assertEqual(set(style) - set(enums) - {"Dunk"}, numbers)
-                dunk = style.get("Dunk", 100)
-                self.assertTrue(type(dunk) is int and 0 <= dunk <= 100)
+                optional = {"Dunk": 100, "OffensiveEffort": 70, "DefensiveEffort": 70}
+                self.assertEqual(set(style) - set(enums) - set(optional), numbers)
+                for key, default in optional.items():
+                    rating = style.get(key, default)
+                    self.assertTrue(type(rating) is int and 0 <= rating <= 100, key)
                 self.assertTrue(all(style[k] > 0 for k in numbers))
                 self.assertTrue({"Spot", "Defense"} <= set(style))
                 for key in enums.keys() & style.keys():

@@ -9,6 +9,14 @@
 
 The [3v3 offense audit](offense-audit.md) follows a choice from the delayed court view to the move the match accepts. It includes replay cases for investigating conflicting rules before changing player size or scoring.
 
+## AI Turbo effort
+
+Each athlete has independent `Style.OffensiveEffort` and `Style.DefensiveEffort` ratings from 0 to 100. Omitted values default to 70. The host can set `TurboFocus[side]` to `ETurboFocus::Offense` or `ETurboFocus::Defense` after starting a game. Both teams start balanced.
+
+At 70, routine AI running can spend two thirds of a full tank on either end when balanced. A focused team can spend the whole tank on its chosen end and only the top third on the other end. The allowance scales with effort divided by 70, capped at full capacity or one third on the non-priority end. Zero effort saves routine sprint fuel. An on-ball defender, shot closeout or emergency rim rotation can still sprint, as can an accepted receiver or a player attacking a scoring opportunity.
+
+[AI Turbo](../Game/Source/T3Hoops/AITurbo.h) checks the full one-second start cost including First Step, then checks each extra stride. A possession change does not refill the tank or cancel an accepted burst. Manual controls, moves, stamina and regeneration keep their own rules.
+
 ## Integration boundary
 
 Core plays without gimmicks, Ultimates, skills or passives, and its rules name no players. Products add those through [match plugins](plugins.md). The [example roster](../examples/roster/roster.h) is the one Core tests with.

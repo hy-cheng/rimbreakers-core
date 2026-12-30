@@ -3,6 +3,7 @@
 #include "SpinPickup.h"
 #include "HeightGroups.h"
 #include "FirstStep.h"
+#include "AITurbo.h"
 #include "LooseRace.h"
 #include "AICourt.h"
 #include "PassBoundary.h"
@@ -2512,7 +2513,7 @@ void ResolveTraffic(FMatch& M,const V2* Start,float Dt,int Stopper,int Victim)
 }
 }
 
-void FMatch::CommitSprint(int I,FCommands& C,float Dt)
+void FMatch::CommitSprint(int I,FCommands& C,float Dt,int BallDefender)
 {
     auto& P=A[I];
     auto& Age=P.SprintCommit;
@@ -2522,7 +2523,7 @@ void FMatch::CommitSprint(int I,FCommands& C,float Dt)
     constexpr int Units=6000, Minimum=Units, Cooldown=Units/2;
     const int Step=FMath::RoundToInt(Dt*Units);
     const bool Interrupted=!CanSprint(I) || P.Stun || P.Down ||
-        P.Air || P.Sealed || P.Stance || P.Hold || P.Lay || P.Throw.Left ||
+        P.Air || P.Sealed || P.Hold || P.Lay || P.Throw.Left ||
         C.Move.IsNearlyZero() || C.Stance || C.Jump || C.Reach || C.Post || C.Pick ||
         C.Pass || C.Shoot || C.Release || C.Ultimate || C.Spin || !C.Flick.IsNearlyZero();
     // Ending the run starts cooldown, but the final step can still pay
@@ -2531,6 +2532,16 @@ void FMatch::CommitSprint(int I,FCommands& C,float Dt)
     const bool PaidEdge=Age>0 && C.Turbo && I==Owner &&
         ((!C.Flick.IsNearlyZero() && CanBlowBy(I)) ||
          (C.Shoot && Phase==EPlay::Carry && P.Free() && (CanPowerDunk(I,C) || AttackingRim(I,C))));
+    // All steering paths (including forced recoveries) meet here. Price
+    // the whole minimum before a new burst, then only the next stride.
+    // An accepted sprint finishes its minimum even across an assignment change.
+    if (!Interrupted && C.Turbo && (Age==0 || Age>=Minimum) &&
+        !HoopsAI::Turbo::CanFund(*this,I,Age ? Dt : float(Minimum)/Units,Age==0,BallDefender))
+    {
+        C.Turbo=false;
+        // Steering normalized the requested velocity by the sprint cap.
+        C.Move=(C.Move*(Speed(I,true)/Speed(I))).GetClampedToMaxSize(1);
+    }
     if (Age>0 && (Interrupted || (Age>=Minimum && !C.Turbo))) Age=-Cooldown;
     if (Age<0)
     {
@@ -2855,7 +2866,8 @@ void FMatch::Step(float Delta, FCommands Input)
             FCommands C=LocalTeams && !Cpu[J] ? Script[J] : J==Selected ? Input : Steer(J,Dt);
             if (Phase==EPlay::Dunk && TeamOf(J)!=Team && !HumanControlled(J))
             {
-                CommitSprint(J,C,Dt);
+                // ProtectDunk selects the chaser without a new ObserveCourt.
+                CommitSprint(J,C,Dt,J);
                 Q.Sprinting=false;
                 if (C.Turbo && Q.Free() && !C.Jump && !C.Palm && !C.Move.IsNearlyZero())
                 {
@@ -2999,7 +3011,7 @@ void FMatch::Step(float Delta, FCommands Input)
                 Cmd[I].Release=InputEdge.Release;
             }
         }
-        CommitSprint(I,Cmd[I],Dt);
+        CommitSprint(I,Cmd[I],Dt,Press.Point);
         // The dribble read judges every defender by the stick and turbo it was given, before
         // lockdown or stickiness assists the movement (DribbleRead.h).
         P.ReadMove=Cmd[I].Move;

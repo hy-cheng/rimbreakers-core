@@ -1,4 +1,5 @@
 #include "TrioPlay.h"
+#include "AITurbo.h"
 #include "PassBoundary.h"
 #include "LatePress.h"
 #include "AICourt.h"
@@ -177,8 +178,9 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     const V2 In=(Rim(Team)-Catch).GetSafeNormal();
     const bool Press=InboundRead.Press;
     const bool Deny=Press && BeforeRelease && IsPlayer(InboundRead.PressSpare) && FLatePress::Urgent(*this);
-    const bool Leak=Press || (Team ? -Catch.X : Catch.X)>=-DefenseRules.EngageM ||
+    const bool Danger=(Team ? -Catch.X : Catch.X)>=-DefenseRules.EngageM ||
         (Manual && (A[PassReceiver].Velocity|In)>T.DriveSpeed);
+    const bool Leak=Press || Danger;
     if (Leak && !IsPlayer(InboundRead.OutletGuard))
         for (int J:Opponents(PassReceiver))
             if (A[J].Mark==PassReceiver) InboundRead.OutletGuard=J;
@@ -275,10 +277,12 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         // No live dribble or chase passive during a reset. Charge the
         // normal sprint cost only while the CPU has ground left to cover.
         const bool Burst=Steer && Input.Turbo && To.Size()>T.InputMin && CanSprint(I);
+        const bool Chase=Track && (!BeforeRelease || Danger);
         const bool Burn = Burst || ((Retreat || Pressing || Track) && TeamOf(I) != Team && (LocalTeams ? Cpu[I] : I != Selected) &&
             CanSprint(I) && To.Size() > T.Defense.RecoveredM &&
-            (P.Hot || Time<=T.Possession ||
-             P.Fuel>=TurboCapacity(I)*.20f + T.SprintCost*(P.Sprinting ? Dt : .25f)));
+            (P.Hot || (Chase && Time<=T.Possession) ||
+             P.Fuel>=FMath::Max(TurboCapacity(I)*.20f,Chase ? 0.f : HoopsAI::Turbo::Reserve(*this,I)) +
+                 T.SprintCost*(P.Sprinting ? Dt : .25f)));
         const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Watch-P.P;
         // Start opening to the receiver while braking into pickup range.
         // The pickup itself can be shorter than a turn at this player's rate.

@@ -749,6 +749,7 @@ static bool MeetDrive(FMatch& G, const FPlanRead& R)
     const double Sign=((P.P-H.P)|Side)<0 ? -1. : 1.;
     auto& N=G.Plans[I];
     N.Target=M.Bound(Front+Side*(Sign*M.T.Gap*.65));
+    N.ContestRun=true;
     N.Stance=Gap(P.P,N.Target)<=M.T.Defense.RecoveredM;
     N.Run=N.Urgent=!N.Stance;
     N.Palm=true;
@@ -907,6 +908,7 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
         const V2 From = M.Phase == EPlay::Carry ? M.A[M.Owner].P : M.Origin;
         N.Target = R.Hoop + Unit(From - R.Hoop) * (M.PosterReachM * .5) -
                    M.AngleDirection(M.Owner) * M.T.Defense.CloseoutGapM;
+        N.ContestRun=true;
         N.Palm = true;
         N.Stance = Gap(R.P.P, N.Target) <= M.T.Defense.RecoveredM;
         N.Run = !N.Stance;
@@ -1198,6 +1200,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         const V2 ToRim = R.Hoop - H.P;
         const double Reach = GatherGap(M,M.Owner,H.P);
         N.Target = H.P + ToRim.GetClampedToMaxSize(Reach);
+        N.ContestRun=true;
         N.Palm = true;
         N.Stance = Gap(P.P, N.Target) <= B.RecoveredM;
         N.Run = !N.Stance;
@@ -1258,6 +1261,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         (OnBall || M.Data[Mark].ArcShot()<B.ShooterRange || Gap(H.P,P.P)<2.2) && CanChallenge(M,I))
     {
         N.Target=R.Hoop-Dir*FMath::Clamp(Range-.85,.4,1.65);
+        N.ContestRun=true;
         N.Run=N.Urgent=true;
         N.Palm=true;
         return;

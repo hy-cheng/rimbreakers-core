@@ -1647,7 +1647,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     N.Target = P.P;
     N.PressureAssist = false;
     N.GuardDepthM = N.PullUpRisk = 0;
-    N.ChaseShot = false;
+    N.ChaseShot = N.ContestRun = false;
     N.Urgent = N.Palm = N.Stance = N.Run = false;
     int Slot = 0;
     for (int J : RivalOrder(I))

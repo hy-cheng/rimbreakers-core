@@ -71,7 +71,7 @@ struct FIntent
     // On-ball read from the last perceived dribble. Zero depth leaves
     // transition, help and scripted closeouts in charge of the approach.
     float GuardDepthM = 0, PullUpRisk = 0;
-    bool ChaseShot = false, PlantJumper = false;
+    bool ChaseShot = false, ContestRun = false, PlantJumper = false;
     bool FollowFake = false, SawFake = false;
     float LastPressure = -1;
     V2 PullUpSpot{};

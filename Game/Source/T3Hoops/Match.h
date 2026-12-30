@@ -21,6 +21,7 @@
 #include "MatchPlugin.h"
 
 using V2 = FVector2D;
+enum class ETurboFocus { Balanced, Offense, Defense };
 enum class EPlay
 {
     Inbound,
@@ -496,7 +497,7 @@ struct FMatch
     int HeavyLegs(int I) const { return A[I].Blocks.Count(Live,Legs); }
     float TurboCapacity(int I) const { return A[I].TurboLimit; }
     bool CanSprint(int I) const { return A[I].CanSprint(); }
-    void CommitSprint(int I,FCommands& C,float Dt);
+    void CommitSprint(int I,FCommands& C,float Dt,int BallDefender=INDEX_NONE);
     float StealRating(int I) const { return Data[I].Steal*(A[I].TurboExhausted() ? .75f : 1.f); }
     float SecureHandle(int I) const { return Data[I].Handle*(A[I].TurboExhausted() ? .85f : 1.f); }
     float Turbo(int I) const { return A[I].Fuel; }
@@ -960,6 +961,7 @@ struct FMatch
     // offense FollowReceiver always follows the teammate securing the ball.
     bool ManualDefense=false;
     int TurboAimOwner=-1;
+    ETurboFocus TurboFocus[2]{};
     // One 3v3 policy for every host. Tests and replay controls can still
     // turn individual rules off without changing the next match.
     bool FirstStepEnabled=TeamSize==3;
