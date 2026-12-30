@@ -247,6 +247,8 @@ bool FShotOpennessTest::RunTest(const FString&)
         Swat(EFinish::Jumper,1.3) && !Swat(EFinish::Fade,1.3));
     TestTrue("A defender close enough can still block a fade",Swat(EFinish::Fade,.9));
     auto M=OpenCourt();
+    // Hold reach equal while isolating rating, distance and help weights.
+    for (int J:M.Players()) M.Data[J].Hidden.CourtInches=70;
     const V2 At=M.A[0].P;
     auto C=[&](int J){ return Contest(M,0,J,At,EFinish::Jumper); };
     Mark(M,3,1.7);
@@ -426,6 +428,27 @@ bool FShoulderContestTest::RunTest(const FString&)
     Q.Air=M.AirTime(Q)-1.f/60;
     TestTrue("A spent jump loses the extra reach",
         FMath::IsNearlyEqual(Contest(M,0,3,At,EFinish::Lay),Ground,.001f));
+    for (const auto Finish:{EFinish::Jumper,EFinish::StepBack,EFinish::Fade})
+    {
+        for (const double Distance:{2.,7.5})
+        {
+            const V2 Spot=M.Rim(0)-V2(Distance,0);
+            M.A[0].P=Spot;
+            Mark(M,3,.55);
+            D.Hidden.CourtInches=81;
+            const float Level=Read(M,0,Spot,Finish).Penalty();
+            D.Hidden.CourtInches=70;
+            const float Passive=Read(M,0,Spot,Finish).Penalty();
+            Q.Palm=.35f;
+            const float Hand=Read(M,0,Spot,Finish).Penalty();
+            Q.NormalJump=true;
+            Q.Air=12.f/60;
+            const float Jump=Read(M,0,Spot,Finish).Penalty();
+            TestTrue("Post and perimeter releases reward size, technique and a live jump",
+                Passive>0 && Passive<Level && Hand>Passive && Jump>=Hand);
+        }
+    }
+    M.A[0].P=At;
     const float Matched=Credit(81,60,60,2,0,false);
     M.Data[0].Hidden.CourtInches=70;
     TestTrue("A taller active defender pressures a lower finish",
@@ -441,6 +464,8 @@ bool FGatherContactTest::RunTest(const FString&)
     for (int Side:{-1,1})
     {
         auto M=OpenCourt();
+        // Test contact retention independently of the size adjustment above.
+        M.Data[3].Hidden.CourtInches=M.Data[0].CourtInches();
         M.Human=Human;
         M.Selected=M.Owner;
         M.Data[0].Finish=90;

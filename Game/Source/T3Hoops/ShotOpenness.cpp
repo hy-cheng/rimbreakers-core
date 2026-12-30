@@ -32,9 +32,9 @@ float VerticalShortfall(const FMatch& M, int Shooter, int Defender, EFinish Fini
     return FMath::Max(0.f, float(M.ReleaseOffset(Shooter, Finish).Z) - M.AirHeight(M.A[Defender]) - VerticalBaseM);
 }
 
-// Rim finishes have no jumper socket. Only pressure already earned in
-// front of the ball can benefit from height or a live blocking jump.
-static float RimScale(const FMatch& M,int Shooter,int Defender,bool Active)
+// Apply reach to each earned contest before combining help. Perimeter
+// releases already account for socket height, so use a smaller adjustment.
+static float ReachScale(const FMatch& M,int Shooter,int Defender,bool Active,bool Inside)
 {
     if (M.TeamSize!=3 || M.Ultimate) return 1.f;
     const int Off=M.Data[Shooter].CourtInches(), Def=M.Data[Defender].CourtInches();
@@ -47,7 +47,7 @@ static float RimScale(const FMatch& M,int Shooter,int Defender,bool Active)
     const auto& Q=M.A[Defender];
     const float Hand=Active ? .06f+.08f*float(RimProtection::Technique(M,Defender)) : 0.f;
     const float Lift=Active && Q.Air ? FMath::Max(0.f,M.AirHeight(Q)-M.Height(Shooter)) : 0.f;
-    return 1.f-.66f*FMath::Max(0.f,Edge-Hand-Lift)/MaxEdge;
+    return 1.f-(Inside ? .66f : .40f)*FMath::Max(0.f,Edge-Hand-Lift)/MaxEdge;
 }
 
 float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish Finish, bool* HandUp)
@@ -90,10 +90,8 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     const float FadeM=ZeroM-FullM+Extension-Extra;
     float C=FMath::Clamp(float((ZeroM+Reach+Extension-Near)/FadeM),0.f,1.f);
     if (C > 0 && Gap > .01 && (Q.Velocity | To.GetSafeNormal()) >= ClosingMps) C += ClosingAdd;
-    const bool Rim=Finish==EFinish::Lay || Finish==EFinish::Power ||
-        Finish==EFinish::Auto || Finish==EFinish::Putback;
     const float Pressure=FMath::Min(C*Cap,Cap);
-    const float Scale=Rim && Pressure>0 ? RimScale(M,Shooter,Defender,Active) : 1.f;
+    const float Scale=Pressure>0 ? ReachScale(M,Shooter,Defender,Active,Paint || Finish==EFinish::Auto) : 1.f;
     return Angle*FMath::Min(Pressure*Scale,Cap);
 }
 
@@ -126,7 +124,7 @@ FRead Read(const FMatch& M, int Shooter, FVector2D At, EFinish Finish)
             // The shot was already disrupted on the ground. Credit the
             // stronger of that contact and the live challenge, never both.
             const float Body=.8f+.2f*RimProtection::Challenge(M,J).Shoulder;
-            C=FMath::Max(C,Body*RimScale(M,Shooter,J,false));
+            C=FMath::Max(C,Body*ReachScale(M,Shooter,J,false,true));
             R.WideOpen=false;
         }
         R.Contesters += C >= .5f ? 1 : 0;
