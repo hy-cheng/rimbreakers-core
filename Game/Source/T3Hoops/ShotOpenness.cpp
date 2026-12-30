@@ -72,7 +72,30 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     const float FadeM=ZeroM-FullM+Extension-Extra;
     float C=FMath::Clamp(float((ZeroM+Reach+Extension-Near)/FadeM),0.f,1.f);
     if (C > 0 && Gap > .01 && (Q.Velocity | To.GetSafeNormal()) >= ClosingMps) C += ClosingAdd;
-    return Angle * FMath::Min(C * (Cap > 1 ? Cap : 1.f), Cap);
+    float Pressure=Angle*FMath::Min(C*Cap,Cap);
+    // A scoop has no jumper socket. At body distance the distance term
+    // saturates, so a smaller defender must reach the higher finish.
+    // A raised hand covers a small mismatch. Only a live block window
+    // credits lift above the finisher, never a spent jump.
+    if (Pressure>0 && Finish==EFinish::Lay && M.TeamSize==3 && !M.Ultimate)
+    {
+        const int Off=M.Data[Shooter].CourtInches(), Def=M.Data[Defender].CourtInches();
+        if (Off>0 && Def>0 && Off!=Def)
+        {
+            // Ignore the first three inches and cap at an eleven-inch mismatch.
+            constexpr float InchM=.0254f, MaxEdge=8*InchM;
+            const float Edge=FMath::Clamp((FMath::Abs(Off-Def)-3.f)*InchM,0.f,MaxEdge);
+            if (Off>Def)
+            {
+                const float Lift=Active && Q.Air ? FMath::Max(0.f,M.AirHeight(Q)-M.Height(Shooter)) : 0.f;
+                const float Uncovered=FMath::Max(0.f,Edge-(Active ? .08f : 0.f)-Lift);
+                Pressure*=1.f-.16f*Uncovered/MaxEdge;
+            }
+            else if (Active)
+                Pressure=FMath::Min(Angle*Cap,Pressure*(1.f+.08f*Edge/MaxEdge));
+        }
+    }
+    return Pressure;
 }
 
 static void SetBand(FRead& R)

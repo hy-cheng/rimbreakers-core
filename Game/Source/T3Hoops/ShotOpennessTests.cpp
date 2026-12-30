@@ -400,6 +400,23 @@ bool FShoulderContestTest::RunTest(const FString&)
     Q.Palm=.35f;
     Q.Down=.25f;
     TestEqual("A fallen player cannot contest",Contest(M,0,3,At,EFinish::Lay),0.f);
+    Q.Down=0;
+    M.Data[0].Hidden.CourtInches=81;
+    const float Even=Credit(81,60,60,.7,0,false);
+    const float Raised=Credit(70,60,60,.7,0,false);
+    Q.Palm=0;
+    const float Ground=Contest(M,0,3,At,EFinish::Lay);
+    TestTrue("An undersized guard can contest a higher finish better with hands up",
+        FMath::IsNearlyEqual(Ground,.84f,.001f) && Ground<Raised && Raised<Even);
+    const float Timed=Credit(70,60,60,.7,0,true);
+    TestTrue("A timed jump recovers the missing reach",FMath::IsNearlyEqual(Timed,Even,.001f));
+    Q.Air=M.AirTime(Q)-1.f/60;
+    TestTrue("A spent jump loses the extra reach",
+        FMath::IsNearlyEqual(Contest(M,0,3,At,EFinish::Lay),Ground,.001f));
+    const float Matched=Credit(81,60,60,2,0,false);
+    M.Data[0].Hidden.CourtInches=70;
+    TestTrue("A taller active defender pressures a lower finish",
+        Credit(81,60,60,2,0,false)>Matched);
     return true;
 }
 
