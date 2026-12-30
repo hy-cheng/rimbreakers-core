@@ -234,6 +234,7 @@ struct FHooper
         // of secure possession and the ordinary dribble owns contact.
         static constexpr float SupportS=16.f/60;
         static constexpr double MaxBrake=27.;
+        float ExtraLiftM=0, ExtraTravelM=0;
         float Load=0, PalmVz=0, HeldS=0, ExtraS=0;
         V2 PalmVelocity{};
         float ReachS=0, WaitS=0, EdgeS=0, GripZ=0, ReadS=0, EntryMps=0;

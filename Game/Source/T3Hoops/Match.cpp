@@ -60,7 +60,7 @@ static FLift FadeLift(const FMatch& M,int I)
 {
     const auto& P=M.A[I];
     const auto& Jump=OB_Fadeaway;
-    const float Peak=Jump.Height(Jump.Release);
+    const float Peak=Jump.Height(Jump.Release)+P.FadePickup.ExtraLiftM;
     const float Target=M.ShotTarget(I);
     const float Late=P.Hold-Target;
     if (Late>=0)
@@ -130,7 +130,7 @@ FVector FMatch::ReleaseOffset(int I,EFinish Finish) const
         const auto& Track=JumpShots::Track(*this,I,Finish);
         Socket=P.ForwardRig ? Track.Forward : Track.Guard;
         if (Finish==EFinish::Fade && JumpShots::MovingFade(P) &&
-            (P.Hold>=ShotTarget(I) || (P.PostTurnS>0 && P.JumperButtonS &&
+            (P.Hold+(P.FadePickup.ExtraLiftM>0 ? .0001f : 0.f)>=ShotTarget(I) || (P.PostTurnS>0 && P.JumperButtonS &&
                 P.Hold+FMath::Min(Clock,Time)<=ShotTarget(I)+UE_KINDA_SMALL_NUMBER)))
             Socket.Z+=JumpShots::FadeLift(*this,I).Height-Track.Height(Track.Release);
     }

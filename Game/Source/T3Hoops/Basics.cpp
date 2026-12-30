@@ -614,7 +614,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
                 // Preserve the nominal distance at toe-off. A cubic push starts
                 // from rest and reaches the remaining distance / time at lift.
                 const double Plant=T.FadeTravel*(Support-T.ReadTime)/T.FadeTime;
-                const double ExitSpeed=(T.FadeTravel-Plant)/(Target-P.PostTurnS-Support);
+                const double ExitSpeed=(T.FadeTravel+P.FadePickup.ExtraTravelM-Plant)/(Target-P.PostTurnS-Support);
                 auto Distance=[&](double age) {
                     const double Span=(Support+T.ReadTime)*.5;
                     const double u=FMath::Clamp((age-Support+Span)/Span,0.,1.);
@@ -637,7 +637,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             // travel and clock, and report the velocity after contact.
             auto Travel=[&](float Time) {
                 const float U=Time/T.FadeTime;
-                return T.FadeTravel*(P.DirectionLocked ? FMath::SmoothStep(0.f,1.f,U) : U);
+                return (T.FadeTravel+P.FadePickup.ExtraTravelM)*(P.DirectionLocked ? FMath::SmoothStep(0.f,1.f,U) : U);
             };
             const V2 Before=P.P;
             Sweep(I, P.Lean * (Travel(Now)-Travel(Prev)), Dt);
