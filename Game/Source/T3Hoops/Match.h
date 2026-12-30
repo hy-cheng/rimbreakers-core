@@ -1345,6 +1345,8 @@ struct FMatch
     {
         int OutletGuard=-1;
         bool Called=false;
+        int8 PressSpare=-1;
+        bool Press=false;
         float Wait=0, CutLeft=0;
         V2 Cut{};
     } InboundRead;

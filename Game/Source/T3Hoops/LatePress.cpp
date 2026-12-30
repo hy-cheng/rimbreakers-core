@@ -63,24 +63,25 @@ bool FLatePress::Urgent(const FMatch& M)
 bool FLatePress::SetInbound(FMatch& M)
 {
     if (!PressTime(M) || !M.IsPlayer(M.PassReceiver) || !M.IsPlayer(M.Owner)) return false;
-    const V2 Catch=M.Formation[M.PassReceiver];
-    const V2 Lane=(M.Formation[M.Owner]-Catch).GetSafeNormal();
-    const double Gap=M.DefenseRules.LockSpotM;
-    const int Deny=ClosestGuard(M,Catch+Lane*Gap,INDEX_NONE);
-    const int Cover=ClosestGuard(M,Catch-Lane*Gap,Deny);
-    for (int I:M.TeamPlayers(1-M.Team))
+    // Commit the two nearest available markers once. Their targets keep
+    // moving throughout pickup, the manual wait and the throw.
+    auto& Read=M.InboundRead;
+    Read.Press=true;
+    Read.OutletGuard=ClosestGuard(M,M.A[M.PassReceiver].P,INDEX_NONE);
+    const auto Pair=M.Teammates(M.PassReceiver);
+    const int Other=Pair[0]==M.Owner ? Pair[1] : Pair[0];
+    // A defender already at the baseline should not trade places with
+    // a wing on the far side of the court to pressure the throw.
+    int Available=0;
+    for (int I:M.TeamPlayers(1-M.Team)) if (!M.HumanControlled(I)) ++Available;
+    if (Urgent(M) && Available==3)
     {
-        if (M.HumanControlled(I)) continue;
-        V2 Target=Catch+Lane*(I==Deny ? Gap : -Gap);
-        if (I!=Deny && I!=Cover)
-            for (int J:M.Teammates(M.PassReceiver))
-                if (J!=M.Owner)
-                {
-                    const V2 Outlet=M.Formation[J];
-                    Target=Outlet+(M.Formation[M.Owner]-Outlet).GetSafeNormal()*Gap;
-                }
-        M.Formation[I]=HoopsAI::CourtTarget(M,Target);
+        Read.PressSpare=ClosestGuard(M,M.Formation[M.Owner],Read.OutletGuard);
+        return true;
     }
+    const int Wing=ClosestGuard(M,M.A[Other].P,Read.OutletGuard);
+    for (int I:M.TeamPlayers(1-M.Team))
+        if (I!=Read.OutletGuard && I!=Wing && !M.HumanControlled(I)) Read.PressSpare=I;
     return true;
 }
 

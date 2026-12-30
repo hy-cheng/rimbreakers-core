@@ -19,15 +19,11 @@ bool FLateFullCourtTest::RunTest(const FString&)
         M.Restart(Side,false,true);
         const float Dt=1.f/60;
         M.InboundMotion(Dt);
-        const V2 Receive=M.Formation[M.PassReceiver];
-        const V2 Lane=M.Formation[M.Owner]-Receive;
-        int Front=0, Back=0;
-        for (int I:M.TeamPlayers(1-Side))
-        {
-            const V2 Offset=M.Formation[I]-Receive;
-            if (Offset.Size()<1.) ((Offset|Lane)>0 ? Front : Back)++;
-        }
-        TestTrue(TEXT("Deny inbound lane and cover upcourt shoulder"),Front==1 && Back==1);
+        const int Spare=M.InboundRead.PressSpare;
+        TestTrue(TEXT("Urgent spare pressures the inbounder from inside the line"),
+            M.IsPlayer(Spare) && Spare!=M.InboundRead.OutletGuard &&
+            V2::Distance(M.Formation[Spare],M.Formation[M.Owner])>1.4 &&
+            V2::Distance(M.Formation[Spare],M.Formation[M.Owner])<2.5);
 
         M.Gain(D);
         M.Phase=EPlay::Loose;

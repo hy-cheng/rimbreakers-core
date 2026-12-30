@@ -134,8 +134,17 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     const V2 Runner=A[PassReceiver].P;
     const V2 Catch=BeforeRelease ? Bound(Runner+A[PassReceiver].Velocity*T.Decision.PerceptionS) : Goal;
     const V2 In=(Rim(Team)-Catch).GetSafeNormal();
-    const bool Leak=Retreat && IsPlayer(InboundRead.OutletGuard) &&
-        (Team ? -Catch.X : Catch.X)>=-DefenseRules.EngageM;
+    const bool Press=InboundRead.Press;
+    const bool Urgent=Press && FLatePress::Urgent(*this);
+    const bool Leak=Press || (Team ? -Catch.X : Catch.X)>=-DefenseRules.EngageM ||
+        (Manual && (A[PassReceiver].Velocity|In)>T.DriveSpeed);
+    if (Leak && !IsPlayer(InboundRead.OutletGuard))
+        for (int J:Opponents(PassReceiver))
+            if (A[J].Mark==PassReceiver) InboundRead.OutletGuard=J;
+    const auto Pair=Teammates(PassReceiver);
+    const int Other=Pair[0]==Owner ? Pair[1] : Pair[0];
+    const V2 Wing=A[Other].P+A[Other].Velocity*T.Decision.PerceptionS;
+    const V2 ThrowAt=Formation[Owner];
     for (int I = 0; I<PlayerCount(); ++I)
     {
         auto &P = A[I];
@@ -168,14 +177,42 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         const bool Receiving=I==PassReceiver && BeforeRelease;
         const bool Cut=Receiving && !Manual && InboundRead.CutLeft>0;
         const bool Steer=Receiving && Manual;
-        const bool Plant=Elapsed>0 && (I==Owner || (I==PassReceiver && !Steer && !Cut));
+        const bool Plant=Elapsed>0 && ((I==Owner && !BeforeRelease) || (I==PassReceiver && !Steer && !Cut));
         V2 To=(Cut ? InboundRead.Cut : Formation[I])-P.P;
+        if (I==Owner && !Elapsed) To=Bound(Ball)-P.P;
         const bool Track=Leak && I==InboundRead.OutletGuard && !HumanControlled(I);
+        const bool Pressing=Press && TeamOf(I)!=Team && !HumanControlled(I);
+        V2 Watch=Ball;
         if (Track)
         {
-            const double Cushion=FMath::Min(DefenseRules.SpotM+DefenseRules.DropM,
-                V2::Distance(Catch,Rim(Team)));
-            To=HoopsAI::CourtTarget(*this,Catch+In*Cushion)-P.P;
+            const double Lead=BeforeRelease ? FMath::Max(0.,A[PassReceiver].Velocity|In)*.30 : 0.;
+            const double Cushion=FMath::Min(DefenseRules.SpotM+Lead,V2::Distance(Catch,Rim(Team)));
+            Formation[I]=HoopsAI::CourtTarget(*this,Catch+In*Cushion);
+            To=Formation[I]-P.P;
+            Watch=Runner;
+        }
+        else if (Pressing)
+        {
+            if (I!=InboundRead.PressSpare)
+            {
+                Watch=Wing;
+                Formation[I]=HoopsAI::CourtTarget(*this,Wing+(Rim(Team)-Wing).GetSafeNormal()*DefenseRules.LockSpotM);
+            }
+            else if (Urgent && BeforeRelease)
+            {
+                Watch=ThrowAt;
+                const V2 Line=Bound(ThrowAt);
+                Formation[I]=HoopsAI::CourtTarget(*this,Line+(Line-ThrowAt).GetSafeNormal()*1.25);
+            }
+            else
+            {
+                // Split the deep lanes and stay between the lead outlet and the rim.
+                const V2 Deep=V2::Distance(Wing,Rim(Team))<V2::Distance(Catch,Rim(Team)) ? Wing : Catch;
+                const V2 Help=FMath::Lerp(Deep,Rim(Team),.52);
+                Formation[I]=HoopsAI::CourtTarget(*this,{Sign*FMath::Min(-1.,Help.X*Sign),Help.Y});
+                Watch=Deep;
+            }
+            To=Formation[I]-P.P;
         }
         if (Steer) To=Input.Move.GetClampedToMaxSize(1)*Speed(I);
         const bool Return=Retreat && I==Actor && TeamOf(I)!=Team && !HumanControlled(I) &&
@@ -198,18 +235,18 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         // No live dribble or chase passive during a reset. Charge the
         // normal sprint cost only while the CPU has ground left to cover.
         const bool Burst=Steer && Input.Turbo && To.Size()>T.InputMin && CanSprint(I);
-        const bool Burn = Burst || (Retreat && TeamOf(I) != Team && (LocalTeams ? Cpu[I] : I != Selected) &&
+        const bool Burn = Burst || ((Retreat || Pressing || Track) && TeamOf(I) != Team && (LocalTeams ? Cpu[I] : I != Selected) &&
             CanSprint(I) && To.Size() > T.Defense.RecoveredM &&
             (P.Hot || Time<=T.Possession ||
              P.Fuel>=TurboCapacity(I)*.20f + T.SprintCost*(P.Sprinting ? Dt : .25f)));
-        const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Track ? Runner-P.P : Ball-P.P;
+        const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Watch-P.P;
         // Start opening to the receiver while braking into pickup range.
         // The pickup itself can be shorter than a turn at this player's rate.
         const bool Outlet=I==Owner && V2::Distance(P.P,Ball)<=
             T.Rebound+Speed(I)*180./FMath::Max(1.,TurnRate(I));
         const V2 Look=Return && P.Velocity.Size()>T.DriveSpeed && (P.Velocity|To)>0 ?
             (P.Velocity.GetSafeNormal()+To.GetSafeNormal()*.4).GetSafeNormal() :
-            Retreat && TeamOf(I)!=Team ? RecoveryLine(I,To,Ready,Burn) :
+            (Retreat || Pressing || Track) && TeamOf(I)!=Team ? RecoveryLine(I,To,Ready,Burn) :
             (Plant || Outlet) ? Ready : To.Size()>.4 ? To : P.Velocity.Size()>T.PlantSpeed ? P.Velocity : Ready;
         Turn(P,P.P+Look,Dt,I);
         P.Sprinting=Burn && RunReady(P,To,P.Velocity);
@@ -221,7 +258,7 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         const V2 Desired=Steer ? FootSpeed(P.Face,Input.Move.GetClampedToMaxSize(1)*Speed) :
             Plant ? V2::ZeroVector : FootSpeed(P.Face,Aim*FMath::Min(Room*8.,Speed));
         P.Velocity=Motor(I,P.Velocity,Desired,Dt,P.Sprinting);
-        if (TeamOf(I)==Team) P.Velocity=HoopsAI::CourtVelocity(*this,I,P.Velocity,Dt);
+        if (TeamOf(I)==Team && I!=Owner) P.Velocity=HoopsAI::CourtVelocity(*this,I,P.Velocity,Dt);
         if (Landing && I==Owner && Dt>0)
         {
             // A late chaser can already be inside stopping distance.
@@ -255,7 +292,8 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     if (BeforeRelease)
     {
         const bool Denied=!Manual && InboundRead.CutLeft>0 && OutletSpace(*this,A[PassReceiver].P)<DenialM;
-        if ((Manual && !InboundRead.Called) || (Denied && InboundRead.Wait<.75f))
+        const bool Set=OffCourt(Owner) && V2::Distance(A[Owner].P,ThrowAt)<.18 && A[Owner].Velocity.Size()<.45;
+        if (!Set || (Manual && !InboundRead.Called) || (Denied && InboundRead.Wait<.75f))
         {
             InboundRead.Wait+=Dt;
             Elapsed=Pickup;

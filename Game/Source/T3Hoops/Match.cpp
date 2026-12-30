@@ -495,8 +495,19 @@ void FMatch::Event(FString Msg, int I, bool Impact)
     COURT_REPORT(TEXT("T3 %.2f id=%d owner=%d %s %s [%d-%d]"), Live, Id, Owner,
            *Data[I].Id.ToString(), *Msg, Score[0], Score[1]);
 }
+// A host can skip the opening throw by awarding possession or re-dealing
+// the inbound. Finish the server's entry before testing court eligibility.
+static void FinishOpeningEntry(FMatch& M)
+{
+    if (M.Phase!=EPlay::Inbound || M.Resetting || M.Basics || !M.IsPlayer(M.Owner) ||
+        !M.OffCourt(M.Owner) || M.A[M.Owner].P!=M.Origin) return;
+    M.A[M.Owner].P=M.A[M.Owner].Prev=M.Rim(1-M.Team);
+    M.A[M.Owner].Velocity={};
+}
+
 void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
 {
+    FinishOpeningEntry(*this);
     Stroke={}; Split={}; FreeBeat={}; PalmOwner=-1;
     Spill={};
     Alley={};
@@ -594,14 +605,24 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
     Origin = Out ? Bound(Ball) : Own;
     if (Out && FMath::Abs(Ball.X)<T.Length*.5)
         Origin.Y=(Ball.Y>0 ? 1 : -1)*T.Width*.5;
+    // Keep both feet behind the line, offset from the basket support.
+    V2 ThrowAt=Origin;
+    if (Out && FMath::Abs(Origin.Y)>=T.Width*.5)
+        ThrowAt.Y+=FMath::Sign(Origin.Y)*.60;
+    else
+    {
+        ThrowAt.X=(Out ? FMath::Sign(Origin.X) : -S)*(T.Length*.5+.60);
+        if (FMath::Abs(ThrowAt.Y)<1.4) ThrowAt.Y=ThrowAt.Y<0 ? -1.4 : 1.4;
+    }
     if (Resetting)
     {
-        Formation[Owner]=AfterMake?Own-V2(S*.82,0):Origin;
+        Formation[Owner]=ThrowAt;
         if(Out) Formation[PassReceiver]=Origin*.6;
         Goal=Formation[PassReceiver];
         if (Out) SetBoundaryDefense();
         return;
     }
+    if (!Basics) Origin=ThrowAt;
     A[Owner].P = Origin;
     if (Out)
         A[PassReceiver].P = Origin * .6;
@@ -613,6 +634,12 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
 }
 void FMatch::Gain(int I)
 {
+    FinishOpeningEntry(*this);
+    if (Phase==EPlay::Inbound && Resetting && Owner!=I && OffCourt(Owner))
+    {
+        Runout[Owner].Kind=FRunout::Return;
+        Runout[Owner].Travel=A[Owner].Velocity;
+    }
     Stroke={};
     Runout[I]={};
     Trap={};
@@ -1605,6 +1632,17 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
     }
     if (Phase == EPlay::Inbound)
     {
+        // Opening pass has its own authored clock. Step back onto the
+        // floor during flight and settle at the original tip-off spot.
+        if (!Basics)
+        {
+            auto& Server=A[Owner];
+            const V2 Path=Rim(1-Team)-Origin;
+            Server.P=U>=1-UE_KINDA_SMALL_NUMBER ? Rim(1-Team) :
+                Origin+Path*FMath::SmoothStep(0.f,1.f,U);
+            Server.Velocity=Path*(6.*U*(1.-U)/Duration);
+            if (U>=1-UE_KINDA_SMALL_NUMBER) Server.Velocity={};
+        }
         Ball = FMath::Lerp(Origin, Goal, U);
         Z = T.InboundHeight + FMath::Sin(PI * U);
         if (U >= 1 - UE_KINDA_SMALL_NUMBER)

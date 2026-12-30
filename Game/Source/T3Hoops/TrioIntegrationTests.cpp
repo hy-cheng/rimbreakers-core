@@ -51,6 +51,7 @@ bool FTrioClockFlow::RunTest(const FString&)
     TestTrue(TEXT("Tip starts without crediting a trip early"),
         M.Message==TEXT("TIPOFF") && M.Phase==EPlay::Inbound && !M.Id && M.Team==M.Opening);
     const int Catcher=M.PassReceiver;
+    TestTrue(TEXT("Opening pass starts behind the endline"),M.OffCourt(M.Owner) && M.Ball==M.A[M.Owner].P);
     if (!TestTrue(TEXT("Opening catch within deadline"),FinishInbound(M))) return false;
     TestTrue(TEXT("One first possession, full clock"),M.Id==1 && M.Owner==Catcher &&
         M.Team==M.Opening && M.Clock==M.T.Possession);
@@ -352,6 +353,50 @@ bool FTrioInboundRead::RunTest(const FString&)
 {
     using namespace TrioIntegration;
     for (int Side:{0,1})
+    for (int Seconds:{120,60,15})
+    for (double Wing:{-1.,1.})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,180,false);
+        M.ConfigureQuickMatch();
+        M.Gain(M.First(1-Side));
+        M.NextReceiver=M.First(Side);
+        M.Ball=M.Rim(1-Side);
+        M.Z=.135f;
+        M.Time=float(Seconds);
+        M.Score[Side]=4;
+        M.Restart(Side,false,true);
+        const int R=M.PassReceiver;
+        const double Sign=Side ? -1. : 1.;
+        for (int I:M.Players()) M.A[I].P=M.A[I].Prev=M.Formation[I];
+        M.A[R].P=M.A[R].Prev={-6.*Sign,4.*Wing};
+        const int Server=M.Owner;
+        for (int N=0;N<360 && M.Phase==EPlay::Inbound;++N)
+        {
+            FCommands C;
+            C.Move={Sign,0.};
+            C.Turbo=true;
+            C.Pass=N==155;
+            M.Step(Tick,C);
+            if (N==150 && Seconds<=60)
+            {
+                const int Spare=M.InboundRead.PressSpare;
+                if (!TestTrue(TEXT("Two marks plus a spare"),M.IsPlayer(Spare) &&
+                    Spare!=M.InboundRead.OutletGuard)) return false;
+                const double Gap=V2::Distance(M.A[Spare].P,M.A[Server].P);
+                TestTrue(TEXT("Pressure gives the passer room, otherwise keep a safety"),
+                    Seconds==15 ? Gap>1.4 && Gap<2.5 : M.A[Spare].P.X*Sign>0);
+            }
+        }
+        double Gap=100;
+        for (int D:M.Opponents(R))
+            if (((M.A[D].P-M.A[R].P)|(M.Rim(Side)-M.A[R].P))>0)
+                Gap=FMath::Min(Gap,V2::Distance(M.A[D].P,M.A[R].P));
+        TestTrue(TEXT("Throw originated outside the endline"),FMath::Abs(M.Origin.X)>M.T.Length*.5);
+        TestTrue(TEXT("Deep outlet has basket-side coverage at the catch"),
+            M.Owner==R && M.Phase==EPlay::Carry && M.A[R].P.X*Sign>2 && Gap<M.DefenseRules.EngageM);
+    }
+    for (int Side:{0,1})
     {
         FMatch M;
         M.Start(Side,119,nullptr,180,false);
@@ -416,6 +461,9 @@ bool FTrioInboundRead::RunTest(const FString&)
             TestTrue(TEXT("A single press releases"),M.Elapsed>M.PickupS);
             for (int N=0;N<120 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
         }
+        // Allow for the walk behind the baseline and longer throw.
+        if (!Manual)
+            for (int N=0;N<120 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
         TestTrue(TEXT("Moving outlet receives once"),M.Phase==EPlay::Carry && M.Owner==R &&
             M.Clock==M.T.Possession && (Manual || V2::Distance(M.A[R].P,M.A[D].P)>1.4));
         if (!Manual) continue;
@@ -426,7 +474,8 @@ bool FTrioInboundRead::RunTest(const FString&)
         Early.Pass=true;
         M.Step(Tick,Early);
         for (int N=0;N<360 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
-        TestTrue(TEXT("One early sideline call survives pickup"),M.Phase==EPlay::Carry && M.Time==Time);
+        TestTrue(TEXT("One early sideline call survives pickup"),M.Phase==EPlay::Carry && M.Time==Time &&
+            FMath::Abs(M.Origin.Y)>M.T.Width*.5);
     }
     return true;
 }
