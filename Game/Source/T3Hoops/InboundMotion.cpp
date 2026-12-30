@@ -176,7 +176,7 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     const V2 Catch=BeforeRelease ? Bound(Runner+A[PassReceiver].Velocity*T.Decision.PerceptionS) : Goal;
     const V2 In=(Rim(Team)-Catch).GetSafeNormal();
     const bool Press=InboundRead.Press;
-    const bool Urgent=Press && FLatePress::Urgent(*this);
+    const bool Deny=Press && BeforeRelease && IsPlayer(InboundRead.PressSpare) && FLatePress::Urgent(*this);
     const bool Leak=Press || (Team ? -Catch.X : Catch.X)>=-DefenseRules.EngageM ||
         (Manual && (A[PassReceiver].Velocity|In)>T.DriveSpeed);
     if (Leak && !IsPlayer(InboundRead.OutletGuard))
@@ -231,16 +231,18 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         }
         else if (Pressing)
         {
-            if (I!=InboundRead.PressSpare)
+            const bool Back=I==InboundRead.PressSpare;
+            if (Deny && !Back)
             {
-                Watch=Wing;
-                Formation[I]=HoopsAI::CourtTarget(*this,Wing+(Rim(Team)-Wing).GetSafeNormal()*DefenseRules.LockSpotM);
-            }
-            else if (Urgent && BeforeRelease)
-            {
+                // The second front defender denies the throw until release.
                 Watch=ThrowAt;
                 const V2 Line=Bound(ThrowAt);
                 Formation[I]=HoopsAI::CourtTarget(*this,Line+(Line-ThrowAt).GetSafeNormal()*1.25);
+            }
+            else if (!Back)
+            {
+                Watch=Wing;
+                Formation[I]=HoopsAI::CourtTarget(*this,Wing+(Rim(Team)-Wing).GetSafeNormal()*DefenseRules.LockSpotM);
             }
             else
             {

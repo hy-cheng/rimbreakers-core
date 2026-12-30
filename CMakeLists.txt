@@ -59,7 +59,7 @@ if(BUILD_SIMULATION)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
         foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure GuardCushion AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
-                               DribbleRead SetPlay InboundRoles AILateClock HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
+                               DribbleRead SetPlay InboundRoles LatePress AILateClock HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -95,7 +95,7 @@ if(BUILD_SIMULATION)
             T3.Policy.Handle.PostSequence T3.Policy.Handle.PostCommitment T3.Policy.Handle.PostHelp
             T3.Policy.Handle.AcceptedDribble T3.Trio.Inbound.OutletChoice T3.Policy.Three.ShotPlans
             T3.Trio.Inbound.BoundaryRoles T3.Policy.LateClock.Branches T3.Policy.LateClock.HornRelease
-            T3.Policy.LateClock.Backcourt T3.Policy.LateClock.Pressed
+            T3.Policy.LateClock.Backcourt T3.Policy.LateClock.Pressed T3.Policy.LateClock.FullCourtPress
             T3.Policy.Three.EarlyEntry T3.Policy.Three.SetPassing T3.Policy.Three.QuickSets
             T3.Policy.Three.OpenBackcut T3.Policy.Three.BackcutDelivery
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster

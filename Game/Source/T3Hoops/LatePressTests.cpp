@@ -11,6 +11,9 @@ bool FLateFullCourtTest::RunTest(const FString&)
         M.Start(-1,119,nullptr,180,true);
         M.ConfigureQuickMatch();
         const int H=M.First(Side), D=M.First(1-Side);
+        M.Data[D].Pace=90;
+        M.Data[D+1].Pace=75;
+        M.Data[D+2].Pace=50;
         M.Gain(D);
         M.Live=165;
         M.Time=15;
@@ -19,12 +22,17 @@ bool FLateFullCourtTest::RunTest(const FString&)
         M.Restart(Side,false,true);
         const float Dt=1.f/60;
         M.InboundMotion(Dt);
-        const int Spare=M.InboundRead.PressSpare;
-        TestTrue(TEXT("Urgent spare pressures the inbounder from inside the line"),
-            M.IsPlayer(Spare) && Spare!=M.InboundRead.OutletGuard &&
-            V2::Distance(M.Formation[Spare],M.Formation[M.Owner])>1.4 &&
-            V2::Distance(M.Formation[Spare],M.Formation[M.Owner])<2.5);
+        const int Deny=M.InboundRead.OutletGuard==D ? D+1 : D;
+        TestTrue(TEXT("Urgent front pair deny the outlet and inbounder"),
+            M.InboundRead.PressSpare==D+2 && M.InboundRead.OutletGuard!=D+2 &&
+            V2::Distance(M.Formation[Deny],M.Formation[M.Owner])>1.4 &&
+            V2::Distance(M.Formation[Deny],M.Formation[M.Owner])<2.5);
 
+        const int FirstOutlet=M.PassReceiver;
+        M.SelectOutlet();
+        TestTrue(TEXT("Changing the inbound target keeps the same safety"),
+            M.PassReceiver!=FirstOutlet && M.InboundRead.PressSpare==D+2 &&
+            M.InboundRead.OutletGuard==Deny);
         M.Gain(D);
         M.Phase=EPlay::Loose;
         M.RimHit=true;
@@ -57,9 +65,33 @@ bool FLateFullCourtTest::RunTest(const FString&)
                 TestTrue(TEXT("Close immediately against retreat without remote steals"),
                          (C.Move|In)<0 && C.Turbo && C.Palm && !C.Reach);
             }
-            TestTrue(TEXT("Third defender splits outlets"),((Plan.Split-At)|In)>0 &&
-                ((Plan.Split-At)|In)<6 && FMath::Abs(Plan.Split.Y)<.01);
+            TestTrue(TEXT("Third defender stays between both outlets and the rim"),
+                ((Plan.Split-M.A[H+1].P)|In)>0 && FMath::Abs(Plan.Split.Y)<.01);
         }
+        // Put both outlets behind the ball, with the slowest player first
+        // matched to the handler, then nearest help, then already deepest.
+        M.A[H+1].P=At-In+V2(0,2);
+        M.A[H+2].P=At-In-V2(0,2);
+        for (int Slow:M.Opponents(H))
+        {
+            const int Pace=M.Data[Slow].Pace;
+            M.Data[Slow].Pace=35;
+            const FLatePress Plan(M);
+            FCommands C;
+            Plan.Apply(M,Slow,C);
+            TestTrue(TEXT("Faster pair press even when the slow player has the ball matchup"),
+                M.IsPlayer(Plan.Point) && M.IsPlayer(Plan.Help) && Plan.Point!=Plan.Help &&
+                Plan.Point!=Slow && Plan.Help!=Slow);
+            TestTrue(TEXT("Trailing outlets cannot pull the last defender up to the trap"),
+                (C.Move|In)>0 && !C.Stance && !C.Reach);
+            M.Data[Slow].Pace=Pace;
+        }
+        M.A[H+1].P=At+In*6.+V2(0,4);
+        M.A[H+2].P=At+In*6.-V2(0,4);
+        M.A[D].Down=.5f;
+        M.A[D+1].Stun=.3f;
+        TestEqual(TEXT("The last available defender stays with the ball"),FLatePress(M).Point,D+2);
+        M.A[D].Down=M.A[D+1].Stun=0;
         for (int Lead:{-1,0})
         {
             M.Score[Side]=10+Lead;
@@ -96,8 +128,8 @@ bool FLateFullCourtTest::RunTest(const FString&)
             M.Cpu[Human]=true;
         }
         M.Step(Dt,{});
-        TestTrue(TEXT("First live tick both CPUs run upcourt to trap"),
-            (M.A[D].ReadMove|In)<0 && (M.A[D+1].ReadMove|In)<0);
+        TestTrue(TEXT("First live tick sends two to the ball and the slow defender back"),
+            (M.A[D].ReadMove|In)<0 && (M.A[D+1].ReadMove|In)<0 && (M.A[D+2].ReadMove|In)>0);
         M.Phase=EPlay::Pass;
         M.PassReceiver=H+1;
         M.Gain(H+1);

@@ -38,14 +38,34 @@ bool RecoveringGuard(const FMatch& M,int I)
         (P.Bowl.ScreenId==M.Id && P.Bowl.ScreenLeft>0);
 }
 
+// Use rated pace so a sprint or a fuel refill cannot swap the press.
+// An off-ball human owns their positioning. Keep the CPU pair on pressure.
+int BackGuard(const FMatch& M,int Mark=INDEX_NONE)
+{
+    int Back=INDEX_NONE, Available=0;
+    for (int I:M.TeamPlayers(1-M.Team))
+    {
+        if (M.HumanControlled(I))
+        {
+            if (I!=Mark) return INDEX_NONE;
+            continue;
+        }
+        if (M.Phase==EPlay::Carry && RecoveringGuard(M,I)) continue;
+        ++Available;
+        if (Back<0 || M.Data[I].Pace<M.Data[Back].Pace) Back=I;
+    }
+    // The only defender still on their feet has to stop the ball.
+    return Available>=2 ? Back : INDEX_NONE;
+}
+
 // Keep a reaching player in the pair. Rotate a screened or beaten helper out.
-int ClosestGuard(const FMatch& M,V2 Target,int Skip)
+int ClosestGuard(const FMatch& M,V2 Target,int Skip,int Back=INDEX_NONE)
 {
     int Best=INDEX_NONE;
     double Cost=TNumericLimits<double>::Max();
     for (int I:M.TeamPlayers(1-M.Team))
     {
-        if (I==Skip || M.HumanControlled(I)) continue;
+        if (I==Skip || I==Back || M.HumanControlled(I)) continue;
         const double Gap=V2::Distance(M.A[I].P,Target)+(RecoveringGuard(M,I) ? M.T.Length+M.T.Width : 0.);
         if (Gap<Cost) { Best=I; Cost=Gap; }
     }
@@ -63,25 +83,10 @@ bool FLatePress::Urgent(const FMatch& M)
 bool FLatePress::SetInbound(FMatch& M)
 {
     if (!PressTime(M) || !M.IsPlayer(M.PassReceiver) || !M.IsPlayer(M.Owner)) return false;
-    // Commit the two nearest available markers once. Their targets keep
-    // moving throughout pickup, the manual wait and the throw.
     auto& Read=M.InboundRead;
     Read.Press=true;
-    Read.OutletGuard=ClosestGuard(M,M.A[M.PassReceiver].P,INDEX_NONE);
-    const auto Pair=M.Teammates(M.PassReceiver);
-    const int Other=Pair[0]==M.Owner ? Pair[1] : Pair[0];
-    // A defender already at the baseline should not trade places with
-    // a wing on the far side of the court to pressure the throw.
-    int Available=0;
-    for (int I:M.TeamPlayers(1-M.Team)) if (!M.HumanControlled(I)) ++Available;
-    if (Urgent(M) && Available==3)
-    {
-        Read.PressSpare=ClosestGuard(M,M.Formation[M.Owner],Read.OutletGuard);
-        return true;
-    }
-    const int Wing=ClosestGuard(M,M.A[Other].P,Read.OutletGuard);
-    for (int I:M.TeamPlayers(1-M.Team))
-        if (I!=Read.OutletGuard && I!=Wing && !M.HumanControlled(I)) Read.PressSpare=I;
+    Read.PressSpare=BackGuard(M);
+    Read.OutletGuard=ClosestGuard(M,M.A[M.PassReceiver].P,Read.PressSpare);
     return true;
 }
 
@@ -90,10 +95,19 @@ FLatePress::FLatePress(const FMatch& M)
     if (M.Phase!=EPlay::Carry || !M.IsPlayer(M.Owner)) return;
     const auto& H=M.A[M.Owner];
     if (H.Hold || H.Lay || H.Committed || H.Air) return;
+    const V2 Rim=M.Rim(M.Team);
+    const double Range=V2::Distance(H.P,Rim);
+    int Back=INDEX_NONE;
     if (PressTime(M))
     {
-        Point=M.TeamOf(H.Mark)==1-M.Team ? H.Mark : ClosestGuard(M,H.P,INDEX_NONE);
-        Help=ClosestGuard(M,H.P,Point);
+        // A ball screen or a change of receiver can leave the big marked
+        // on the guard. Let the front pair take over beyond shooting range.
+        const bool FullCourt=Range>M.DefenseRules.ScoringRangeM;
+        if (FullCourt) Back=BackGuard(M,H.Mark);
+        const bool Keep=M.TeamOf(H.Mark)==1-M.Team && H.Mark!=Back &&
+            (!FullCourt || !RecoveringGuard(M,H.Mark));
+        Point=Keep ? H.Mark : ClosestGuard(M,H.P,Back);
+        Help=ClosestGuard(M,H.P,Point,Back);
     }
     else
     {
@@ -115,7 +129,7 @@ FLatePress::FLatePress(const FMatch& M)
         if (Help<0) return;
         Point=D;
     }
-    const V2 In=(M.Rim(M.Team)-H.P).GetSafeNormal();
+    const V2 In=(Rim-H.P).GetSafeNormal();
     const V2 Side(-In.Y,In.X);
     const auto& R=PressRules();
     const double Sign=Help>=0 && ((M.A[Help].P-H.P)|Side)<0 ? -1. : 1.;
@@ -126,6 +140,14 @@ FLatePress::FLatePress(const FMatch& M)
     const V2 Lanes=Mid-H.P;
     const V2 Direction=Lanes.IsNearlyZero() ? In : Lanes.GetSafeNormal();
     Split=HoopsAI::CourtTarget(M,H.P+Direction*FMath::Max(double(R.CloseM),Lanes.Size()*R.SplitFraction));
+    if (Back>=0)
+    {
+        // Two trailing outlets must not pull the last defender behind the
+        // ball. Stay on the drive line until there is a deeper lane to split.
+        const double Drop=FMath::Max(2.*R.CloseM,Range-M.DefenseRules.ScoringRangeM-R.CloseM);
+        const V2 Cover=H.P+In*Drop;
+        Split=FMath::Lerp(Cover,Split,FMath::Clamp(((Split-Cover)|In)/R.CloseM,0.,1.));
+    }
 }
 
 void FLatePress::Apply(const FMatch& M,int I,FCommands& C) const

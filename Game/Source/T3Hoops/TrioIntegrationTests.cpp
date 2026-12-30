@@ -427,9 +427,14 @@ bool FTrioInboundRead::RunTest(const FString&)
                 const int Spare=M.InboundRead.PressSpare;
                 if (!TestTrue(TEXT("Two marks plus a spare"),M.IsPlayer(Spare) &&
                     Spare!=M.InboundRead.OutletGuard)) return false;
-                const double Gap=V2::Distance(M.A[Spare].P,M.A[Server].P);
-                TestTrue(TEXT("Pressure gives the passer room, otherwise keep a safety"),
-                    Seconds==15 ? Gap>1.4 && Gap<2.5 : M.A[Spare].P.X*Sign>0);
+                TestTrue(TEXT("The safety is physically back on either press"),M.A[Spare].P.X*Sign>0);
+                for (int J:M.Opponents(R))
+                {
+                    TestTrue(TEXT("The slowest defender stays back"),M.Data[Spare].Pace<=M.Data[J].Pace);
+                    if (Seconds!=15 || J==Spare || J==M.InboundRead.OutletGuard) continue;
+                    const double Gap=V2::Distance(M.A[J].P,M.A[Server].P);
+                    TestTrue(TEXT("The second front defender pressures the passer legally"),Gap>1.4 && Gap<2.5);
+                }
             }
         }
         double Gap=100;
