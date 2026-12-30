@@ -158,14 +158,16 @@ double FMatch::PushDistance(int I,double From,double To,bool Turbo) const
 
 double FMatch::Braking(int I) const
 {
+    // Keep the calibrated change in load per inch, including at both
+    // ends of the roster. Limit the resulting motor, never the height.
     const int Inches=Data[I].CourtInches();
-    const double Size=Inches>0 ? FMath::Clamp((Inches-69.)/15.,0.,1.) : .45;
+    const double Size=Inches>0 ? (Inches-69.)/15. : .45;
     const double Stop=Data[I].Style.Stop;
     const double Pace=FMath::Clamp((Data[I].Pace-80.)/25.,-1.,1.);
     const double Load=.185*Size+(A[I].ForwardRig ? .04 : 0.);
     // Aim for a half-second stop from a full sprint on the 3v3 court.
     const double Brake=BrakeMps2*RunScale(I)*2.8;
-    return Brake*(1.045-Load+.025*Pace+.065*(Stop-1.));
+    return Brake*FMath::Max(.5,1.045-Load+.025*Pace+.065*(Stop-1.));
 }
 
 static double DirectionChangeLimit(const FMatch& M,int I)

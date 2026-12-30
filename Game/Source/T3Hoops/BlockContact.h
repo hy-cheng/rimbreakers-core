@@ -30,11 +30,11 @@ struct FBlockContact
     bool Active(const FMatch& Game) const;
 };
 
-// Component-space centimetres. Lengths from the Guard and Forward reference
-// skeletons are also checked against loaded meshes by T3.Block.Contact.
+// Component-space centimetres. The contact envelope follows measured
+// reach regardless of which skeleton draws the defender.
 struct FBlockPose
 {
     static constexpr double ToeOff=11.; // flat foot to full extension (cm)
     static FQuat Incline(FVector ToBall);
-    static double Margin(bool Forward,bool Left,FVector LocalCm);
+    static double Margin(double StandingCm,bool Left,FVector LocalCm);
 };

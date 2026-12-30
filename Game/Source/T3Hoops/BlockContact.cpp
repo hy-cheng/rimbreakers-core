@@ -1,5 +1,4 @@
 #include "BlockContact.h"
-#include "HeightGroups.h"
 #include "RimProtection.h"
 #include "Match.h"
 #include "LooseRace.h"
@@ -7,7 +6,6 @@
 
 namespace
 {
-constexpr double PalmGap=7.; // ball_socket to centre. The wrist remains outside the ball.
 constexpr double CourtOffset=1.5;
 
 struct FOrdinarySwatRules
@@ -57,15 +55,17 @@ FQuat FBlockPose::Incline(FVector ToBall)
     return FQuat(Axis,FMath::Min(Rise*.75,FMath::DegreesToRadians(32.)));
 }
 
-double FBlockPose::Margin(bool Forward,bool Left,FVector LocalCm)
+double FBlockPose::Margin(double StandingCm,bool Left,FVector LocalCm)
 {
-    // Rotation around the takeoff point, then clavicle, two arm links and palm.
-    const FVector Pivot((Left?1:-1)*(Forward?3.:2.76),0,Forward?151.:138.76);
+    // Scale the shoulder and reaching arm together. At full extension
+    // straight up, the ball centre is exactly at the forecast ceiling.
+    const double Span=StandingCm-ToeOff;
+    const FVector Pivot((Left?1:-1)*.013*Span,0,.65*Span);
     const FVector Shoulder=Incline(LocalCm).RotateVector(Pivot)+FVector(0,0,ToeOff);
-    const double Length=Forward ? 12.25+30.60+26.40+7. : 10.39+28.12+24.26+6.43;
+    const double Length=FVector::Distance(Pivot,FVector(0,0,Span));
     const double D=FVector::Distance(Shoulder,LocalCm);
     // The collar can drop and the elbow folds for a low pin.
-    return FMath::Min(Length+PalmGap-D,D-10.)-.2;
+    return FMath::Min(Length-D,D-10.);
 }
 
 bool FBlockContact::Sweep(const FMatch& Game,int32 I,FVector Before,FVector After)
@@ -73,16 +73,20 @@ bool FBlockContact::Sweep(const FMatch& Game,int32 I,FVector Before,FVector Afte
     const auto& P=Game.A[I];
     const FRotator Facing(0,FMath::RadiansToDegrees(FMath::Atan2(P.Face.Y,P.Face.X))-90,0);
     const FVector Root=Base(Game,I);
+    const double StandingCm=100.*RimProtection::Standing(Game,I)-CourtOffset;
+    const double High=RimProtection::HighPoint(Game,I,P);
     // Fixed-step sweep. Prefer the latest reachable position so the ball
     // cannot pass through a hand between samples. No future flight is tested.
     for (int Step=0;Step<=4;++Step)
     {
         const FVector At=FMath::Lerp(After,Before,Step*.25);
+        if (At.Z>High) continue;
         FVector Local=Facing.UnrotateVector((At-Root)*100);
-        // Only extend the upper reach of the sweep, never the low pin.
-        Local.Z-=FMath::Clamp(Local.Z-215.,0.,100.*RimProtection::Extension(Game,I,P));
+        // The high-point check already budgets the jump and arm extension.
+        // Measure the remaining shoulder and elbow fit within standing reach.
+        Local.Z=FMath::Min(Local.Z,StandingCm);
         const bool UseLeft=Local.X>0;
-        if (FBlockPose::Margin(P.ForwardRig,UseLeft,Local)<0) continue;
+        if (FBlockPose::Margin(StandingCm,UseLeft,Local)<-UE_SMALL_NUMBER) continue;
         float DistanceM;
         const float Extra=Game.Phase==EPlay::Dunk && Game.Alley.Valid() &&
             FMath::Abs(Game.Alley.ToCatch(Game.Elapsed))<=Game.AlleyRules.BlockWindowS+UE_KINDA_SMALL_NUMBER
@@ -225,7 +229,7 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
     if (Boost.Late) Nominal.Z=FMath::Max(From.Z,Nominal.Z);
     float Gap;
     const float DelayPenalty=Boost.Late ? 0.f : OrdinarySwat().LateM*Elapsed/FMath::Max(BlockReactionS,FrameS);
-    const double Standing=P.ForwardRig?2.34:2.20;
+    const double Standing=RimProtection::Standing(*this,J);
     const V2 Side(Trial.Face.Y,-Trial.Face.X);
     const bool Left=((V2(Nominal)-Trial.P)|Side)>0;
     const float Lift=FMath::Clamp(float(Nominal.Z-Standing),AirHeight(Trial),
@@ -283,7 +287,7 @@ bool FMatch::PlanShotBlock(int J,bool AtRelease,bool Counter,FBlockContact& Hit,
             // Time the defender's rise, independently of the shooter's grade.
             // The ideal jump puts the palm near its apex at contact.
             const double Timing=FMath::Clamp(1.-FMath::Abs(Age+LeadS-T.Jump*.5f)/.075,0.,1.);
-            const double Size=CourtHeight::Large(Kit.CourtInches()) ? .14 : 0.;
+            const double Size=RimProtection::Extension(*this,J,Trial);
             const double Lock=(A[Owner].PullUpLocks & (1<<J)) ? .13 : 0.;
             const double Bonus=.27*Slow+.13*Timing+Size+Lock;
             Bend=FMath::Min(Bend,2*BallRadius+.15*Skill+Tight*FMath::Min(.4,Bonus));
@@ -360,7 +364,7 @@ FVector FBlockContact::Palm(const FMatch& Game,const FHooper& P) const
     const V2 Side(P.Face.Y,-P.Face.X);
     const V2 PalmXY=P.P+P.Face*Game.T.HandOffset+Side*(Left?.15:-.15)+PalmLean;
     // A slightly bent elbow leaves room for the swing on both skeletons.
-    return FVector(PalmXY,Game.AirHeight(P)+(P.ForwardRig?2.34:2.20)+PalmOffsetM);
+    return FVector(PalmXY,Game.AirHeight(P)+RimProtection::Standing(Game,Player)+PalmOffsetM);
 }
 
 bool FMatch::GuideShotBlock()

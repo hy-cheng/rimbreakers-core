@@ -1098,7 +1098,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         Time>S.DesperationBelowS && !P.Hold && !P.Lay && !P.Committed)
     {
         const auto& Mark=M.Data[ClosestRival(M,I,P.P)];
-        if (!P.DeadDribble && !Sealed && ((Mark.CourtInches()>0 && D.CourtInches()-Mark.CourtInches()>=8) ||
+        if (!P.DeadDribble && !Sealed && ((D.InchesOver(Mark)>=8) ||
             (Range<=M.ThreeLine() && !Pass.OpenPoints && ClearRimRun(R))) &&
             DriveToRim(R,N,T.DriveSpeed)) return;
         FDelivery Outlet;

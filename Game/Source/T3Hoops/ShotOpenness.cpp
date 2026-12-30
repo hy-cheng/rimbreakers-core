@@ -1,7 +1,6 @@
 #include "ShotOpenness.h"
 #include "GameDifficulty.h"
 #include "RimProtection.h"
-#include "HeightGroups.h"
 
 namespace ShotOpenness
 {
@@ -38,18 +37,18 @@ float VerticalShortfall(const FMatch& M, int Shooter, int Defender, EFinish Fini
 static float ReachScale(const FMatch& M,int Shooter,int Defender,bool Active,bool Inside)
 {
     if (M.TeamSize!=3 || M.Ultimate) return 1.f;
-    const int Off=M.Data[Shooter].CourtInches(), Def=M.Data[Defender].CourtInches();
-    if (Off<=0 || Def<=0 || CourtHeight::Tier(Off)==CourtHeight::Tier(Def) ||
-        FMath::Abs(Off-Def)<=3) return 1.f;
-    // Ignore the first three inches and cap at an eleven-inch mismatch.
-    constexpr float InchM=.0254f, MaxEdge=8*InchM;
-    const float Edge=FMath::Min((FMath::Abs(Off-Def)-3.f)*InchM,MaxEdge);
-    if (Def>Off) return Active ? 1.f+.08f*Edge/MaxEdge : 1.f;
+    const int Gap=M.Data[Shooter].InchesOver(M.Data[Defender]);
+    // Normal hand placement covers the first three inches. Beyond that,
+    // preserve a bounded, continuous effect regardless of the two heights.
+    const float Edge=FMath::Clamp((FMath::Abs(Gap)-3.f)/8.f,0.f,1.f);
+    if (!Edge) return 1.f;
+    if (Gap<0) return Active ? 1.f+.08f*Edge : 1.f;
 
     const auto& Q=M.A[Defender];
     const float Hand=Active ? .06f+.08f*float(RimProtection::Technique(M,Defender)) : 0.f;
     const float Lift=Active && Q.Air ? FMath::Max(0.f,M.AirHeight(Q)-M.Height(Shooter)) : 0.f;
-    return 1.f-(Inside ? .66f : .40f)*FMath::Max(0.f,Edge-Hand-Lift)/MaxEdge;
+    const float Recovered=(Hand+Lift)/float(8*CourtHeight::InchM);
+    return 1.f-(Inside ? .66f : .40f)*FMath::Max(0.f,Edge-Recovered);
 }
 
 float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish Finish, bool* HandUp)

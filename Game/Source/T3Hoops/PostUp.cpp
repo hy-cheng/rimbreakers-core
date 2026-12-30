@@ -1,18 +1,16 @@
 #include "PostUp.h"
-#include "HeightGroups.h"
 #include "Match.h"
 #include "PostShot.h"
 #include "Misc/ConfigCacheIni.h"
 
-// Each height tier is worth three Power, so strength still wins a
-// seven-point mismatch even across the full small-to-large range.
+// Two inches of leverage are worth one Power. Limit leverage to six
+// points so a stronger post player can still move a taller defender.
 float FMatch::PostEdge(int I,int Defender) const
 {
     const auto& ARow=Data[I];
     const auto& DRow=Data[Defender];
-    const int AHeight=ARow.CourtInches(), DHeight=DRow.CourtInches();
-    const int Tiers=AHeight>0 && DHeight>0 ? CourtHeight::Tier(AHeight)-CourtHeight::Tier(DHeight) : 0;
-    return ARow.Power-DRow.Power+3.f*Tiers;
+    const float Leverage=FMath::Clamp(.5f*ARow.InchesOver(DRow),-6.f,6.f);
+    return ARow.Power-DRow.Power+Leverage;
 }
 
 float FMatch::PostYield(int I,int Defender) const

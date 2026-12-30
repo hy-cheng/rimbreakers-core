@@ -1,7 +1,7 @@
 #include "CarryAim.h"
 #include "ContestedLayup.h"
 #include "FirstStep.h"
-#include "HeightGroups.h"
+#include "CourtHeight.h"
 #include <cmath>
 #include <iostream>
 #include <string_view>
@@ -53,14 +53,16 @@ int main(int argc, char** argv)
     }
     else if (test == "height")
     {
-        CHECK(CourtHeight::Tier(0) == 0);
-        CHECK(CourtHeight::Tier(72) == -1);
-        CHECK(CourtHeight::Tier(73) == 0);
-        CHECK(CourtHeight::Tier(78) == 0);
-        CHECK(CourtHeight::Tier(79) == 0);
-        CHECK(CourtHeight::Tier(80) == 1);
-        for (int h = 60; h <= 96; ++h)
-            CHECK(CourtHeight::Tier(CourtHeight::Representative(h)) == CourtHeight::Tier(h));
+        using namespace CourtHeight;
+        CHECK(Difference(0,79)==0 && Difference(74,0)==0 && Difference(-1,76)==0);
+        CHECK(Difference(81,79)==2 && Difference(72,66)==6);
+        CHECK(Metres(0)==Metres(Reference) && Share(0)==Share(Reference));
+        for (int h=60; h<=96; ++h)
+        {
+            CHECK(Difference(h,h+1)==-1 && Difference(h,h-4)==4);
+            CHECK(std::abs(Metres(h+1)-Metres(h)-InchM)<1e-12);
+            CHECK(Share(h+1)>Share(h) && Share(h+1)-Share(h)<.125f);
+        }
     }
     else if (test == "layup")
     {

@@ -52,7 +52,8 @@ inline bool InsideFirst(const FMatch& M,int I)
 {
     if (!M.IsPlayer(I) || M.HumanControlled(I)) return false;
     const auto& D=M.Data[I];
-    if ((D.Power<70 && D.CourtInches()<77) || D.Handle>60 || D.ArcShot()>45 || HasThreeRange(M,I)) return false;
+    const int Mark=M.A[I].Mark;
+    if (!D.InteriorFit(M.IsPlayer(Mark) ? &M.Data[Mark] : nullptr) || D.Handle>60 || D.ArcShot()>45 || HasThreeRange(M,I)) return false;
     const auto& R=D.Ratings();
     const float Awareness=(2*R.Vision+R.Composure)/3.f;
     const float Lapse=FMath::Clamp((72.f-Awareness)*.004f,.01f,.18f);

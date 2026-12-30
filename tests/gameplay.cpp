@@ -4,6 +4,8 @@
 #include "LooseRace.h"
 #include "AICourt.h"
 #include "ShotOpenness.h"
+#include "RimProtection.h"
+#include "TrioPlay.h"
 
 static void RetreatStart(FMatch& m,int i,FName guard="kira",double gap=4)
 {
@@ -899,6 +901,89 @@ bool RunningHook::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(ReachByInch, "Core.ReachByInch")
+bool ReachByInch::RunTest(const FString&) {
+    for (int team : {0,1}) {
+        FMatch m;
+        m.Start(0,119,nullptr,300,false);
+        const int i=3*team, j=3-i;
+        m.Gain(i);
+        m.Phase=EPlay::Dunk;
+        auto& q=m.A[j];
+        q.Face=m.Rim(team).GetSafeNormal()*-1.;
+        q.P={0.,0.};
+        q.NormalJump=true;
+        q.Air=m.T.Jump*.5f;
+        m.A[i].P=q.P+q.Face;
+        auto& d=m.Data[j];
+        d.Block=85;
+        d.Hidden.CourtInches=0;
+        d.HeightInches=0;
+        const auto unknown=RimProtection::Protection(m,j);
+        TestTrue("Unknown measurements grant no assignment credit",
+            !RimProtection::InteriorMatch(d,d) && !d.InchesOver(m.Data[i]));
+        d.HeightInches=72;
+        d.Hidden.CourtInches=77;
+        TestEqual("Measured overrides take precedence",d.CourtInches(),77);
+        d.Hidden.CourtInches=0;
+        double prev=0;
+        for (int h=66;h<=86;++h) {
+            d.HeightInches=h;
+            TestEqual("Roster inches survive the fallback",d.CourtInches(),h);
+            const double top=RimProtection::HighPoint(m,j,q);
+            TestTrue("Every measured inch raises the peak",top>prev);
+            TestTrue("Unknown height cannot outrank a measured defender",unknown<RimProtection::Protection(m,j));
+            prev=top;
+            for (bool forward : {false,true}) {
+                q.ForwardRig=forward;
+                FBlockContact hit;
+                const FVector high(q.P,top+.001), low(q.P,top-.001);
+                TestFalse("No rig can block above the forecast",hit.Sweep(m,j,high,high));
+                TestTrue("Both rigs can reach the predicted height",hit.Sweep(m,j,low,low));
+            }
+        }
+    }
+    return passed;
+}
+
+CORE_TEST(InKeyProtection, "Core.InKeyProtection")
+bool InKeyProtection::RunTest(const FString&) {
+    const FName six[]={"val_kovacs","camille_laurent","sina_taufa",
+                       "dani_reyes","amara_okafor","mina_takahashi"};
+    for (int team : {0,1}) {
+        FMatch m;
+        m.Start(-1,119,six,180,true);
+        m.ConfigureQuickMatch();
+        const int h=m.First(team), d=m.First(1-team);
+        m.Gain(h);
+        m.Live=5;
+        m.Clock=m.T.Possession-3;
+        m.Phase=EPlay::Carry;
+        const auto rim=m.Rim(team), in=rim.GetSafeNormal();
+        for (int k=0;k<3;++k) {
+            m.A[h+k].Cancel();
+            m.A[d+k].Cancel();
+            m.A[d+k].Mark=h+k;
+            m.A[h+k].Mark=d+k;
+            m.A[d+k].Face=in*-1.;
+            m.A[h+k].P=rim-in*6.+V2(0,k*2.-1.);
+            m.A[d+k].P=m.A[h+k].P+in;
+            m.Data[d+k].Hidden.RimHelp=60; // no designated paint anchor
+            m.Data[d+k].Block=k==2 ? 99 : 70;
+            m.Data[d+k].Hidden.CourtInches=k==2 ? 85 : 76;
+        }
+        m.Ball=m.A[h].P=rim-in*2.6;
+        m.A[d+1].P=rim-in*1.9;
+        TestTrue("Higher-ranked help is outside",RimProtection::Protection(m,d+2)>RimProtection::Protection(m,d+1));
+        HoopsAI::PlanTeam(m,m);
+        TestEqual("Local help protects the rim",m.Audit.Trio.PaintGuard,d+1);
+        m.A[d+1].Stun=.2f;
+        HoopsAI::PlanTeam(m,m);
+        TestEqual("Stunned help is unavailable",m.Audit.Trio.PaintGuard,-1);
+    }
+    return passed;
+}
+
 CORE_TEST(PostSize, "Core.PostSize")
 bool PostSize::RunTest(const FString&) {
     for (int team : {0,1}) {
@@ -932,9 +1017,12 @@ bool PostSize::RunTest(const FString&) {
         std::printf("Post team %d, two bumps (m): big %.4f same %.4f small %.4f strong %.4f weak %.4f wall %.4f\n",
                     team,big,same,small,strong,weak,wall);
         TestTrue("Size affects actual displacement", big > same && same > small && small > 0);
-        TestTrue("Same class is neutral", station(80,84,70) == same && station(72,69,70) == same);
+        TestTrue("Post force follows measured height", station(80,84,70)<same && station(72,69,70)>same);
+        TestTrue("One inch of leverage is independent of absolute heights",
+            station(73,72,70)==station(80,79,70) && station(73,72,70)>same);
+        TestTrue("Equal leverage within and across old boundaries",station(79,84,70)==station(70,75,70));
         const double medium=station(79,84,70);
-        TestTrue("A medium frame concedes one tier",small<medium && medium<same);
+        TestTrue("An intermediate mismatch yields less",small<medium && medium<same);
         TestTrue("Power dominates size", strong > big && weak == 0);
         TestTrue("Cannot push through another player", wall == 0);
     }

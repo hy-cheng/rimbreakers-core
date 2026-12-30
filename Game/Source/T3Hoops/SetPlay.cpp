@@ -58,7 +58,7 @@ static bool PreferSetter(const FMatch &M, int Setter, int Cutter)
     const auto &A=M.Data[Setter], &B=M.Data[Cutter];
     return A.Ratings().Screening>=B.Ratings().Screening+30 &&
         A.ArcShot()<M.T.Defense.ShooterRange &&
-        (A.Power>=70 || A.CourtInches()>=77) &&
+        A.InteriorFit(&B) &&
         (B.BestJumper()>=A.BestJumper()+15 || B.Handle>=A.Handle+20);
 }
 
@@ -117,11 +117,11 @@ static float ScissorsFit(const FMatch &M,const FSetCall &S,bool &Reverse)
         const auto &R=D.Ratings();
         // The elbow has to receive under pressure, see both cutters and
         // deliver the ball. Size helps keep the passing angle open.
-        return D.Power+6*D.CourtInches()+R.Vision+R.Accuracy+
+        return D.Power+R.Vision+R.Accuracy+
             R.Security/2-D.Pace-D.InsideShot()/2;
     };
     // Preserve the natural post on close calls.
-    Reverse=Hub(W)>Hub(P)+20;
+    Reverse=Hub(W)+6*M.Data[W].InchesOver(M.Data[P])>Hub(P)+20;
     const auto &Passer=M.Data[Reverse ? W : P].Ratings();
     const auto &LeadData=M.Data[S.Slots[Lead]];
     const auto &Other=M.Data[Reverse ? P : W];
@@ -187,11 +187,11 @@ static float Split1Fit(const FMatch &M,const FSetCall &S,bool &Reverse)
         const bool SwapPair=PreferSetter(M,Partner,H);
         const auto &C=M.Data[SwapPair ? H : Partner];
         const auto &A=M.Data[SwapPair ? Partner : H];
-        return 3*D.Power+6*D.CourtInches()+R.Vision+R.Accuracy+R.Security/2+
+        return 3*D.Power+R.Vision+R.Accuracy+R.Security/2+
             C.Pace+C.InsideShot()+C.BestJumper()/2+A.Ratings().Screening/2;
     };
     // Keep the original post when the difference is marginal.
-    Reverse=Fit(W,P)>Fit(P,W)+20;
+    Reverse=Fit(W,P)+6*M.Data[W].InchesOver(M.Data[P])>Fit(P,W)+20;
     const auto &Hub=M.Data[Reverse ? W : P].Ratings();
     if (Hub.Accuracy+Hub.Vision<95) return .55f;
     return 1.f;
@@ -466,7 +466,7 @@ static bool BackPin(const FMatch &M,int Setter)
 {
     const int D=M.A[Setter].Mark;
     return M.TeamOf(D)==1-M.Team && !M.A[D].Down && !M.A[D].Stun &&
-        M.Data[Setter].CourtInches()>=M.Data[D].CourtInches()+3 && Gap(M.A[D].P,M.Rim(M.Team))<4.5;
+        M.Data[Setter].InchesOver(M.Data[D])>=3 && Gap(M.A[D].P,M.Rim(M.Team))<4.5;
 }
 
 // A late switch or a second defender on the cutter can free the setter.

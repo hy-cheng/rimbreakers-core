@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "CourtHeight.h"
 #include "UltimateTiming.h"
 #include "HiddenRatings.h"
 #include "HeroStyle.h"
@@ -126,8 +127,12 @@ struct FAthleteRow
     // either side gives no height advantage in either direction.
     int InchesOver(const FAthleteRow& Other) const
     {
-        const int Own=CourtInches(), Rival=Other.CourtInches();
-        return Own>0 && Rival>0 ? Own-Rival : 0;
+        return CourtHeight::Difference(CourtInches(),Other.CourtInches());
+    }
+    // Use the current mark for a seal and the other cutter for a pick.
+    bool InteriorFit(const FAthleteRow* Other) const
+    {
+        return Power>=70 || (Other && InchesOver(*Other)>=3);
     }
     int InsideShot() const { const auto& R=Ratings(); return R.Zone(R.Close,Finish,R.BaseFinish); }
     int MidShot() const { const auto& R=Ratings(); return R.Zone(R.Mid,Range,R.BaseRange); }

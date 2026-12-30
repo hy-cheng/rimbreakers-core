@@ -61,11 +61,11 @@ bool SpinHeldCarry::RunTest(const FString&)
     RimBridge::ConfigureMatch(m,false);
     RimBridge::ConfigureLive(m);
     constexpr float dt=1.f/60;
-    for(int t=0;t<304;++t)
+    for(int t=0;t<331;++t)
     {
         FCommands c;
         c.Analog=true;
-        if(t>=110){ c.Turbo=true; c.Move=V2(1,0).GetRotated(4); }
+        if(t>=110){ c.Turbo=true; c.Move=V2(1,0).GetRotated(7); }
         m.Step(dt,c);
     }
     TestTrue("Measured attached entry",m.Owner==0 && m.Stroke.Valid &&
@@ -101,23 +101,24 @@ bool SpinLiveLoss::RunTest(const FString&)
     constexpr float dt=1.f/60;
     bool lost=false, recovered=false, crossed=false;
     V2 drive{};
-    for(int t=0;t<=390;++t)
+    constexpr int spin=320, release=spin+36;
+    for(int t=0;t<=spin+126;++t)
     {
         FCommands c;
-        c.Analog=t<264;
-        if(t>=110 && t<264){ c.Turbo=true; c.Move=V2(1,0).GetRotated(2); }
-        if(t==264) drive=(m.Rim(0)-m.A[0].P).GetSafeNormal();
-        if(t>=264)
+        c.Analog=t<spin;
+        if(t>=110 && t<spin){ c.Turbo=true; c.Move=V2(1,0).GetRotated(3); }
+        if(t==spin) drive=(m.Rim(0)-m.A[0].P).GetSafeNormal();
+        if(t>=spin)
         {
             c.Move=drive;
-            c.Shoot=c.ScoreMove=t==264;
-            c.ShootHeld=t<300;
-            c.Release=t==300;
+            c.Shoot=c.ScoreMove=t==spin;
+            c.ShootHeld=t<release;
+            c.Release=t==release;
         }
         const auto prior=SpinPickup::Read(m,0);
         const auto before=m.Ball;
         const auto seed=m.Rand.GetCurrentSeed();
-        if(t==265)
+        if(t==spin+1)
         {
             auto horn=m;
             horn.Time=dt;
@@ -139,7 +140,7 @@ bool SpinLiveLoss::RunTest(const FString&)
                 !StrokeView::Read(conflict).SplitActive);
         }
         m.Step(dt,c);
-        if(t<264) continue;
+        if(t<spin) continue;
         const auto v=SpinPickup::Read(m,0);
         if(v)
         {

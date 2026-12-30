@@ -11,6 +11,8 @@ struct PostRoute {
     bool contested;
 };
 
+constexpr PostRoute home{0,9,336,368,399,418,446,471,false};
+
 // Rotate the starting six, never the match state. Home uses the live CPU
 // approach up to the human handover. Away controls slot three from startup.
 void StartPostRoute(FMatch& m, int rotation) {
@@ -54,8 +56,8 @@ FCommands PostInput(FMatch& m, const PostRoute& r, int t) {
 
 CORE_TEST(PostFlight, "Core.PostFlight")
 bool PostFlight::RunTest(const FString&) {
-    for (auto r : {PostRoute{0,8,322,354,385,404,432,457,false},
-                   PostRoute{4,8,303,330,360,379,407,432,true},
+    for (auto r : {home,
+                   PostRoute{4,9,302,329,359,378,406,431,true},
                    PostRoute{3,-3,299,327,358,377,405,430,false}}) {
         FMatch m;
         StartPostRoute(m,r.rotation);
@@ -106,7 +108,7 @@ bool PostFlightAccess::RunTest(const FString&) {
         m.Data[j].Block=75;
         m.A[j].VerticalM=m.Data[j].VerticalBonusM();
     }
-    const PostRoute block{4,2,284,313,343,362,0,0,true};
+    const PostRoute block{4,2,266,300,330,349,0,0,true};
     const int denial=block.release+4;
     for (int t=0; t<=denial; ++t) {
         m.Step(PostDt,PostInput(m,block,t));
@@ -117,15 +119,15 @@ bool PostFlightAccess::RunTest(const FString&) {
     // An early button-up after commitment still owes the full post turn.
     FMatch committed;
     StartPostRoute(committed,0);
-    const PostRoute home{0,8,322,354,385,404,432,457,false};
-    for (int t=0; t<=404; ++t) {
+    constexpr int releaseButton=home.shoot+12;
+    for (int t=0; t<=home.release; ++t) {
         auto c=PostInput(committed,home,t);
-        if (t>=366) {
+        if (t>=releaseButton) {
             c={};
-            c.Release=t==366;
+            c.Release=t==releaseButton;
         }
         committed.Step(PostDt,c);
-        if (t>=366 && t<404)
+        if (t>=releaseButton && t<home.release)
             TestTrue("No early release",committed.Owner==0 && committed.Phase==EPlay::Carry && committed.A[0].Committed);
     }
     TestTrue("Committed release",committed.Phase==EPlay::Shot && committed.Owner==0);

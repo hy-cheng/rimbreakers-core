@@ -1,5 +1,4 @@
 #include "Match.h"
-#include "HeightGroups.h"
 #include "PassBoundary.h"
 #include "PassReceive.h"
 #include "PostEntry.h"
@@ -18,10 +17,9 @@ void FMatch::Matchups(int Receiver)
     auto gap=[&](int I,int J){ return V2::Distance(A[I].P,A[J].P); };
     const auto Home=TeamPlayers(0);
     auto Away=TeamPlayers(1);
-    // Pair opposing bigs at a dead ball. On a live change of possession
-    // take the nearest threats first, then recover through team defense.
+    // Spend up to one matchup read of travel to pair interior players
+    // at a dead ball. Live changes of possession use proximity first.
     const bool Reset=!Basics && Phase==EPlay::Inbound;
-    int BestPairs=-1;
     int Stopper=-1;
     if (!Basics && !Reset)
         for (int D:Opponents(Receiver))
@@ -32,16 +30,15 @@ void FMatch::Matchups(int Receiver)
     {
         if (Stopper>=0 && Away[FMath::Min(Receiver,Stopper)]!=FMath::Max(Receiver,Stopper)) continue;
         double Cost=0;
-        int Pairs=0;
         for (int I:Home)
         {
             const int J=Away[I-First(TeamOf(I))];
             Cost+=gap(I,J);
-            if (Reset && CourtHeight::Large(Data[I].CourtInches()) &&
-                CourtHeight::Large(Data[J].CourtInches())) ++Pairs;
+            if (Reset)
+                Cost-=T.Defense.MatchWeightS*FMath::Min(Speed(I),Speed(J))*
+                    RimProtection::InteriorMatch(Data[I],Data[J]);
         }
-        if (Pairs<BestPairs || (Pairs==BestPairs && Cost>=Best)) continue;
-        BestPairs=Pairs;
+        if (Cost>=Best) continue;
         Best=Cost;
         for (int I:Home)
         {
@@ -736,8 +733,8 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
             // Ball hand side across the lean (Right=(Y,-X) as in UltimateFinish), positive toward it.
             const V2 BallSide=P.LayLeft ? V2(-P.Lean.Y,P.Lean.X) : V2(P.Lean.Y,-P.Lean.X);
             const double SideM=(Q.P-P.P)|BallSide;
-            const double HeightM=(Data[Open.Defender].HeightInches*.0254+Height(Open.Defender))-
-                (Data[I].HeightInches*.0254+Height(I));
+            const double HeightM=Data[Open.Defender].InchesOver(Data[I])*CourtHeight::InchM+
+                Height(Open.Defender)-Height(I);
             P.LayContest=ContestedLayup::Pick(Open.Top,SideM,HeightM);
             // A21 / QA Batcher marker: the latched read, matched to RimStride's LAY_CONTEST.
             static const bool LayAudit=FParse::Param(FCommandLine::Get(),TEXT("ArmAudit"));
@@ -915,7 +912,7 @@ void FMatch::CrossMove(int I, float Dt)
     {
         // Weight transfer remains over the supporting leg until the returning ball is reachable.
         const V2 side=V2(-P.Face.Y,P.Face.X)*(Split.Left?-1.:1.);
-        const double H=Data[I].CourtInches()*.0254;
+        const double H=CourtHeight::Metres(Data[I].CourtInches());
         const V2 offset=Ball-P.P;
         // Keep tangential footwork. Only resist increasing extension at the edge of support.
         const V2 arm=offset-P.Face*(.135*H)-side*(.14*H);

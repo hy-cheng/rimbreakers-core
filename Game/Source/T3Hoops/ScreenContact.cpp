@@ -1,5 +1,4 @@
 #include "Match.h"
-#include "HeightGroups.h"
 #include "AIScreenUse.h"
 
 namespace
@@ -155,14 +154,14 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
     }
     else
     {
-        // Size changes the force of a hit, after navigation has failed.
-        // Keep the shared ScreenEdge used for defensive jams unchanged.
-        const int SizeGap=CourtHeight::Tier(Data[S].CourtInches())-
-            CourtHeight::Tier(Data[D].CourtInches());
-        const int Up=FMath::Max(0,-SizeGap);
-        const float BlindBonus=SizeGap==2 && B.BlindScreen ? (Hard ? 8.f : 2.f) : 0.f;
-        const float Impact=Edge-8.f*Up+BlindBonus;
-        const bool Flat=DownS>0 || (Up<2 && Impact>=R.FlatEdge);
+        // Height changes impact only after navigation fails. A blind
+        // screen gains force gradually. Giving up eight inches rules out
+        // a knockdown through Power alone. Explicit gear still wins.
+        const int Inches=Data[S].InchesOver(Data[D]);
+        const float Disadvantage=FMath::Clamp(-Inches/10.f,0.f,1.f);
+        const float BlindBonus=B.BlindScreen ? FMath::Clamp(Inches/8.f,0.f,1.f)*(Hard ? 8.f : 2.f) : 0.f;
+        const float Impact=Edge-16.f*Disadvantage+BlindBonus;
+        const bool Flat=DownS>0 || (Inches>-8 && Impact>=R.FlatEdge);
         B.ScreenResult=Flat ? EScreenResult::LaidOut : EScreenResult::Caught;
         if (DownS>0)
         {
@@ -174,8 +173,8 @@ EScreenResult FMatch::ResolveScreen(int S,int D)
         else
         {
             // Let a larger defender recover from a blind bump below the
-            // usual minimum. A small setter can delay a big but never drop one.
-            const float Floor=R.CaughtMinS*(1.f-.2f*Up);
+            // usual minimum as their leverage increases.
+            const float Floor=R.CaughtMinS*(1.f-.4f*Disadvantage);
             const float Weight=FMath::GetRangePct(R.EscapeEdge,R.FlatEdge,FMath::Min(Impact,R.FlatEdge));
             B.ScreenSpan=FMath::Max(Floor,FMath::Lerp(R.CaughtMinS,R.CaughtMaxS,Weight));
         }

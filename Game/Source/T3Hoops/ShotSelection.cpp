@@ -434,7 +434,7 @@ bool FPlanRead::Block(int J, float &Start, V2 &Move) const
                     // existing perception, fatigue and first active frame.
                     const float Peak=Delay+T.Jump*.5f;
                     Trial.Air=Peak;
-                    if (RimRead && B.Z>M.AirHeight(Trial)+(Q.ForwardRig?2.34:2.20)+RimProtection::Extension(M,J,Trial)) continue;
+                    if (RimRead && B.Z>RimProtection::HighPoint(M,J,Trial)) continue;
                     Age=FMath::Clamp(Peak,Age,FMath::Max(Age,At-React));
                 }
                 Start = Air ? 0 : At - Age;

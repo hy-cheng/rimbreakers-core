@@ -14,8 +14,7 @@ float FMatch::Radius(int I) const
 // the body costs vertical extension. Lift already includes timing and fatigue.
 float FMatch::BoardReach(int I,float Lift,float Gap) const
 {
-    const int Inches=Data[I].CourtInches();
-    const float H=(Inches>0 ? Inches : 76)*.0254f;
+    const float H=float(CourtHeight::Metres(Data[I].CourtInches()));
     const float Arm=.332f*H+.06f; // allowance for contact with the ball surface
     const float Across=FMath::Max(0.f,Gap-.102f*H);
     const float Up=FMath::Sqrt(FMath::Max(0.f,Arm*Arm-Across*Across));

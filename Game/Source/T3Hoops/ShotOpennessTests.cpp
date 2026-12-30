@@ -537,7 +537,7 @@ bool FShoulderContestTest::RunTest(const FString&)
         const float Guard=Credit(71,90,90,1.9,0,Jump);
         const float Wing=Credit(76,90,90,1.9,0,Jump);
         const float Big=Credit(81,90,90,1.9,0,Jump);
-        TestTrue("Each taller tier covers more ground",Guard<Wing && Wing<Big);
+        TestTrue("Each taller defender covers more ground",Guard<Wing && Wing<Big);
         TestTrue("No coverage beyond the wide-open line",Credit(81,95,95,3.01,0,Jump)==0);
         for (int Side:{-1,1})
         {
@@ -578,9 +578,11 @@ bool FShoulderContestTest::RunTest(const FString&)
             TestTrue("Matched size preserves the earned contest",
                 Level>0 && Contest(M,0,3,At,Kind)==Level);
             M.Data[0].Hidden.CourtInches=Inches+5;
-            TestEqual("Same class keeps full pressure",Contest(M,0,3,At,Kind),Level);
+            const float Higher=Contest(M,0,3,At,Kind);
+            TestTrue("Five inches matter unless the active hand covers them",
+                Palm ? Higher==Level : Higher<Level);
             M.Data[0].Hidden.CourtInches=Inches==67 ? 70 : Inches-3;
-            TestEqual("A few inches across classes stays neutral",Contest(M,0,3,At,Kind),Level);
+            TestEqual("Three inches in either direction stay neutral",Contest(M,0,3,At,Kind),Level);
             if (Inches==81) continue;
             M.Data[0].Hidden.CourtInches=Inches+11;
             TestTrue("A much taller shooter reduces the same defender's pressure",

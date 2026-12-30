@@ -1,7 +1,6 @@
 #include "Match.h"
 #include "SpinSupport.h"
 #include "SpinPickup.h"
-#include "HeightGroups.h"
 #include "FirstStep.h"
 #include "AITurbo.h"
 #include "LooseRace.h"
@@ -241,10 +240,8 @@ void FMatch::Load(const FName *Lineup)
     {
         auto& Row=Data[i];
         Row=*Roster->FindRow(Lineup ? Lineup[i] : Exhibition[i]);
-        // Group by roster height for mismatch reads and contested layups.
-        // The pass lane uses exact inches. Rig selection remains independent.
-        const int Inches=Row.Ratings().CourtInches;
-        if (Inches>0) Row.HeightInches=CourtHeight::Representative(Inches);
+        // Keep the resolved measurement intact for legacy row readers.
+        Row.HeightInches=Row.CourtInches();
         A[i].StrongLeft=Row.LeftHanded;
         A[i].ForwardRig=Row.ForwardRig;
         A[i].VerticalM=Row.VerticalBonusM();
@@ -1391,7 +1388,7 @@ bool FMatch::ApproachBall(float dt,V2 before,float beforeZ,bool was)
     // and gather limits, with no second grip or hidden pocket trajectory.
     if (s.Requested && s.Phase>=.36) { s={}; return false; }
     constexpr double gravity=9.81, radius=.01*CarryBounce::RadiusCm;
-    const double H=Data[Owner].CourtInches()*.0254;
+    const double H=CourtHeight::Metres(Data[Owner].CourtInches());
     if (!s.Requested)
     {
         if (!s.Valid || s.Previous!=Owner || s.Last!=before || s.LastZ!=beforeZ ||
@@ -3272,7 +3269,7 @@ void FMatch::Step(float Delta, FCommands Input)
 bool FMatch::LowReach(int I,bool Left,double vz,double load) const
 {
     const auto& P=A[I];
-    const double H=Data[I].CourtInches()*.0254;
+    const double H=CourtHeight::Metres(Data[I].CourtInches());
     const V2 side=V2(-P.Face.Y,P.Face.X)*(Left?-1.:1.);
     const double y=(Ball-P.P)|side;
     const double ahead=(Ball-P.P)|P.Face;
@@ -3299,7 +3296,7 @@ bool FMatch::StrokeStep(float Dt)
     const V2 Across=V2(-P.Face.Y,P.Face.X)*(S.Left?-1.:1.);
     auto& B=DribbleBeat;
 
-    const double H=Data[Owner].CourtInches()*.0254;
+    const double H=CourtHeight::Metres(Data[Owner].CourtInches());
     const double R=.01*CarryBounce::RadiusCm;
     const double G=9.81;
     const double prep=1.40*S.Rise, down=1.38*S.Drop;

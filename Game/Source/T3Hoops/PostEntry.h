@@ -24,7 +24,7 @@ inline bool WaitForSeal(const FMatch &M,int I,int J)
     const auto &D=M.Data[J];
     const auto &Q=M.A[J];
     const V2 Ball=M.A[I].P, Hoop=M.Rim(M.Team);
-    if ((D.Power<70 && D.CourtInches()<77) || D.ArcShot()>45 ||
+    if (!D.InteriorFit(M.IsPlayer(Q.Mark) ? &M.Data[Q.Mark] : nullptr) || D.ArcShot()>45 ||
         Gap(Q.P,Hoop)>4.5 || !M.InFrontcourt(Ball) || Gap(Ball,Q.P)<1.9) return false;
     const V2 Out=Unit(Ball-Q.P);
     const bool Held=Q.Route==ERoute::PostSeal && Q.RouteTime>0 && Q.Velocity.Size()<.6;
