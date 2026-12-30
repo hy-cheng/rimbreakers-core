@@ -97,7 +97,6 @@ FLatePress::FLatePress(const FMatch& M)
     if (H.Hold || H.Lay || H.Committed || H.Air) return;
     const V2 Rim=M.Rim(M.Team);
     const double Range=V2::Distance(H.P,Rim);
-    int Back=INDEX_NONE;
     if (PressTime(M))
     {
         // A ball screen or a change of receiver can leave the big marked
@@ -161,11 +160,15 @@ void FLatePress::Apply(const FMatch& M,int I,FCommands& C) const
     const V2 Target=I==Point ? HoopsAI::CourtTarget(M,H.P+(M.Rim(M.Team)-H.P).GetSafeNormal()*M.DefenseRules.LockSpotM)
         : I==Help ? Hip : Split;
     const V2 To=Target-P.P;
-    C.Move=(To/PressRules().CloseM).GetClampedToMaxSize(1);
-    C.Palm=true;
+    const double Close=PressRules().CloseM;
+    const bool Run=To.Size()>Close;
+    C.Move=(To/Close).GetClampedToMaxSize(1);
+    // A raised hand locks the chest to the ball. Let the safety turn and
+    // run to cover, then face the handler again for the last step.
+    C.Palm=I!=Back || !Run;
     // Only the point uses auto-follow. The helper closes the other escape lane.
-    C.Stance=Trap && Gap<=(I==Point ? M.DefenseRules.EngageM : PressRules().CloseM);
-    C.Turbo=P.Fuel>0 && (C.Stance ? I==Point : To.Size()>PressRules().CloseM);
+    C.Stance=Trap && Gap<=(I==Point ? M.DefenseRules.EngageM : Close);
+    C.Turbo=P.Fuel>0 && (C.Stance ? I==Point : Run);
     C.Reach=false;
     if (Trap && !M.TeamReach[M.TeamOf(I)])
     {

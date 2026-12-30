@@ -81,10 +81,36 @@ bool FLateFullCourtTest::RunTest(const FString&)
             Plan.Apply(M,Slow,C);
             TestTrue(TEXT("Faster pair press even when the slow player has the ball matchup"),
                 M.IsPlayer(Plan.Point) && M.IsPlayer(Plan.Help) && Plan.Point!=Plan.Help &&
-                Plan.Point!=Slow && Plan.Help!=Slow);
+                Plan.Point!=Slow && Plan.Help!=Slow && Plan.Back==Slow);
             TestTrue(TEXT("Trailing outlets cannot pull the last defender up to the trap"),
-                (C.Move|In)>0 && !C.Stance && !C.Reach);
+                (C.Move|In)>0 && !C.Palm && !C.Stance && !C.Reach);
+            const V2 Start=M.A[Slow].P;
+            M.A[Slow].P=Plan.Split;
+            Plan.Apply(M,Slow,C);
+            TestTrue(TEXT("Square up with hands high on arrival"),C.Palm && !C.Turbo && C.Move.IsNearlyZero());
+            M.A[Slow].P=Start;
             M.Data[Slow].Pace=Pace;
+        }
+        // A hand-up command used to leave the safety backpedalling even
+        // with a full sprint request. Exercise the actual motor on a drive.
+        {
+            FMatch Run=M;
+            Run.FirstStepEnabled=true;
+            Run.Cpu[H]=false;
+            Run.Script[H].Move=(In+V2(0,.7)).GetSafeNormal();
+            Run.Script[H].Turbo=true;
+            Run.Data[D].Pace=47;
+            auto& Big=Run.A[D];
+            Big.P=Big.Prev=At+In;
+            Big.Face=-In;
+            Big.Velocity={};
+            bool Turned=false;
+            for (int T=0;T<30 && Run.Phase==EPlay::Carry && Run.Owner==H;++T)
+            {
+                Run.Step(Dt,{});
+                Turned|=Big.Sprinting && (Big.Face|In)>0 && (Big.Velocity|In)>0;
+            }
+            TestTrue(TEXT("The safety turns and runs to cover a Turbo drive"),Turned);
         }
         M.A[H+1].P=At+In*6.+V2(0,4);
         M.A[H+2].P=At+In*6.-V2(0,4);

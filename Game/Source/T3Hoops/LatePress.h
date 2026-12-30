@@ -4,7 +4,7 @@
 // One snapshot per command frame. A change of possession or receiver needs no timer reset.
 struct FLatePress
 {
-    int Point=INDEX_NONE, Help=INDEX_NONE;
+    int Point=INDEX_NONE, Help=INDEX_NONE, Back=INDEX_NONE;
     V2 Hip{}, Split{};
     explicit FLatePress(const FMatch& M);
     static bool Urgent(const FMatch& M);
