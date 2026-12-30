@@ -8,11 +8,6 @@ namespace HoopsAI
 {
 namespace
 {
-bool Automated(const FMatch &M, int I)
-{
-    return (M.Basics || M.LocalTeams) ? M.Cpu[I] : I != M.Selected;
-}
-
 // Observation already spent part of the reaction window. Guard is the
 // defensive read rating. A 20 Hz decision can add up to one more tick.
 bool ReadyToHelp(const FMatch &M, const FHelpRead &Old, FHelpRead &Read)
@@ -30,6 +25,31 @@ bool ReadyToHelp(const FMatch &M, const FHelpRead &Old, FHelpRead &Read)
     // Do not let the matchup optimizer carry out the switch while we wait.
     Read.HoldUntil = At + 1 / M.T.Decision.Hz;
     return false;
+}
+
+// A help exchange already leaves the point on the helper's old mark.
+// Cross the other two defenders only if they can cover both outlets sooner.
+bool RotateThird(const FMatch &M, int Point, int Third, int Vacated)
+{
+    const auto &Q = M.A[Third];
+    if (!M.IsPlayer(Q.Mark) || !Q.Free() || Q.Stun || Q.Broken || Q.Landing || Q.Bowl.StumbleSpan) return false;
+    const int Wing = Q.Mark;
+    // A beaten point cannot tag a diving roller. The live show has
+    // already committed the pick defender, leaving one free teammate.
+    const auto Hit = ReadScreen(M, Vacated);
+    const auto &P = M.A[Point];
+    if (((Hit.Won && Hit.Guard == Point) || !P.Free() || P.Stun || P.Broken || P.Bowl.StumbleSpan) &&
+        (M.A[Vacated].Velocity | Unit(M.Rim(M.Team) - M.A[Vacated].P)) > M.T.DriveSpeed)
+        return true;
+    const V2 Rim = M.Rim(M.Team);
+    auto Close = [&](int D, int Target)
+    {
+        const V2 At = M.A[Target].P;
+        return ETA(M, D, At + (Rim - At).GetClampedToMaxSize(M.T.Defense.MinCushionM));
+    };
+    const float Stay = Close(Point, Vacated) + Close(Third, Wing);
+    const float Trade = Close(Third, Vacated) + Close(Point, Wing);
+    return Trade + M.T.Decision.SwitchGain < Stay;
 }
 
 // Preserve the assignment permutation, including the offensive reverse links.
@@ -53,7 +73,8 @@ V2 Shoulder(const FMatch &M, int I, bool Up)
     const double Range = Gap(H.P, Rim);
     // A show gets level with the release shoulder. The lateral gap
     // leaves the drive path clear even when the handler changes speed.
-    const double Depth = Up ? 0. : FMath::Max(0., Range - B.HelpDepthM);
+    const double Depth = Up ? DriverDrop(M,I,Range)*B.CloseoutDistanceM :
+        FMath::Max(0., Range - B.HelpDepthM);
     return M.Bound(H.P + In * Depth + Side * (Sign * (M.T.Gap + M.T.Decision.ArrivalM)));
 }
 
@@ -70,9 +91,9 @@ int PickNear(const FMatch &M, int D, double Radius)
         const bool Planted = ScreenUse::PlantedPose(M, S);
         // The AI's visible set animation can start the help read while
         // the feet settle. The actual switch still requires a plant.
-        if (!Planted && !(Automated(M, S) && P.Route == ERoute::Set))
+        if (!Planted && !(!M.HumanControlled(S) && P.Route == ERoute::Set))
         {
-            if (!P.Free() || !Automated(M, S)) continue;
+            if (!P.Free() || M.HumanControlled(S)) continue;
             // Anticipate an AI setter in motion from the delayed floor.
             // A human only declares a pick by visibly holding stance.
             const V2 Relative = P.Velocity - Guard.Velocity;
@@ -80,7 +101,7 @@ int PickNear(const FMatch &M, int D, double Radius)
                 Gap(Guard.P, M.A[M.Owner].P) > M.T.Defense.CloseoutDistanceM)
                 continue;
             const int J = P.Mark;
-            if (!M.ScreenVisible(S, D) && !(M.IsPlayer(J) && Automated(M, J) &&
+            if (!M.ScreenVisible(S, D) && !(M.IsPlayer(J) && !M.HumanControlled(J) &&
                 M.A[J].Free() && M.ScreenVisible(S, J))) continue;
             const double Window = M.T.Partner.SetFeetS + M.T.Decision.PerceptionS;
             const V2 End = Offset + Relative * Window;
@@ -118,7 +139,7 @@ void HelpRead(FMatch &G, FMatch &M)
         {
             const int J = Old.Closeout >= 0 ? Old.Closeout : Old.Third >= 0 ? Old.Third : Old.Point;
             const int Mark = M.A[To].Mark;
-            if (M.IsPlayer(J) && M.IsPlayer(Mark) && Automated(M, J) && Automated(M, Mark) &&
+            if (M.IsPlayer(J) && M.IsPlayer(Mark) && !M.HumanControlled(J) && !M.HumanControlled(Mark) &&
                 M.A[J].Free() && !M.A[J].Broken && !M.A[J].Stun)
             {
                 Cover(M, J, To);
@@ -140,7 +161,7 @@ void HelpRead(FMatch &G, FMatch &M)
     const bool Closing = Same && Old.Helper >= 0 && Old.Screen < 0 && Old.Vacated < 0 && M.Live < Old.Until;
     const bool Switched = Same && Old.Switched && M.Live < Old.HoldUntil;
     if (Same && !Switched && Old.Vacated < 0 && M.IsPlayer(Old.Point) &&
-        Automated(M, Old.Point) && Automated(M, M.A[H].Mark) &&
+        !M.HumanControlled(Old.Point) && !M.HumanControlled(M.A[H].Mark) &&
         (Closing || PickNear(M, Old.Point, B.SwitchM) >= 0 || !M.A[Old.Point].Free()))
         Cover(M, Old.Point, H);
     // Tell the shared read which guard lost the hip while marks are traded.
@@ -159,7 +180,7 @@ void HelpRead(FMatch &G, FMatch &M)
     const bool Beaten = !Held && (Edge.Beaten || Paint);
     const bool Keep = Same && Old.Screen < 0 && Old.Vacated >= 0 && Old.Helper >= 0 && M.Live < Old.Until && !Held &&
         (Edge.Beaten || Range < PaintM + B.RecoveredM || Old.Up) &&
-        Automated(M, Old.Helper) && M.A[Old.Helper].Free();
+        !M.HumanControlled(Old.Helper) && M.A[Old.Helper].Free();
 
     if (Keep)
     {
@@ -181,7 +202,7 @@ void HelpRead(FMatch &G, FMatch &M)
         float Best = UE_BIG_NUMBER;
         for (int J : M.Teammates(Read.Point))
         {
-            if (!M.IsPlayer(M.A[J].Mark) || !Automated(M, J) || !M.A[J].Free() || M.A[J].Stun || M.A[J].Broken) continue;
+            if (!M.IsPlayer(M.A[J].Mark) || M.HumanControlled(J) || !M.A[J].Free() || M.A[J].Stun || M.A[J].Broken) continue;
             const float Cost = ETA(M, J, Shoulder(M, J, Read.Up)) +
                 M.T.Decision.SwitchGain * M.Data[M.A[J].Mark].ArcShot() / M.T.Decision.RatingScale;
             if (((Closing || Clipped) && J == Old.Helper) ||
@@ -213,7 +234,7 @@ void HelpRead(FMatch &G, FMatch &M)
             Read.Vacated = M.A[Read.Helper].Mark;
             Cover(M, Read.Helper, H);
             for (int J : M.Teammates(Read.Point))
-                if (J != Read.Helper && Automated(M, J))
+                if (J != Read.Helper && !M.HumanControlled(J) && RotateThird(M, Read.Point, J, Read.Vacated))
                 {
                     Read.Third = J;
                     Cover(M, J, Read.Vacated);
@@ -232,9 +253,9 @@ void HelpRead(FMatch &G, FMatch &M)
         {
             const int Pick = M.A[S].Mark;
             Read.Screen = S;
-            Read.Called = M.CanCallScreen(S, Read.Point) && Automated(M, Pick);
+            Read.Called = M.CanCallScreen(S, Read.Point) && !M.HumanControlled(Pick);
             Read.Aware = M.ScreenAware(S, Read.Point);
-            if (M.IsPlayer(Pick) && Automated(M, Pick) && M.A[Pick].Free() && !M.A[Pick].Stun && M.ScreenVisible(S, Pick))
+            if (M.IsPlayer(Pick) && !M.HumanControlled(Pick) && M.A[Pick].Free() && !M.A[Pick].Stun && M.ScreenVisible(S, Pick))
             {
                 Read.Helper = Pick;
                 if (!ReadyToHelp(M, Old, Read))
@@ -243,7 +264,7 @@ void HelpRead(FMatch &G, FMatch &M)
                     return;
                 }
                 Read.Until = M.Live + 1 / M.T.Decision.Hz;
-                if (ScreenUse::PlantedPose(M, S) && Read.Aware && !Read.Switched && Automated(M, Read.Point) &&
+                if (ScreenUse::PlantedPose(M, S) && Read.Aware && !Read.Switched && !M.HumanControlled(Read.Point) &&
                     Gap(M.A[Pick].P, M.A[H].P) <= B.CloseoutDistanceM)
                 {
                     Cover(M, Pick, H);

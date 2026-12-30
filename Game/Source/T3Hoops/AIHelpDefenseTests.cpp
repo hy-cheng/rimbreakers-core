@@ -98,8 +98,9 @@ bool FHelpPossessions::RunTest(const FString &)
 
 namespace HelpTests
 {
-void Start(FMatch &M, int Size, bool Shooter)
+void Start(FMatch &M, bool Shooter)
 {
+    constexpr int Size=FMatch::TeamSize;
     M.Start(-1, 119, nullptr, 180, true);
     M.Gain(0);
     M.Live = 6;
@@ -133,11 +134,40 @@ bool FHelpRun::RunTest(const FString &)
 {
     using namespace HoopsAI;
     constexpr int Size = 3;
+    // Recover can mean either an outlet or a rim sprint. Changing the
+    // assignment must interrupt the old destination on that very read.
+    for (double Side : {-1., 1.})
+    {
+        FMatch M;
+        HelpTests::Start(M, false);
+        M.Clock=12;
+        const int J=Size+1;
+        auto& P=M.A[J];
+        auto& N=M.Plans[J];
+        const V2 Rim=M.Rim(M.Team);
+        P.P=Rim-V2(3.,Side*2.);
+        P.Route=N.ChoiceRoute=ERoute::Recover;
+        N.Id=M.Audit.Trio.Id=M.Id;
+        N.Owner=M.Owner;
+        N.Selected=M.Selected;
+        N.Phase=M.Phase;
+        N.ChoiceMark=P.Mark;
+        N.ChosenAt=M.Live-3.f/60;
+        N.Target=Rim-V2(4.,Side*4.);
+        TestTrue(TEXT("Keep the wing run without a call"),M.ContinueChoice(M,J));
+        M.Audit.Trio.PaintRunner=J;
+        TestFalse(TEXT("Cancel the wing run on the first rim call"),M.ContinueChoice(M,J));
+        Guard(M,FPlanRead(M,J),3.f/60);
+        TestTrue(TEXT("Sprint to the rim without trading marks"), P.Mark==1 && P.Route==ERoute::Recover &&
+            N.Run && N.Urgent && N.Target==Rim && M.ContinueChoice(M,J));
+        M.Audit.Trio.PaintRunner=Size;
+        TestFalse(TEXT("Release the old runner when a teammate takes over"),M.ContinueChoice(M,J));
+    }
     for (int IQ : {50, 100})
     for (bool Fuel : {false, true})
     {
         FMatch M;
-        HelpTests::Start(M, Size, true);
+        HelpTests::Start(M, true);
         const int J = Size + 1;
         M.A[Size + 2].Lock = 1;
         M.Data[J].Steal = IQ;
@@ -175,6 +205,25 @@ bool FHelpRun::RunTest(const FString &)
         if (!TestTrue(TEXT("Release after the read"), GuardHelp(M, M, J))) return false;
         constexpr float Dt = 1.f / 60;
         TestTrue(TEXT("Pivot before driving backwards"), M.Steer(J, Dt).Move.IsNearlyZero());
+        // A dunk can change the public phase and route before the helper
+        // sees the new play. Finish the paid stride without a new action.
+        Kick = M;
+        Kick.Phase = EPlay::Dunk;
+        Kick.Elapsed = Dt;
+        auto& Runner = Kick.A[J];
+        Runner.Route = ERoute::Box;
+        Runner.Face = Runner.ReadMove = (N.Target - P.P).GetSafeNormal();
+        Runner.Velocity = Runner.Face * 3.;
+        Runner.ReadTurbo = Fuel;
+        const auto Stride = Kick.Steer(J, Dt);
+        TestTrue(TEXT("Carry help through takeoff with the hand up"),
+            (Stride.Move | Runner.Face) > .1 && Stride.Palm && !Stride.Stance &&
+            !Stride.Jump && !Stride.Reach && Stride.Turbo == Fuel);
+        Kick.Audit.Help.Handler = 1;
+        TestTrue(TEXT("Stale help cannot carry a stride"), Kick.Steer(J, Dt).Move.IsNearlyZero());
+        Kick.Audit.Help.Handler = M.Owner;
+        Kick.Plans[J].Stance = true;
+        TestTrue(TEXT("A planted contest stays planted"), Kick.Steer(J, Dt).Move.IsNearlyZero());
         bool Ran = false;
         for (int K = 0; K < 120 && Gap(P.P, N.Target) > .5; ++K)
         {
@@ -212,7 +261,7 @@ bool FHelpRotations::RunTest(const FString &)
     for (int Cause = 0; Cause < 7; ++Cause)
     {
         FMatch M;
-        HelpTests::Start(M, Size, Shooter);
+        HelpTests::Start(M, Shooter);
         auto &D = M.A[Size];
         switch (Cause)
         {
@@ -247,8 +296,8 @@ bool FHelpRotations::RunTest(const FString &)
         TestTrue(TEXT("Show on pull-up or concede jumper to defend rim"), Read.Up == Shooter &&
             Gap(N.Target, Shooter ? M.A[0].P : M.Rim(0)) < M.T.HandRange);
         const int Rotate = M.A[Read.Vacated].Mark;
-        TestTrue(TEXT("Second rotation covers the vacated assignment"),
-            Rotate == Read.Third && Rotate != Size && Rotate != Read.Helper);
+        TestTrue(TEXT("The nearer point recovers without crossing the distant wing"),
+            Rotate == Size && Read.Third < 0 && M.A[Size + 2].Mark == 2);
         M.Phase = EPlay::Pass;
         M.Goal = M.A[Read.Vacated].P;
         M.PassReceiver = Read.Vacated;
@@ -264,6 +313,44 @@ bool FHelpRotations::RunTest(const FString &)
         TestTrue(TEXT("Close out to shooter"), M.Plans[Rotate].Urgent &&
             Gap(M.Plans[Rotate].Target, M.Goal) <= M.T.Defense.CloseoutGapM + .001);
     }
+    // A two-man exchange should leave the weak side at home. If the
+    // defenders have already crossed, rotate the third defender instead.
+    for (double Side : {-1., 1.})
+    for (bool Crossed : {false, true})
+    {
+        FMatch M;
+        HelpTests::Start(M, true);
+        const int Point=Size, Helper=Size+1, Third=Size+2;
+        const V2 At=M.A[0].P;
+        M.A[1].P=At+V2(.3,-Side*1.1);
+        M.A[2].P=At+V2(1.,Side*5.);
+        M.A[Helper].P=At+V2(1.3,-Side*1.1);
+        M.A[Point].P=At+V2(.8,Side*(Crossed ? 3.8 : -.7));
+        M.A[Third].P=At+V2(1.4,Side*(Crossed ? -.7 : 4.));
+        M.ThreatState.Bit=true;
+        M.ThreatState.Mark=Point;
+        // The big has already shown. Preserve that helper through the trade.
+        auto& Read=M.Audit.Help;
+        Read.Id=M.Id;
+        Read.Handler=0;
+        Read.Helper=Helper;
+        Read.Point=Point;
+        Read.Until=M.Live+M.T.Defense.HelpCooldownS;
+        HelpRead(M,M);
+        const int Rotate=Crossed ? Third : Point;
+        TestTrue(TEXT("Use the closer pair to cover both outlets"),
+            M.A[0].Mark==Helper && M.A[1].Mark==Rotate && M.A[2].Mark==(Crossed ? Point : Third) &&
+            Read.Third==(Crossed ? Third : -1));
+        M.Live+=1.f/M.T.Decision.Hz;
+        HelpRead(M,M);
+        TestEqual(TEXT("Keep the rotation through the next read"),M.A[1].Mark,Rotate);
+        M.Phase=EPlay::Pass;
+        M.PassReceiver=1;
+        HelpRead(M,M);
+        TestTrue(TEXT("The same defender closes on the kick"),Read.Closeout==Rotate && M.A[1].Mark==Rotate);
+        for (int J : M.Players())
+            TestEqual(TEXT("Every rotation remains reciprocal"),M.A[M.A[J].Mark].Mark,J);
+    }
     return true;
 }
 
@@ -273,7 +360,7 @@ bool FHelpStayHome::RunTest(const FString &)
     constexpr int Size = 3;
     {
         FMatch M;
-        HelpTests::Start(M, Size, true);
+        HelpTests::Start(M, true);
         HelpTests::Read(M);
         TestTrue(TEXT("No early double"), M.Audit.Help.Helper < 0 && M.A[0].Mark == Size);
         auto &D = M.A[Size];
@@ -352,7 +439,7 @@ bool FHelpScreenRead::RunTest(const FString &)
     for (int Call : {0, 1, 2, 3})
     {
         FMatch M;
-        HelpTests::Start(M, Size, Shooter);
+        HelpTests::Start(M, Shooter);
         auto &D = M.A[Size], &S = M.A[1], &Q = M.A[Size + 1];
         const V2 Path = D.Face.GetRotated(Angle);
         S.P = D.P + Path * (M.T.Gap + .01);
@@ -398,7 +485,7 @@ bool FHelpApproach::RunTest(const FString &)
     for (bool Human : {false, true})
     {
         FMatch M;
-        HelpTests::Start(M, Size, Shooter);
+        HelpTests::Start(M, Shooter);
         if (Human) M.Selected = 1;
         auto &D = M.A[Size], &S = M.A[1], &Q = M.A[Size + 1];
         const V2 Side(0, 1);
@@ -472,7 +559,7 @@ bool FHelpKickRecovery::RunTest(const FString &)
     for (int S : {1, 2})
     {
         FMatch M;
-        HelpTests::Start(M, 3, Shooter);
+        HelpTests::Start(M, Shooter);
         const int Point = M.A[0].Mark, Show = M.A[S].Mark;
         const int Wing = S == 1 ? 2 : 1, Third = M.A[Wing].Mark;
         const V2 Side(0, S == 1 ? -1. : 1.);
@@ -556,7 +643,7 @@ bool FHelpMatchCoverage::RunTest(const FString &)
     constexpr int Size = 3;
     {
         FMatch M;
-        HelpTests::Start(M, Size, false);
+        HelpTests::Start(M, false);
         const int J = Size + 1;
         M.Data[1].Range = 95;
         M.A[J].P = M.A[1].P - V2(4, 0);
@@ -587,7 +674,7 @@ bool FHelpMatchCoverage::RunTest(const FString &)
         TestTrue(TEXT("No immediate switch back"), M.A[0].Mark == J);
 
         FMatch Drive;
-        HelpTests::Start(Drive, Size, false);
+        HelpTests::Start(Drive, false);
         const auto &B = Drive.T.Defense;
         const V2 Rim = Drive.Rim(0);
         Drive.A[0].P = Rim - V2(B.HelpInM, 0);

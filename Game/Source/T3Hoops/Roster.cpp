@@ -127,15 +127,15 @@ bool FMatch::ValidLineup(TConstArrayView<FName> Lineup,int PerTeam,FString* Erro
         if (I>First && Lineup.Slice(First,I-First).Contains(Lineup[I]))
             return Reject(PerTeam==2 ? FString(TEXT("CHOOSE FOUR DIFFERENT ATHLETES")) :
                 HeroUI::DisplayName(*Row)+TEXT(" IS ALREADY PICKED"));
-        Roles[I/PerTeam]|=Row->Archetype=="Offense" ? 1 : 2;
+        if (PerTeam==2) Roles[I/PerTeam]|=Row->Archetype=="Offense" ? 1 : 2;
     }
+    if (PerTeam==3) return true;
     for (int Team=0;Team<2;++Team)
     {
         if (Roles[Team]==3) continue;
         const FString Label=Team ? TEXT("AWAY") : TEXT("HOME");
-        if (PerTeam==2) return Reject(Label+(Roles[Team]==1 ?
+        return Reject(Label+(Roles[Team]==1 ?
             TEXT(" HAS TWO OFFENSE   /   PICK ONE DEFENSE") : TEXT(" HAS TWO DEFENSE   /   PICK ONE OFFENSE")));
-        return Reject(Label+(Roles[Team]==1 ? TEXT(" NEEDS A DEFENSE ATHLETE") : TEXT(" NEEDS AN OFFENSE ATHLETE")));
     }
     return true;
 }

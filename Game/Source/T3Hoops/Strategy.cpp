@@ -349,6 +349,18 @@ bool FMatch::ContinueChoice(const FMatch& View,int I) const
     // An off-ball big can still own the same mark when the ball enters
     // the lane. Cancel the old run to the perimeter on that first read.
     if (View.Audit.Trio.PaintGuard==I && P.Route!=ERoute::Help) return false;
+    // A new help call or a drive closing a deliberate cushion cannot wait
+    // for the rest of an idle stance. React only to the perceived court.
+    if (G.TeamOf(I)!=G.Team)
+    {
+        // CoverPaint can keep the same mark and Recover route while
+        // replacing a wing target. React both on the call and on release.
+        const bool RunningToRim=P.Route==ERoute::Recover && N.Target==View.Rim(View.Team);
+        if ((View.Audit.Trio.PaintRunner==I)!=RunningToRim) return false;
+        if ((View.Audit.Help.Helper==I)!=(P.Route==ERoute::Help) && View.Audit.Trio.PaintGuard!=I) return false;
+        if (N.GuardDepthM>View.T.Defense.CushionM && P.Mark==View.Owner &&
+            (H.Velocity | (View.Rim(View.Team)-H.P).GetSafeNormal())>View.DefenseRules.SetSpeedMps) return false;
+    }
     if (H.Hold || H.Lay || H.Throw.Left || H.Air || View.Ultimate ||
         HoopsAI::Deadline(View)<=View.T.Shot.DesperationBelowS ||
         (G.Audit.Set.Trip==G.Id && G.Audit.Set.Index>=0 && G.Audit.Set.Phase>=0 &&
@@ -2072,12 +2084,4 @@ void FBehavior::ResolveUltimateWindows(const FMatch &M)
         ++C.Skips;
         Event(M, C.Actor, TEXT("ULT"), TEXT("ignored"), 1, 0);
     }
-}
-
-// Direct, already perceived fixture for the rule tests.
-FCommands FMatch::Bot(int I, float Dt)
-{
-    HoopsAI::PlanTeam(*this, *this);
-    Decide(I, *this, Dt);
-    return Steer(I, Dt);
 }

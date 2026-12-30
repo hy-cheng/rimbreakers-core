@@ -1,6 +1,7 @@
 #include "roster/roster.h"
 #include "Scouting.h"
 #include "fixture.h"
+#include "perceived_bot.h"
 
 CORE_TEST(FSharedStopSetup, "T3.Policy.SharedStopSetup")
 bool FSharedStopSetup::RunTest(const FString &)
@@ -27,8 +28,8 @@ bool FSharedStopSetup::RunTest(const FString &)
             M.A[Handler].P = Hoop - Axis * 4.;
             FMatch Empty=M;
             Empty.A[Stop].Meter=0;
-            M.Bot(Stop, 1 / M.T.Decision.Hz);
-            Empty.Bot(Stop, 1 / M.T.Decision.Hz);
+            PerceivedBot(M, Stop, 1 / M.T.Decision.Hz);
+            PerceivedBot(Empty, Stop, 1 / M.T.Decision.Hz);
             TestTrue(TEXT("A nearly charged counter does not pull the defender off the assignment"),
                      M.Plans[Stop].Urgent==Empty.Plans[Stop].Urgent &&
                      M.Plans[Stop].Target.Equals(Empty.Plans[Stop].Target) &&

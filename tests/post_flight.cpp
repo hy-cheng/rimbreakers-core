@@ -26,11 +26,18 @@ void StartPostRoute(FMatch& m, int rotation) {
 
 FCommands PostInput(FMatch& m, const PostRoute& r, int t) {
     FCommands c;
-    if (!r.rotation && t==282) {
+    // The primary guard now keeps the opening drive. Feed slot zero
+    // through an ordinary pass before taking over the post approach.
+    constexpr int feed=234;
+    if (!r.rotation && t==feed) {
         m.Human=0;
-        m.Selected=0;
+        m.Selected=m.Owner;
+        c.Pass=true;
+        c.PassTarget=0;
+        c.Move=(m.A[0].P-m.A[m.Owner].P).GetSafeNormal();
+        return c;
     }
-    if (t<(r.rotation ? 110 : 282)) return c;
+    if (t<(r.rotation ? 110 : feed) || (!r.rotation && m.Selected!=0)) return c;
     if (t<r.post) {
         const auto dir=V2(r.rotation ? -1 : 1,0).GetRotated(r.degrees);
         c.Move=V2(float(dir.X),float(dir.Y));
@@ -47,9 +54,9 @@ FCommands PostInput(FMatch& m, const PostRoute& r, int t) {
 
 CORE_TEST(PostFlight, "Core.PostFlight")
 bool PostFlight::RunTest(const FString&) {
-    for (auto r : {PostRoute{0,-15,322,354,385,404,432,457,false},
-                   PostRoute{4,-1,303,330,360,379,407,432,true},
-                   PostRoute{3,-2,300,327,358,377,405,430,false}}) {
+    for (auto r : {PostRoute{0,8,322,354,385,404,432,457,false},
+                   PostRoute{4,8,303,330,360,379,407,432,true},
+                   PostRoute{3,-3,299,327,358,377,405,430,false}}) {
         FMatch m;
         StartPostRoute(m,r.rotation);
         const int i=r.rotation ? 3 : 0;
@@ -93,24 +100,24 @@ CORE_TEST(PostFlightAccess, "Core.PostFlightAccess")
 bool PostFlightAccess::RunTest(const FString&) {
     // Natural defender block on the opposite approach angle.
     FMatch m;
-    StartPostRoute(m,0);
-    for (int j : m.Opponents(0)) {
+    StartPostRoute(m,4);
+    for (int j : m.Opponents(3)) {
         m.Data[j].Vertical=70;
         m.Data[j].Block=75;
         m.A[j].VerticalM=m.Data[j].VerticalBonusM();
     }
-    const PostRoute block{0,20,320,349,380,399,442,0,true};
+    const PostRoute block{4,2,284,313,343,362,0,0,true};
     const int denial=block.release+4;
     for (int t=0; t<=denial; ++t) {
         m.Step(PostDt,PostInput(m,block,t));
-        if (t==block.shoot) TestTrue("Turn accepted",m.A[0].PostTurnS>0);
-        if (t==block.release) TestTrue("Contested release",m.Phase==EPlay::Shot && m.Contested);
+        if (t==block.shoot) TestTrue("Turn accepted",m.A[3].PostTurnS>0 && m.A[3].Finish==EFinish::Fade);
+        if (t==block.release) TestTrue("Contested release",m.Phase==EPlay::Shot && m.Owner==3 && m.Contested);
         if (t>=block.release) TestTrue("First block on time",bool(m.BlockedAttempt)==(t==denial));
     }
     // An early button-up after commitment still owes the full post turn.
     FMatch committed;
     StartPostRoute(committed,0);
-    const PostRoute home{0,-15,322,354,385,404,432,457,false};
+    const PostRoute home{0,8,322,354,385,404,432,457,false};
     for (int t=0; t<=404; ++t) {
         auto c=PostInput(committed,home,t);
         if (t>=366) {
@@ -149,7 +156,7 @@ CORE_TEST(PostFlightBoundary, "Core.PostFlightBoundary")
 bool PostFlightBoundary::RunTest(const FString&) {
     FMatch m;
     StartPostRoute(m,3);
-    const PostRoute edge{3,-4,333,353,384,403,431,456,false};
+    const PostRoute edge{3,-2,331,353,384,403,431,456,false};
     for (int t=0; t<=431; ++t) {
         const auto before=m.A[3].P;
         m.Step(PostDt,PostInput(m,edge,t));

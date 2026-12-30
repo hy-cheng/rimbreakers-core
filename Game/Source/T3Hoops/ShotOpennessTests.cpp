@@ -2,6 +2,7 @@
 #include "ShotOpenness.h"
 #include "DribbleRead.h"
 #include "fixture.h"
+#include "perceived_bot.h"
 #include "GameDifficulty.h"
 #include "AITripleThreat.h"
 #include "Scouting.h"
@@ -295,7 +296,7 @@ bool FClockFadeTest::RunTest(const FString&)
                 !Q.CrossShot.Side && Q.Hold && Q.Finish==EFinish::Fade && (Q.Lean|Away)>.7);
         }
         auto Open=Possession(1.5f,3.5);
-        auto C=Open.Bot(I,Dt);
+        auto C=PerceivedBot(Open, I,Dt);
         TestTrue("Open jumper stays planted",C.Shoot && Open.Choose(I,C)==EFinish::Jumper);
         for (bool Picked:{false,true})
         {
@@ -313,10 +314,10 @@ bool FClockFadeTest::RunTest(const FString&)
         TestTrue("Keep the jumper when the lean still leaves a worse look",
             C.Shoot && Crowded.Choose(I,C)==EFinish::Jumper);
         auto Rushed=Possession(.26f,1.4);
-        C=Rushed.Bot(I,Dt);
+        C=PerceivedBot(Rushed, I,Dt);
         TestTrue("Leave time for the last quick release",C.Shoot && Rushed.Choose(I,C)==EFinish::Jumper);
         auto Early=Possession(4.f,1.4);
-        C=Early.Bot(I,Dt);
+        C=PerceivedBot(Early, I,Dt);
         TestFalse("Coverage alone does not force this shooter to shoot",C.Shoot);
         for (double Gap:{1.4,1.9})
         {
@@ -336,11 +337,11 @@ bool FClockFadeTest::RunTest(const FString&)
         Corner.A[I].Face=(Corner.Rim(Side)-Spot).GetSafeNormal();
         Corner.A[J].P=Corner.A[J].Prev=Spot-Out*1.4;
         Corner.A[J].Face=Out;
-        C=Corner.Bot(I,Dt);
+        C=PerceivedBot(Corner, I,Dt);
         TestTrue("Keep the jumper when the lean would cross the baseline",
             C.Shoot && Corner.Choose(I,C)==EFinish::Jumper);
         auto Inside=Possession(1.5f,.85,0.,3.9);
-        C=Inside.Bot(I,Dt);
+        C=PerceivedBot(Inside, I,Dt);
         TestTrue("Keep a viable drive",C.Shoot && Inside.Choose(I,C)==EFinish::Lay);
     }
     return true;

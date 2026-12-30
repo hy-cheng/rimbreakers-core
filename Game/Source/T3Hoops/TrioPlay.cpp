@@ -91,7 +91,6 @@ void FTrioMotionRequests::Update(const FMatch &M)
                 PublishMotion(S, M, I, S.Cue);
                 continue;
             }
-            const auto Route = M.A[I].Route;
             PublishMotion(S, M, I, Motion.RequestRoute(I));
         }
 }
@@ -321,8 +320,10 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
                 Cost[D][O] = Gap(M.A[I].P, M.A[J].P);
                 continue;
             }
-            const float Mismatch = FMath::Max(0, A.ArcShot() >= B.ShooterRange ? A.Handle - Q.Steal : A.Power - Q.Power);
             const V2 At = M.A[J].P;
+            const int Skill = A.ArcShot() >= B.ShooterRange ? A.Handle - Q.Steal : A.Power - Q.Power;
+            const int Pace = Settled && Gap(At,Hoop)>B.HelpOutM ? A.Pace-Q.Pace : 0;
+            const float Mismatch = FMath::Max3(0,Skill,Pace);
             const auto Defense=Q.Style.Defense;
             const float SwitchCost=Defense==FHeroStyle::Switch ? .38f : Defense==FHeroStyle::Drop ? 1.6f : 1.f;
             const float Fit=J==M.Owner && Defense==FHeroStyle::Press ? -.44f :
@@ -342,7 +343,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
                 Cost[D][O]-=.30f;
         }
     }
-    // Enumerate two or six assignments in stable slot order. A human
+    // Enumerate the six assignments in stable slot order. A human
     // stays on the nearest opponent and the remaining marks stay reciprocal.
     const int Handler = M.Phase == EPlay::Pass && M.IsPlayer(M.PassReceiver) ? M.PassReceiver : M.Owner;
     // Hand over a contained dribbler only when the replacement has arrived.
@@ -359,7 +360,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
         {
             if (Off[Order[Call.Stopper - Def[0]]] != Handler) continue;
             // Leave the low-priority mark to the rim protector.
-            if (Def.Num() > 2 && Off[Order[Call.Protector - Def[0]]] == Call.Shooter) continue;
+            if (Off[Order[Call.Protector - Def[0]]] == Call.Shooter) continue;
         }
         else if (HumanMark >= 0 && Off[Order[M.Selected - Def[0]]] != HumanMark)
             continue;
@@ -795,10 +796,10 @@ void PlanTeam(FMatch &G, FMatch &M)
             // Leave a comparable finisher free to cut when a specialist can screen.
             return D.Finish + D.Power - D.Range - D.Handle + (D.Ratings().ScreenSpecialist() ? 32 : 0);
         };
-        if (Pair.Num() > 1 && (Inside(Pair[1]) > Inside(Pair[0]) || M.A[Pair[0]].Down))
+        if (Inside(Pair[1]) > Inside(Pair[0]) || M.A[Pair[0]].Down)
             Pair.Swap(0, 1);
         Call.Roller = Pair[0];
-        Call.Wing = Pair.Num() > 1 ? Pair[1] : INDEX_NONE;
+        Call.Wing = Pair[1];
         if (PreferNearPick(G, M, Call.Roller, Call.Wing))
             Swap(Call.Roller, Call.Wing);
         Call.Side = H.P.Y > 0 ? -1 : 1;
@@ -912,12 +913,6 @@ void PlanTeam(FMatch &G, FMatch &M)
     // the next cost comparison immediately undo the defender's commitment.
     if (Screen && G.A[Call.Cutter].Mark!=M.A[Call.Cutter].Mark)
         Call.CommitUntil=M.Live+.60f;
-    // Keep existing Scout counters and motion consumers on the same decision.
-    const auto &Read = M.Audit.Help;
-    Call.Helper = Read.Vacated >= 0 ? Read.Helper : -1;
-    Call.Switched = Read.Switched;
-    if (Call.Helper >= 0 && Read.Until != Previous.Until)
-        ++Call.Rotations;
     M.Audit.Trio = Call;
     for (int I : M.Players())
         G.A[I].Mark = M.A[I].Mark;

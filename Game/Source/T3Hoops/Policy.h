@@ -176,10 +176,9 @@ struct FTrioCall
     // Off-ball screen coverage lasts through the pass and first gather.
     int Cutter = -1, Setter = -1, Chaser = -1;
     float PickAt = -1, CoverUntil = -1, CommitUntil = -1, ReadAt = -1;
-    int Id = -1, Handler = -1, Roller = -1, Wing = -1, Side = 1, Helper = -1;
-    int Passes = 0, Screens = 0, Rotations = 0, PreviousOutlet = -1;
+    int Id = -1, Handler = -1, Roller = -1, Wing = -1, Side = 1;
+    int Passes = 0, Screens = 0, PreviousOutlet = -1;
     float Started = 0;
-    bool Switched = false;
     V2 Wide{}, High{};
 };
 // Presentation follows confirmed court state. No pose or cue feeds a decision.

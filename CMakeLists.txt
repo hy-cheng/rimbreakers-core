@@ -58,7 +58,7 @@ if(BUILD_SIMULATION)
         target_sources(gameplay_tests PRIVATE tests/split_support.cpp)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
-        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
+        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure GuardCushion AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
                                DribbleRead SetPlay InboundRoles AILateClock HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
@@ -83,6 +83,7 @@ if(BUILD_SIMULATION)
             T3.Trio.Integration.ScoreAndRestart T3.Trio.Integration.InboundRead T3.Trio.Integration.SwitchStealPass
             T3.Trio.Integration.IronAndRecovery T3.Trio.Integration.BlockTipAndCounter
             T3.Trio.Integration.ContactKeepsPossession T3.Defense.BowlThrough
+            T3.Defense.StationaryCushion T3.Defense.DropCoverage
             T3.Policy.Help.Possessions T3.Policy.Help.VisibleRun
             T3.Policy.Help.RotateAndRelease T3.Policy.Help.StayHome T3.Policy.Help.KickRecovery
             T3.Policy.Help.SharedCoverage T3.Policy.Help.BlindAndCalled T3.Policy.Help.ApproachingPick

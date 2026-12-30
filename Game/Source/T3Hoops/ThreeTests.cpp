@@ -1,5 +1,4 @@
 #include "Match.h"
-#include "Scouting.h"
 
 #include "recast.h"
 #include "fixture.h"
@@ -54,63 +53,51 @@ bool FActiveRosterTest::RunTest(const FString&)
 CORE_TEST(FReceiverRulesTest, "T3.Roster.ReceiverRules")
 bool FReceiverRulesTest::RunTest(const FString&)
 {
-    constexpr int Size = 3;
-        for (int Side:{0,1})
-        {
-            FMatch M;
-            M.Start(Side,119,nullptr,0,false);
-            const int I=M.First(Side);
-            M.Gain(I);
-            const auto Mates=M.Teammates(I);
-            const int J=Mates.Last();
-            TestFalse(TEXT("Missing outlet"),M.CanReceive(INDEX_NONE));
-            TestFalse(TEXT("Inactive slot"),M.CanReceive(M.PlayerCount()));
-            M.FollowReceiver(M.First(1-Side));
-            TestEqual(TEXT("Opponent cannot steal the cursor"),M.Selected,I);
-            M.A[I].P={};
-            for (int K:M.Opponents(I))
-            {
-                M.A[K].P=M.A[K].Prev=V2(-8,0);
-                M.Data[K].Pace=50;
-            }
-            for (int K:Mates)
-            {
-                M.Data[K].Pace=60;
-                M.A[K].P={3,0};
-            }
-            M.Data[M.Opponents(I).Last()].Pace=70;
-            TestEqual(TEXT("Coverage includes last rival"),HoopsAI::GateCoverage(M,I).ShowM,3.2);
-            M.Data[J].Pace=80;
-            TestEqual(TEXT("Coverage includes last guard"),HoopsAI::GateCoverage(M,I).ShowM,3.9);
-            M.BeginPass(I,false,{},J);
-            TestEqual(TEXT("Flight bound before fall"),M.PassReceiver,J);
-            M.A[J].Down=1;
-            TestFalse(TEXT("Fallen receiver"),M.CanReceive(J));
-            const int Fallback=Mates.Num()>1 ? Mates[0] : INDEX_NONE;
-            TestEqual(TEXT("Only an available teammate may fill in"),M.PassChoice(I,{},J),Fallback);
-            M.Elapsed=M.Duration;
-            M.PassFlight(1,M.Duration);
-            TestTrue(TEXT("Reachable backup catches or ball comes loose"),Fallback==INDEX_NONE ?
-                M.Phase==EPlay::Loose : M.Owner==Fallback && M.Selected==Fallback);
-            M.Gain(I);
-            for (int K:Mates) M.A[K].Down=1;
-            M.Data[I].UltimatePrimary="BlindGlassLob";
-            M.Data[I].UltimatePartnerRimM=100;
-            M.Data[I].UltimateMinLengthM=0;
-            TestEqual(TEXT("No fallen relay partner"),M.UltimatePartner(I,{}),INDEX_NONE);
-            M.Caller=I;
-            M.RelayReceiver=J;
-            M.ReleaseUltimate();
-            TestTrue(TEXT("A lost relay cannot score"),M.Phase==EPlay::Loose && M.Owner==I && !M.Made);
-            M.Gain(I);
-            M.A[J].Down=0;
-            // 3v3 arc cap: the relay finisher catches inside the arc.
-            M.A[J].P=M.A[J].Prev=M.Rim(M.Team)*.75;
-            M.Caller=I;
-            M.RelayReceiver=J;
-            M.ReleaseUltimate();
-            TestTrue(TEXT("Follow relay finisher"),M.Owner==J && M.Selected==J && M.Passer==I);
-        }
+    for (int Side:{0,1})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,0,false);
+        const int I=M.First(Side);
+        M.Gain(I);
+        const auto Mates=M.Teammates(I);
+        const int J=Mates.Last();
+        TestFalse(TEXT("Missing outlet"),M.CanReceive(INDEX_NONE));
+        TestFalse(TEXT("Inactive slot"),M.CanReceive(M.PlayerCount()));
+        M.FollowReceiver(M.First(1-Side));
+        TestEqual(TEXT("Opponent cannot steal the cursor"),M.Selected,I);
+        M.A[I].P={};
+        for (int K:M.Opponents(I))
+            M.A[K].P=M.A[K].Prev=V2(-8,0);
+        for (int K:Mates)
+            M.A[K].P={3,0};
+        M.BeginPass(I,false,{},J);
+        TestEqual(TEXT("Flight bound before fall"),M.PassReceiver,J);
+        M.A[J].Down=1;
+        TestFalse(TEXT("Fallen receiver"),M.CanReceive(J));
+        const int Fallback=Mates[0];
+        TestEqual(TEXT("Only an available teammate may fill in"),M.PassChoice(I,{},J),Fallback);
+        M.Elapsed=M.Duration;
+        M.PassFlight(1,M.Duration);
+        TestTrue(TEXT("Available backup catches"),M.Owner==Fallback && M.Selected==Fallback);
+        M.Gain(I);
+        for (int K:Mates) M.A[K].Down=1;
+        M.Data[I].UltimatePrimary="BlindGlassLob";
+        M.Data[I].UltimatePartnerRimM=100;
+        M.Data[I].UltimateMinLengthM=0;
+        TestEqual(TEXT("No fallen relay partner"),M.UltimatePartner(I,{}),INDEX_NONE);
+        M.Caller=I;
+        M.RelayReceiver=J;
+        M.ReleaseUltimate();
+        TestTrue(TEXT("A lost relay cannot score"),M.Phase==EPlay::Loose && M.Owner==I && !M.Made);
+        M.Gain(I);
+        M.A[J].Down=0;
+        // 3v3 arc cap: the relay finisher catches inside the arc.
+        M.A[J].P=M.A[J].Prev=M.Rim(M.Team)*.75;
+        M.Caller=I;
+        M.RelayReceiver=J;
+        M.ReleaseUltimate();
+        TestTrue(TEXT("Follow relay finisher"),M.Owner==J && M.Selected==J && M.Passer==I);
+    }
     return true;
 }
 
@@ -118,13 +105,6 @@ CORE_TEST(FThreePossessionTest, "T3.Roster.ThirdAthlete")
 bool FThreePossessionTest::RunTest(const FString&)
 {
     FName Names[]={"ishani_menon","mina_takahashi","sina_taufa","ji_yeon_park","amara_okafor","luana_ferraz"};
-    TestTrue(TEXT("Two legal attacks"),FMatch::ValidLineup(Names,3));
-    Names[5]="soraia_vance";
-    TestTrue(TEXT("Defense flex"),FMatch::ValidLineup(Names,3));
-    Names[4]="dani_reyes";
-    Names[5]="luana_ferraz";
-    TestFalse(TEXT("Cannot start three offense"),FMatch::ValidLineup(Names,3));
-    Names[4]="amara_okafor";
     for (int Side:{0,1})
     {
         FMatch M;

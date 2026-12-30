@@ -1392,7 +1392,6 @@ struct FMatch
     void Act(int I, FCommands C, float Dt);
     bool SecondEffort(int I,const FMatch& View,FCommands& C);
     void StartPutback(int I);
-    FCommands Bot(int I, float Dt);
     void Step(float Delta, FCommands Input);
     void Travel(float Dt, const FCommands* Direct=nullptr);
     double VerticalPlant(int I) const {
