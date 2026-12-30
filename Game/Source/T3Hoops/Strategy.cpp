@@ -1566,9 +1566,6 @@ static bool ContinueScreen(FMatch& G,const HoopsAI::FPlanRead& R)
             P.RouteTime=M.T.Partner.ScreenHoldS;
             return true;
         }
-        auto& Pick=G.Audit.Picks[S];
-        Pick.ReleaseAt=G.Live;
-        Pick.Plant=P.P;
         // Pick the open side away from the dribble unless a play already
         // assigned a side. A shooter lifts outside the drive instead.
         const bool Named=Call.Trip==G.Id && Call.Phase==0 && Book::BallScreen(Call.Index) &&
@@ -1579,12 +1576,7 @@ static bool ContinueScreen(FMatch& G,const HoopsAI::FPlanRead& R)
         Exit.Slots[Book::Post]=S;
         Exit.Mirror=Named ? Call.Mirror : (P.P.Y>=M.A[H].P.Y ? 1 : -1);
         Exit.Index=Pop ? Book::PickPopIndex : Book::PickRollIndex;
-        P.Route=Pop ? ERoute::Pop : ERoute::Roll;
-        P.RouteTime=M.T.Partner.CutS;
-        P.Cool=M.T.Partner.CutCooldownS;
-        N.Target=P.Destination=Book::ScreenExit(M,Exit);
-        N.Run=N.Urgent=true;
-        N.CalledPick=false;
+        Book::StartScreenExit(G,M,Exit);
         return true;
     }
     return false;

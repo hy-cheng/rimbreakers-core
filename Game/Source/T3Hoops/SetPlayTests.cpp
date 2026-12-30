@@ -2,6 +2,7 @@
 #include "SetBook.h"
 #include "QuickSets.h"
 #include "AIAdvantage.h"
+#include "AIDriveKick.h"
 #include "TrioPlay.h"
 
 #include "recast.h"
@@ -701,6 +702,85 @@ bool FQuickSetTest::RunTest(const FString &)
             Pick.Side=V2(0,Side);
             Pick.Passed=G.Live-1.f/60;
             Pick.Result=int(Result);
+            if (CallIndex>=0 && Result==EScreenResult::Under)
+            {
+                // The team reads before the setter. An under at the last
+                // step should keep the plant through the chase, then free
+                // the setter even if the screen tracker has just reported.
+                FMatch T=G;
+                auto& Set=T.Audit.Set;
+                auto& F=T.Audit.Picks[W];
+                const auto LastStep=[&] {
+                    T=G;
+                    Set.Since=T.Live-2;
+                    Set.Mirror=Side;
+                    Set.Planted=F.At=T.Live-ScreenUse::MaxHoldS-1.f/60;
+                };
+                LastStep();
+                UpdateSet(T,T);
+                TestTrue(TEXT("The last chase step still needs a planted pick"),
+                    Set.Phase==0 && T.A[W].Route==ERoute::Set && F.ReleaseAt<0);
+                T.Live+=14.f/60;
+                const auto Exit=CallIndex==PickRollIndex ? ERoute::Roll : ERoute::Pop;
+                const auto Destination=ScreenExit(T,Set);
+                F.Reported=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("Finish the earned route at expiry without scripting a return pass"),
+                    Set.Phase==1 && F.ReleaseAt==T.Live && T.A[W].Route==Exit &&
+                    T.Plans[W].Target==Destination && !T.Plans[H].Edge.Pass);
+                const auto Released=F.ReleaseAt;
+                T.Live+=1.f/60;
+                UpdateSet(T,T);
+                TestTrue(TEXT("Do not restart a released screen on the next read"),
+                    F.ReleaseAt==Released && T.A[W].Route==Exit);
+
+                LastStep();
+                F.Result=-1;
+                F.Passed=-1;
+                F.Reported=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("An unused pick still expires without a free cut"),
+                    Set.Exit==FSetCall::Denied && Set.Phase<0 && F.ReleaseAt<0);
+
+                LastStep();
+                F.Passed=-1;
+                F.Result=-1;
+                F.Switched=F.Reported=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("A switch earns the named exit without a collision"),
+                    Set.Phase==1 && T.A[W].Route==Exit && F.ReleaseAt==T.Live);
+
+                LastStep();
+                F.Rejected=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("A rejected pick does not restart as a roll or pop"),
+                    Set.Exit==FSetCall::Denied && F.ReleaseAt<0);
+
+                // Help can still name a player after the defense rotates
+                // back. Compare the same pass with and without that guard.
+                for (bool Covered : {true,false})
+                {
+                    LastStep();
+                    F.Passed=T.Live-.25f;
+                    T.A[B].P=Hoop+Out*2.+V2(0,Side*2.7);
+                    T.A[D+1].P=T.A[W].P-Out*.65-V2(0,Side*1.1);
+                    T.A[D+2].P=Covered ? T.A[B].P-Out*.6 : Hoop+Out*2.-V2(0,Side*4.);
+                    auto& Help=T.Audit.Help;
+                    Help.Id=T.Id;
+                    Help.Handler=H;
+                    Help.Screen=-1;
+                    Help.Vacated=B;
+                    Help.Until=T.Live+.5f;
+                    const FPlanRead Read(T,H);
+                    const int Outlet=ScoringOutlet(Read,Read.Delivery(),B);
+                    TestTrue(TEXT("Only the uncovered two is an immediate scoring outlet"),
+                        Advantage(T,H).Receiver==B && Outlet==(Covered ? -1 : B));
+                    UpdateSet(T,T);
+                    TestTrue(TEXT("A real opening beats the play and a covered outlet preserves it"),
+                        Covered ? Set.Phase==1 && T.A[W].Route==Exit :
+                        Set.Exit==FSetCall::Advantage && Set.Phase<0 && F.ReleaseAt<0);
+                }
+            }
             if (Result==EScreenResult::Over || Result==EScreenResult::Under)
             {
                 G.Decide(W,G,1.f/60);

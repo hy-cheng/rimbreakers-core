@@ -737,8 +737,14 @@ void UpdateSet(FMatch &G, const FMatch &M)
         const bool Turning=G.PlayThroughScreens && BallScreen(S.Index) && !S.Phase &&
             Pick.Active(G.Id) && Pick.User==I && Pick.Ball==I && !Pick.Rejected &&
             !Pick.Reported && Pick.Passed<0 && G.Live-Pick.At<ScreenUse::MaxHoldS;
-        if (Edge.Receiver>=0 && !Turning) return End(G,FSetCall::Advantage);
-        if (Read.Delivery().Mandatory) return End(G,FSetCall::Advance);
+        const auto Outlet=Read.Delivery();
+        // A helper can recover before the pass arrives. Use the handler's
+        // scoring read before cancelling a ball screen for a rotation.
+        if (Edge.Receiver>=0 && !Turning &&
+            (!G.PlayThroughScreens || !BallScreen(S.Index) || S.Phase ||
+             ScoringOutlet(Read,Outlet,Edge.Receiver)>=0))
+            return End(G,FSetCall::Advantage);
+        if (Outlet.Mandatory) return End(G,FSetCall::Advance);
         if (Range<M.T.LayTravel || OpenSetShot(Read,Range)) return End(G,FSetCall::OpenLook);
         if (S.Index==IsoIndex)
         {
@@ -760,12 +766,18 @@ void UpdateSet(FMatch &G, const FMatch &M)
             return;
         }
         const auto& P=G.A[Setter];
-        const auto& F=G.Audit.Picks[Setter];
-        const bool Used=F.Active(G.Id) && F.Ball==I && F.User==I && F.At>=S.Since &&
-            (F.Passed>=S.Since || F.Result>=0 || F.Switched);
+        const bool Used=Pick.Active(G.Id) && Pick.Ball==I && Pick.User==I && Pick.At>=S.Since &&
+            (Pick.Passed>=S.Since || Pick.Result>=0 || Pick.Switched);
         if (Used) S.Screens=1;
         if (P.Route==ERoute::Set && P.Velocity.Size()<=M.T.PlantSpeed && S.Planted<0)
             S.Planted=M.Live;
+        // UpdateSet runs before the setter decides. When the last chase
+        // step uses the entire hold, let a used pick release on this read.
+        const bool Expired=S.Planted>=0 && M.Live-S.Planted>=ScreenUse::MaxHoldS &&
+            !ScreenUse::Hold(G,M,Setter);
+        if (Expired && G.PlayThroughScreens && Used && !Pick.Rejected && Pick.ReleaseAt<0 &&
+            P.Route==ERoute::Set && P.Free() && !P.Stun && !G.HumanControlled(Setter))
+            StartScreenExit(G,M,S);
         // The handler can turn the corner immediately. Don't cancel
         // the setter's release at the instant the pick earns daylight.
         if (P.Route==ERoute::Roll || P.Route==ERoute::Pop)
@@ -774,9 +786,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
             Advance(G,M);
         }
         else if (Attacking && P.Route!=ERoute::Set) End(G,FSetCall::Advantage);
-        else if (P.Down || P.Stun || (S.Planted<0 && Age>=Beat.LimitS) ||
-                 (S.Planted>=0 && M.Live-S.Planted>=ScreenUse::MaxHoldS &&
-                  !ScreenUse::Hold(G,M,Setter)))
+        else if (P.Down || P.Stun || (S.Planted<0 && Age>=Beat.LimitS) || Expired)
             End(G,FSetCall::Denied);
         return;
     }

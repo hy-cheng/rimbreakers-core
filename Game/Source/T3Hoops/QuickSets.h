@@ -273,6 +273,24 @@ inline V2 ScreenExit(const FMatch& M,const FSetCall& S)
     return Best;
 }
 
+// Either the team read or the setter can see the end of a pick first.
+// Preserve the original plant for the handler's remaining turn.
+inline void StartScreenExit(FMatch& G,const FMatch& M,const FSetCall& Call)
+{
+    const int I=Call.Slots[Post];
+    auto& P=G.A[I];
+    auto& N=G.Plans[I];
+    auto& Pick=G.Audit.Picks[I];
+    Pick.ReleaseAt=G.Live;
+    Pick.Plant=P.P;
+    P.Route=Call.Index==PickPopIndex ? ERoute::Pop : ERoute::Roll;
+    P.RouteTime=M.T.Partner.CutS;
+    P.Cool=M.T.Partner.CutCooldownS;
+    N.Target=P.Destination=ScreenExit(M,Call);
+    N.Run=N.Urgent=true;
+    N.CalledPick=false;
+}
+
 // PlanTeam assigns the usual big before the call. For this decision
 // only, price the roll and lob against the teammate who sets the pick.
 inline void MatchScreenRoles(FMatch& View,const FSetCall& S)
