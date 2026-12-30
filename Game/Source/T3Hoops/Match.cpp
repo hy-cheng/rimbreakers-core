@@ -116,6 +116,8 @@ static FLift FadeLift(const FMatch& M,int I)
 FVector FMatch::ReleaseOffset(int I,EFinish Finish) const
 {
     const auto& P=A[I];
+    if (Finish==EFinish::Lay && P.Post.Hook && SeatRules[I].HookFlight.Rise>0)
+        return FVector(0,0,Height(I));
     FVector Socket;
     V2 Forward=P.Face;
     if (const auto* Step=T.StepBacks.Find(P.MoveClip); Step && !P.CrossAge && Finish!=EFinish::Lay)
@@ -392,11 +394,17 @@ float FMatch::Height(int I) const
         if (Elapsed>=Flight.Takeoff) return float(Flight.Lift(Elapsed));
     }
     if (!P.FinishClip.IsNone()) return P.FinishLift;
-    // Both running hooks share one 25 cm arc across the release. A
-    // stationary post hook keeps its grounded seal.
+    // Keep a single arc across the hook release. Grounded post hooks stay down.
     const bool HookGather=P.Post.Hook && P.ScoreStyle==EScoreStyle::RunningHook;
     if (HookGather || (P.Pose=="Hook_Left" && P.PostReleaseLift>0 && P.PoseTime>0 && !P.Air))
     {
+        const auto& Flight=SeatRules[I].HookFlight;
+        if (Flight.Rise>0)
+        {
+            const float Age=HookGather ? P.Post.Age : Flight.Span()-P.PoseTime;
+            const float Air=(Age-Flight.Plant)/Flight.Rise-1;
+            return Flight.PeakM*FMath::Max(0.f,1.f-Air*Air);
+        }
         const float Span=PostRules.HookS+PostRules.FollowS;
         const float Age=HookGather ? P.Post.Age : Span-P.PoseTime;
         const float Air=(Age/Span-.61f)/.235f;
@@ -1914,9 +1922,11 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
         else if (P.Post.Hook && P.ScoreStyle==EScoreStyle::RunningHook)
         {
             // Draw the outside hand to the scoop origin during the push.
-            const float Lift=FMath::SmoothStep(.4f*PostRules.HookS,PostRules.HookS,P.Post.Age);
+            const auto& Flight=SeatRules[Owner].HookFlight;
+            const float Exit=Flight.Rise>0 ? Flight.Release : PostRules.HookS;
+            const float Lift=FMath::SmoothStep(.4f*Exit,Exit,P.Post.Age);
             Ball=FMath::Lerp(Ball,P.P,Lift);
-            Z=FMath::Lerp(1.f,T.Hand,Lift);
+            Z=FMath::Lerp(1.f,T.Hand,Lift)+(Flight.Rise>0 ? Height(Owner) : 0.f);
         }
         else if (P.Lay)
             Z=1.4f+P.Lay/MoveTiming(P.MoveClip).LayTime*.85f;

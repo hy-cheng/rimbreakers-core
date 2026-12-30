@@ -87,9 +87,12 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     if (S.Drop || S.Hook)
     {
         S.Age+=Dt;
+        const auto& Flight=SeatRules[I].HookFlight;
+        const float Release=Flight.Rise>0 ? Flight.Release : R.HookS;
+        const float Follow=Flight.Rise>0 ? Flight.Recover : R.FollowS;
         // Starting Lay before hand exit would route hooks through the running layup.
         if (S.Hook && C.Release && P.LayButton<0 && HumanControlled(I) && !Ultimate)
-            P.LayButton=FMath::Min(S.Age,R.HookS);
+            P.LayButton=FMath::Min(S.Age,Release);
         Turn(P,PostRim,Dt);
         if (S.Drop)
         {
@@ -97,16 +100,17 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
             Sweep(I,P.Stride*(R.DropM*FMath::Min(Dt,Span-S.Age+Dt)/Span),Dt);
             if (S.Age+UE_KINDA_SMALL_NUMBER>=Span) S={};
         }
-        else if (S.Age+UE_KINDA_SMALL_NUMBER>=R.HookS)
+        else if (S.Age+UE_KINDA_SMALL_NUMBER>=Release)
         {
             // Holding past hand exit misses the timing window.
-            if (P.LayButton<0 && HumanControlled(I) && !Ultimate) P.LayButton=R.HookS+R.FollowS;
+            if (P.LayButton<0 && HumanControlled(I) && !Ultimate) P.LayButton=Release+Follow;
             P.Lay=UE_SMALL_NUMBER;
             const auto Style=S.Style;
             Shoot();
             S.Style=Style; // Cancel cleared the gather. Retain only the follow-through choice.
             P.Pose="Hook_Left";
-            P.PoseTime=R.FollowS;
+            P.PoseTime=Follow;
+            if (Flight.Rise>0) P.Lock=FMath::Max(P.Lock,Follow);
         }
         return true;
     }

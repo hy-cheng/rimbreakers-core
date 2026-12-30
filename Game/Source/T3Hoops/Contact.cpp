@@ -1359,7 +1359,10 @@ void FMatch::Act(int I, FCommands C, float Dt)
             HookStep(*this,I,Motor(I,Previous,{},Dt,false),Dt);
         }
         if (Running && Phase==EPlay::Shot && Owner==I && Scoop && !P.Velocity.IsNearlyZero())
-            P.HookCarryS=HookLandingS;
+        {
+            const auto& Flight=SeatRules[I].HookFlight;
+            P.HookCarryS=Flight.Rise>0 ? Flight.Land()-Flight.Release+.1f : HookLandingS;
+        }
         if (C.Jump && P.Post.Active && Slots.Y==ESig::Post) ActivateSig(I,Slots.Y);
         return;
     }

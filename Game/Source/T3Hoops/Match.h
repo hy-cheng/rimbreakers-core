@@ -1251,6 +1251,12 @@ struct FMatch
         float PassReachScale=1;
         float SpeedScale=1, AccelScale=1, MinLaunchSpeed=0;
         bool NeedsPost=false, KeepHookMomentum=false;
+        // Optional running hook trajectory in seconds from gather start.
+        struct FHookFlight {
+            float Plant=0, Rise=0, PeakM=0, Release=0, Recover=0;
+            float Land() const { return Plant+2*Rise; }
+            float Span() const { return Release+Recover; }
+        } HookFlight;
         float MinSetupS=0;
         float DeepExtraM=0, CloseBonus=0, PlantExtraM=0;
         float FadeBonus=0, SprintSpeedScale=1, SprintCostScale=1;
