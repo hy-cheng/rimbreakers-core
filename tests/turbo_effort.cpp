@@ -1,4 +1,5 @@
 #include "AITurbo.h"
+#include "AITravel.h"
 #include "LatePress.h"
 #include "fixture.h"
 
@@ -211,6 +212,76 @@ bool EffortExceptions::RunTest(const FString&)
             M.CommitSprint(K,C,Tick,Press.Point);
             TestTrue(TEXT("Only the new point can spend the reserve"),C.Turbo==(K==J));
         }
+    }
+    return true;
+}
+
+CORE_TEST(EffortGather,"Core.Turbo.Gather")
+bool EffortGather::RunTest(const FString&)
+{
+    // Reproduce the last approach step on both ends. A launch that was
+    // priced at pickup must not be lost when its timer or speed changes.
+    for (int Side:{0,1})
+    for (int Mode:{0,1,2,3,4,5})
+    {
+        FMatch M;
+        Setup(M,Side);
+        M.ConfigureQuickMatch();
+        M.FirstStepEnabled=Mode!=0;
+        const int I=M.Owner;
+        const auto Down=M.Rim(Side).GetSafeNormal();
+        for (int J:M.Players()) M.A[J].P=M.A[J].Prev=V2((J-2)*1.5,6.);
+        auto& P=M.A[I];
+        P.P=P.Prev=M.Ball=M.Rim(Side)-Down*5.15;
+        P.Velocity=P.RunIn=Down*(Mode==2 ? 3.9 : 1.6);
+        P.Face=Down;
+        P.MidDrive=EMidDrive::Contact;
+        P.Finish=EFinish::Lay;
+        P.Sprinting=Mode==2;
+        P.LaunchAt=M.Live-(Mode==2 ? .28f : 2.f);
+        const float Age=Mode==2 ? M.Live-P.LaunchAt : 0.f;
+        if (Mode==3) P.Fuel=1;
+        if (Mode>=4)
+        {
+            // Barely enough for the base sprint, short of the extra launch
+            // cost unless this seat has a reduction.
+            P.Fuel=M.LeadSeconds(I,P.MidDrive,5.15f)*M.T.SprintCost+.01f;
+            if (Mode==5)
+            {
+                M.SeatRules[I].SprintMode=2;
+                M.SeatRules[I].SprintPower=.25f;
+                M.SeatRules[I].SprintCostScale=.9f;
+            }
+        }
+        const bool PaidRun=Mode!=3 && Mode!=4;
+        const float Fuel=P.Fuel;
+        M.StartLay(I,FMatch::DriveProfile(P.MidDrive),false);
+        const float Lead=P.LeadEnd(M.MoveTiming(P.MoveClip));
+        TestTrue(TEXT("Select an affordable approach"),Lead>.3f && P.LeadTurbo==PaidRun);
+        const double Cap=M.Speed(I,P.LeadTurbo);
+        const V2 Origin=P.P;
+        double Overshoot=0, Slowest=100;
+        for (int K=0;K<120 && P.LayElapsed<Lead;++K)
+        {
+            const auto Before=P.P;
+            P.Prev=Before;
+            M.AdvanceLay(I,false,Tick);
+            const double Step=(P.P-Before)|Down;
+            // On a split frame the authored layup can already be moving
+            // faster than a jog. Bound each part by its own travel budget.
+            const double Plant=P.TravelM*P.GroundRate/
+                (M.MoveTiming(P.MoveClip).LayTime-(Lead-P.LeadS)*P.GroundRate);
+            const double Limit=P.LayElapsed<=Lead ? Cap : FMath::Max(Cap,Plant);
+            Overshoot=FMath::Max(Overshoot,Step/Tick-Limit);
+            Slowest=FMath::Min(Slowest,Step/Tick);
+            M.Live+=Tick;
+        }
+        TestTrue(TEXT("Arrive at the gather without a warp or a stop"),P.LayElapsed>=Lead &&
+            Overshoot<.01 && Slowest>1.5);
+        TestTrue(TEXT("Reach the paid handoff location"),((P.P-Origin)|Down)>=P.LeadM-.001);
+        const double Paid=!PaidRun ? 0. : Mode==0 ? Lead : FirstStep::Cost(Age,Lead);
+        TestEqual(TEXT("Spend the actual base and remaining launch cost once"),Fuel-P.Fuel,
+            Paid*M.T.SprintCost*(Mode==5 ? .75*.9 : 1.),.001);
     }
     return true;
 }

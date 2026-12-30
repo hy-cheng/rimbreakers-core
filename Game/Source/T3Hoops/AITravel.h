@@ -1,5 +1,6 @@
 #pragma once
 #include "Match.h"
+#include "FirstStep.h"
 
 namespace HoopsAI
 {
@@ -24,17 +25,6 @@ inline float LayTravel(const FMatch& M,int I,V2 Velocity,double Range,float Span
     return float(FMath::Clamp(Range-.6,0.,Limit));
 }
 
-// Invert the integral supplied by the motor. Do not copy its force curve:
-// tuning acceleration or changing the effort must change the read too.
-inline double PushSpeed(const FMatch& M,int I,double Entry,double Cap,double Seconds,bool Turbo)
-{
-    if (Seconds>=M.PushTime(I,Entry,Cap,Turbo)) return Cap;
-    double V=FMath::Min(Cap,Entry+M.Acceleration(I,Turbo,Entry)*Seconds);
-    for(int K=0;K<3;++K)
-        V=FMath::Clamp(V+(Seconds-M.PushTime(I,Entry,V,Turbo))*M.Acceleration(I,Turbo,V),Entry,Cap);
-    return V;
-}
-
 // Signed progress along a lane. A reversal first pays for all the ground
 // lost while braking. A coasting player can briefly be faster than the cap.
 inline double AdvanceM(const FMatch& M,int I,double Entry,double Cap,double Seconds,bool Turbo)
@@ -53,13 +43,13 @@ inline double AdvanceM(const FMatch& M,int I,double Entry,double Cap,double Seco
     }
     const double Ramp=M.PushTime(I,Entry,Cap,Turbo);
     if (Seconds>=Ramp) return Travel+M.PushDistance(I,Entry,Cap,Turbo)+Cap*(Seconds-Ramp);
-    return Travel+M.PushDistance(I,Entry,PushSpeed(M,I,Entry,Cap,Seconds,Turbo),Turbo);
+    return Travel+M.PushDistance(I,Entry,M.PushSpeed(I,Entry,Cap,Seconds,Turbo),Turbo);
 }
 
 // Time to cross a point (a lane, catch or takeoff). The caller already
 // projected steering and contact. Spend any remaining Turbo once, even if
 // it runs out during the push. Keep the speed reached for the next leg.
-inline double TravelTime(const FMatch& M,int I,double Entry,double Distance,double Fuel)
+inline double TravelTime(const FMatch& M,int I,double Entry,double Distance,double Fuel,bool Gather=false)
 {
     if (Distance<=0) return 0.;
     double Time=0.;
@@ -83,7 +73,7 @@ inline double TravelTime(const FMatch& M,int I,double Entry,double Distance,doub
             if (Covered<Distance)
             {
                 Entry=Entry>Cap ? FMath::Max(Cap,Entry-Left*M.Braking(I)) :
-                    PushSpeed(M,I,Entry,Cap,Left,true);
+                    M.PushSpeed(I,Entry,Cap,Left,true);
                 Time=Budget;
                 Distance-=Covered;
             }
@@ -100,13 +90,7 @@ inline double TravelTime(const FMatch& M,int I,double Entry,double Distance,doub
         Distance-=ToCap;
         Entry=Cap;
     }
-    const double ToCap=M.PushDistance(I,Entry,Cap,Turbo);
-    if (Distance>=ToCap)
-        return Time+M.PushTime(I,Entry,Cap,Turbo)+(Distance-ToCap)/Cap;
-    double V=FMath::Min(Cap,FMath::Sqrt(Entry*Entry+2.*M.Acceleration(I,Turbo,Entry)*Distance));
-    for(int K=0;K<3;++K)
-        V=FMath::Clamp(V+(Distance-M.PushDistance(I,Entry,V,Turbo))*M.Acceleration(I,Turbo,V)/FMath::Max(.001,V),Entry,Cap);
-    return Time+M.PushTime(I,Entry,V,Turbo);
+    return Time+M.PushTravelTime(I,Entry,Cap,Distance,Turbo,Gather);
 }
 
 struct FGatherStride
@@ -117,6 +101,13 @@ struct FGatherStride
 };
 FGatherStride GatherStride(const FMatch& M,int I,const FHooper& P,float BeforeS);
 
+inline double ApproachCost(const FMatch& M,int I,double Start,double Duration)
+{
+    const double Age=M.ForecastLaunchAge(I);
+    const double Paid=Age<0 ? Duration : FirstStep::Cost(Age+Start,Duration);
+    return Paid*M.T.SprintCost*M.SprintCostScale(I);
+}
+
 // A drive from outside the gather has to earn its speed. Commit to a
 // paid run only with enough meter to carry it and still afford the finish.
 inline float ApproachTime(const FMatch& M,int I,EMidDrive Route,float Distance,bool& Burn)
@@ -126,8 +117,8 @@ inline float ApproachTime(const FMatch& M,int I,EMidDrive Route,float Distance,b
     const double Entry=FMath::Max(0.,P.Velocity|To);
     const double Reserve=Route==EMidDrive::Running ? M.T.DunkCost : 0.;
     Burn=M.CanSprint(I) && M.RunReady(P,To,P.Velocity);
-    const double Rush=TravelTime(M,I,Entry,Distance,Burn ? UE_BIG_NUMBER : 0.);
-    if (!Burn || P.Hot || P.Fuel>=Reserve+Rush*M.T.SprintCost) return float(Rush);
+    const double Rush=TravelTime(M,I,Entry,Distance,Burn ? UE_BIG_NUMBER : 0.,true);
+    if (!Burn || P.Hot || P.Fuel>=Reserve+ApproachCost(M,I,0.,Rush)) return float(Rush);
     Burn=false;
     return float(TravelTime(M,I,Entry,Distance,0.));
 }

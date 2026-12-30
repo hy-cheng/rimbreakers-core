@@ -754,7 +754,10 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
     P.Left=P.LayLeft;
     P.TravelM=FMath::Clamp(float(Range)-.6f,0.f,Clip=="OB_Euro_Step" ? DunkLimits.EuroTravelM : T.LayTravel);
     P.LeadM=LeadDistance(P.MidDrive,float(Range));
+    P.LeadTurbo=false;
+    P.LeadLaunchAge=P.LeadM>0 ? ForecastLaunchAge(I) : -1.f;
     P.LeadS=LeadSeconds(I,P.MidDrive,float(Range),&P.LeadTurbo);
+    if (P.LeadTurbo && P.LeadLaunchAge==0) P.LaunchAt=Live;
     const auto& Profile=MoveTiming(Clip);
     P.LayButton=-1;
     const float Spread=LayTiming.Spread(ZoneRating(I,0,0,true));
@@ -784,7 +787,7 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
         // opening support. The meter follows this approach and the actual lift.
         const float Early=Profile.SellS>0 ? Profile.SellS*.5f : Profile.LaneOpenS*.25f;
         const bool Ramp=!HumanControlled(I) && !Basics;
-        const float Entry=Ramp ? float(HoopsAI::PushSpeed(*this,I,FMath::Max(0.,P.RunIn|P.Lean),
+        const float Entry=Ramp ? float(PushSpeed(I,FMath::Max(0.,P.RunIn|P.Lean),
             Speed(I,P.LeadTurbo),P.LeadS,P.LeadTurbo)) : FMath::Max(float(P.RunIn.Size()),P.LeadM/P.LeadS);
         P.GroundRate=FMath::Max((Profile.LayTime-Early)*Entry/P.TravelM,
             Profile.LayTime/(P.LaySpan-P.LeadS));

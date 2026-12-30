@@ -89,7 +89,7 @@ static FHooper PublicPose(const FHooper &P)
         Q.LayElapsed = P.LayElapsed;
         Q.LaySpan = P.LaySpan;
         Q.MidDrive = P.MidDrive;
-        Q.LeadS=P.LeadS; Q.LeadM=P.LeadM;
+        Q.LeadS=P.LeadS; Q.LeadM=P.LeadM; Q.LeadLaunchAge=P.LeadLaunchAge;
         Q.GroundRate=P.GroundRate; Q.RunIn=P.RunIn;
         Q.LayLeft=P.LayLeft; Q.LeadTurbo=P.LeadTurbo;
     }

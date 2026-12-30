@@ -42,7 +42,7 @@ if(BUILD_SIMULATION)
     if(BUILD_TESTING)
         add_executable(gameplay_tests tests/gameplay.cpp tests/plugins.cpp tests/seat_gear.cpp "${loader}")
         target_sources(gameplay_tests PRIVATE tests/ground3.cpp tests/turbo_effort.cpp)
-        add_test(NAME match.turbo_effort COMMAND gameplay_tests Core.Turbo.Effort Core.Turbo.Commitment Core.Turbo.Threats
+        add_test(NAME match.turbo_effort COMMAND gameplay_tests Core.Turbo.Effort Core.Turbo.Commitment Core.Turbo.Threats Core.Turbo.Gather
             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
         target_sources(gameplay_tests PRIVATE tests/spin_pickup.cpp tests/palm13.cpp)
         add_test(NAME match.palm13 COMMAND gameplay_tests Core.SpinPickup.Presentation

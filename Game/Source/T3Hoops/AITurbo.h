@@ -62,11 +62,9 @@ inline bool CanFund(const FMatch& M,int I,float Seconds,bool Starting,int BallDe
     if (P.Hot || ImmediatePlay(M,I,BallDefender)) return true;
     const float Bank=Reserve(M,I);
     if (Bank<=0) return true;
-    const auto& Rules=M.SeatRules[I];
-    const float Scale=Rules.SprintCostScale*(Rules.SprintMode==2 ? 1.f-Rules.SprintPower : 1.f);
     // A paid turn can brake below the launch threshold after the commitment.
     const double Age=Starting || M.FirstStepReady(I,P.Velocity.SizeSquared(),P.Sprinting) ? 0. : M.Live-P.LaunchAt;
     const double Paid=M.FirstStepEnabled ? FirstStep::Cost(Age,Seconds) : Seconds;
-    return P.Fuel>=Bank+Paid*M.T.SprintCost*Scale;
+    return P.Fuel>=Bank+Paid*M.T.SprintCost*M.SprintCostScale(I);
 }
 }

@@ -331,7 +331,7 @@ struct FHooper
         RetreatWaitS=-1;
         CrossExitAt=-100;
         Committed = false;
-        MidDrive=EMidDrive::None; LeadTurbo=false; LeadM=LeadS=CutAtM=CutSideM=0;
+        MidDrive=EMidDrive::None; LeadTurbo=false; LeadLaunchAge=-1; LeadM=LeadS=CutAtM=CutSideM=0;
         RunIn={}; LayButton=-1; LayAim=LaySpan=LayElapsed=0; GroundRate=1;
         Post={};
         Throw={};
@@ -388,7 +388,7 @@ struct FHooper
     FName LayTake;
     bool LayLeft=false, LeadTurbo=false;
     EMidDrive MidDrive=EMidDrive::None;
-    float LeadM=0, LeadS=0;
+    float LeadM=0, LeadS=0, LeadLaunchAge=-1;
     float CutAtM=0, CutSideM=0;
     // Wall-clock end of the run-in. The physical take keeps its own markers.
     float LeadEnd(const FMoveTiming& D) const
@@ -676,6 +676,12 @@ struct FMatch
     double TurnRate(int I) const;
     bool RunReady(const FHooper& P,V2 Move,V2 Velocity) const;
     bool FirstStepReady(int I,double SpeedSquared,bool WasRunning) const;
+    float ForecastLaunchAge(int I) const;
+    float SprintCostScale(int I) const
+    {
+        const auto& R=SeatRules[I];
+        return R.SprintCostScale*(R.SprintMode==2 ? 1.f-R.SprintPower : 1.f);
+    }
     V2 FootSpeed(V2 Face,V2 Desired,int Actor=-1) const;
     V2 RecoveryLine(int I,V2 To,V2 Guard,bool Turbo) const;
     V2 ReceiveLine(const FHooper& P,V2 Move,V2 Source,float Left) const;
@@ -725,6 +731,8 @@ struct FMatch
     // attainable speeds for a route. Pressure and contacts are resolved in Motor.
     double Acceleration(int I,bool Turbo,double SpeedMps=0) const;
     double PushTime(int I,double From,double To,bool Turbo) const;
+    double PushSpeed(int I,double Entry,double Cap,double Seconds,bool Turbo) const;
+    double PushTravelTime(int I,double Entry,double Cap,double Distance,bool Turbo,bool Gather) const;
     double PushDistance(int I,double From,double To,bool Turbo) const;
     double Braking(int I) const;
     double PlantBrake(int I,double AgainstMps) const;
