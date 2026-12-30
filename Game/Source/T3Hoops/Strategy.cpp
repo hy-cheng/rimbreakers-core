@@ -54,7 +54,6 @@ static FHooper PublicPose(const FHooper &P)
     Q.Whiff = P.Whiff;
     Q.Retreat = P.Retreat;
     Q.Air = P.Air;
-    Q.VerticalM = P.VerticalM;
     Q.Rest = P.Rest;
     Q.AlleyLift = P.AlleyLift;
     Q.Landing = P.Landing;

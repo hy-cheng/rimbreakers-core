@@ -1035,7 +1035,7 @@ void FMatch::Loose(int Touch, bool Iron)
         Scatter=V2(Team ? 1 : -1,Rand.FRandRange(-1.f,1.f))*1.1;
     // Long caroms leave the iron flatter. Keep the pre-shot read as the
     // direction of departure, never a forced arrival or a homing target.
-    const double Pop=Iron ? FMath::Clamp(3.3-.5*Scatter.Size(),1.6,3.) : 1.6;
+    const double Pop=Iron ? LooseRace::CaromPop(Scatter.Size()) : 1.6;
     LooseRace::Launch(*this,FVector(Scatter/FMath::Max(.01f,Duration),Pop));
     if (Time <= 0)
         Horn();
