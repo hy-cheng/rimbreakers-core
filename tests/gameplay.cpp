@@ -932,7 +932,9 @@ bool PostSize::RunTest(const FString&) {
         std::printf("Post team %d, two bumps (m): big %.4f same %.4f small %.4f strong %.4f weak %.4f wall %.4f\n",
                     team,big,same,small,strong,weak,wall);
         TestTrue("Size affects actual displacement", big > same && same > small && small > 0);
-        TestTrue("Same class is neutral", station(79,84,70) == same && station(72,69,70) == same);
+        TestTrue("Same class is neutral", station(80,84,70) == same && station(72,69,70) == same);
+        const double medium=station(79,84,70);
+        TestTrue("A medium frame concedes one tier",small<medium && medium<same);
         TestTrue("Power dominates size", strong > big && weak == 0);
         TestTrue("Cannot push through another player", wall == 0);
     }
