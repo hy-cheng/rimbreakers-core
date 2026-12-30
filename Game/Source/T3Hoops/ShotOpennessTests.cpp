@@ -407,8 +407,21 @@ bool FShoulderContestTest::RunTest(const FString&)
     Q.Palm=0;
     const float Ground=Contest(M,0,3,At,EFinish::Lay);
     TestTrue("An undersized guard can contest a higher finish better with hands up",
-        FMath::IsNearlyEqual(Ground,.84f,.001f) && Ground<Raised && Raised<Even);
-    const float Timed=Credit(70,60,60,.7,0,true);
+        FMath::IsNearlyEqual(Ground,.34f,.001f) && Ground<Raised && Raised<Even);
+    for (EFinish Kind:{EFinish::Auto,EFinish::Power,EFinish::Putback})
+        TestTrue("The same mismatch applies at the rim",
+            FMath::IsNearlyEqual(Contest(M,0,3,At,Kind),Ground,.001f));
+    M.A[0].Lay=1.f/60;
+    M.A[0].GatherDefender=3;
+    Q.Face=-Q.Face;
+    const auto Contact=Read(M,0,At,EFinish::Lay);
+    TestTrue("Ground contact does not restore the full contest",
+        Contact.Top>0 && Contact.Top<=Ground && !Contact.WideOpen);
+    M.A[0].Lay=0;
+    M.A[0].GatherDefender=-1;
+    const float Skilled=Credit(70,90,90,.7,0,false);
+    TestTrue("Block technique improves a raised hand",Skilled>Raised && Skilled<Even);
+    const float Timed=Credit(70,90,90,.7,0,true);
     TestTrue("A timed jump recovers the missing reach",FMath::IsNearlyEqual(Timed,Even,.001f));
     Q.Air=M.AirTime(Q)-1.f/60;
     TestTrue("A spent jump loses the extra reach",
