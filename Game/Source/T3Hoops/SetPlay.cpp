@@ -794,6 +794,11 @@ void UpdateSet(FMatch &G, const FMatch &M)
     // first pass. Later beats retain their intended cuts and handoffs.
     if (!S.Manual && S.Phase==0 && AttackInProgress(G,FPlanRead(M,I),true))
         return End(G,FSetCall::Advantage);
+    // A back screen has no scripted passer during contact. A pass to the
+    // cutter can beat the pick there, so free both players on the catch.
+    if (!S.Manual && Beat.Trigger==Contact && (S.Index==BackLeadIndex || S.Index==BackWingIndex) &&
+        I!=S.Slots[S.Index==BackLeadIndex ? Wing : Lead])
+        return End(G,FSetCall::Advance);
     const int From = BallRole(Beat);
     if (From>=0 && I!=S.Slots[From])
     {
@@ -1181,7 +1186,23 @@ bool RunSet(FMatch &G, const FPlanRead &R)
                 }
                 // Narrow the run-up before the plant, staying on the
                 // near side of the mark until the shoulder route takes over.
-                if (S.Index==AwayIndex && !S.Manual && S.Planted<0 && Age>=ScreenUse::PlantS)
+                if ((S.Index==BackLeadIndex || S.Index==BackWingIndex) && !S.Manual &&
+                    S.Planted<0 && !Has && Age>=ScreenUse::PlantS)
+                {
+                    // A cutter stranded beyond shooting range can meet a sagging
+                    // guard. Preserve space for the pick and stop outside the arc.
+                    const int D=M.TeamOf(R.P.Mark)==1-M.Team ? R.P.Mark : M.NearestOpponent(I);
+                    const V2 To=M.A[D].P-R.P.P;
+                    const double Range=Gap(R.P.P,R.Hoop);
+                    if ((To|In)>0 && Range>M.T.Shot.OrdinaryThreeMaxM+M.T.Gap && To.Size()>M.T.Pass.OpenM)
+                    {
+                        const double Pad=M.T.Gap+ScreenUse::HipGapM;
+                        const double Run=FMath::Min(To.Size()-Pad,Range-M.ThreeLine()-ScreenUse::ShowM);
+                        N.Target=M.Bound(R.P.P+Unit(To)*FMath::Max(0.,Run));
+                        N.Run=N.Urgent=true;
+                    }
+                }
+                else if (S.Index==AwayIndex && !S.Manual && S.Planted<0 && Age>=ScreenUse::PlantS)
                 {
                     // Meet at the weak elbow instead of chasing a moving mark.
                     N.Target=At(M,S,{5.3,-4.6});

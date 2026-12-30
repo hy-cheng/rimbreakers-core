@@ -381,6 +381,51 @@ bool FSetPassingTest::RunTest(const FString &)
         M.PlayThroughScreens=true;
         TestTrue(TEXT("Return to the lead on the first safe read"),Throws(W,H));
         TestTrue(TEXT("A pass request is not a completed catch"),S.Phase==2 && !S.Screens);
+
+        for (int Index : {BackLeadIndex,BackWingIndex})
+        {
+            // W has the ball after the relay. H is the off-ball cutter
+            // regardless of which of them brought the ball up the floor.
+            FMatch G=M;
+            auto& Set=G.Audit.Set;
+            Set.Index=Index;
+            Set.Phase=Index==BackLeadIndex ? 2 : 3;
+            if (Index==BackWingIndex) Swap(Set.Slots[Lead],Set.Slots[Wing]);
+            Set.Since=G.Live-.35f;
+            auto& Cutter=G.A[H];
+            auto& Guard=G.A[D];
+            Cutter.P=Cutter.Prev=Hoop+Out*9.5;
+            Guard.P=Guard.Prev=Hoop+Out*5.;
+            G.A[B].Route=ERoute::Approach;
+            G.Plans[H]={};
+            TestTrue(TEXT("A deep cutter closes the run-up while the post approaches"),
+                RunSet(G,FPlanRead(G,H)) && G.Plans[H].Run &&
+                Gap(G.Plans[H].Target,Hoop)<G.T.Shot.OrdinaryThreeMaxM &&
+                Gap(G.Plans[H].Target,Guard.P)>G.T.Gap);
+            const auto Waits=[&] {
+                G.Plans[H]={};
+                return RunSet(G,FPlanRead(G,H)) && G.Plans[H].Target==Cutter.P;
+            };
+            Guard.P=Cutter.P-Out;
+            TestTrue(TEXT("Do not run into a tight defender"),Waits());
+            Guard.P=Hoop+Out*5.;
+            Cutter.P=Hoop+Out*(G.ThreeLine()+.25);
+            TestTrue(TEXT("An available shooter stays outside"),Waits());
+
+            // The offense took the opening before the back screen arrived.
+            // The cut is over as soon as its intended user has the ball.
+            G.Phase=EPlay::Pass;
+            G.PassReceiver=H;
+            UpdateSet(G,G);
+            TestTrue(TEXT("Keep the real pass in flight"),Set.Phase>=0 && G.PassReceiver==H);
+            G.Phase=EPlay::Carry;
+            G.Owner=H;
+            G.Ball=Cutter.P;
+            G.Passer=W;
+            UpdateSet(G,G);
+            TestTrue(TEXT("An early catch frees the old setter and the new handler"),
+                Set.Exit==FSetCall::Advance && Set.Phase<0 && !Set.Screens && G.A[B].Route==ERoute::Space);
+        }
         Place(D,H,7.3,2.75);
         TestFalse(TEXT("Never force the return through a defender"),Throws(W,H));
         Place(D,H,5.8,-.6);
