@@ -27,7 +27,7 @@ namespace
             const double Build=P.ForwardRig ? -.045 : .015;
             const double Load=FMath::Clamp(1.+Build+.044*Pace+.10*(Burst-1.),.88,1.10);
             const double Effort=P.TurboExhausted() ? .63 : Turbo && P.CanSprint() ? 1. : .84;
-            Drive=M.T.SharedReference.MovementAccelMps2*M.RunScale(I)*Load*Effort;
+            Drive=M.T.SharedReference.MovementAccelMps2*M.RunScale(I)*Load*Effort*M.SeatRules[I].AccelScale;
             // Quicker pickups without raising the speed cap. Reserve the
             // strongest push for the paid launch below.
             Drive*=Turbo ? 1.66 : 1.80;

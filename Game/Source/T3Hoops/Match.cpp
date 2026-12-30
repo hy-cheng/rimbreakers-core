@@ -2378,7 +2378,7 @@ void FMatch::RecoverTurbo(FHooper& P,float Dt) const
     if (P.Hot)
         P.Fuel = P.TurboLimit;
     else if (!P.Rest)
-        P.Fuel = FMath::Min(P.TurboLimit, P.Fuel + Dt * T.Regen);
+        P.Fuel = FMath::Min(P.TurboLimit, P.Fuel + Dt * T.Regen * P.RegenScale);
     if (P.CanSprint()) P.SprintRecovery=false;
 }
 
@@ -3143,6 +3143,8 @@ void FMatch::Step(float Delta, FCommands Input)
                 ChargeEvent.FirstLegal=Live;
     // Snapshot decisions before resolving either team. A successful answer consumes the frame.
     bool Done[MaxPlayers]{};
+    Plugins.Each([&](FMatchPlugin& Plugin) { Plugin.Control(*this,Cmd,Done,Dt); });
+    if (Phase==EPlay::Shot && Done[Owner]) return;
     auto Order=ActionOrder(true);
     // For simultaneous automatic counters give a first use priority over a refill.
     // Retain the normal ordering for equal claims and explicit button presses.
@@ -3157,6 +3159,7 @@ void FMatch::Step(float Delta, FCommands Input)
     }
     for (int I : Order)
     {
+        if (Done[I]) continue;
         const bool Computer=!HumanControlled(I);
         // Earned charges and planned counters can bypass the card's Auto
         // setting. Only a real button press may spend on this defense.

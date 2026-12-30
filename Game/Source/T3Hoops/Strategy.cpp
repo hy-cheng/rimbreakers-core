@@ -831,6 +831,11 @@ void FMatch::ObserveCourt(float Dt)
     {
         View.Data[I] = Data[I];
         View.ShotSetup[I] = ShotSetup[I];
+        View.SeatRules[I].NeedsPost=SeatRules[I].NeedsPost;
+        View.SeatRules[I].MinLaunchSpeed=SeatRules[I].MinLaunchSpeed;
+        View.SeatRules[I].MinSetupS=SeatRules[I].MinSetupS;
+        View.SeatRules[I].SpeedScale=SeatRules[I].SpeedScale;
+        View.SeatRules[I].AccelScale=SeatRules[I].AccelScale;
         View.SigEquipped[I] = SigEquipped[I];
         if (SigEquipped[I]) View.SigEquip[I] = SigEquip[I];
         // The last completed take is public. The next draw is not.
@@ -946,7 +951,7 @@ void FMatch::ObserveCourt(float Dt)
             Choice.Phase==Phase ? FMath::Clamp(Live-Choice.ChosenAt,Interval,ChoiceSeconds) : Interval;
         // Plugins edit a private copy, so one seat's beliefs never reach a teammate.
         std::unique_ptr<FMatch> Own;
-        if (Plugins.Any(I))
+        if (Plugins.Reads(I))
         {
             Own=std::make_unique<FMatch>(View);
             Plugins.Seat(I,[&](FMatchPlugin& Plugin) { Plugin.Read(*Own,I); });

@@ -287,7 +287,14 @@ bool FMatch::CanUltimate(int I, V2 Move) const
     if(!LivePlay() || !P.Free() || !CanAfford(I) || (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected &&
         D.Trigger!="Auto")) return false;
     if (UltimateStartBlock(I)!=EActivationBlock::None) return false;
-    if (K==FMatchPlugin::Custom) return !Ultimate;
+    if (K==FMatchPlugin::Custom)
+    {
+        const auto& R=SeatRules[I];
+        if (R.NeedsPost && (!P.Post.Backing() || !IsPlayer(P.Post.Contact))) return false;
+        if (R.MinLaunchSpeed>0 && (P.Post.Active || P.Velocity.Size()<R.MinLaunchSpeed)) return false;
+        return !Ultimate && !SeatEvents[I].FakeSpan && !SeatEvents[I].PairedBump &&
+            FMath::Min(Clock,Time)>R.MinSetupS;
+    }
     V2 Hoop=Rim(Team);
     double R=V2::Distance(P.P,Hoop);
     if(TeamOf(I)==Team)
@@ -368,7 +375,11 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     if (!P.Free() || (PosterLocked && Phase==EPlay::Dunk) || PendingBlock.Counter) return TEXT("busy");
     if (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected && D.Trigger!="Auto") return TEXT("not selected");
     if (const auto Why=StartMessage(UltimateStartBlock(I)); Why.Reason) return Why.Reason;
-    if (K==FMatchPlugin::Custom) return TEXT("wait");
+    if (K==FMatchPlugin::Custom) {
+        if (SeatRules[I].NeedsPost && (!P.Post.Backing() || !IsPlayer(P.Post.Contact))) return TEXT("post up");
+        if (SeatRules[I].MinLaunchSpeed>0) return TEXT("on the move");
+        return TEXT("wait");
+    }
     const bool Attack=TeamOf(I)==Team;
     if (D.UltimatePoints && !Attack) return TEXT("on defense");
     if (!D.UltimatePoints && Attack) return TEXT("on offense");

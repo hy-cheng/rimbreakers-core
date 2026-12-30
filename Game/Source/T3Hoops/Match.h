@@ -152,7 +152,7 @@ struct FHooper
     bool Passive=false;
     float Fuel = 0, Rest = 0, Lock = 0, Immune = 0, Caught = 100, Air = 0, Hold = 0,
           Help = 0;
-    float TurboLimit=100.f;
+    float TurboLimit=100.f, RegenScale=1;
     bool SprintRecovery=false;
     float LaunchAt=-10.f;
     bool CanSprint() const { return Fuel>0 && (!SprintRecovery || Fuel>=.2f*TurboLimit); }
@@ -735,7 +735,7 @@ struct FMatch
         const int Pace=Data[I].Pace+(A[I].Buff && Data[I].SkillKit()=="Skill_Eclipse" ? 10 : 0);
         // Change attainable ground pace without rescaling the push or brake.
         const double PaceFactor=1.10;
-        return (T.Speed+T.PaceScale*FMath::Min(Pace,MaxPace))*RunScale(I)*PaceFactor*
+        return (T.Speed+T.PaceScale*FMath::Min(Pace,MaxPace))*RunScale(I)*PaceFactor*SeatRules[I].SpeedScale*
             (A[I].TurboExhausted() ? .85f : TurboRun && CanSprint(I) ? T.Sprint*1.06*SeatRules[I].SprintSpeedScale : 1.f);
     }
 
@@ -1247,6 +1247,9 @@ struct FMatch
         bool ForceSpin=false, ForceFade=false, UninterceptablePass=false;
         bool GuaranteeOpenGreen=false, ShootingWindowScale=false, HumanGreens=false;
         float PassReachScale=1;
+        float SpeedScale=1, AccelScale=1, MinLaunchSpeed=0;
+        bool NeedsPost=false, KeepHookMomentum=false;
+        float MinSetupS=0;
         float DeepExtraM=0, CloseBonus=0, PlantExtraM=0;
         float FadeBonus=0, SprintSpeedScale=1, SprintCostScale=1;
         float ScreenDownS=0, ScreenPassBonus=0, PostShoveChance=0;
@@ -1256,6 +1259,9 @@ struct FMatch
     struct FSeatEvents
     {
         int JumpMakes=0, OffensiveBoards=0, ExtendedPlants=0;
+        float FakeAge=0, FakeSpan=0;
+        int FakePartner=INDEX_NONE;
+        bool PairedBump=false;
         float LastPostPush=-100;
         int ScreenDown=0, ScreenPass=0, PostShove=0;
         int Handle=0, Shot=0, Pass=0, Sprint=0, Block=0, Steal=0;

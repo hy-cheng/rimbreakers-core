@@ -1346,7 +1346,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         const double A=P.Post.Age, B=A+Dt;
         const double Angle=(P.Left ? 18. : -18.)*(TurnIn(B)-TurnIn(A));
         // Sweep before PostUp so Shoot sees the final step at the real origin.
-        HookStep(*this,I,Previous.GetRotated(Angle)*(Pace(B)/Pace(A)),Dt);
+        HookStep(*this,I,SeatRules[I].KeepHookMomentum ? Previous : Previous.GetRotated(Angle)*(Pace(B)/Pace(A)),Dt);
     }
     if (Has && (P.Post.Active || C.Post) && PostUp(I,C,Dt))
     {
