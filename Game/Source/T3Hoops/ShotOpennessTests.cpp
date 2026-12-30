@@ -404,6 +404,26 @@ bool FShoulderContestTest::RunTest(const FString&)
     TestEqual("A fallen player cannot contest",Contest(M,0,3,At,EFinish::Lay),0.f);
     Q.Down=0;
     M.Data[0].Hidden.CourtInches=81;
+    // Keep the defender fixed so the test isolates relative height from
+    // the defender's own hand range and shoulder coverage.
+    for (int Inches:{70,76,81})
+    {
+        Credit(Inches,60,60,1.7,0,false);
+        for (float Palm:{0.f,.35f})
+        for (EFinish Kind:{EFinish::Lay,EFinish::Jumper,EFinish::Fade})
+        {
+            Q.Palm=Palm;
+            M.Data[0].Hidden.CourtInches=Inches;
+            const float Level=Contest(M,0,3,At,Kind);
+            M.Data[0].Hidden.CourtInches=Inches+3;
+            TestTrue("Matched size preserves the earned contest",
+                Level>0 && Contest(M,0,3,At,Kind)==Level);
+            M.Data[0].Hidden.CourtInches=Inches+11;
+            TestTrue("A much taller shooter reduces the same defender's pressure",
+                Contest(M,0,3,At,Kind)<Level);
+        }
+    }
+    M.Data[0].Hidden.CourtInches=81;
     const float Even=Credit(81,60,60,.7,0,false);
     const float Raised=Credit(70,60,60,.7,0,false);
     Q.Palm=0;
