@@ -52,6 +52,7 @@ const char* route(ERoute r) {
         case ERoute::Leak: return "leak";
         case ERoute::Pop: return "pop";
         case ERoute::Closeout: return "closeout";
+        case ERoute::SealApproach: return "seal_approach";
         case ERoute::PostSeal: return "post_seal";
     }
     fail("Unexpected player route");

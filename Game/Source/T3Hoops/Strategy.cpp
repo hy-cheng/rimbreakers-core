@@ -1549,6 +1549,35 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     if (SecondEffort(I,View,N.Edge)) return;
     // A hard stop is still a live read. Release the plan when a helper
     // takes the pocket away, rather than blindly firing a queued shot.
+    // An inside scorer with a clear step to the rim should close the
+    // distance before pricing a stationary jumper or calling another pick.
+    const double PaintGap=Gap(Read.P.P,Read.Hoop);
+    if (I==Owner && Phase==EPlay::Carry && P.Free() && !N.FollowFake &&
+        !View.ThreatState.Holding() && OpenPaintStep(Read) &&
+        ((P.Velocity|Unit(Read.Hoop-P.P))<T.DriveSpeed ||
+         (View.IsTeammate(I,View.Passer) && (N.RimRunUntil>Live || P.Caught<T.Pass.ReturnLockS))))
+    {
+        FCommands Go;
+        Go.Move=Unit(Read.Hoop-P.P);
+        Go.Turbo=P.Fuel>0;
+        const auto Kind=View.Choose(I,Go);
+        if (Kind==EFinish::Auto || Kind==EFinish::Power ||
+            (Kind==EFinish::Lay && View.FinishNow(I,Go) && View.AttackingRim(I,Go) &&
+             PaintGap<=LayReach(View,I,P.Velocity,View.LayTiming.ShortS)+.6))
+        {
+            Go.Shoot=true;
+            N.Edge=Go;
+            N.Hold=Read.Look(Go).Hold;
+            N.PlantJumper=false;
+            return;
+        }
+        if (DriveToRim(Read,N,0.))
+        {
+            N.RimRunUntil=Live+ChoiceSeconds+1/T.Decision.Hz;
+            N.PlantJumper=false;
+            return;
+        }
+    }
     if (N.PlantJumper && I==Owner && Phase==EPlay::Carry && P.Free())
     {
         const auto Look=Read.CatchJumper();
@@ -1568,7 +1597,13 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         [[maybe_unused]] const bool KeptDrive = I == Owner && N.Edge.Pass && KeepClearDrive(*this, Read);
         return;
     }
-    if (I==Owner && Phase==EPlay::Carry && P.Post.Backing() && PlayInterior(Read,N))
+    // Price a real low-block mismatch before the perimeter plan can
+    // send the ball back out. BreakDouble and PlayInterior retain the outlets.
+    if (I==Owner && Phase==EPlay::Carry && (P.Post.Backing() ||
+        (!View.Ultimate && !P.DeadDribble && PaintGap<=View.PostRules.RangeM &&
+         PaintGap>View.PostRules.HookM && !View.ThreatState.Holding() &&
+         !(Audit.Set.Trip==Id && Audit.Set.Manual) && (Read.D.Power>=75 || Read.D.Finish>=80) &&
+         View.PostEdge(I,View.NearestOpponent(I))>=10)) && PlayInterior(Read,N))
     {
         RecordHandle(*this,Read,N.Edge);
         return;

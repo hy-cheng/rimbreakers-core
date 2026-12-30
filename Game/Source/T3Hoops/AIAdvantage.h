@@ -25,6 +25,7 @@ bool TurnCorner(const FPlanRead &Read, FIntent &Plan, bool Attack, int Receiver 
 bool RunShoulder(const FMatch &Game, const FPlanRead &Read, FIntent &Plan);
 bool DriveToRim(const FPlanRead &Read, FIntent &Plan, double Wanted);
 bool ClearRimRun(const FPlanRead &Read);
+bool OpenPaintStep(const FPlanRead &Read);
 bool CanDeclineReset(const FPlanRead &Read);
 bool DriveKickAvailable(const FMatch &View, int Handler);
 // Use the same open finish on receipt and at each subsequent handler read.

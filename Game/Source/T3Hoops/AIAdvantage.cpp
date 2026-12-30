@@ -5,6 +5,7 @@
 #include "AITravel.h"
 #include "DriveRead.h"
 #include "FirstStep.h"
+#include "HeightGroups.h"
 #include "RimProtection.h"
 #include "TrioPlay.h"
 #include "CourtReport.h"
@@ -456,6 +457,22 @@ static bool OpenRimLane(const FPlanRead &R)
 bool ClearRimRun(const FPlanRead &R)
 {
     return !Crowded(R.M, R.I, R.T.Pass.PressureM) && OpenRimLane(R);
+}
+
+// A contest from behind still affects the release, but does not put
+// a body between the receiver and the basket.
+bool OpenPaintStep(const FPlanRead &R)
+{
+    const auto& M=R.M;
+    const auto& P=R.P;
+    const double GapM=Gap(P.P,R.Hoop);
+    if (GapM>4.5 || GapM<=R.T.Under || P.DeadDribble || P.Committed || P.Lay || P.Hold ||
+        P.Post.Active || M.Ultimate || M.HumanControlled(R.I) ||
+        !(CourtHeight::Large(R.D.CourtInches()) || R.D.Power>=75 ||
+          (R.D.CourtInches()>=77 && R.D.InsideShot()>=80)) ||
+        R.D.InsideShot()<R.D.MidShot() || ProtectLead(M) || LastTrip(M) ||
+        (M.Audit.Set.Trip==M.Id && M.Audit.Set.Manual)) return false;
+    return Deadline(M)>R.T.Shot.DesperationBelowS+GapM/M.Speed(R.I,true) && ClearRimRun(R);
 }
 
 // Only reconsider a non-scoring reset on a live drive. A trailing pair

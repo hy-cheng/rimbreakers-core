@@ -1,4 +1,5 @@
 #include "SetPlay.h"
+#include "TrioPlay.h"
 #include "AITravel.h"
 #include "PostEntry.h"
 #include "AITendencies.h"
@@ -659,7 +660,10 @@ void UpdateSet(FMatch &G, const FMatch &M)
             // sample. The lead knows their own commitment immediately.
             const auto& LeadPlayer=G.A[I];
             if (LeadPlayer.Hold || LeadPlayer.Committed || LeadPlayer.Lay || LeadPlayer.Throw.Left) return;
-            if (!SettledDefense(M)) return;
+            if (!SettledDefense(M) || OpenRimCutter(G,M)>=0) return;
+            for (int J:M.Teammates(I))
+                if ((G.A[J].Route==ERoute::PostSeal || G.A[J].Route==ERoute::SealApproach) &&
+                    G.A[J].RouteTime>0 && Deadline(M)>M.T.Partner.AttackS) return;
             const FPlanRead Read(M,I);
             const auto Edge=Advantage(M,I);
             if (Edge.Beaten || Edge.Continuation || Edge.Receiver>=0 || AttackInProgress(G,Read,false) ||

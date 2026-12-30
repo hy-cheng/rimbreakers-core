@@ -203,7 +203,10 @@ inline int QuickChoice(const FMatch& G,const FMatch& M,const FSetCall& S,bool& R
     }
     // Give longer actions a share of full possessions. Late starts can
     // use a nearby shoulder or go straight to the handler's own read.
-    if ((Room && Draw.FRand()>=.87f) || !WantsScreen(G,M) ||
+    // Give the weak side a turn after a ball screen, especially if the
+    // same big would immediately run out to the guard again.
+    const float PickShare=BallScreen(S.Previous[M.Team]) && !Screening ? .45f : .87f;
+    if ((Room && Draw.FRand()>=PickShare) || !WantsScreen(G,M) ||
         Gap(Handler.P,M.Rim(M.Team))<M.T.Partner.SpaceM) return -1;
     const auto Point=M.ContainingDefender(H);
     const auto Guard=M.A[Point>=0 ? Point : M.NearestOpponent(H)].P;

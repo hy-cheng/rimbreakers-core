@@ -58,6 +58,33 @@ bool FHandleSpotChoiceTest::RunTest(const FString &)
     for (int Side : {0,1})
     {
         FMatch Court;
+        HandleCourt(Court, Side, 4.1f);
+        const int Big=Court.Owner;
+        const V2 Toward=Unit(Court.Rim(Side));
+        Court.Data[Big].Power=Court.Data[Big].Finish=95;
+        Court.A[Court.A[Big].Mark].P=Court.A[Big].P-Toward*2.;
+        {
+            FMatch Catch=Court;
+            Catch.ThreatState.Move=TripleThreat::EMove::Catch;
+            Catch.A[Catch.A[Big].Mark].P=Catch.A[Big].P-Toward*1.4;
+            FCommands Cmd;
+            TestTrue(TEXT("Rip past the trailer instead of taking the catch jumper"),
+                TripleThreat::Resolve(Catch,Big,Cmd,1.f/60) && !Cmd.Shoot && (Cmd.Move|Toward)>.9);
+            for (int Tick=0; Tick<120 && Catch.Phase==EPlay::Carry && !Catch.A[Big].Lay; ++Tick) Catch.Step(1.f/60,{});
+            const auto& H=Catch.A[Big];
+            TestTrue(TEXT("Continue the open catch into an actual rim gather"),
+                Catch.Owner==Big && (Catch.Phase==EPlay::Dunk || (H.Lay && H.Finish==EFinish::Lay)));
+        }
+        Court.Plans[Big].PlantJumper=true;
+        Court.Decide(Big,Court,1.f/Court.T.Decision.Hz);
+        const auto& Attack=Court.Plans[Big];
+        TestTrue(TEXT("Inside scorer takes the open paint before planting for a jumper"),
+            !Attack.PlantJumper && Attack.Run && Attack.Target==Court.Rim(Side) && !Attack.Edge.Shoot);
+        HandleCourt(Court, Side, 3.5f);
+        Court.Data[Big].Power=Court.Data[Big].Finish=95;
+        Court.Plans[Big].AdvantageUntil=Court.Live+.25f;
+        Court.Decide(Big,Court,1.f/Court.T.Decision.Hz);
+        TestTrue(TEXT("A smaller guard back in front is a post mismatch"), Court.Plans[Big].Edge.Post);
         HandleCourt(Court, Side, 6);
         const int I = Court.Owner;
         const V2 In = Unit(Court.Rim(Side));
