@@ -406,7 +406,7 @@ bool FShoulderContestTest::RunTest(const FString&)
     M.Data[0].Hidden.CourtInches=81;
     // Keep the defender fixed so the test isolates relative height from
     // the defender's own hand range and shoulder coverage.
-    for (int Inches:{70,76,81})
+    for (int Inches:{67,73,81})
     {
         Credit(Inches,60,60,1.7,0,false);
         for (float Palm:{0.f,.35f})
@@ -418,6 +418,11 @@ bool FShoulderContestTest::RunTest(const FString&)
             M.Data[0].Hidden.CourtInches=Inches+3;
             TestTrue("Matched size preserves the earned contest",
                 Level>0 && Contest(M,0,3,At,Kind)==Level);
+            M.Data[0].Hidden.CourtInches=Inches+5;
+            TestEqual("Same class keeps full pressure",Contest(M,0,3,At,Kind),Level);
+            M.Data[0].Hidden.CourtInches=Inches==67 ? 70 : Inches-3;
+            TestEqual("A few inches across classes stays neutral",Contest(M,0,3,At,Kind),Level);
+            if (Inches==81) continue;
             M.Data[0].Hidden.CourtInches=Inches+11;
             TestTrue("A much taller shooter reduces the same defender's pressure",
                 Contest(M,0,3,At,Kind)<Level);
@@ -425,6 +430,29 @@ bool FShoulderContestTest::RunTest(const FString&)
     }
     M.Data[0].Hidden.CourtInches=81;
     const float Even=Credit(81,60,60,.7,0,false);
+    // Explicit local inputs let us test the automatic contest without a CPU read.
+    for (int mode=0;mode<7;++mode)
+    {
+        auto Court=OpenCourt();
+        Court.LocalTeams=true;
+        for (int I:Court.Players()) Court.Cpu[I]=false;
+        Mark(Court,3,Court.T.HandRange+(mode==1 ? .25 : -.25));
+        auto& Defender=Court.A[3];
+        if (mode==2) Defender.Face=-Defender.Face;
+        if (mode!=3)
+        {
+            Court.A[0].Hold=.08f;
+            Court.A[0].Finish=EFinish::Jumper;
+            Court.Script[0].ShootHeld=true;
+        }
+        if (mode==4) Court.Script[3].Jump=true;
+        if (mode==5) Court.Script[3].Reach=true;
+        if (mode==6) Defender.Stun=.3f;
+        Court.Step(1.f/60,{});
+        TestTrue("Only a free, nearby, facing defender raises a hand during the gather",
+            (Defender.Palm>0)==(mode==0));
+        TestTrue("Only the manual block leaves the floor",(Defender.Air>0)==(mode==4));
+    }
     const float Raised=Credit(70,60,60,.7,0,false);
     Q.Palm=0;
     const float Ground=Contest(M,0,3,At,EFinish::Lay);

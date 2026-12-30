@@ -3074,7 +3074,15 @@ void FMatch::Step(float Delta, FCommands Input)
         if (EarnedSpecials() && I!=Owner && (Phase==EPlay::Carry || Phase==EPlay::Pass) &&
             !P.Down && !C.Move.IsNearlyZero())
             Economy.OffBallM[I]+=P.Velocity.Size()*Dt;
-        P.Palm = C.Palm && TeamOf(I) != Team && P.Free() ? T.PalmTime : TrioSkills::HighHands(*this,I);
+        // Read the visible gather before either side acts on the release tick.
+        // Raise the hand only. Leave steering, jumping and steals to the player.
+        const auto& Shooter=A[Owner];
+        const bool AutoHand=TeamSize==3 && Phase==EPlay::Carry && TeamOf(I)!=Team &&
+            HumanControlled(I) && !C.Jump && !C.Reach && !C.Ultimate &&
+            !P.Stun && !P.Broken && !P.Landing && !P.Sealed && !P.Whiff &&
+            (Shooter.Hold || Shooter.Lay || Shooter.Post.Hook || Shooter.Committed) &&
+            V2::Distance(P.P,Shooter.P)<=T.HandRange && CanSeeShooter(P);
+        P.Palm = (C.Palm || AutoHand) && TeamOf(I) != Team && P.Free() ? T.PalmTime : TrioSkills::HighHands(*this,I);
         P.Brace = C.Stance;
         P.Stance = C.Stance ? P.Stance + Dt : 0;
         if (!C.Stance)

@@ -1,6 +1,7 @@
 #include "ShotOpenness.h"
 #include "GameDifficulty.h"
 #include "RimProtection.h"
+#include "HeightGroups.h"
 
 namespace ShotOpenness
 {
@@ -38,7 +39,8 @@ static float ReachScale(const FMatch& M,int Shooter,int Defender,bool Active,boo
 {
     if (M.TeamSize!=3 || M.Ultimate) return 1.f;
     const int Off=M.Data[Shooter].CourtInches(), Def=M.Data[Defender].CourtInches();
-    if (Off<=0 || Def<=0 || FMath::Abs(Off-Def)<=3) return 1.f;
+    if (Off<=0 || Def<=0 || CourtHeight::Tier(Off)==CourtHeight::Tier(Def) ||
+        FMath::Abs(Off-Def)<=3) return 1.f;
     // Ignore the first three inches and cap at an eleven-inch mismatch.
     constexpr float InchM=.0254f, MaxEdge=8*InchM;
     const float Edge=FMath::Min((FMath::Abs(Off-Def)-3.f)*InchM,MaxEdge);
