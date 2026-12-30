@@ -135,7 +135,7 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     const bool Seal = P.Post.Active;
     const V2 In = Unit(R.Hoop - P.P);
     if (!Seal && (Spot.Gap > Rules.MarkM || (P.Velocity | In) >= T.DriveSpeed ||
-        M.Live <= N.AdvantageUntil || Time <= T.Shot.BestLookByS)) return false;
+        (M.Live <= N.AdvantageUntil && !Spot.DefenderAhead) || Time <= T.Shot.BestLookByS)) return false;
     // BreakDouble has first read on committed help. Do not give away a
     // productive one-on-one seal for an unrelated off-ball opportunity.
     const bool Gaining=GainingGround(R,N,Range,In);
@@ -157,7 +157,7 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     const bool FeedBig = Big && Spot.PostCatch;
     const int Guard=P.Post.Backing() && M.IsPlayer(P.Post.Contact) ? P.Post.Contact : Spot.Mark;
     const bool PowerEdge=Big && M.TeamOf(Guard)==1-M.Team &&
-        R.D.Power>=M.Data[Guard].Power+10 && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
+        M.PostEdge(I,Guard)>=10 && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
     if (Seal && (PowerEdge || Gaining) && P.Post.Age>=.34f && Range<=Rules.HookM)
     {
         // Without a power mismatch, wait for a clear hook or work closer.

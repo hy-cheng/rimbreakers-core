@@ -42,6 +42,11 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
         if (ShotHold) *ShotHold = FinishHold;
         return EMove::Shoot;
     }
+    if ((Catch || S.Move==EMove::Settle) && OpenPaintStep(Read))
+    {
+        Exit.Move=Unit(Read.Hoop-Read.P.P);
+        return EMove::Rip;
+    }
     // Keep the live advance command on a final relay outside scoring range.
     // Planting here lets the recovering guard close the only route upcourt.
     if (Catch && NeedAdvanceTarget(M))

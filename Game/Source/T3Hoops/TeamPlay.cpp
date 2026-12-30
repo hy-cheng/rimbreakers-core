@@ -1,5 +1,8 @@
 #include "AITendencies.h"
 #include "AITravel.h"
+#include "DriveRead.h"
+#include "HeightGroups.h"
+#include "SetBook.h"
 #include "RimProtection.h"
 #include "DunkFlight.h"
 #include "TrioPlay.h"
@@ -87,12 +90,25 @@ int OpenRimCutter(const FMatch &G, const FMatch &M)
             Gap(P.P, Rim) < B.SpaceM) return INDEX_NONE;
         if (G.HumanControlled(I) || !P.Free() || P.Stun || P.Sealed || Role.Cool ||
             !M.CanReceive(I) || !M.InFrontcourt(P.P) || Gap(P.P, Rim) > M.ThreeLine() + B.LaneClearM ||
-            P.Velocity.Size() > T.DriveSpeed || D.InsideShot() < 75 || D.ArcShot() >= T.Defense.ShooterRange ||
+            (P.Velocity | Unit(P.P-Rim)) > T.DriveSpeed || D.InsideShot() < 75 ||
+            (D.ArcShot() >= T.Defense.ShooterRange && D.ArcShot() >= D.InsideShot()) ||
             Gap(P.P, H.P) < B.SpaceM || LineGap(H.P, P.P, Rim) < B.LaneClearM ||
             LineGap(Other.P, P.P, Rim) < B.LaneClearM ||
-            !M.Open(I) || Gap(P.P, M.A[ClosestRival(M, I, P.P)].P) < T.Defense.LowGapM ||
             G.ContinueChoice(M, I))
             continue;
+        // An overplay can leave the receiver covered but the basket open.
+        // Read the whole cut, including help, and leave the pass to the guard.
+        const FPlanRead Runner(M,I);
+        bool Denied=false;
+        for (int J:M.RivalOrder(I))
+        {
+            const auto& Q=M.A[J];
+            if (Q.Down || Q.Stun || Q.Broken) continue;
+            if (InDrivePath(Runner,Q,Rim) || Gap(Q.P,Rim)<T.Gap ||
+                (Gap(Q.P,P.P)<T.Defense.LowGapM && ((Q.P-P.P)|Unit(Rim-P.P))>-T.Gap))
+                Denied=true;
+        }
+        if (Denied) continue;
         if (Best < 0 || D.InsideShot() > M.Data[Best].InsideShot()) Best = I;
     }
     return Best;
@@ -288,11 +304,6 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     const bool ReadyPick = Stalled || Call.Passes || M.Live - Call.Started >= B.ProbeS || Bias.EarlyPick(M,I);
     const bool NeedOutlet = Reset || Double;
     const bool CanHelp = Roller && (!NeedOutlet || (!M.BlockedAttempt && HasScreenOutlet(M, I)));
-    // If the ball is stalled, let the designated roller help before
-    // posting up. Keep a live cut, an existing seal or a roll intact.
-    if (Stalled && Roller && !Screening && !P.Cut && P.Free() &&
-        (P.Route==ERoute::Space || !P.RouteTime) &&
-        PlayScreen(G,R,true,Far,Call.High,T.Pass.PressureM,B.PopEdge)) return;
     // A post player who caught outside needs a guard to show for a return
     // pass, even when the guard isn't open for an immediate shot.
     if (!Screening && !NeedOutlet && !Drive && !P.Cut && P.Free() &&
@@ -326,23 +337,27 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     const bool Inside=InsideFirst(M,I);
     const bool Holding=P.Route==ERoute::PostSeal && P.RouteTime>0;
     if (P.Route==ERoute::PostSeal) P.Route=ERoute::Space;
-    if (Inside && !Screening && !NeedOutlet && !P.Cut && P.Free() &&
+    const auto& Mark=M.Data[P.Mark];
+    const bool Bully=!Drive && !Transition(M) && Range>4.5 &&
+        M.PostEdge(I,P.Mark)>=10 && (R.D.Power>=75 || R.D.InsideShot()>=75) &&
+        (CourtHeight::Large(R.D.CourtInches()) || R.D.CourtInches()>=Mark.CourtInches()+3);
+    if ((Inside || Bully) && !Screening && !NeedOutlet && !P.Cut && P.Free() &&
         M.InFrontcourt(H.P) && Range>3.1 && !Q.Down && !Q.Air &&
-        (R.D.CourtInches()>=M.Data[P.Mark].CourtInches()+3 ||
+        (Bully || R.D.CourtInches()>=M.Data[P.Mark].CourtInches()+3 ||
             (Gap(P.P,Hoop)<4.5 && R.D.Power>=M.Data[P.Mark].Power)) &&
         R.D.Power+R.D.Ratings().Contact>=140 &&
-        (P.Route==ERoute::Space || P.Route==ERoute::Leak || !P.RouteTime))
+        (P.Route==ERoute::Space || P.Route==ERoute::SealApproach || P.Route==ERoute::Leak || !P.RouteTime))
     {
         const V2 Out=Unit(H.P-Q.P);
         const V2 Back=P.P-Q.P;
         // Take the passing side of a smaller defender near the block.
         // Hold a real position instead of following the defender out.
         const bool Planted=Back.Size()<=T.Gap+(Holding ? .75 : .45) &&
-            (Unit(Back)|Unit(H.P-P.P))>.35 && Gap(P.P,Hoop)<4.5;
+            (Unit(Back)|Unit(H.P-P.P))>.35 && Gap(P.P,Hoop)<=M.PostRules.RangeM;
         V2 At=Planted ? P.P : M.Bound(Q.P+Out*T.Gap);
         // Beat a trailing guard to the block. Keep the ball-side shoulder
         // available for an entry instead of chasing the guard to the arc.
-        if (!Planted && Gap(At,Hoop)>=4.5 && !Drive && !Transition(M) && Range>4.5)
+        if (!Planted && Gap(At,Hoop)>M.PostRules.RangeM && !Drive && !Transition(M) && Range>4.5)
         {
             const int Flank=FMath::Abs(P.P.Y)>1. ? (P.P.Y>0 ? 1 : -1) : Weak;
             At=M.Bound(Hoop-Unit(Hoop)*1.8+V2(0,Flank*2.2));
@@ -359,14 +374,19 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
                 if (!Holding) P.Side=P.P.Y<0 ? 1 : -1;
                 Start(ERoute::PostSeal,P.P,Holding ? P.RouteTime : 1.2f);
             }
-            else Start(ERoute::Space,At,B.HoldS);
+            else Start(ERoute::SealApproach,At,B.HoldS);
             N.Target=At;
             N.Run=Gap(P.P,At)>2.;
             return;
         }
     }
-    if ((Screening || CanHelp) &&
-        PlayScreen(G, R, !NeedOutlet && ShowPick && ReadyPick, Far, Call.High, T.Pass.PressureM, B.PopEdge))
+    if (P.Route==ERoute::SealApproach) P.Route=ERoute::Space;
+    // Once a pick is spent, let the roller work inside. Keep a second
+    // screen available on a late clock or to rescue a pressured outlet.
+    const bool StayLow=Inside && Call.Screens && !NeedOutlet && !Transition(M) &&
+        Gap(P.P,M.A[H.Mark].P)>B.SpaceM && Deadline(M)>Book::MinStartS;
+    if ((Screening || (CanHelp && !StayLow)) &&
+        PlayScreen(G, R, !NeedOutlet && ((ShowPick && ReadyPick) || Stalled), Far, Call.High, T.Pass.PressureM, B.PopEdge))
         return;
     // Freelance spacing for an inside player. Keep the drive clear and
     // split two bigs between opposite blocks or the elbow. Live cuts,

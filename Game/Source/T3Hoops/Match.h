@@ -71,7 +71,7 @@ enum class ERoute
     Help,
     Recover,
     Box,
-    Crash, Outlet, Leak, Pop, Closeout, PostSeal
+    Crash, Outlet, Leak, Pop, Closeout, PostSeal, SealApproach
 };
 enum class EBoardAction : uint8 { None, Dunk, Lay, Fake };
 struct FCommands

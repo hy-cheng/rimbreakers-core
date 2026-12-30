@@ -83,6 +83,8 @@ bool FOpenBackcutTest::RunTest(const FString &)
         TestEqual(TEXT("A clean path for the handler takes priority"), Read(), INDEX_NONE);
         Ball.DeadDribble = true;
         TestEqual(TEXT("After pickup the cutter can use the open lane"), Read(), C);
+        Guard.P = P.P - In * (M.T.Gap + .1);
+        TestEqual(TEXT("Cut behind a high-side denial without waiting for an open pass"), Read(), C);
         Ball.DeadDribble = false;
         M.A[D].P = OnBall;
         Guard.P = Original;

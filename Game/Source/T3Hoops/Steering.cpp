@@ -1001,7 +1001,10 @@ FCommands FMatch::Steer(int I, float Dt)
             continue;
         }
         // A chaser meets the pick through Sweep just like the point defender.
+        const bool WaitingOnPick=Pick.Id==Id && Pick.Chaser==I &&
+            Pick.Setter==RivalOrder(I)[K] && (Pick.ReadAt<0 || Live<Pick.ReadAt);
         if (!Has && (Q.Sealed || (!Point && Q.Route == ERoute::Set &&
+            !WaitingOnPick && Facing(P,Q.P) &&
             !HoopsAI::ScreenUse::Chasing(*this,RivalOrder(I)[K],I))) && Hip.Size() < T.Gap + D.ArrivalM)
         {
             V2 Side = Across(Unit(Hip));
