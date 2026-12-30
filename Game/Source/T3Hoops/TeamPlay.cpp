@@ -6,6 +6,7 @@
 #include "SetBook.h"
 #include "RimProtection.h"
 #include "DunkFlight.h"
+#include "LooseRace.h"
 #include "TrioPlay.h"
 #include "FinishRead.h"
 #include "AIScreens.h"
@@ -1455,10 +1456,10 @@ void Board(FMatch &G, const FPlanRead &R)
     // time for outlet decisions and never apply this to a stripped ball.
     const bool OnGlass = !Loose || M.ReboundAvailable;
     const float Apex = .5f*T.Jump;
-    auto PeakReach = [&](int J) {
+    auto PeakReach = [&](int J, float Distance=0.f) {
         const float Lift = (T.JumpLift + M.Data[J].VerticalBonusM()) *
                            (M.A[J].TurboExhausted() ? .85f : 1.f);
-        return M.BoardReach(J, Lift);
+        return M.BoardReach(J, Lift, Distance);
     };
     auto Priority = [&](int J, float Arrival) {
         if (!OnGlass) return Arrival;
@@ -1529,14 +1530,24 @@ void Board(FMatch &G, const FPlanRead &R)
         P.Route = ERoute::Crash;
     N.Target = S;
     N.Urgent = Gap(P.P, S) > T.Rebound;
+    // Read the gap at the jump apex. The approach carries through takeoff,
+    // so a ball overhead now may already be out of reach at the catch.
+    auto CanMeet = [&](V2 Spot, float Z) {
+        const double Speed=FMath::Min(double(T.JumpSpeed),M.Braking(I)*T.Land);
+        const V2 Feet=P.P+P.Velocity.GetClampedToMaxSize(Speed)*Apex;
+        const float Distance=Gap(Feet,Spot);
+        return Distance<=M.Radius(I) && Z<=PeakReach(I, Distance);
+    };
     if (Loose)
     {
         N.Edge.Jump = M.Z>1.35f && Gap(P.P, M.Ball)<T.Rebound && M.Reserved<0 && M.Elapsed<M.Duration;
-        if (N.Edge.Jump && OnGlass && !M.Spill.Bounced)
+        if (OnGlass && !M.Spill.Bounced && M.Reserved<0 && M.Z>1.35f && M.Elapsed<M.Duration)
         {
-            // Wait if even the top of this jump would pass under the ball.
-            const float AtPeak = M.Z + float(M.Spill.Velocity.Z)*Apex - .5f*T.FumbleGravity*Apex*Apex;
-            N.Edge.Jump = AtPeak<=PeakReach(I);
+            auto Flight=M.Spill;
+            V2 Spot=M.Ball;
+            float Z=M.Z;
+            N.Edge.Jump = !LooseRace::Advance(M,Flight,Spot,Z,Apex) &&
+                          !Flight.Bounced && CanMeet(Spot,Z);
         }
         return;
     }
@@ -1551,11 +1562,15 @@ void Board(FMatch &G, const FPlanRead &R)
         if (Q.Sealed && Left >= T.Partner.HipTimeS && Gap(P.P, S) > T.Rebound)
             N.Target = Q.P + Across(Axis) * ((I % 2 ? 1 : -1) * T.Gap);
     }
-    // Peak just after the rim contact, when the ball becomes playable.
-    // A player unable to meet it there waits for the visible carom.
-    if (!Attack && M.Phase==EPlay::Dunk && !M.Alley.Valid()) return;
-    if (Gap(P.P, S) <= M.Radius(I) && Left > 0 && Left <= Apex-.065f &&
-        PeakReach(I) >= T.RimHeight)
-        N.Edge.Jump = true;
+    // Anticipate only a high catch on the first visible path off the iron.
+    // A short or deflected carom needs a fresh read when the ball is loose.
+    if (M.Phase!=EPlay::Shot || Left<=0 || Left>Apex-.065f) return;
+    const V2 Iron=M.Goal+Unit(S-M.Goal)*LooseRace::RimRadius;
+    const V2 Scatter=S-Iron;
+    if (Scatter.Size()<.55 || T.BounceTime<=0) return;
+    const float Rise=Apex-Left;
+    const float Pop=float(LooseRace::CaromPop(Scatter.Size()));
+    const float Z=T.RimHeight+float(LooseRace::ContactRadius)+Rise*(Pop-.5f*T.FumbleGravity*Rise);
+    if (CanMeet(Iron+Scatter*(Rise/T.BounceTime),Z)) N.Edge.Jump=true;
 }
 } // namespace HoopsAI
