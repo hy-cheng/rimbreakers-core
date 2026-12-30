@@ -10,6 +10,19 @@ float FMatch::Radius(int I) const
     if (Phase==EPlay::Loose && !ReboundAvailable) return T.Rebound;
     return T.Rebound + .16f*FHiddenRatings::Edge(Data[I].Ratings().Rebounding);
 }
+// Use the same shoulder and arm proportions as LowReach. Reaching across
+// the body costs vertical extension. Lift already includes timing and fatigue.
+float FMatch::BoardReach(int I,float Lift,float Gap) const
+{
+    const int Inches=Data[I].CourtInches();
+    const float H=(Inches>0 ? Inches : 76)*.0254f;
+    const float Arm=.332f*H+.06f; // allowance for contact with the ball surface
+    const float Across=FMath::Max(0.f,Gap-.102f*H);
+    const float Up=FMath::Sqrt(FMath::Max(0.f,Arm*Arm-Across*Across));
+    const float Extended=.81f*H+Up;
+    return Lift+FMath::Lerp(1.35f,Extended,FMath::SmoothStep(0.f,.2f,Lift));
+}
+
 void FMatch::ClearGlass()
 {
     Reserved = Leader = -1;
@@ -137,10 +150,11 @@ void FMatch::Glass(float Dt)
             Leader = I;
     if (Leader < 0)
         return;
-    float Limit = Height(Leader) + T.HeightEdge;
+    auto Hands=[&](int I) { return BoardReach(I,A[I].Air ? AirHeight(A[I]) : 0.f,float(Dist[I])); };
+    const float Limit = Hands(Leader) + T.HeightEdge;
     for (int I = 0; I<PlayerCount(); I++)
-        if (A[I].Rank >= 0 && Height(I) >= Limit &&
-            (Height(I) > Height(Leader) || (Height(I) == Height(Leader) && Better(I, Leader))))
+        if (A[I].Rank >= 0 && Hands(I) >= Limit &&
+            (Hands(I) > Hands(Leader) || (Hands(I) == Hands(Leader) && Better(I, Leader))))
             Leader = I;
 }
 void FMatch::Secure(int I)

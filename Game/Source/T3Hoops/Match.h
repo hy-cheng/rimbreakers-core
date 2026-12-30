@@ -1226,6 +1226,7 @@ struct FMatch
     float JumpReleaseLift=0;
     bool StartCatchFinish(int I,const FCommands* Direct,float Dt);
     void PassFlight(float U, float Dt, const FCommands* Direct=nullptr);
+    float BoardReach(int I,float Lift,float Gap=0) const;
     void Glass(float Dt);
     void ClearGlass();
     void Secure(int I);

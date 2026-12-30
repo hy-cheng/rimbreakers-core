@@ -54,6 +54,8 @@ static FHooper PublicPose(const FHooper &P)
     Q.Whiff = P.Whiff;
     Q.Retreat = P.Retreat;
     Q.Air = P.Air;
+    Q.VerticalM = P.VerticalM;
+    Q.Rest = P.Rest;
     Q.AlleyLift = P.AlleyLift;
     Q.Landing = P.Landing;
     Q.NormalJump = P.NormalJump;
@@ -663,6 +665,7 @@ void FMatch::ObserveCourt(float Dt)
     }
     if (Phase == EPlay::Dunk || Phase == EPlay::Shot)
         S.Carom = ReboundSpot;
+    S.ReboundAvailable = ReboundAvailable;
     for (int I : Players())
     {
         S.Player[I] = PublicPose(A[I]);
@@ -783,6 +786,7 @@ void FMatch::ObserveCourt(float Dt)
     View.Spill=Seen.Spill;
     View.BounceFlight=Seen.BounceFlight;
     View.ReboundSpot = Seen.Carom;
+    View.ReboundAvailable = Seen.ReboundAvailable;
     View.Leader = Seen.Leader;
     View.Reserved = Seen.Reserved;
     View.Passer = Seen.Passer;

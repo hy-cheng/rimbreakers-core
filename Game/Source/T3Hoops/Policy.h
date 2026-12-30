@@ -18,6 +18,7 @@ struct FCourtSample
     FPassSpill Spill;
     float SpillHeight=0;
     bool ScreenFlight=false, LobFlight=false, BounceFlight=false;
+    bool ReboundAvailable = false;
     bool PlainDribble = false;
     bool OutletCall = false, OopFinish = false, PosterLocked = false;
     float BlockAt = -100;

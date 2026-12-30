@@ -2317,7 +2317,8 @@ void FMatch::Travel(float Dt, const FCommands* Direct)
             if (Gap>Radius(J)) continue;
             const float Lift=P.Air ? AirHeight(P) : 0.f;
             const float Board=ReboundAvailable ? FHiddenRatings::Edge(Data[J].Ratings().Rebounding) : 0.f;
-            const float Reach=FMath::Lerp(1.35f,T.Hand,FMath::SmoothStep(0.f,.2f,Lift))+Lift+.15f*Board;
+            const float Reach=ReboundAvailable ? BoardReach(J,Lift,float(Gap)) :
+                FMath::Lerp(1.35f,T.Hand,FMath::SmoothStep(0.f,.2f,Lift))+Lift;
             if (Z>Reach || Z+.18f<Lift) continue;
             // Position dominates a close race. Preserve a box-out edge among
             // eligible players, and only prefer a selected player within reach.
