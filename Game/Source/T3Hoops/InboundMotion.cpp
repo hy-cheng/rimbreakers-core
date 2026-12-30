@@ -172,14 +172,12 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         }
         if (ContinueRun(I,Dt)) continue;
         if (P.Down || P.Landing > 0) continue;
-        // A pickup asks the passing pair to plant. Neither player can
-        // erase momentum on that tick, and the third runner stays live.
+        // Go directly to the throw spot. The loose ball is dead.
         const bool Receiving=I==PassReceiver && BeforeRelease;
         const bool Cut=Receiving && !Manual && InboundRead.CutLeft>0;
         const bool Steer=Receiving && Manual;
-        const bool Plant=Elapsed>0 && ((I==Owner && !BeforeRelease) || (I==PassReceiver && !Steer && !Cut));
+        const bool Plant=Elapsed>0 && (I==Owner || (I==PassReceiver && !Steer && !Cut));
         V2 To=(Cut ? InboundRead.Cut : Formation[I])-P.P;
-        if (I==Owner && !Elapsed) To=Bound(Ball)-P.P;
         const bool Track=Leak && I==InboundRead.OutletGuard && !HumanControlled(I);
         const bool Pressing=Press && TeamOf(I)!=Team && !HumanControlled(I);
         V2 Watch=Ball;
@@ -242,7 +240,7 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         const V2 Ready=I==Owner ? A[PassReceiver].P-P.P : Watch-P.P;
         // Start opening to the receiver while braking into pickup range.
         // The pickup itself can be shorter than a turn at this player's rate.
-        const bool Outlet=I==Owner && V2::Distance(P.P,Ball)<=
+        const bool Outlet=I==Owner && To.Size()<=
             T.Rebound+Speed(I)*180./FMath::Max(1.,TurnRate(I));
         const V2 Look=Return && P.Velocity.Size()>T.DriveSpeed && (P.Velocity|To)>0 ?
             (P.Velocity.GetSafeNormal()+To.GetSafeNormal()*.4).GetSafeNormal() :
@@ -272,28 +270,26 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     }
     if (!Elapsed)
     {
-        if (OffCourt(Owner) || OffCourt(PassReceiver) || Runout[Owner].Kind!=FRunout::None ||
+        if (!OffCourt(Owner) || OffCourt(PassReceiver) || Runout[Owner].Kind!=FRunout::None ||
             Runout[PassReceiver].Kind!=FRunout::None) return;
-        if (Repair>1.15f || (Victims & TeamMask(Team)) || ResetAge < ResetS || V2::Distance(A[Owner].P, Ball) > T.Rebound)
+        if (Repair>1.15f || (Victims & TeamMask(Team)) || ResetAge < ResetS ||
+            V2::Distance(A[Owner].P,ThrowAt)>=.18 || A[Owner].Velocity.Size()>=.45)
             return;
-        Origin = Ball;
-        LooseZ = Z;
+        // Enter the existing two-hand hold directly. Never send a floor
+        // height or a pickup pose to the inbounder's hand targets.
+        Origin=Ball=A[Owner].P;
+        Z=T.InboundHeight;
+        Elapsed=Pickup;
+        InboundRead.Wait=Dt;
         Goal = A[PassReceiver].P;
         if (!BoundaryReset) Matchups(PassReceiver);
-    }
-    Elapsed += Dt;
-    if (Elapsed < Pickup)
-    {
-        float U = FMath::SmoothStep(0.f, Pickup, Elapsed);
-        Ball = FMath::Lerp(Origin, A[Owner].P, U);
-        Z = FMath::Lerp(LooseZ, T.InboundHeight, U);
         return;
     }
+    Elapsed += Dt;
     if (BeforeRelease)
     {
         const bool Denied=!Manual && InboundRead.CutLeft>0 && OutletSpace(*this,A[PassReceiver].P)<DenialM;
-        const bool Set=OffCourt(Owner) && V2::Distance(A[Owner].P,ThrowAt)<.18 && A[Owner].Velocity.Size()<.45;
-        if (!Set || (Manual && !InboundRead.Called) || (Denied && InboundRead.Wait<.75f))
+        if ((Manual && !InboundRead.Called) || (Denied && InboundRead.Wait<.75f))
         {
             InboundRead.Wait+=Dt;
             Elapsed=Pickup;

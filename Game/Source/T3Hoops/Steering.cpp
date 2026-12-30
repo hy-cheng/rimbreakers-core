@@ -246,7 +246,7 @@ void FMatch::MoveBy(int I, V2 Delta, double Cap)
     auto Limit=[&](V2 At)
     {
         const V2 Court=Bound(At);
-        if (!RunPast && !(Phase==EPlay::Inbound && Resetting && I==Owner && Elapsed>0)) return Court;
+        if (!RunPast && !(Phase==EPlay::Inbound && Resetting && I==Owner)) return Court;
         // Courtside space beyond the boundary. Never expand the playable
         // court or a ball trajectory to accommodate a runner.
         return Court+(At-Court).GetClampedToMaxSize(2.);

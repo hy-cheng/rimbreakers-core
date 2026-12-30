@@ -14,8 +14,13 @@ bool FinishInbound(FMatch& M)
         FCommands C;
         C.Pass=M.Resetting && M.HumanControlled(M.PassReceiver) && !M.InboundRead.Called;
         const int Receiver=M.PassReceiver;
+        const int Server=M.Owner;
+        const bool WaitingForBall=M.Resetting && !M.Elapsed;
         if (M.LocalTeams) M.Script[Receiver].Pass=C.Pass;
         M.Step(Tick,C);
+        if (WaitingForBall && M.Elapsed>0 &&
+            (M.Elapsed!=M.PickupS || !M.InboundRead.Wait || M.Z!=M.T.InboundHeight ||
+             M.Ball!=M.A[Server].P || !M.OffCourt(Server))) return false;
         if (M.LocalTeams) M.Script[Receiver].Pass=false;
     }
     return M.Phase==EPlay::Carry && !M.Resetting;
@@ -497,7 +502,7 @@ bool FTrioScoringFlow::RunTest(const FString&)
         const int Trip=M.Id;
         M.Step(Tick,{});
         if (!TestTrue(TEXT("Ordinary release"),M.Phase==EPlay::Shot && M.Points==Points)) continue;
-        M.Made=true; // Fix only the shot outcome. Keep the real travel, score and dead-ball pickup.
+        M.Made=true; // Fix only the shot outcome. Keep real travel, score and restart.
         for (int Frame=0;Frame<180 && M.Phase==EPlay::Shot;++Frame) M.Step(Tick,{});
         if (!TestTrue(TEXT("Score becomes one protected restart"),
             M.Phase==EPlay::Inbound && M.Resetting && M.ScoredReset && M.Id==Trip+1 &&
