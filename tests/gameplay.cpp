@@ -1638,6 +1638,45 @@ bool UserPutback::RunTest(const FString&) {
 
 CORE_TEST(ScoringRebound,"Core.ScoringRebound")
 bool ScoringRebound::RunTest(const FString&) {
+    // The carom passes above the center's reach at tick four, then
+    // drops into his hands if the guard misses that window.
+    for (int team:{0,1}) for (int late:{0,9}) for (bool wide:{false,true}) {
+        FMatch m;
+        m.Start(-1,119,nullptr,180,false);
+        const int guard=team*3+1, center=(1-team)*3;
+        m.Gain(team*3);
+        m.Live=3;
+        m.Phase=EPlay::Shot;
+        m.Ball=m.Rim(team)*.8;
+        m.Z=3.67f;
+        m.Loose(m.Owner,true);
+        LooseRace::Launch(m,FVector(0,0,-2.4));
+        m.Leader=m.Selected=center;
+        for (auto& p:m.ActiveAthletes()) p.Lock=10;
+        for (int i:{guard,center}) {
+            auto& p=m.A[i];
+            auto& row=m.Data[i];
+            row.HeightInches=78;
+            row.Hidden.CourtInches=i==guard ? 72 : 84;
+            row.Vertical=i==guard ? 99 : 50;
+            p.VerticalM=row.VerticalBonusM();
+            p.P=m.Ball+V2(0,i==center ? -.35 : wide ? .65 : .35);
+            p.Lock=0;
+        }
+        const float peak=m.T.JumpLift+m.A[guard].VerticalM;
+        TestTrue("Equal lift favors size",m.BoardReach(center,peak)>m.BoardReach(guard,peak));
+        TestTrue("Reaching sideways spends extension",m.BoardReach(guard,peak,.65f)<m.BoardReach(guard,peak,.35f));
+        for (int t=0;t<16 && m.Phase==EPlay::Loose;++t) {
+            for (int i:{guard,center})
+                m.A[i].Air=.5f*m.T.Jump+(t-3-(i==guard ? late : 0))/60.f;
+            m.Travel(1.f/60);
+            if (t==3) TestTrue("Only the aligned guard at peak can touch the high board",
+                (m.Phase==EPlay::Carry)==(!late && !wide));
+        }
+        const int winner=late || wide ? center : guard;
+        TestTrue("Jump timing and position decide the actual rebound",
+            m.Phase==EPlay::Carry && m.Owner==winner && m.BoxScore[winner].Rebounds==1);
+    }
     for (int hz:{60}) for (int team:{0,1}) for (bool hook:{false,true}) {
         const int i=team*3, j=3-i, rate=hz/60, release=(hook ? 28 : 37)*rate;
         const float dt=1.f/hz;
