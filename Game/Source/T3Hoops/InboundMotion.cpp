@@ -40,19 +40,18 @@ double OutletSpace(const FMatch& M,V2 At)
     return Space;
 }
 
-void ReadOutlet(FMatch& M,float Dt)
+void ReadOutlet(FMatch& M,int I,FMatch::FInboundRead::FOutlet& Read,float Dt)
 {
-    auto& Read=M.InboundRead;
-    Read.CutLeft=FMath::Max(0.f,Read.CutLeft-Dt);
-    const int I=M.PassReceiver;
+    Read.Left=FMath::Max(0.f,Read.Left-Dt);
     const V2 Here=M.A[I].P;
-    if (Read.CutLeft>0 || M.InFrontcourt(Here) || !M.CanReceive(I) ||
+    const bool Wing=I!=M.PassReceiver;
+    if (Read.Left>0 || (!Wing && M.InFrontcourt(Here)) || !M.CanReceive(I) ||
         M.Runout[I].Kind!=FMatch::FRunout::None || M.A[I].Air || M.A[I].Landing ||
         OutletSpace(M,Here)>=DenialM) return;
 
     // The regular outlet is already a cut if the defender is leaving it open.
     const V2 Normal=M.Formation[I];
-    if (V2::Distance(Here,Normal)<2.8 && OutletSpace(M,Normal)>2.1) return;
+    if (!Wing && V2::Distance(Here,Normal)<2.8 && OutletSpace(M,Normal)>2.1) return;
 
     // Commit to one side long enough to separate, even as the guard moves.
     const V2 Upcourt(M.Team ? -1. : 1.,0);
@@ -74,10 +73,31 @@ void ReadOutlet(FMatch& M,float Dt)
             if (J!=M.Owner && V2::Distance(M.A[J].P,Spot)<M.T.Gap*2) Score-=2;
         if (Score<=Best) continue;
         Best=Score;
-        Read.Cut=Spot;
-        Read.CutLeft=.85f;
+        Read.Spot=Spot;
+        Read.Left=.85f;
     }
+    // Hold the new passing lane instead of immediately running back to the mark.
+    if (Wing && Read.Left>0) M.Formation[I]=Read.Spot;
 }
+}
+
+void FMatch::SelectOutlet()
+{
+    const auto Pair=Teammates(PassReceiver);
+    const int Next=Pair[0]==Owner ? Pair[1] : Pair[0];
+    if (!CanReceive(Next) || Runout[Next].Kind!=FRunout::None) return;
+
+    // Keep each press defender with the same runner across the switch.
+    int Guard=-1;
+    for (int J:Opponents(Next))
+        if (InboundRead.Press ? J!=InboundRead.OutletGuard && J!=InboundRead.PressSpare && !HumanControlled(J)
+                              : A[J].Mark==Next) Guard=J;
+    InboundRead.OutletGuard=Guard;
+    Formation[PassReceiver]=HoopsAI::CourtTarget(*this,A[PassReceiver].P);
+    InboundRead.Wing={};
+    PassReceiver=Next;
+    FollowReceiver(Next);
+    Goal=A[Next].P;
 }
 
 void FMatch::InboundMotion(float Dt,const FCommands* Direct)
@@ -95,10 +115,14 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     const FCommands Empty{};
     const auto& Input=LocalTeams ? Script[PassReceiver] : Direct ? *Direct : Empty;
     const bool BeforeRelease=Elapsed<Pickup || (Elapsed==Pickup && InboundRead.Wait>0);
+    const auto Pair=Teammates(PassReceiver);
+    const int Other=Pair[0]==Owner ? Pair[1] : Pair[0];
     if (BeforeRelease)
     {
         if (Manual) InboundRead.Called|=Input.Pass;
-        else ReadOutlet(*this,Dt);
+        else ReadOutlet(*this,PassReceiver,InboundRead.Primary,Dt);
+        if (!HumanControlled(Other) && (Manual || InboundRead.Press))
+            ReadOutlet(*this,Other,InboundRead.Wing,Dt);
     }
     const float Sign = Team ? 1.f : -1.f;
     if (!Elapsed && !ScoredReset)
@@ -141,8 +165,6 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     if (Leak && !IsPlayer(InboundRead.OutletGuard))
         for (int J:Opponents(PassReceiver))
             if (A[J].Mark==PassReceiver) InboundRead.OutletGuard=J;
-    const auto Pair=Teammates(PassReceiver);
-    const int Other=Pair[0]==Owner ? Pair[1] : Pair[0];
     const V2 Wing=A[Other].P+A[Other].Velocity*T.Decision.PerceptionS;
     const V2 ThrowAt=Formation[Owner];
     for (int I = 0; I<PlayerCount(); ++I)
@@ -174,10 +196,11 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
         if (P.Down || P.Landing > 0) continue;
         // Go directly to the throw spot. The loose ball is dead.
         const bool Receiving=I==PassReceiver && BeforeRelease;
-        const bool Cut=Receiving && !Manual && InboundRead.CutLeft>0;
+        const auto& Route=I==PassReceiver ? InboundRead.Primary : InboundRead.Wing;
+        const bool Cut=BeforeRelease && (I==PassReceiver || I==Other) && !HumanControlled(I) && Route.Left>0;
         const bool Steer=Receiving && Manual;
         const bool Plant=Elapsed>0 && (I==Owner || (I==PassReceiver && !Steer && !Cut));
-        V2 To=(Cut ? InboundRead.Cut : Formation[I])-P.P;
+        V2 To=(Cut ? Route.Spot : Formation[I])-P.P;
         const bool Track=Leak && I==InboundRead.OutletGuard && !HumanControlled(I);
         const bool Pressing=Press && TeamOf(I)!=Team && !HumanControlled(I);
         V2 Watch=Ball;
@@ -288,7 +311,7 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
     Elapsed += Dt;
     if (BeforeRelease)
     {
-        const bool Denied=!Manual && InboundRead.CutLeft>0 && OutletSpace(*this,A[PassReceiver].P)<DenialM;
+        const bool Denied=!Manual && InboundRead.Primary.Left>0 && OutletSpace(*this,A[PassReceiver].P)<DenialM;
         if ((Manual && !InboundRead.Called) || (Denied && InboundRead.Wait<.75f))
         {
             InboundRead.Wait+=Dt;
@@ -297,7 +320,7 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
             Z=T.InboundHeight;
             return;
         }
-        if (Manual || InboundRead.Wait>0 || InboundRead.CutLeft>0)
+        if (Manual || InboundRead.Wait>0 || InboundRead.Primary.Left>0)
             Duration=FMath::Max(Duration,float(V2::Distance(A[Owner].P,A[PassReceiver].P)/T.PassSpeed));
 
         // Lock the flight at release and lead the last braking steps.

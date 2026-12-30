@@ -1347,9 +1347,10 @@ struct FMatch
         bool Called=false;
         int8 PressSpare=-1;
         bool Press=false;
-        float Wait=0, CutLeft=0;
-        V2 Cut{};
+        float Wait=0;
+        struct FOutlet { float Left=0; V2 Spot{}; } Primary, Wing;
     } InboundRead;
+    void SelectOutlet();
     void InboundMotion(float Dt,const FCommands* Direct=nullptr);
     void Gain(int I);
     void Break(int I);

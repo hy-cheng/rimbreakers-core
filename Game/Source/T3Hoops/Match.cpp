@@ -2594,8 +2594,13 @@ void FMatch::Step(float Delta, FCommands Input)
     }
     // Capture a tap even during the score hold, but never while paused.
     const bool ManualInbound=Phase==EPlay::Inbound && Resetting && HumanControlled(PassReceiver);
-    if (ManualInbound && !Elapsed)
+    if (ManualInbound && Elapsed<=PickupS)
+    {
+        // X switches the controlled receiver. A commits the throw, even
+        // during the score hold. Fixed local seats retain their own input.
+        if (!LocalTeams && Input.Shoot && !InboundRead.Called) SelectOutlet();
         InboundRead.Called|=(LocalTeams ? Script[PassReceiver] : Input).Pass;
+    }
     // Keep Live advancing while waiting for the catch. Withholding a pass
     // must not let a human receiver run out regulation.
     const bool StopClock=ManualInbound || (Phase==EPlay::Inbound && Resetting && !ScoredReset);

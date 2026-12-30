@@ -358,6 +358,45 @@ bool FTrioInboundRead::RunTest(const FString&)
 {
     using namespace TrioIntegration;
     for (int Side:{0,1})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,180,false);
+        M.ConfigureQuickMatch();
+        M.Gain(M.First(1-Side));
+        M.NextReceiver=M.First(Side);
+        M.Ball=M.Rim(1-Side);
+        M.Z=.135f;
+        M.Time=15;
+        M.Score[Side]=4;
+        M.Restart(Side,false,true);
+        const int H=M.PassReceiver, W=H+2, D=M.First(1-Side);
+        const double Sign=Side ? -1. : 1.;
+        for (int I:M.Players()) M.A[I].P=M.A[I].Prev=M.Formation[I];
+        const V2 Start=M.A[W].P;
+        M.A[D].P=M.A[D].Prev=Start+V2(Sign*.8,0);
+        M.Step(Tick,{});
+        TestTrue(TEXT("Covered second outlet commits to a cut"),M.InboundRead.Wing.Left>0);
+        for (int N=0;N<45;++N) M.Step(Tick,{});
+        TestTrue(TEXT("Unselected runner separates from original spot"),V2::Distance(Start,M.A[W].P)>1.);
+        FCommands Switch;
+        Switch.Shoot=true;
+        M.Step(Tick,Switch);
+        TestTrue(TEXT("Switch changes control without passing"),M.Selected==W && M.PassReceiver==W &&
+            !M.InboundRead.Called && M.Phase==EPlay::Inbound);
+        M.Step(Tick,{});
+        M.Step(Tick,Switch);
+        TestTrue(TEXT("Second press returns to the first outlet"),M.Selected==H && M.PassReceiver==H);
+        for (int N=0;N<240 && !M.InboundRead.Wait;++N) M.Step(Tick,{});
+        M.Step(Tick,Switch);
+        FCommands Pass;
+        Pass.Pass=true;
+        M.Step(Tick,Pass);
+        M.Step(Tick,Switch);
+        for (int N=0;N<180 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
+        TestTrue(TEXT("Pass locks the chosen outlet through flight"),M.Phase==EPlay::Carry &&
+            M.Owner==W && M.Selected==W && M.Time==15);
+    }
+    for (int Side:{0,1})
     for (int Seconds:{120,60,15})
     for (double Wing:{-1.,1.})
     {
