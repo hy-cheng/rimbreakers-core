@@ -1451,8 +1451,21 @@ void Board(FMatch &G, const FPlanRead &R)
     // Prefer the better rebounder on a close race. Keep the real arrival
     // time for outlet decisions and never apply this to a stripped ball.
     const bool OnGlass = !Loose || M.ReboundAvailable;
+    const float Apex = .5f*T.Jump;
+    auto PeakReach = [&](int J) {
+        const float Lift = (T.JumpLift + M.Data[J].VerticalBonusM()) *
+                           (M.A[J].TurboExhausted() ? .85f : 1.f);
+        return M.BoardReach(J, Lift);
+    };
     auto Priority = [&](int J, float Arrival) {
-        return Arrival - (OnGlass ? .14f*FHiddenRatings::Edge(M.Data[J].Ratings().Rebounding) : 0.f);
+        if (!OnGlass) return Arrival;
+        // On a high carom, extra reach buys time as the ball falls. Limit
+        // its influence to a single read so position still wins a footrace.
+        const float Read = 1.f/FMath::Max(1.f,T.Decision.Hz);
+        const float FallSpeed = FMath::Max(1.f,T.FumbleGravity*Apex);
+        const float Edge = !Loose || (!M.Spill.Bounced && M.Z>T.Hand)
+            ? FMath::Clamp((PeakReach(J)-T.RimHeight)/FallSpeed,-Read,Read) : 0.f;
+        return Arrival - .14f*FHiddenRatings::Edge(M.Data[J].Ratings().Rebounding) - Edge;
     };
     for (int J : M.Teammates(I))
     {
@@ -1516,6 +1529,12 @@ void Board(FMatch &G, const FPlanRead &R)
     if (Loose)
     {
         N.Edge.Jump = M.Z>1.35f && Gap(P.P, M.Ball)<T.Rebound && M.Reserved<0 && M.Elapsed<M.Duration;
+        if (N.Edge.Jump && OnGlass && !M.Spill.Bounced)
+        {
+            // Wait if even the top of this jump would pass under the ball.
+            const float AtPeak = M.Z + float(M.Spill.Velocity.Z)*Apex - .5f*T.FumbleGravity*Apex*Apex;
+            N.Edge.Jump = AtPeak<=PeakReach(I);
+        }
         return;
     }
     float Left = M.Duration - M.Elapsed;
@@ -1529,11 +1548,11 @@ void Board(FMatch &G, const FPlanRead &R)
         if (Q.Sealed && Left >= T.Partner.HipTimeS && Gap(P.P, S) > T.Rebound)
             N.Target = Q.P + Across(Axis) * ((I % 2 ? 1 : -1) * T.Gap);
     }
-    // A strong box-out earns the first jump too. Previously the leader
-    // stayed grounded while the opponent reached above her.
+    // Peak just after the rim contact, when the ball becomes playable.
+    // A player unable to meet it there waits for the visible carom.
     if (!Attack && M.Phase==EPlay::Dunk && !M.Alley.Valid()) return;
-    if ((M.Leader != I || M.Data[I].Ratings().Rebounding>=75) &&
-        Gap(P.P, S) <= M.Radius(I) && Left > 0 && Left <= T.Jump * .5f)
+    if (Gap(P.P, S) <= M.Radius(I) && Left > 0 && Left <= Apex-.065f &&
+        PeakReach(I) >= T.RimHeight)
         N.Edge.Jump = true;
 }
 } // namespace HoopsAI
