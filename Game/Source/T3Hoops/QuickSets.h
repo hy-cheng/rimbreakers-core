@@ -5,7 +5,6 @@
 #include "DribbleRead.h"
 #include "AIAdvantage.h"
 #include "AIScreens.h"
-#include "HeightGroups.h"
 #include "Scouting.h"
 
 namespace HoopsAI::Book
@@ -42,7 +41,7 @@ inline bool IsolationEdge(const FMatch& M,int I,bool Starting=true)
     const bool Burst=M.Speed(I,true)>M.Speed(D,true)*1.08 && M.CanSprint(I);
     const bool Power=A.Power>=B.Power+M.T.Drive.PowerEdge && A.InsideShot()>=75;
     const bool Shoot=A.BestJumper()>=M.T.Defense.ShooterRange &&
-        (A.CourtInches()>=B.CourtInches()+3 ||
+        (A.InchesOver(B)>=3 ||
          (A.Ratings().PullUp>=B.Ratings().Navigation+M.T.Drive.PowerEdge && Gap(P.P,Guard.P)>=M.T.Pass.OpenM));
     return Burst || Power || Shoot;
 }
@@ -106,13 +105,26 @@ inline bool ClearIsolation(const FMatch& M,const FSetCall& S)
     return true;
 }
 
-// On the weak side, space a big along the block and a shooter on the
-// wing. With two perimeter players, put one in the corner instead.
+// A stretch player keeps the corner even if they are the tallest teammate.
+inline bool WeakInside(const FMatch& M,int I)
+{
+    const auto& D=M.Data[I];
+    return !HasThreeRange(M,I) && (InsideFirst(M,I) ||
+        (D.InsideShot()>=75 && D.InsideShot()>D.BestJumper()));
+}
+
+inline int WeakPost(const FMatch& M,int PostPlayer,int WingPlayer)
+{
+    const bool A=WeakInside(M,PostPlayer), B=WeakInside(M,WingPlayer);
+    if (A!=B) return B ? WingPlayer : PostPlayer;
+    return M.Data[WingPlayer].InchesOver(M.Data[PostPlayer])>0 ? WingPlayer : PostPlayer;
+}
+
 inline V2 WeakSpot(const FMatch& M,int Side,int B,int Role)
 {
     const V2 Hoop=M.Rim(M.Team), Out=-Unit(Hoop);
     if (!Side) return M.Bound(Hoop+Out*1.1+V2(0,Role==Wing ? 6.65 : -6.65));
-    const bool Inside=Role==Post && (CourtHeight::Large(M.Data[B].CourtInches()) || InsideFirst(M,B));
+    const bool Inside=Role==Post && WeakInside(M,B);
     const double Depth=Inside ? 1.35 : Role==Post ? 1. : 5.;
     const double Width=Inside ? 2.25 : Role==Post ? 6.55 : 5.1;
     return M.Bound(Hoop+Out*Depth+V2(0,-Side*Width));
@@ -169,7 +181,7 @@ inline bool SpaceCatch(FMatch& G,const FPlanRead& R)
         if (!MidrangeCatch(M,H) || !PrimaryScorer(M,H) || !IsolationEdge(M,H)) return Cancel();
         const auto Edge=Advantage(M,H);
         if (Edge.Receiver>=0 || Edge.Continuation || Edge.Beaten) return Cancel();
-        const int Big=M.Data[Call.Wing].CourtInches()>M.Data[Call.Roller].CourtInches() ? Call.Wing : Call.Roller;
+        const int Big=WeakPost(M,Call.Roller,Call.Wing);
         Spot={H,P.Mark,Big,IsolationSide(M,H)};
     }
     if (P.P.Y*Spot.Side < -M.T.Partner.LaneClearM) return Cancel();
@@ -198,7 +210,7 @@ inline int QuickChoice(const FMatch& G,const FMatch& M,const FSetCall& S,bool& R
         (Caught || Draw.FRand()<.55f))
     {
         // Assign the nearer corner to each teammate so they never have to cross.
-        Reverse=Side ? M.Data[W].CourtInches()>M.Data[P].CourtInches() : M.A[W].P.Y<M.A[P].P.Y;
+        Reverse=Side ? WeakPost(M,P,W)==W : M.A[W].P.Y<M.A[P].P.Y;
         return IsoIndex;
     }
     // Give longer actions a share of full possessions. Late starts can

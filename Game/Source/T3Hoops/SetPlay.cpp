@@ -31,11 +31,6 @@ static V2 At(const FMatch &M, const FSetCall &S, FSpot Point)
     return M.Bound(M.Rim(M.Team) + V2((M.Team ? 1 : -1)*Point.Depth, S.Mirror*Point.Side));
 }
 
-static bool RimFinisher(const FMatch &M, int I)
-{
-    return M.Data[I].Power>=75 || M.Data[I].InsideShot()>=80;
-}
-
 static ERole ScreenTarget(const FMatch &M, const FSetCall &S)
 {
     ERole Best=Nobody;

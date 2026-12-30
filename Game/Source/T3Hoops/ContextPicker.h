@@ -24,7 +24,7 @@ struct FSpotRead
     float Gap=100;              // Handler to Mark, metres.
     int Mark=-1;                // Nearest defender (FMatch::NearestOpponent).
     bool BackToBasket=false;    // Facing away from her rim.
-    bool Mismatch=false;        // Mark is smaller or weaker in Power (forward rig on a guard, or Power edge).
+    bool Mismatch=false;        // Actual height or Power edge over the nearest defender.
     bool Stationary=false;      // Below the walk band.
     bool OnHip=false;           // Mark beside or behind her while she drives.
     bool DefenderAhead=false;   // Mark between her and the rim.

@@ -2,7 +2,6 @@
 #include "AIHandle.h"
 #include "AITravel.h"
 #include "DriveRead.h"
-#include "HeightGroups.h"
 #include "SetBook.h"
 #include "RimProtection.h"
 #include "DunkFlight.h"
@@ -87,9 +86,14 @@ int OpenRimCutter(const FMatch &G, const FMatch &M)
         const auto &P = M.A[I];
         const auto &D = M.Data[I];
         const auto &Role = G.A[I];
-        const auto &Other = M.A[Mates[0] == I ? Mates[1] : Mates[0]];
-        if (Role.Cut || (Role.RouteTime > 0 && Role.Route != ERoute::Space && Role.Route != ERoute::Leak) ||
-            Gap(P.P, Rim) < B.SpaceM) return INDEX_NONE;
+        const int Mate = Mates[0] == I ? Mates[1] : Mates[0];
+        const auto &Other = M.A[Mate];
+        if (Role.Cut || Gap(P.P, Rim) < B.SpaceM) return INDEX_NONE;
+        // A pop owns its route, but only ties up the cutter's lane if it
+        // approaches or crosses that lane. The popping player cannot cut too.
+        if (Role.RouteTime > 0 && Role.Route == ERoute::Pop) continue;
+        if (Role.RouteTime > 0 && Role.Route != ERoute::Space && Role.Route != ERoute::Leak)
+            return INDEX_NONE;
         if (G.HumanControlled(I) || !P.Free() || P.Stun || P.Sealed || Role.Cool ||
             !M.CanReceive(I) || !M.InFrontcourt(P.P) || Gap(P.P, Rim) > M.ThreeLine() + B.LaneClearM ||
             (P.Velocity | Unit(P.P-Rim)) > T.DriveSpeed || D.InsideShot() < 75 ||
@@ -98,6 +102,19 @@ int OpenRimCutter(const FMatch &G, const FMatch &M)
             LineGap(Other.P, P.P, Rim) < B.LaneClearM ||
             G.ContinueChoice(M, I))
             continue;
+        if (G.A[Mate].Route == ERoute::Pop && G.A[Mate].RouteTime > 0)
+        {
+            // Only the two playable segments can collide. A pop may
+            // cross the extended line behind the cutter without conflict.
+            const V2 End=G.A[Mate].Destination;
+            const V2 Reach=End-Other.P, Cut=Rim-P.P;
+            const auto Straddles=[](V2 Start,V2 Run,V2 A,V2 B) {
+                return ((A-Start)^Run)*((B-Start)^Run)<0;
+            };
+            if ((Straddles(P.P,Cut,Other.P,End) && Straddles(Other.P,Reach,P.P,Rim)) ||
+                LineGap(End,P.P,Rim)<B.LaneClearM || LineGap(P.P,Other.P,End)<B.LaneClearM ||
+                LineGap(Rim,Other.P,End)<B.LaneClearM) continue;
+        }
         // An overplay can leave the receiver covered but the basket open.
         // Read the whole cut, including help, and leave the pass to the guard.
         const FPlanRead Runner(M,I);
@@ -129,6 +146,13 @@ bool RunRimCut(FMatch &G, const FPlanRead &R)
     const auto &H = M.A[M.Owner];
     if (I != Cutter)
     {
+        if (P.Route == ERoute::Pop && P.RouteTime > 0)
+        {
+            N.Target = P.Destination;
+            N.Run = Gap(P.P, N.Target) > B.LaneClearM;
+            N.FeedFacing = Unit(H.P - P.P);
+            return true;
+        }
         // Keep a spaced outlet available. Don't arrest another player's run.
         if (Gap(P.P, R.Hoop) < B.SpaceM || Gap(P.P, H.P) < B.SpaceM ||
             P.Velocity.Size() > R.T.DriveSpeed) return false;
@@ -342,12 +366,11 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     const auto& Mark=M.Data[P.Mark];
     const bool SetUp=!Drive && !Transition(M) && Range>4.5;
     const bool HighSeal=SetUp && CanSealHigh(M,I,P.Mark);
-    const bool Bully=HighSeal || (SetUp &&
-        M.PostEdge(I,P.Mark)>=10 && (R.D.Power>=75 || R.D.InsideShot()>=75) &&
-        (CourtHeight::Large(R.D.CourtInches()) || R.D.CourtInches()>=Mark.CourtInches()+3));
-    if ((Inside || Bully) && !Screening && !NeedOutlet && !P.Cut && P.Free() &&
+    const bool Bully=SetUp && SeekPost(M,I,P.Mark);
+    if ((Inside || Bully) && (Holding || CanStartPost(M,I,P.Mark)) &&
+        !Screening && !NeedOutlet && !P.Cut && P.Free() &&
         M.InFrontcourt(H.P) && Range>3.1 && !Q.Down && !Q.Air &&
-        (Bully || R.D.CourtInches()>=M.Data[P.Mark].CourtInches()+3 ||
+        (Bully || R.D.InchesOver(Mark)>=3 ||
             (Gap(P.P,Hoop)<4.5 && R.D.Power>=M.Data[P.Mark].Power)) &&
         (HighSeal || R.D.Power+R.D.Ratings().Contact>=140) &&
         (P.Route==ERoute::Space || P.Route==ERoute::SealApproach || P.Route==ERoute::Leak || !P.RouteTime))
@@ -499,46 +522,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             Occupied = true;
     bool ActiveCut = P.Route == ERoute::Roll || P.Route == ERoute::Pop || P.Route == ERoute::Backdoor ||
                      P.Route == ERoute::Flash;
-    bool ArcThreat = false;
-    if (ArcThreat && P.Route != ERoute::Set &&
-        P.Route != ERoute::Approach && !ActiveCut)
-    {
-        // Stay wide enough to receive on the legal side of the arc. Choose
-        // the safer open wing, then keep the target stable through the catch.
-        if (!P.RouteTime || Gap(H.P, P.Destination) < B.SpaceM || Gap(P.Destination, Hoop) <= T.Arc ||
-            Gap(P.Destination, Hoop) > T.Shot.OrdinaryThreeMaxM || P.Route != ERoute::Space)
-        {
-            V2 Best = Spot(M, B.SpotsMWing, Weak);
-            double Merit = -UE_BIG_NUMBER;
-            for (int Sign : {Weak, -Weak})
-                for (auto *Pair : {&B.SpotsMWing, &B.SpotsMCorner, &B.SpotsMTop})
-                {
-                    V2 At = Spot(M, *Pair, Sign);
-                    double Score = FMath::Min(Lane(At), double(T.Pass.OpenM)) +
-                                   FMath::Min(Gap(Q.P, At), double(B.SpaceM)) - Gap(P.P, At) / B.SpaceM;
-                    // Score the actual left-handed shooting pocket as well as the catch.
-                    V2 Facing = Unit(Hoop - At);
-                    V2 Left = At - Unit(Across(Facing) + Facing) * .8;
-                    if (M.Bound(Left) == Left &&
-                        FMath::Min(LineGap(Q.P, At, Left), LineGap(M.A[H.Mark].P, At, Left)) > T.Gap)
-                    {
-                        const float EV = CatchShotPoints(M, I, Left);
-                        if (EV >= Gate(M, Deadline(M)))
-                            Score += EV;
-                    }
-                    if (Gap(H.P, At) < B.SpaceM || LineGap(At, H.P, Hoop) < B.LaneClearM)
-                        Score -= B.SpaceM;
-                    if (Score > Merit)
-                    {
-                        Best = At;
-                        Merit = Score;
-                    }
-                }
-            Start(ERoute::Space, Best, B.HoldS);
-        }
-        N.Run = true;
-    }
-    else if (Transition(M))
+    if (Transition(M))
     {
         if (P.Route != ERoute::Leak)
         {

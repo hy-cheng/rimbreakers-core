@@ -33,6 +33,13 @@ TripleThreat::EMove PlanTripleThreat(const FMatch &M, int I, FCommands &Exit, bo
     }
     const auto Edge = Advantage(View, I);
     const FPlanRead Read(View, I);
+    FIntent Final;
+    if (LastPossession(Read,Final))
+    {
+        Exit=Final.Edge;
+        if (ShotHold) *ShotHold=Final.Hold;
+        return Exit.Pass ? EMove::Pass : Exit.Shoot ? EMove::Shoot : EMove::None;
+    }
     const double Range = Gap(Read.P.P, Read.Hoop);
     // A cutter may lose the open gather before the planner sees the catch.
     // Keep the rimward input and turbo that the shared picker priced.

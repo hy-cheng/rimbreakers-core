@@ -7,6 +7,8 @@
 3. [The runner](../sim/runner.cpp) configures CPU quick match, stamina and overtime. [FMatch](../Game/Source/T3Hoops/Match.cpp) advances in 1/60 second steps. Start with [offense](../Game/Source/T3Hoops/Offense.cpp), [defense](../Game/Source/T3Hoops/Defense.cpp), [set plays](../Game/Source/T3Hoops/SetPlay.cpp) or [steering](../Game/Source/T3Hoops/Steering.cpp) to follow a decision.
 4. [Analytics](../sim/analytics.py) aggregates the event log and final player boxes. [The inspector](../sim/inspector.py) embeds the original trace in an offline page. Playback changes the displayed tick only.
 
+The [3v3 offense audit](offense-audit.md) follows a choice from the delayed court view to the move the match accepts. It includes replay cases for investigating conflicting rules before changing player size or scoring.
+
 ## Integration boundary
 
 Core plays without gimmicks, Ultimates, skills or passives, and its rules name no players. Products add those through [match plugins](plugins.md). The [example roster](../examples/roster/roster.h) is the one Core tests with.

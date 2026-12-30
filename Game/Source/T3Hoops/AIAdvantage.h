@@ -18,9 +18,11 @@ bool IsKickCatch(const FMatch &View, int Handler);
 bool RecentCrossExit(const FMatch &View, int Handler, float Window);
 FAdvantage Advantage(const FMatch &View, int Handler);
 bool TurnedGuard(const FMatch &View, int Handler);
-// Aim from the delayed view. Only commit when the planner issues the pass.
+// Aim from the delayed view. Carry the intended outlet on the command until
+// the motor accepts a throw. A cancelled or redirected pass earns no credit.
 FCommands AimKick(const FPlanRead &Read, int Receiver, bool Lob = false);
 void CommitKick(FMatch &Game, int From, FCommands &Pass);
+void AcceptPass(FMatch &Game, int From, const FCommands &Pass);
 bool TurnCorner(const FPlanRead &Read, FIntent &Plan, bool Attack, int Receiver = -1);
 bool RunShoulder(const FMatch &Game, const FPlanRead &Read, FIntent &Plan);
 bool DriveToRim(const FPlanRead &Read, FIntent &Plan, double Wanted);

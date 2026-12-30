@@ -1,6 +1,7 @@
 #include "PostUp.h"
 #include "HeightGroups.h"
 #include "Match.h"
+#include "PostShot.h"
 #include "Misc/ConfigCacheIni.h"
 
 // Each height tier is worth three Power, so strength still wins a
@@ -122,7 +123,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     }
     if (C.Shoot)
     {
-        const bool Turning=S.Backing();
+        const auto Exit=PostShot::Resolve(*this,I,Range,In);
         S={};
         // A neutral X under the hoop would commit a layup before a tap
         // can be released. Sell the existing fake from the post instead.
@@ -136,7 +137,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         P.MoveClip=NAME_None;
         P.Planted=false;
         Attempt=0;
-        if (Range<=R.HookM && !(SeatRules[I].ForceFade && !Ultimate))
+        if (Exit.Hook)
         {
             S.Active=S.Hook=true;
             P.LayButton=C.Release && !C.ShootHeld && HumanControlled(I) && !Ultimate ? 0.f : -1.f;
@@ -151,8 +152,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         {
             P.Finish=EFinish::Fade;
             // Reserve the pivot once so the target stays fixed as the player turns.
-            const double Degrees=FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(P.Face^In,P.Face|In)));
-            P.PostTurnS=Turning ? FMath::CeilToInt(Degrees*60./FMath::Max(1.,TurnRate(I)))/60.f : 0.f;
+            P.PostTurnS=Exit.TurnS;
             P.Hold=UE_SMALL_NUMBER;
         }
         return true;

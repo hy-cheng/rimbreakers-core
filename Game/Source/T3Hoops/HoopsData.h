@@ -122,6 +122,13 @@ struct FAthleteRow
         const int Inches=Ratings().CourtInches;
         return Inches>0 ? Inches : HeightInches;
     }
+    // Compare actual players on the court. A missing measurement on
+    // either side gives no height advantage in either direction.
+    int InchesOver(const FAthleteRow& Other) const
+    {
+        const int Own=CourtInches(), Rival=Other.CourtInches();
+        return Own>0 && Rival>0 ? Own-Rival : 0;
+    }
     int InsideShot() const { const auto& R=Ratings(); return R.Zone(R.Close,Finish,R.BaseFinish); }
     int MidShot() const { const auto& R=Ratings(); return R.Zone(R.Mid,Range,R.BaseRange); }
     int ArcShot() const { const auto& R=Ratings(); return R.Zone(R.Long,Range,R.BaseRange); }

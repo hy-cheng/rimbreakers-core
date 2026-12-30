@@ -1,6 +1,8 @@
 // Turbo drive rule (design/live/CONTROLS.md, 18 Dec): a turbo drive in the paint and any
 // breakaway finish at the rim with a dunk or layup, for humans and the AI alike.
 #include "Match.h"
+#include "AIAdvantage.h"
+#include "Scouting.h"
 #include "fixture.h"
 
 namespace RimAttackFix
@@ -429,6 +431,99 @@ bool FDunkPreferenceTest::RunTest(const FString&)
             TestTrue(TEXT("Forecast and launch agree"),Can==M.MayDunk(I,true) && Can==(M.Choose(I,C)!=EFinish::Lay));
         }
         TestTrue(TEXT("Half preference produces both choices"),Allowed>200 && Allowed<312);
+    }
+    return true;
+}
+
+CORE_TEST(FOpenPaintStepTest,"T3.Policy.Three.OpenPaintStep")
+bool FOpenPaintStepTest::RunTest(const FString&)
+{
+    using namespace HoopsAI;
+    for (int Side : {0,1}) for (int Inches : {71,76,77,79,80})
+    {
+        auto M=RimAttackFix::Court(-1);
+        const int I=M.First(Side), J=M.First(1-Side);
+        M.Gain(I);
+        M.ConfigureQuickMatch();
+        M.Live=12;
+        M.Clock=10;
+        M.Time=120;
+        M.Transition=-100;
+        const V2 In=Unit(M.Rim(Side));
+        for (int K:M.Players())
+        {
+            auto& P=M.A[K];
+            P.Cancel();
+            P.P=M.Rim(1-Side)+V2(0,K-3);
+            P.Mark=(K+3)%6;
+            P.Face=M.TeamOf(K)==Side ? In : -In;
+            P.Fuel=90;
+        }
+        auto& H=M.A[I];
+        H.P=M.Rim(Side)-In*4.1;
+        H.Caught=.3f;
+        M.Ball=H.P;
+        M.Passer=I+1;
+        auto& D=M.Data[I];
+        D.Hidden.CourtInches=Inches;
+        D.Power=64;
+        D.Hidden.BaseFinish=D.Finish;
+        D.Hidden.BaseRange=D.Range;
+        D.Hidden.Close=95;
+        D.Hidden.Mid=52;
+        M.A[J].P=H.P+In*1.4;
+        TestFalse(TEXT("A defender between the catch and the rim still matters"),OpenPaintStep(FPlanRead(M,I)));
+        M.A[J].P=H.P-In*1.4;
+        D.Hidden.Close=60;
+        TestFalse(TEXT("Height alone does not make a rim finisher"),OpenPaintStep(FPlanRead(M,I)));
+        D.Hidden.Close=95;
+        auto& Plan=M.Plans[I];
+        Plan.Id=M.Id;
+        Plan.Owner=I;
+        Plan.Phase=M.Phase;
+        Plan.Selected=M.Selected;
+        Plan.PlantJumper=true;
+        M.Decide(I,M,1.f/M.T.Decision.Hz);
+        TestTrue(TEXT("A clear step for an inside scorer cancels a queued jumper"),
+            !Plan.PlantJumper && Plan.Run && Plan.Target==M.Rim(Side) && !Plan.Edge.Shoot);
+        M.ThreatState.Move=TripleThreat::EMove::Catch;
+        FCommands C;
+        TestTrue(TEXT("Rip past the trailer on the catch at every height"),
+            TripleThreat::Resolve(M,I,C,RimAttackFix::Dt) && !C.Shoot && (C.Move|In)>.9);
+    }
+    return true;
+}
+
+CORE_TEST(FOpenDunkReachTest,"T3.Rules.RimAttack.OpenDunkReach")
+bool FOpenDunkReachTest::RunTest(const FString&)
+{
+    for (int Human : {0,-1}) for (bool Rig : {false,true})
+    {
+        auto M=RimAttackFix::Court(Human);
+        const int I=M.Owner;
+        RimAttackFix::Place(M,V2(-1,0),1.2,false,5.);
+        auto& D=M.Data[I];
+        D.Style.Dunk=100;
+        D.Finish=50;
+        M.A[I].ForwardRig=Rig;
+        FCommands C;
+        C.Move=V2(1,0);
+        C.Turbo=C.Shoot=true;
+        D.Hidden.CourtInches=74;
+        D.Vertical=40;
+        TestTrue(TEXT("Below rim reach stays a layup on either model"),!M.MayDunk(I) && M.Choose(I,C)==EFinish::Lay);
+        D.Hidden.CourtInches=81;
+        TestTrue(TEXT("Extra inches earn an open dunk on either model"),M.MayDunk(I) && M.Choose(I,C)!=EFinish::Lay);
+        D.Hidden.CourtInches=74;
+        D.Vertical=80;
+        TestTrue(TEXT("Vertical can make up the reach on either model"),M.MayDunk(I) && M.Choose(I,C)!=EFinish::Lay);
+        TestFalse(TEXT("Reach cannot grant a poster"),M.MayDunk(I,true));
+        RimAttackFix::Place(M,V2(-1,0),1.2,true,5.);
+        TestFalse(TEXT("No free dunk into a defender"),M.MayDunk(I));
+        D.Finish=65;
+        TestTrue(TEXT("Established finisher remains eligible"),M.MayDunk(I,true));
+        D.Style.Dunk=0;
+        TestFalse(TEXT("Style preference still applies"),M.MayDunk(I));
     }
     return true;
 }

@@ -3,6 +3,8 @@
 #include "DribbleRead.h"
 #include "fixture.h"
 #include "GameDifficulty.h"
+#include "AITripleThreat.h"
+#include "Scouting.h"
 
 // Graded contest, wide-open bonus and rating/openness windows (design/live/BASKETBALL_FIRST.md,
 // "Shot openness" and "Shot meter windows", 18 Dec). Earned-space windows: Gameplay 9 (EarnedSpace.cpp).
@@ -35,6 +37,162 @@ void Mark(FMatch& M,int J,double Gap,double Lateral=0)
     Q.Palm=0;
     Q.Air=0;
 }
+}
+
+CORE_TEST(FShotPlansTest, "T3.Policy.Three.ShotPlans")
+bool FShotPlansTest::RunTest(const FString&)
+{
+    using namespace HoopsAI;
+    constexpr float Dt=1.f/60;
+    for (int Side:{0,1})
+    {
+        const int I=3*Side, J=3-I, Wing=I+2;
+        auto Court=[&](FMatch &M, double Range, bool Runner=false)
+        {
+            FName Six[]={"amara_okafor","kai","tala_dizon","kira","ari","defne_aksoy"};
+            if (Runner) Swap(Six[0],Six[3]);
+            if (Side) for (int K=0; K<3; ++K) Swap(Six[K],Six[K+3]);
+            M.Start(-1,Runner ? 119 : 7,Six,300,true);
+            RimBridge::ConfigureMatch(M,false);
+            RimBridge::ConfigureLive(M);
+            M.Gain(I);
+            M.Phase=EPlay::Carry;
+            M.Dribbling=true;
+            M.Passer=I;
+            M.Time=1.9f;
+            M.Live=300-M.Time;
+            M.ControlAt=M.Live-1;
+            M.Transition=-100;
+            M.Clock=10;
+            M.Score[Side]=7;
+            M.Score[1-Side]=10;
+            const auto Rim=M.Rim(Side), In=Unit(Rim), Across=V2(-In.Y,In.X);
+            M.A[I].P=M.Ball=Rim-In*Range;
+            M.A[I+1].P=Rim-In*4.45-Across*3.1;
+            M.A[Wing].P=Rim-In*4+Across*6.12;
+            for (int K=0; K<3; ++K) M.A[J+K].P=In*1.2+Across*((K-1)*3.7);
+            for (int K:M.Players())
+            {
+                auto& P=M.A[K];
+                P.Cancel();
+                P.Prev=P.P;
+                P.Face=M.TeamOf(K)==Side ? In : -In;
+                P.Velocity={};
+                P.Mark=(K+3)%6;
+                P.Fuel=90;
+                P.Meter=0;
+            }
+            M.A[I].Caught=.3f;
+            M.A[I].Face=Unit(M.A[Wing].P-M.A[I].P);
+        };
+        // Same open paint, three different score constraints. The normal
+        // planner, catch shortcut and in-game decision must agree.
+        {
+            FMatch M;
+            Court(M,1.45);
+            const FPlanRead Read(M,I);
+            const auto Kick=Read.DeliveryTo(Wing);
+            TestTrue("A safe three fits after the pass",Kick.ExchangeLane && Kick.OpenPoints==M.T.Outside);
+            Attack(M,Read);
+            TestTrue("The ordinary read chooses a tying pass",M.Plans[I].Edge.Pass && M.Plans[I].Edge.PassTarget==Wing);
+            M.ThreatState.Move=TripleThreat::EMove::Catch;
+            FCommands Exit;
+            TestTrue("A catch under the rim also sees the tying pass",
+                PlanTripleThreat(M,I,Exit)==TripleThreat::EMove::Pass && Exit.PassTarget==Wing);
+            Court(M,1.45);
+            for (int T=0; T<114 && M.Phase!=EPlay::Shot && M.Phase!=EPlay::Dunk; ++T) M.Step(Dt,{});
+            TestTrue("The receiver takes the tying three before the horn",
+                M.Phase==EPlay::Shot && M.Owner==Wing && M.Points==M.T.Outside && M.Time>0);
+
+            Court(M,1.45);
+            M.Score[1-Side]=6;
+            M.Decide(I,M,1/M.T.Decision.Hz);
+            TestTrue("Protect a safe lead rather than hand possession back",
+                !M.Plans[I].Edge.Pass && !M.Plans[I].Edge.Shoot && M.Plans[I].Target==M.A[I].P);
+            M.Score[1-Side]=7;
+            M.Decide(I,M,1/M.T.Decision.Hz);
+            TestTrue("Tied, still take the clear two",M.Plans[I].Edge.Shoot && !M.Plans[I].Edge.Pass);
+        }
+        // A real seal changes what a plain, Turbo or retreat press means.
+        for (double Range:{2.10,3.50})
+        {
+            FMatch M;
+            Court(M,Range);
+            M.Time=120;
+            M.Clock=1.5f;
+            auto& P=M.A[I];
+            const auto In=Unit(M.Rim(Side));
+            P.Face=-In;
+            P.Post.Active=P.Post.Armed=true;
+            P.Post.Age=.45f;
+            P.Post.Contact=J;
+            FCommands C;
+            C.Shoot=true;
+            C.Turbo=true;
+            C.Move=In;
+            const auto Forward=FPlanRead(M,I).Look(C);
+            C.Turbo=false;
+            C.Move=-In;
+            const auto Back=FPlanRead(M,I).Look(C);
+            M.Act(I,C,Dt);
+            TestTrue("Price the same real post shot either way",
+                Forward.Cmd.Shoot && Back.Cmd.Shoot && Forward.Finish==P.Finish && Back.Finish==P.Finish);
+            TestEqual("Changing the stick cannot erase a post turn",Forward.Release,Back.Release,.0001);
+            if (Range<=M.PostRules.HookM)
+                TestTrue("Hook uses its own gather",P.Post.Hook && FMath::Abs(Back.Release-M.PostRules.HookS)<.0001f);
+            else
+                TestTrue("Fade reserves exactly the pivot included in its actual target",
+                    P.PostTurnS>0 && P.Finish==EFinish::Fade && FMath::Abs(Back.Release-M.ShotTarget(I))<.0001f);
+        }
+        {
+            FMatch M;
+            Court(M,3.29,true);
+            M.Time=120;
+            M.Clock=.45f;
+            auto& P=M.A[I];
+            auto& Q=M.A[J];
+            P.Face=Q.Face=Unit(M.Rim(Side));
+            P.Velocity=P.Face*2.5;
+            P.Caught=3;
+            Q.P=Q.Prev=P.P-P.Face*2.67;
+            FCommands C;
+            C.Shoot=C.Turbo=true;
+            C.Move=P.Face;
+            const auto Read=FPlanRead(M,I).Look(C);
+            TestTrue("A running layup fits inside 450 ms",Read.Cmd.Shoot && Read.Finish==EFinish::Lay &&
+                Read.Release+M.T.Decision.ReleaseMarginS<=M.Clock);
+            M.Clock=.35f;
+            TestFalse("A gather still cannot outlast the shot clock",FPlanRead(M,I).Look(C).Cmd.Shoot);
+            // Inside the normal layup launch radius, the breakaway override
+            // used to overwrite the only release short enough to beat the horn.
+            FMatch Short=M;
+            Short.A[I].P=Short.A[I].Prev=Short.Ball=M.Rim(Side)-P.Face*2;
+            Short.A[J].P=Short.A[J].Prev=Short.Ball-P.Face*2.67;
+            TestTrue("Breakaway would usually finish now",Short.Breakaway(I) && Short.FinishNow(I,C));
+            Short.Decide(I,Short,1/Short.T.Decision.Hz);
+            const auto Last=Short.Plans[I].Edge;
+            TestTrue("Price the short fade only when the gather cannot fit",
+                Last.Shoot && Short.Choose(I,Last)==EFinish::Fade);
+            for (int T=0; T<21 && Short.Phase==EPlay::Carry; ++T) Short.Step(Dt,{});
+            TestTrue("Breakaway keeps the legal shot before the horn",
+                Short.Phase==EPlay::Shot && Short.Fading && Short.Clock>0);
+            M.Clock=.45f;
+            M.Decide(I,M,1/M.T.Decision.Hz);
+            const auto Normal=M.Plans[I].Edge;
+            TestTrue("Take the layup if it fits",Normal.Shoot && M.Choose(I,Normal)==EFinish::Lay);
+            M.Act(I,C,Dt);
+            TestEqual("Button timing runs inside the ordinary gather",Read.Release,P.LaySpan,.0001);
+            for (int T=0; T<27 && M.Phase==EPlay::Carry; ++T)
+            {
+                M.Live+=Dt;
+                M.Clock-=Dt;
+                M.Time-=Dt;
+                M.Act(I,M.Steer(I,Dt),Dt);
+            }
+            TestTrue("Layup leaves the hand in time",M.Phase==EPlay::Shot && M.Scoop && M.Clock>0);
+        }
+    }
+    return true;
 }
 
 CORE_TEST(FClockFadeTest, "T3.Policy.Three.ClockFade")

@@ -330,6 +330,139 @@ bool FDriveReadTest::RunTest(const FString &)
     return passed;
 }
 
+CORE_TEST(FKickRollbackTest, "T3.Policy.Advantage.KickRollback")
+bool FKickRollbackTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    enum EChange { Keep, Veto, Redirect, CutOff, Escape, Retreat };
+    struct FPassRule final : FMatchPlugin
+    {
+        EChange Change{};
+        int Proposed = -1;
+        void Plan(const FMatch &View, int I, FIntent &N) override
+        {
+            if (I != View.Owner || !N.Edge.Pass || Proposed >= 0) return;
+            Proposed = N.Edge.PassTarget;
+            if (Change == Veto) N.Edge.Pass = false;
+            if (Change == Redirect || Change == CutOff)
+            {
+                N.Edge.PassTarget = I + 2;
+                N.Edge.Move = Unit(View.A[I + 2].P - View.A[I].P);
+            }
+        }
+    };
+
+    for (int Side : {0, 1}) for (double Wing : {-1., 1.})
+    for (auto Case : {Keep, Veto, Redirect, CutOff, Escape, Retreat})
+    {
+        // The helper leaves Kira for the drive. Redirect to a short outlet
+        // or to the same side behind a defender who will cut off the pass.
+        FDriveCourt C(Side, Wing, "kira");
+        auto &M = C.M;
+        const int H = C.H, To = H + 1, Other = H + 2;
+        const auto Hoop = M.Rim(Side), At = Hoop - C.At(6, 0), Help = Hoop + C.At(-2.3, 1.75);
+        M.T.Pass.OopAppetite = 0;
+        for (int I : M.Players()) { M.A[I].Meter = 0; M.A[I].Fuel = 78; }
+        C.Place(H, C.Point, At, C.At(4, 0), C.At(1, 0));
+        C.Place(C.Point, H, At - C.At(2.45, 0), C.At(.5, 0), C.At(1, 0));
+        C.Place(C.Help, To, Help, C.At(0, -3.5), At - Help);
+        C.Place(To, C.Help, Hoop + C.At(-4.6, 5.7), {}, C.At(-1, 0));
+        C.Place(Other, C.Point - 1, At - C.At(0, Case == CutOff ? 6 : 3.1), {}, C.At(1, 0));
+        C.Place(C.Point - 1, Other, At - C.At(0, Case == CutOff ? 5.2 : 4.6), {}, C.At(0, -1));
+        M.Ball = At;
+        M.A[H].Caught = 2;
+        auto &N = M.Plans[H];
+        N.Id = M.Id;
+        N.Owner = H;
+        N.Phase = M.Phase;
+        N.Selected = M.Selected;
+        N.RimRunUntil = M.Live + 1;
+        int K = 0;
+        for (int J : M.RivalOrder(H)) N.Seen[K++] = M.A[J];
+        auto &Rule = static_cast<FPassRule &>(M.Attach(std::make_unique<FPassRule>(), 1 << H));
+        Rule.Change = Case;
+
+        // Prime the decision delay. A recovered tip or an active retreat
+        // can take the stick after the pass survives planning.
+        constexpr float Dt = 1.f / 60;
+        for (int Tick = 1; Tick < 10; ++Tick) M.Step(Dt, {});
+        if (Case == Escape)
+        {
+            M.TipEscapeUntil = M.Live + .46f;
+            M.TipEscapeTarget = M.A[H].P - C.At(0, 2);
+            M.PassReceiver = To;
+        }
+        if (Case == Retreat)
+        {
+            M.Passer = Other;
+            M.ThreatState.Move = TripleThreat::EMove::Retreat;
+            M.ThreatState.Mark = C.Point;
+        }
+        M.Step(Dt, {});
+        const auto Label = FString::Printf("kick side=%d wing=%.0f case=%d ", Side, Wing, int(Case));
+        const bool Throw = Case == Keep || Case == Redirect;
+        TestTrue(Label + "original outlet proposed", Rule.Proposed == To);
+        TestTrue(Label + "actual throw starts", (M.A[H].Throw.Left > 0) == Throw);
+        TestTrue(Label + "only the accepted kick survives", (M.Audit.KickId == M.Id) == (Case == Keep));
+        if (!Throw) continue;
+        const int Receiver = Case == Keep ? To : Other;
+        for (int Tick = 11; Tick <= 60 && M.Owner == H; ++Tick) M.Step(Dt, {});
+        TestTrue(Label + "pass arrives", M.Phase == EPlay::Carry && M.Owner == Receiver && M.Passer == H);
+        TestTrue(Label + "only the original catch continues the drive", IsKickCatch(M, Receiver) == (Case == Keep));
+    }
+    return passed;
+}
+
+CORE_TEST(FDriveResetTest, "T3.Policy.Advantage.DriveReset")
+bool FDriveResetTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Side:{0,1}) for (double Wing:{-1.,1.})
+    {
+        // Two chasers, a late helper and a reset on the opposite wing.
+        // Rounded from Live 145026 at 3822, reflected across both axes.
+        FDriveCourt C(Side,Wing,"mina_takahashi");
+        auto &M=C.M;
+        const int H=C.H,To=H+1;
+        const V2 In=C.At(1,0), Court=M.Rim(Side);
+        C.Place(H,C.Point,C.At(6.28,2.46),C.At(.42,1.09),C.At(.28,.96));
+        C.Place(H+2,C.Help,C.At(4.38,1.25),C.At(1.93,.09),In);
+        C.Place(To,C.Point-1,C.At(7.04,-6.11),C.At(1.58,-3.24),In);
+        C.Place(C.Point,H,C.At(5.30,1.02),C.At(-.03,-.05),-In);
+        C.Place(C.Help,H+2,C.At(3.75,1.24),C.At(1.64,-1.19),In);
+        C.Place(C.Point-1,To,C.At(9.11,-.61),C.At(-.35,-1.41),-In);
+        M.A[H+2].Lock=10;
+        M.Data[To].Handle=75;
+        M.Data[To].Power=46;
+        M.Data[To].Hidden.Long=M.Data[To].Range=30;
+        M.Data[H].Handle=86;
+        M.Data[H].Power=42;
+        M.Data[H].Hidden.Close=M.Data[H].Finish=52;
+        M.Ball=M.A[H].P;
+        M.Clock=8.15f;
+        M.Audit.Set.Trip=M.Id;
+        M.Audit.Set.Exit=FSetCall::Freelance;
+        const auto Feed=FPlanRead(M,H).DeliveryTo(To);
+        TestTrue("A reset can be open without creating points",Feed.Open && !Feed.OpenPoints && !Feed.KickEV);
+        M.Decide(H,M,1.f/M.T.Decision.Hz);
+        const auto &N=M.Plans[H];
+        TestTrue("Turn into open space before resetting outside the arc",
+            !N.Edge.Pass && N.Run && N.Target==Court);
+        M.Data[H].Handle=35;
+        M.Plans[H]={};
+        M.Decide(H,M,1.f/M.T.Decision.Hz);
+        TestTrue("An exposed weak dribbler can still accept help",N.Edge.Pass && N.Edge.PassTarget==To);
+        M.Data[H].Handle=86;
+        const V2 Line=Unit(Court-M.A[H].P);
+        C.Place(C.Point,H,M.A[H].P+Line*2.1,{},-Line);
+        M.Plans[H]={};
+        TestFalse("The recovered mark is on the driving line",ClearRimRun(FPlanRead(M,H)));
+        M.Decide(H,M,1.f/M.T.Decision.Hz);
+        TestTrue("A recovery into the lane restores the outlet",N.Edge.Pass && N.Edge.PassTarget==To);
+    }
+    return passed;
+}
+
 CORE_TEST(FRecoveryOutletTest, "T3.Policy.Transition.OutletLane")
 bool FRecoveryOutletTest::RunTest(const FString &)
 {

@@ -171,6 +171,14 @@ static bool SafeFlick(const FPlanRead &R, FMatch &Preview, V2 Stick, const FMove
     return true;
 }
 
+bool CanPlanDribble(const FPlanRead &R)
+{
+    // A catch can hand the same tick to the planner. Once a fake, rip or
+    // retreat is underway, TripleThreat::Resolve owns the stick until exit.
+    const auto Move = R.M.ThreatState.Move;
+    return !R.P.DeadDribble && (Move == TripleThreat::EMove::None || Move == TripleThreat::EMove::Catch);
+}
+
 bool Dribble(const FPlanRead &R, FIntent &N, const FLook &Shot, const FLane &Lane, float *Utility)
 {
     const auto &M = R.M;
@@ -196,7 +204,7 @@ bool Dribble(const FPlanRead &R, FIntent &N, const FLook &Shot, const FLane &Lan
     }
     // A combo return is part of the original input. A second AI flick,
     // even during a legal chain window, is a separate decision.
-    if (M.Live < N.NextSizeUp) return false;
+    if (!CanPlanDribble(R) || M.Live < N.NextSizeUp) return false;
     const auto Spot = HandleSpot(R);
     // Low-block footwork is priced by PlayInterior. This also guards a
     // queued chain whose first move brought the ball into the paint.
@@ -408,7 +416,6 @@ bool Dribble(const FPlanRead &R, FIntent &N, const FLook &Shot, const FLane &Lan
     N.Bait = false;
     N.Angle = -1;
     N.EscapeUntil = 0;
-    ++N.Crosses;
     return true;
 }
 } // namespace HoopsAI

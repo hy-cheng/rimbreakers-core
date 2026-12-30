@@ -4,6 +4,7 @@
 #include "LooseRace.h"
 #include "PassBoundary.h"
 #include "AICourt.h"
+#include "AIHandle.h"
 #include "StickCurve.h"
 #include "OffenseView.h"
 #include "TripleThreatMotion.h"
@@ -1602,6 +1603,8 @@ void FMatch::Act(int I, FCommands C, float Dt)
                 if (P.CrossAge && !P.Stun) P.CrossEntryMps=P.Velocity=(P.P-Start)/Dt;
             }
         }
+        if (P.CrossAge && C.Pick && C.ContextFamily==SigMoves::EFamily::Dribble && !HumanControlled(I))
+            HoopsAI::RecordHandle(*this,HoopsAI::FPlanRead(*this,I),C);
         return;
     }
     // Regain footwork before another swipe. Discard presses during recovery.

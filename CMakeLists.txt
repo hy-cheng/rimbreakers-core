@@ -58,8 +58,8 @@ if(BUILD_SIMULATION)
         target_sources(gameplay_tests PRIVATE tests/split_support.cpp)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
-        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIHandle AIScreens AIUltimateSpot
-                               DribbleRead SetPlay HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
+        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
+                               DribbleRead SetPlay InboundRoles AILateClock HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -90,13 +90,19 @@ if(BUILD_SIMULATION)
             T3.Policy.Screens.SwingAfterEscape T3.Policy.Screens.PassWindow
             T3.Policy.Screens.HumanCall T3.Policy.Screens.ContactExits
             T3.Policy.Screens.PressureAndCall T3.Policy.Screens.NearHipOnCatch
+            T3.Policy.Handle.SpotChoice T3.Policy.Handle.PostEntry
             T3.Policy.Handle.PostSequence T3.Policy.Handle.PostCommitment T3.Policy.Handle.PostHelp
+            T3.Policy.Handle.AcceptedDribble T3.Trio.Inbound.OutletChoice T3.Policy.Three.ShotPlans
+            T3.Trio.Inbound.BoundaryRoles T3.Policy.LateClock.Branches T3.Policy.LateClock.HornRelease
+            T3.Policy.LateClock.Backcourt T3.Policy.LateClock.Pressed
             T3.Policy.Three.EarlyEntry T3.Policy.Three.SetPassing T3.Policy.Three.QuickSets
             T3.Policy.Three.OpenBackcut T3.Policy.Three.BackcutDelivery
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference
+            T3.Rules.RimAttack.OpenDunkReach T3.Policy.Three.OpenPaintStep
             T3.Rules.ShotOpenness T3.Rules.ShoulderContest T3.Rules.RimAttack.GatherContact T3.Policy.Three.ClockFade
-            T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
+            T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead T3.Policy.Advantage.DriveReset
+            T3.Policy.Advantage.KickRollback T3.Policy.TripleThreat.Exit T3.Policy.TripleThreat.HelpKick
             T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
             T3.Policy.Transition.ShowForRecovery T3.Policy.Three.Initiator
             T3.Policy.Transition.InitiatorOutlet T3.Policy.Transition.BringUp

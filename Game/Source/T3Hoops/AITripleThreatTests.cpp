@@ -186,8 +186,12 @@ bool FAITripleExitTest::RunTest(const FString &)
                 ++Tick;
                 TripleThreat::Resolve(M, I, Exit, 1.f / 60);
             }
-            TestTrue(TEXT("Release kick command within 200 ms with continuation credit"),
-                     Exit.Pass && Exit.PassTarget == Mate && M.Audit.KickTo == Mate && !S.Holding());
+            TestTrue(TEXT("The kick command within 200 ms carries the intended outlet"),
+                     Exit.Pass && Exit.PassTarget == Mate && Exit.KickTarget == Mate &&
+                     M.Audit.KickId != M.Id && !S.Holding());
+            M.Act(I,Exit,1.f/60);
+            TestTrue(TEXT("The accepted kick earns continuation credit"),
+                     M.Audit.KickId == M.Id && M.Audit.KickTo == Mate);
             PerimeterCatch(M, Size, 1);
             S = Sold;
             S.Bit = false;
@@ -253,8 +257,11 @@ bool FAITripleKickTest::RunTest(const FString &)
         TripleThreat::Resolve(M, I, Cmd, Dt);
         TestTrue(TEXT("Bite finds the vacated slot on the first exit tick"),
             Cmd.Pass && Cmd.PassTarget == To && Cmd.Move.Equals(Unit(M.A[To].P - M.A[I].P)));
-        M.Phase = EPlay::Pass;
-        M.PassReceiver = To;
+        M.Act(I,Cmd,Dt);
+        for (int Tick=1; Tick<=60 && M.A[I].Throw.Left>0; ++Tick)
+            M.Act(I,{},Dt);
+        TestTrue(TEXT("The outlet actually leaves for the vacated slot"),
+            M.Phase==EPlay::Pass && M.PassReceiver==To && M.Audit.KickId==M.Id);
         HelpRead(M, M);
         M.Gain(To);
         TestTrue(TEXT("Open receiver inherits the kick"), Advantage(M, To).Continuation &&

@@ -3,6 +3,13 @@
 
 namespace HoopsAI
 {
+// A clear paint catch and a scripted cut ask the same question about
+// finishing. The gather itself still checks reach, timing and contact.
+inline bool RimFinisher(const FMatch &M, int I)
+{
+    return M.Data[I].Power>=75 || M.Data[I].InsideShot()>=80;
+}
+
 // Against a faster backcourt, crowd the first dribble and keep the
 // anchor deeper to cover the roll. Otherwise show high on the pull-up.
 struct FGateCoverage
@@ -290,6 +297,7 @@ struct FPlanRead
 FName NextCross(const FMatch &M, int I);
 FName GatherClip(const FMatch &M, int I, float Hold);
 bool EuroApproach(const FPlanRead &R, const FLane &L, const FLook &Shot);
+bool CanPlanDribble(const FPlanRead &R);
 bool Dribble(const FPlanRead &Read, FIntent &Plan, const FLook &Shot, const FLane &Lane, float *Utility = nullptr);
 struct FPlainPressure
 {
@@ -298,6 +306,7 @@ struct FPlainPressure
 };
 FPlainPressure PlainPressure(const FMatch &Game, const FPlanRead &Read);
 bool PassAheadUnderPressure(const FPlanRead &Read, FCommands &Command);
+bool LastPossession(const FPlanRead &Read, FIntent &Plan);
 void Attack(FMatch &Game, const FPlanRead &Read, float PlainRisk = 0);
 bool AttackBreakaway(FMatch &Game, const FPlanRead &Read);
 void Support(FMatch &Game, const FPlanRead &Read, float Dt);

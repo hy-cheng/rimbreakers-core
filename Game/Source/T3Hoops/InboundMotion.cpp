@@ -40,6 +40,23 @@ double OutletSpace(const FMatch& M,V2 At)
     return Space;
 }
 
+// A free catch point alone is not enough to switch receivers. Check the
+// whole throw against the defenders' current paths, including the release.
+bool OpenAlternate(const FMatch& M,V2 To,float Flight)
+{
+    const V2 From=M.A[M.Owner].P, Path=To-From;
+    for (int J:M.Opponents(M.PassReceiver))
+    {
+        const auto& D=M.A[J];
+        if (D.Down || D.Stun) continue;
+        const V2 Start=D.P-From, End=Start+D.Velocity*Flight-Path;
+        if (End.Size()<DenialM ||
+            FMath::PointDistToSegment(FVector(0,0,0),FVector(Start,0),FVector(End,0))<M.T.Gap)
+            return false;
+    }
+    return true;
+}
+
 void ReadOutlet(FMatch& M,int I,FMatch::FInboundRead::FOutlet& Read,float Dt)
 {
     Read.Left=FMath::Max(0.f,Read.Left-Dt);
@@ -320,20 +337,41 @@ void FMatch::InboundMotion(float Dt,const FCommands* Direct)
             Z=T.InboundHeight;
             return;
         }
-        if (Manual || InboundRead.Wait>0 || InboundRead.Primary.Left>0)
-            Duration=FMath::Max(Duration,float(V2::Distance(A[Owner].P,A[PassReceiver].P)/T.PassSpeed));
-
-        // Lock the flight at release and lead the last braking steps.
+        // Lead both possible catches by their last braking steps. Keep the
+        // original receiver while the cut is developing, then decide once.
         Origin=A[Owner].P;
-        Goal=A[PassReceiver].P;
-        V2 Travel=A[PassReceiver].Velocity;
-        const float Step=FMath::Max(Dt,1.f/240);
-        for (float At=Elapsed; At<Pickup+Duration-UE_KINDA_SMALL_NUMBER && !Travel.IsNearlyZero(); At+=Step)
+        const float Base=Duration;
+        const auto Flight=[&](int I) {
+            return FMath::Max(Base,float(V2::Distance(Origin,A[I].P)/T.PassSpeed));
+        };
+        const auto CatchAt=[&](int I,float Span) {
+            V2 Spot=A[I].P, Travel=A[I].Velocity;
+            const float Step=FMath::Max(Dt,1.f/240);
+            for (float At=Elapsed; At<Pickup+Span-UE_KINDA_SMALL_NUMBER && !Travel.IsNearlyZero(); At+=Step)
+            {
+                Travel=Motor(I,Travel,{},Step,false);
+                Spot+=Travel*Step;
+            }
+            return Bound(Spot);
+        };
+        if (Manual || InboundRead.Wait>0 || InboundRead.Primary.Left>0)
+            Duration=Flight(PassReceiver);
+        Goal=CatchAt(PassReceiver,Duration);
+        if (!Manual && !InboundRead.Fixed && !HumanControlled(Other) && !HumanControlled(Owner) &&
+            CanReceive(Other) && Runout[Other].Kind==FRunout::None &&
+            !A[Other].Stun && !A[Other].Landing && !A[Other].Air && OutletSpace(*this,Goal)<DenialM)
         {
-            Travel=Motor(PassReceiver,Travel,{},Step,false);
-            Goal+=Travel*Step;
+            const float Span=Flight(Other);
+            const V2 At=CatchAt(Other,Span);
+            // A longer pass gives the defense time to recover.
+            const double Extra=FMath::Max(0.f,Span-Duration)*Speed(Other,false);
+            if (OutletSpace(*this,At)>=DenialM+Extra && OpenAlternate(*this,At,Span))
+            {
+                SelectOutlet();
+                Duration=Span;
+                Goal=At;
+            }
         }
-        Goal=Bound(Goal);
     }
     float U = FMath::Clamp((Elapsed - Pickup) / Duration, 0.f, 1.f);
     Ball = FMath::Lerp(Origin, Goal, U);

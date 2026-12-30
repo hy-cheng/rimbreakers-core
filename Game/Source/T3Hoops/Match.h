@@ -3,6 +3,7 @@
 #include "HeroStyle.h"
 #include "SigMoves.h"
 #include "HandleRhythm.h"
+#include "CarryBounce.h"
 #include "BlockContact.h"
 #include "ActionBanner.h"
 #include "HeavyLegs.h"
@@ -97,6 +98,7 @@ struct FCommands
     bool ShotStep=false;
     bool ScoreMove=false;
     EBoardAction BoardAction=EBoardAction::None;
+    int KickTarget=-1; // Original help outlet, independent of any later pass redirect.
     bool ScoreConflict() const
     {
         return Pause || Pass || Jump || Ultimate || Spin || Stance || Palm || Reach ||
@@ -1289,7 +1291,6 @@ struct FMatch
     // T.Arc remains the authored range for shot penalties and special moves.
     float ThreeRadiusM = 0.f, CornerThreeM = 0.f;
     float ThreeLine() const { return ThreeRadiusM > 0 ? ThreeRadiusM : T.Arc * CourtScale; }
-    // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
     bool MayDunk(int I,bool HasContest=false) const
     {
         if (SeatRules[I].ShotMode==4 && !Ultimate) return true;
@@ -1301,7 +1302,11 @@ struct FMatch
             const uint32 Key=HashCombineFast(uint32(Audit.Seed)^0x44554e4bu,uint32(Id)*8u+uint32(I));
             if (FRandomStream(int32(Key)).FRand()*100.f>=Preference) return false;
         }
-        return Data[I].Finish>=65 || (!HasContest && A[I].ForwardRig && Open(I));
+        if (Data[I].Finish>=65) return true;
+        // A weaker finisher needs an open lift and enough reach to get
+        // the ball over the rim. The display model has no say in the read.
+        if (HasContest || Data[I].CourtInches()<=0 || !Open(I)) return false;
+        return BoardReach(I,T.JumpLift+Data[I].VerticalBonusM())>=T.RimHeight+.01*CarryBounce::RadiusCm;
     }
     // The lane extends from the baseline to the same stripe used by help defense.
     static constexpr double KeyLengthM=4.6, KeyHalfWidthM=2.35;
@@ -1316,6 +1321,7 @@ struct FMatch
         return At.X*Hoop.X>0 && V2::Distance(At,Hoop)<ThreeLine()-UE_DOUBLE_SMALL_NUMBER &&
             (CornerThreeM<=0 || FMath::Abs(At.Y)<CornerThreeM);
     }
+    // Takeoffs and lob releases exclude the line itself, unlike field-goal scoring.
     bool InsideDunkArc(V2 At) const { return StrictlyInsideArc(At,Team); }
     bool BeyondThree(float Range, float LateralM) const
     {
@@ -1348,6 +1354,7 @@ struct FMatch
         bool Called=false;
         int8 PressSpare=-1;
         bool Press=false;
+        bool Fixed=false; // Respect an explicit NextReceiver in a scripted restart.
         float Wait=0;
         struct FOutlet { float Left=0; V2 Spot{}; } Primary, Wing;
     } InboundRead;

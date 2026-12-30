@@ -531,6 +531,31 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
     RollSpeed=.64f;
     ClearGlass();
     bool Flip = Team != Side || !Id;
+    if (Out && !Flip)
+    {
+        // A deflection out gives the offense a new clock without changing
+        // possession. Keep play history and statistics. Retire the old routes.
+        HoopsAI::FSetCall Fresh;
+        for (int K=0; K<2; ++K)
+        {
+            Fresh.Previous[K]=Audit.Set.Previous[K];
+            Fresh.FreelanceBalance[K]=Audit.Set.FreelanceBalance[K];
+        }
+        Fresh.Forced=Audit.Set.Forced;
+        Audit.Set=Fresh;
+        Audit.Trio={};
+        Audit.Help={};
+        Audit.JumpRead={};
+        Audit.KickId=Audit.KickFrom=Audit.KickTo=Audit.RimCutter=-1;
+        Audit.KickAt=-100;
+        ScreenWait[Side]=0;
+        for (int I:Players())
+        {
+            Audit.Picks[I]={};
+            A[I].ScreenWindow={};
+            if (TeamOf(I)==Side) A[I].Cool=0;
+        }
+    }
     RejectTime = 0;
     if (Id && Team != Side)
         Change(Side);
@@ -552,7 +577,8 @@ void FMatch::Restart(int Side, bool Out, bool AfterMake, bool DeadBall)
         }
         if (Best>=0) PassReceiver=Best;
     }
-    if (TeamOf(NextReceiver)==Side) PassReceiver=NextReceiver;
+    InboundRead.Fixed=IsPlayer(NextReceiver) && TeamOf(NextReceiver)==Side;
+    if (InboundRead.Fixed) PassReceiver=NextReceiver;
     if (Owner==PassReceiver) Owner=Teammates(PassReceiver)[0];
     NextReceiver = -1;
     FollowReceiver(PassReceiver);

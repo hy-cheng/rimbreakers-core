@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "AIAdvantage.h"
 #include "PassBoundary.h"
 #include "CourtReport.h"
 
@@ -88,6 +89,7 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
     const auto& R=PassFacing;
     if (TurnState.Left<=0) PassReceiver=CommandReceiver(I,Input);
     if (!IsTeammate(I,PassReceiver)) { TurnState={}; return; }
+    if (TurnState.Left<=0) HoopsAI::AcceptPass(*this,I,Input);
     auto& Receiver=A[PassReceiver];
     const V2 AimAt=PassBoundary::Target(*this,Receiver.P);
     const V2 To=(AimAt-P.P).GetSafeNormal();
