@@ -3114,12 +3114,13 @@ void FMatch::Step(float Delta, FCommands Input)
     int Before = Id;
     for (int I : ActionOrder(false))
     {
+        if (A[I].Retreat) Cmd[I].Reach=false;
         if (TeamOf(I)!=Team && (Trap.Handler>=0 || (I!=Selected && TeamReach[TeamOf(I)])))
         {
             // One staggered helper reach per trap. Never replace a player's
             // other action or give the AI an automatic poke outside the trap.
             auto& C=Cmd[I];
-            const bool Ready=Trap.Handler>=0 && Trap.Helper<0 && A[I].Free() &&
+            const bool Ready=Trap.Handler>=0 && Trap.Helper<0 && !A[I].Retreat && A[I].Free() &&
                 !C.Jump && !C.Ultimate && TrapContact(I);
             if (TeamReach[TeamOf(I)])
             {
@@ -3133,7 +3134,7 @@ void FMatch::Step(float Delta, FCommands Input)
         const bool PressSwipe=Containment.Includes(I) && !HumanControlled(I) &&
             FLatePress::Urgent(*this) && Containment.Handler==Owner;
         if (!Done[I] && Containment.Includes(I) && Containment.Age>=Containment.Next &&
-            Containment.Handler==Owner && A[I].Free() && !A[I].Whiff && !A[I].Broken &&
+            Containment.Handler==Owner && A[I].Free() && !A[I].Retreat && !A[I].Whiff && !A[I].Broken &&
             !Cmd[I].Jump && !Cmd[I].Ultimate && (!HumanControlled(I) || Cmd[I].Reach) &&
                 TrapPair(Containment.First,Containment.Second) &&
             V2::Distance(A[I].P,A[Owner].P)<=T.StealRange &&

@@ -59,7 +59,7 @@ if(BUILD_SIMULATION)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
         foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIHandle AIScreens AIUltimateSpot
-                               SetPlay HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
+                               DribbleRead SetPlay HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -71,7 +71,7 @@ if(BUILD_SIMULATION)
         endif()
         target_link_libraries(gameplay_tests PRIVATE match_engine)
         add_test(NAME match.gameplay COMMAND gameplay_tests
-            Core.BetweenRetreat Core.StrokeContinuity Core.SplitLoss Core.SplitLossLive Core.SplitLossBoundaries Core.SplitOpenFloor Core.StepRecovery Core.RetreatLimits Core.RetreatAlignment
+            T3.Rules.FrameModsHandle Core.BetweenRetreat Core.StrokeContinuity Core.SplitLoss Core.SplitLossLive Core.SplitLossBoundaries Core.SplitOpenFloor Core.StepRecovery Core.RetreatLimits Core.RetreatAlignment
             Core.ScoreMovePair Core.ScoreMoveGuards Core.RunningHook Core.HookCarry Core.ScoreInterruptions Core.BlockMomentum
             Core.OneLegRelease Core.FadePickup Core.FadeInputs Core.FadeReach Core.OrdinaryPlant Core.FadeRhythm Core.FadeLateContest Core.OneLegInterrupt Core.ScoreRecovery Core.EuroCarry Core.EuroBlock Core.SpinLanding Core.ScoringRecovery Core.ScoringRebound Core.UserPutback
             Core.PostClock Core.PostDeadlineContest

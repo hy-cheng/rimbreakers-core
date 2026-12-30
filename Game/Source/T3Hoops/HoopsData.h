@@ -677,7 +677,7 @@ struct FCourtRules
     float BlockPowerScale = 0.003f;
     float Rebound = 1.2f;
     float StealRange = 1.3f;
-    float Miss = 0.90f;
+    float Miss = 0.55f;
     float Intercept = 0.35f;
     float InterceptScale = 0.006f;
     float InputMin = 0.45f;

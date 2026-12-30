@@ -387,6 +387,13 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     if (Lay)
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
+    // A strong contest at the rim should separate finishers even after timing.
+    if (Lay && !Ultimate && Read.Team>.5f)
+    {
+        const float Strength=FMath::Clamp((Read.Team-.5f)*2.f,0.f,1.f);
+        const float Skill=FMath::Clamp((ZoneRating(I,Range,From.Y,Lay)-50.f)/40.f,0.f,1.f);
+        Penalty+=Strength*(15.f-9.f*Skill);
+    }
     if (Penalty > 0 && ShotOpenness::Assist(*this,I)==ShotOpenness::EAssist::Human) Penalty*=.75f;
     if (Lay && !Ultimate)
     {

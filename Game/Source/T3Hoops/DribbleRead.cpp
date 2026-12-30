@@ -134,12 +134,23 @@ FAnchor Tendency(float G)
 
 int PlainGuard(const FMatch& M,int H)
 {
-    if (H<0 || H!=M.Owner || M.Phase!=EPlay::Carry || !FrameMods(M.A[H].ForwardRig).PlainDribbleExposed) return -1;
-    const auto& P=M.A[H];
+    if (H<0 || H!=M.Owner || M.Phase!=EPlay::Carry || !M.Dribbling) return -1;
+    int Best=-1;
+    double Near=M.T.StealRange;
     for (int J : M.Opponents(H))
-        if (M.IsLockedDown(J) && V2::Distance(M.A[J].P,P.P)<=Rules().PlainEngageM && M.Facing(M.A[J],P.P))
-            return J;
-    return -1;
+    {
+        const auto& Q=M.A[J];
+        const double Distance=V2::Distance(Q.P,M.A[H].P);
+        if (Distance>Near || Q.Air || Q.Down || Q.Stun || Q.Broken || Q.Whiff || !M.Facing(Q,M.A[H].P)) continue;
+        Best=J;
+        Near=Distance;
+    }
+    return Best;
+}
+
+static float BounceWindow(const FMatch& M,int H)
+{
+    return Rules().PlainWindowS*FMath::Clamp(1.f+(55-M.SecureHandle(H))*.012f,.50f,1.45f);
 }
 
 static float BounceRate(const FMatch& M,int H)
@@ -159,14 +170,17 @@ bool PlainOpen(const FMatch& M,int H,float Ahead)
     // A move or a gather ends plain-dribble exposure; its own windows take over.
     if (!M.Dribbling || (P.CrossAge && !(M.Split.I==H && M.Split.Stage==1)) || P.Lay || P.Extra || P.Committed || PlainGuard(M,H)<0) return false;
     const float Rate=BounceRate(M,H);
-    return FMath::Frac(M.DribbleBeat.Phase+Ahead*Rate)/Rate<=Rules().PlainWindowS+UE_KINDA_SMALL_NUMBER;
+    return FMath::Frac(M.DribbleBeat.Phase+Ahead*Rate)/Rate<=BounceWindow(M,H)+UE_KINDA_SMALL_NUMBER;
 }
 
 float PlainStripChance(const FMatch& M,int H,int D)
 {
     const auto& R=Rules();
     if (H<0 || D<0) return 0;
-    return .01f*FMath::Clamp(R.PlainStripBase+R.PlainStripSlope*(M.StealRating(D)-M.SecureHandle(H)),R.PlainStripMin,R.PlainStripMax);
+    const V2 Origin=M.A[H].P;
+    const float Side=FMath::Clamp(float((M.Ball-Origin).GetSafeNormal()|(M.A[D].P-Origin).GetSafeNormal()),0.f,1.f);
+    const float Base=FMath::Clamp(R.PlainStripBase+R.PlainStripSlope*(M.StealRating(D)-M.SecureHandle(H)),R.PlainStripMin,R.PlainStripMax);
+    return .017f*Base+.16f*Side;
 }
 
 void Earn(FMatch& M,int J,bool Severe,uint8 Source,float Seconds)
@@ -292,8 +306,8 @@ void Guard(FMatch& M,int I,FCommands& C,float Dt)
     const auto& Hd=M.A[H];
     if (!Hd.CrossAge && !Hd.Lay)
     {
-        // A locked-down forward's plain dribble: no frame-perfect pokes. The engaged defender
-        // picks some bounces and times the contact with the same normal error as a move.
+        // The nearest defender reads the handle matchup, chooses a bounce and
+        // times the contact with the same normal error as a move.
         const int D=PlainGuard(M,H);
         if (D<0) return;
         C.Reach=false;
@@ -308,16 +322,19 @@ void Guard(FMatch& M,int I,FCommands& C,float Dt)
             G={};
             G.Move=Next;
             G.Choice=3;
-            if (Rolls.FRand()<R.PlainAttempt)
+            const float Edge=M.StealRating(I)-M.SecureHandle(H);
+            const float Close=V2::Distance(M.A[I].P,Hd.P)<=R.PlainEngageM ? 1.f : .6f;
+            const float Aggression=Close*FMath::Clamp(.32f+.011f*Edge,.08f,1.10f);
+            if (Rolls.FRand()<R.PlainAttempt*Aggression)
             {
                 const FAnchor T=Tendency(Gap(M,H,I));
                 const float U1=FMath::Max(Rolls.FRand(),1e-6f), U2=Rolls.FRand();
                 const float Z=FMath::Sqrt(-2.f*FMath::Loge(U1))*FMath::Cos(2.f*PI*U2);
                 // Contact never lands before the bounce opens the window.
-                G.PressAge=Next+FMath::Max(0.f,R.PlainWindowS*(.5f+T.TimingSigma*Z))-M.T.Poke;
+                G.PressAge=Next+FMath::Max(0.f,BounceWindow(M,H)*(.5f+T.TimingSigma*Z))-M.T.Poke;
             }
         }
-        if (G.PressAge>=0 && !G.Pressed && M.Live+Dt>=G.PressAge)
+        if (G.PressAge>=0 && !G.Pressed && M.Live+Dt>=G.PressAge && M.CanPoke(I,Hd.P,M.T.Poke))
         {
             G.Pressed=true;
             C.Reach=true;

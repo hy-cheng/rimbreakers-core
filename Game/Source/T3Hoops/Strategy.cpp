@@ -397,6 +397,66 @@ static int SidelineGuard(const HoopsAI::FPlanRead &R)
 
 // Elect one outlet from the common observation, before each player substitutes
 // their own current position. A called screen, cut or roll keeps its assignment.
+// Use the same perceived pressure for the ball and the receiver. A
+// trailing defender alone should never stop a clean drive.
+static bool UnblockedLane(const HoopsAI::FPlanRead& R)
+{
+    for (int D:R.M.Opponents(R.I))
+    {
+        const auto& Q=R.M.A[D];
+        if (!Q.Down && !Q.Stun && !Q.Broken && HoopsAI::InDrivePath(R,Q,R.Hoop)) return false;
+    }
+    return true;
+}
+
+static bool HandleRelief(const FMatch& M)
+{
+    using namespace HoopsAI;
+    const int H=M.Owner;
+    if (M.Phase!=EPlay::Carry || !M.IsPlayer(H) || M.Ultimate || !M.Dribbling ||
+        M.SecureHandle(H)>=60 || Deadline(M)<2.5f ||
+        (M.Audit.Set.Trip==M.Id && M.Audit.Set.Manual)) return false;
+    const auto& P=M.A[H];
+    if (P.Lay || P.Post.Active || P.Hold || P.Committed || P.CrossAge || P.Throw.Left ||
+        P.Velocity.Size()<.65 || Gap(P.P,M.Rim(M.Team))<3. || UnblockedLane(FPlanRead(M,H))) return false;
+    for (int J:M.Opponents(H))
+    {
+        const auto& D=M.A[J];
+        const V2 To=D.P-P.P;
+        if (!D.Down && !D.Stun && !D.Air && !D.Broken && !D.Whiff &&
+            To.Size()<M.T.StealRange+.25 && M.Facing(D,P.P) &&
+            (Unit(To)|Unit(P.Velocity))>-.25 && M.StealRating(J)+10>=M.SecureHandle(H)) return true;
+    }
+    return false;
+}
+
+static int ReliefOutlet(const FMatch& G,const FMatch& M,V2& Spot)
+{
+    using namespace HoopsAI;
+    int Best=-1;
+    double Value=-1.e6;
+    const int H=M.Owner;
+    const V2 From=M.A[H].P;
+    for (int J:M.Teammates(H))
+    {
+        const auto& P=M.A[J];
+        if (G.HumanControlled(J) || !P.Free() || P.Cut || P.Route==ERoute::Roll ||
+            P.Route==ERoute::PostSeal || ScreenInProgress(G.A[J],G.Plans[J]) ||
+            M.SecureHandle(J)<=M.SecureHandle(H) || Gap(P.P,M.Rim(M.Team))<3.) continue;
+        for (double Angle:{0.,45.,-45.,90.,-90.})
+        {
+            const V2 At=M.Bound(From+Unit(P.P-From).GetRotated(Angle)*3.6);
+            if (Gap(At,From)<2.5 || Gap(At,P.P)>6.) continue;
+            double Clear=4;
+            for (int D:M.Opponents(H))
+                Clear=FMath::Min(Clear,LineGap(M.A[D].P,From,At)+.4*Gap(At,M.A[D].P));
+            const double Score=Clear-.42*Gap(At,P.P)+.025*M.SecureHandle(J);
+            if (Score>Value) { Value=Score; Best=J; Spot=At; }
+        }
+    }
+    return Best;
+}
+
 static int SidelineOutlet(const FMatch &G, const FMatch &M, V2 &At)
 {
     using namespace HoopsAI;
@@ -434,6 +494,7 @@ static int PlanOutlets(FMatch &G, const FMatch &M, V2 &Spot)
 {
     const int Outlet = SidelineOutlet(G, M, Spot);
     G.Audit.RimCutter = Outlet < 0 ? HoopsAI::OpenRimCutter(G, M) : INDEX_NONE;
+    if (Outlet<0 && G.Audit.RimCutter<0 && HandleRelief(M)) return ReliefOutlet(G,M,Spot);
     return Outlet;
 }
 
@@ -694,6 +755,7 @@ void FMatch::ObserveCourt(float Dt)
     View.LocalTeams = LocalTeams;
     View.Selected = Seen.Selected;
     View.Owner = Seen.Owner;
+    View.Dribbling = Seen.PlainDribble;
     View.Id = Seen.Id;
     View.Team = TeamOf(Seen.Owner);
     View.Phase = Seen.Phase;
@@ -1590,6 +1652,31 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
             return;
         }
     }
+    if (I==Owner && View.Owner==I && !HumanControlled(I) && P.Free() && !P.Committed && !P.Throw.Left &&
+        !P.Hold && !P.Lay && !P.Post.Active && !P.CrossAge && HandleRelief(View) &&
+        !ClearRimRun(Read) && Audit.RimCutter<0)
+    {
+        int Best=-1;
+        double Value=-1.e6;
+        for (int J:View.Teammates(I))
+        {
+            if (!View.CanReceive(J) || !View.A[J].Free() || View.SecureHandle(J)<=View.SecureHandle(I) ||
+                Gap(View.A[J].P,Read.P.P)<2.) continue;
+            const auto Pass=Read.DeliveryTo(J);
+            if (!Pass.Open || !Pass.LiveLane || !Pass.ExchangeLane || Pass.Unsafe ||
+                Pass.Risk>View.T.Pass.MaxRisk || Pass.Flight+.5>=Deadline(View)) continue;
+            const double Score=Pass.Value+.025*View.SecureHandle(J)-Pass.Risk;
+            if (Score>Value) { Best=J; Value=Score; }
+        }
+        if (Best>=0)
+        {
+            N.PlantJumper=false;
+            N.Edge.Pass=true;
+            N.Edge.PassTarget=Best;
+            N.Edge.Move=Unit(View.A[Best].P-Read.P.P);
+            return;
+        }
+    }
     if (AdvanceAgainstPressure(*this,Read)) return;
     if (BreakDouble(*this,Read))
     {
@@ -1746,7 +1833,7 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
         View.IsPlayer(N.FakeMark) && View.A[N.FakeMark].Air>0 &&
         Gap(P.P,Read.Hoop)<=T.DunkRadius && PlayInterior(Read,N)) return;
     if (Handler && !Downhill && MidrangeCatch(Read,N)) return;
-    const auto Bounce = Handler ? PlainPressure(*this, Read) : FPlainPressure{};
+    const auto Bounce = Handler && !UnblockedLane(Read) ? PlainPressure(*this, Read) : FPlainPressure{};
     // The handler can beat a mark after UpdateSet read the formation.
     // Do not consume that first free command with another scripted hold.
     // Read the actual trap or rotation once, before a set can consume the

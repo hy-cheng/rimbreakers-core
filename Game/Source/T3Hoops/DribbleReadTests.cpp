@@ -26,7 +26,7 @@ bool FFrameModsHandleTest::RunTest(const FString&)
             TestEqual(*FString::Printf(TEXT("%s plays at effective Handle"),*M.Data[I].Id.ToString()),
                 M.Data[I].Handle,EffectiveHandle(Row->Handle,Row->AppliesHandlePenalty(M.A[I].ForwardRig)));
     }
-    // Plain dribble under lockdown: a forward is exposed for PlainWindowS after each bounce, a guard never.
+    // Physical bounce windows apply to both frames without Turbo Lockdown.
     M.Gain(0);
     M.Live=3;
     const int J=M.Opponents(0)[0];
@@ -55,9 +55,15 @@ bool FFrameModsHandleTest::RunTest(const FString&)
         Setup(G,true,.8,Late);
         TestFalse(TEXT("Closed later in the bounce"),DribbleRead::PlainOpen(G,0,0));
         Setup(G,false,.8,Early);
-        TestFalse(TEXT("A guard has no plain-dribble exposure"),DribbleRead::PlainOpen(G,0,0) || G.Window(0,0));
-        Setup(G,true,1.2,Early);
-        TestFalse(TEXT("Beyond PlainEngageM is not exposed"),DribbleRead::PlainOpen(G,0,0));
+        G.A[J].GuardState.Handler=-1;
+        G.Data[0].Handle=40;
+        TestTrue(TEXT("Ordinary guard bounce without lockdown"),G.Window(0,0));
+        G.DribbleBeat.Phase=.15f*Rate;
+        TestTrue(TEXT("Weak handle remains vulnerable"),G.Window(0,0));
+        G.Data[0].Handle=95;
+        TestFalse(TEXT("Elite handle recovers sooner"),G.Window(0,0));
+        Setup(G,true,1.45,Early);
+        TestFalse(TEXT("Beyond steal range is not exposed"),DribbleRead::PlainOpen(G,0,0));
         Setup(G,true,.8,Early);
         G.A[0].CrossAge=UE_SMALL_NUMBER;
         TestFalse(TEXT("A move ends plain exposure"),DribbleRead::PlainOpen(G,0,0));
@@ -66,9 +72,12 @@ bool FFrameModsHandleTest::RunTest(const FString&)
         FMatch G=M;
         G.Data[0].Handle=40;
         G.Data[J].Steal=60;
-        TestTrue(TEXT("Plain strip formula"),FMath::IsNearlyEqual(DribbleRead::PlainStripChance(G,0,J),.18f,.001f));
+        G.Ball=G.A[0].P;
+        TestTrue(TEXT("Plain strip formula"),FMath::IsNearlyEqual(DribbleRead::PlainStripChance(G,0,J),.306f,.001f));
         G.Data[J].Steal=99;
-        TestTrue(TEXT("Plain strip clamps at 30%"),FMath::IsNearlyEqual(DribbleRead::PlainStripChance(G,0,J),.30f,.001f));
+        TestTrue(TEXT("Base strip chance caps before the ball-side bonus"),FMath::IsNearlyEqual(DribbleRead::PlainStripChance(G,0,J),.51f,.001f));
+        G.Ball+=(G.A[J].P-G.A[0].P).GetSafeNormal()*.3;
+        TestTrue(TEXT("Reaching on the exposed side earns a bonus"),FMath::IsNearlyEqual(DribbleRead::PlainStripChance(G,0,J),.67f,.001f));
     }
     {
         // One roll per bounce: the second poke in the same bounce is an ordinary miss.
@@ -80,6 +89,17 @@ bool FFrameModsHandleTest::RunTest(const FString&)
         Q.Reach=0;
         G.Steal(J);
         TestTrue(TEXT("Only one poke roll per bounce"),G.Owner==0 && Q.Whiff>=G.T.Miss*.99f);
+        TestTrue(TEXT("Miss has a second recovery period"),Q.Retreat>Q.Lock && Q.Lock==G.T.Miss);
+        Q.Lock=Q.Whiff=0;
+        FCommands Tap;
+        Tap.Reach=true;
+        G.Act(J,Tap,1.f/60);
+        TestTrue(TEXT("Mashing during the foot recovery cannot start another reach"),!Q.Reach);
+        Q.Retreat=0;
+        G.Act(J,{},1.f/60);
+        TestTrue(TEXT("An ignored tap does not queue"),!Q.Reach);
+        G.Act(J,Tap,1.f/60);
+        TestTrue(TEXT("A fresh press can reach after recovery"),Q.Reach>0);
     }
     return true;
 }

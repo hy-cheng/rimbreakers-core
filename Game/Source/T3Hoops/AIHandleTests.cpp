@@ -58,6 +58,43 @@ bool FHandleSpotChoiceTest::RunTest(const FString &)
     for (int Side : {0,1})
     {
         FMatch Court;
+        HandleCourt(Court, Side, 6.f);
+        const int H=Court.Owner, Out=H+2;
+        Court.Data[H].Handle=35;
+        Court.Data[Out].Handle=90;
+        Court.Data[Court.A[H].Mark].Steal=80;
+        Court.A[H].Velocity=Unit(Court.Rim(Side))*2.;
+        Court.Dribbling=true;
+        Court.A[Out].Lock=0;
+        Court.A[Out].P=Court.A[H].P+V2(0,4.);
+        {
+            FMatch Help=Court;
+            Help.Decide(Out,Help,1.f/Help.T.Decision.Hz);
+            TestTrue(TEXT("Open guard shows for the moving handler"),Help.Plans[Out].Urgent &&
+                (Help.Plans[Out].FeedFacing|Unit(Help.A[H].P-Help.A[Out].P))>.9);
+        }
+        {
+            FMatch Open=Court;
+            const V2 In=Unit(Open.Rim(Side));
+            Open.A[Open.A[H].Mark].P=Open.A[H].P+V2(0,-1.15);
+            Open.A[Open.A[H].Mark].Face=V2(0,1.);
+            Open.Data[H].Finish=95;
+            Open.Data[H].Power=95;
+            Open.A[H].P+=In*1.9;
+            Open.A[Open.A[H].Mark].P+=In*1.9;
+            Open.A[Out].P+=In*1.9;
+            Open.Decide(H,Open,1.f/Open.T.Decision.Hz);
+            TestTrue(TEXT("Weak handle keeps the clear lane beside pressure"),
+                !Open.Plans[H].Edge.Pass && Open.Plans[H].Target==Open.Rim(Side));
+            Open.Decide(Out,Open,1.f/Open.T.Decision.Hz);
+            TestFalse(TEXT("Outlet does not cut across the open drive"),Open.Plans[Out].Urgent &&
+                (Open.Plans[Out].FeedFacing|Unit(Open.A[H].P-Open.A[Out].P))>.9);
+            for (int t=0;t<120 && Open.Phase==EPlay::Carry && !Open.A[H].Lay;++t) Open.Step(1.f/60,{});
+            TestTrue(TEXT("Drive reaches a finish with the passing option still available"),
+                Open.Owner==H && (Open.Phase==EPlay::Dunk || Open.A[H].Lay));
+        }
+        Court.Decide(H,Court,1.f/Court.T.Decision.Hz);
+        TestTrue(TEXT("Pressured weak handler finds open guard"),Court.Plans[H].Edge.Pass && Court.Plans[H].Edge.PassTarget==Out);
         HandleCourt(Court, Side, 4.1f);
         const int Big=Court.Owner;
         const V2 Toward=Unit(Court.Rim(Side));

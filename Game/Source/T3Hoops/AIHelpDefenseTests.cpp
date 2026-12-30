@@ -17,7 +17,7 @@ bool FHelpPossessions::RunTest(const FString &)
 
         int Arrivals = 0, Steps = 0, Over = 0;
 
-        for (int Seed : {119, 13, 404})
+        for (int Seed : {119, 13, 404, 1, 7, 30})
         for (int Team : {0, 1})
         for (bool Shooter : {false, true})
         for (double Side : {-1., 1.})
@@ -38,7 +38,8 @@ bool FHelpPossessions::RunTest(const FString &)
             M.A[S].Route = ERoute::Set;
             M.A[S].RouteTime = M.T.Partner.ScreenHoldS;
             M.A[S].Stationary = HoopsAI::ScreenUse::PlantS;
-            M.A[D + 1].P = Rim - In * 3.5 + Across * 2.6;
+            // Include a shallow drop where the helper can close before the shot.
+            M.A[D + 1].P = Rim - In * 3.5 + Across * (Seed==30 ? 1.5 : 2.6);
             {
                 M.A[H + 2].P = Rim - In * 2. - Across * 6.;
                 M.A[D + 2].P = Rim - In * 2. - Across * 4.8;
@@ -88,7 +89,7 @@ bool FHelpPossessions::RunTest(const FString &)
             }
             TestTrue(TEXT("Trip resolves"), M.Id != Id);
         }
-        TestEqual(TEXT("All starts are blind screen advantages"), Clips, 24);
+        TestEqual(TEXT("All starts are blind screen advantages"), Clips, 48);
         TestTrue(TEXT("Measure at least one full closeout"), Arrivals > 0 && Steps > 0);
         TestEqual(TEXT("Every live help step stays within the athlete's sprint cap"), Over, 0);
     }
