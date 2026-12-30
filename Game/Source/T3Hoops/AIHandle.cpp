@@ -13,6 +13,7 @@ SigMoves::FSpotRead HandleSpot(const FPlanRead &R)
 {
     auto S = SigMoves::ReadSpot(R.M, R.I);
     const bool Big = R.D.Power >= 75 || R.D.Finish >= 80;
+    S.Mismatch |= CanSealHigh(R.M,R.I,S.Mark);
     S.PostCatch |= S.RimM <= 4.5f && Big && R.M.IsTeammate(R.I, R.M.Passer) &&
         R.P.Caught <= R.T.Partner.CutS && S.Speed < R.T.DriveSpeed;
     S.Spot = SigMoves::SpotOf(S);
@@ -156,8 +157,7 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     const bool Big = R.D.Power >= 75 || R.D.Finish >= 80;
     const bool FeedBig = Big && Spot.PostCatch;
     const int Guard=P.Post.Backing() && M.IsPlayer(P.Post.Contact) ? P.Post.Contact : Spot.Mark;
-    const bool PowerEdge=Big && M.TeamOf(Guard)==1-M.Team &&
-        M.PostEdge(I,Guard)>=10 && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
+    const bool PowerEdge=CanBackDown(M,I,Guard) && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
     if (Seal && (PowerEdge || Gaining) && P.Post.Age>=.34f && Range<=Rules.HookM)
     {
         // Without a power mismatch, wait for a clear hook or work closer.

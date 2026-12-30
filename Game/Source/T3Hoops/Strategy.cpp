@@ -1689,8 +1689,8 @@ void FMatch::Decide(int I, const FMatch &View, float Dt, const V2 *SidelineSpot)
     if (I==Owner && Phase==EPlay::Carry && (P.Post.Backing() ||
         (!View.Ultimate && !P.DeadDribble && PaintGap<=View.PostRules.RangeM &&
          PaintGap>View.PostRules.HookM && !View.ThreatState.Holding() &&
-         !(Audit.Set.Trip==Id && Audit.Set.Manual) && (Read.D.Power>=75 || Read.D.Finish>=80) &&
-         View.PostEdge(I,View.NearestOpponent(I))>=10)) && PlayInterior(Read,N))
+         !(Audit.Set.Trip==Id && Audit.Set.Manual) &&
+         CanBackDown(View,I,View.NearestOpponent(I)))) && PlayInterior(Read,N))
     {
         RecordHandle(*this,Read,N.Edge);
         return;

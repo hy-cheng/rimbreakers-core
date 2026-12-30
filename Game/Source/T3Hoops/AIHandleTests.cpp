@@ -260,6 +260,49 @@ bool FHandlePostCommitmentTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
     using SigMoves::EFamily;
+    // Both bodies share the medium rig. Read their real heights on the catch.
+    for (int Side : {0,1})
+    {
+        FMatch M;
+        HandleCourt(M,Side,3.6f);
+        const int I=M.Owner, J=M.A[I].Mark;
+        auto &A=M.Data[I], &B=M.Data[J];
+        A.HeightInches=B.HeightInches=76;
+        A.Hidden.CourtInches=79;
+        B.Hidden.CourtInches=73;
+        M.A[I].ForwardRig=M.A[J].ForwardRig=false;
+        A.Power=B.Power=70;
+        A.Hidden.Close=A.Hidden.BaseFinish=A.Finish=76;
+        A.Hidden.Contact=65;
+        TestTrue(TEXT("Skilled finisher can seal high"),CanSealHigh(M,I,J));
+        B.Power=80;
+        TestFalse(TEXT("A stronger guard can hold position"),CanSealHigh(M,I,J));
+        B.Power=A.Power;
+        A.Hidden.Contact=40;
+        TestFalse(TEXT("Height alone cannot finish through contact"),CanSealHigh(M,I,J));
+        A.Hidden.Contact=65;
+        B.Hidden.CourtInches=0;
+        B.HeightInches=0;
+        TestFalse(TEXT("Missing size never grants priority"),CanSealHigh(M,I,J));
+        B.Hidden.CourtInches=73;
+        B.HeightInches=76;
+        const float Dt=1.f/M.T.Verification.SimulationHz;
+        M.Decide(I,M,3*Dt);
+        const auto &N=M.Plans[I];
+        TestTrue(TEXT("Equal strength and a six-inch reach edge earn a backdown"),
+            N.Edge.Post && N.HoldPost && N.Edge.ContextFamily==EFamily::PostUp);
+        auto &P=M.A[I];
+        const V2 In=Unit(M.Rim(Side));
+        P.P=M.Ball=M.Rim(Side)-In*2.;
+        P.Face=-In;
+        P.Post.Active=P.Post.Armed=true;
+        P.Post.Age=.4f;
+        P.Post.Contact=J;
+        M.A[J].P=P.P+In*.8;
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("Turn over the smaller defender after the first bump"),
+            N.Edge.Post && N.Edge.Shoot && N.Edge.ContextFamily==EFamily::PowerLay);
+    }
     for (int Side : {0,1})
     for (bool Power : {true,false})
     {

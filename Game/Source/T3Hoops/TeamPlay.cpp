@@ -1,4 +1,5 @@
 #include "AITendencies.h"
+#include "AIHandle.h"
 #include "AITravel.h"
 #include "DriveRead.h"
 #include "HeightGroups.h"
@@ -338,14 +339,16 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     const bool Holding=P.Route==ERoute::PostSeal && P.RouteTime>0;
     if (P.Route==ERoute::PostSeal) P.Route=ERoute::Space;
     const auto& Mark=M.Data[P.Mark];
-    const bool Bully=!Drive && !Transition(M) && Range>4.5 &&
+    const bool SetUp=!Drive && !Transition(M) && Range>4.5;
+    const bool HighSeal=SetUp && CanSealHigh(M,I,P.Mark);
+    const bool Bully=HighSeal || (SetUp &&
         M.PostEdge(I,P.Mark)>=10 && (R.D.Power>=75 || R.D.InsideShot()>=75) &&
-        (CourtHeight::Large(R.D.CourtInches()) || R.D.CourtInches()>=Mark.CourtInches()+3);
+        (CourtHeight::Large(R.D.CourtInches()) || R.D.CourtInches()>=Mark.CourtInches()+3));
     if ((Inside || Bully) && !Screening && !NeedOutlet && !P.Cut && P.Free() &&
         M.InFrontcourt(H.P) && Range>3.1 && !Q.Down && !Q.Air &&
         (Bully || R.D.CourtInches()>=M.Data[P.Mark].CourtInches()+3 ||
             (Gap(P.P,Hoop)<4.5 && R.D.Power>=M.Data[P.Mark].Power)) &&
-        R.D.Power+R.D.Ratings().Contact>=140 &&
+        (HighSeal || R.D.Power+R.D.Ratings().Contact>=140) &&
         (P.Route==ERoute::Space || P.Route==ERoute::SealApproach || P.Route==ERoute::Leak || !P.RouteTime))
     {
         const V2 Out=Unit(H.P-Q.P);
