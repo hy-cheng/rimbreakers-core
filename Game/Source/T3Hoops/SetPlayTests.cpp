@@ -16,12 +16,14 @@ bool FOpenBackcutTest::RunTest(const FString &)
     const FName Players[] = {"zane", "nour_el_sayed", "mina_takahashi", "saran_batbayar", "kenzo", "roxy"};
     for (int Side : {0, 1})
     for (int Flank : {-1, 1})
+    for (bool Burst : {false, true})
     {
         FMatch M;
         FName Lineup[6];
         for (int J : M.Players()) Lineup[J] = Players[(J + 3 * Side) % 6];
         M.Start(-1, 276601974, Lineup, 300, true);
         M.ConfigureQuickMatch();
+        M.FirstStepEnabled = Burst;
         const int C = M.First(Side), H = C + 1, W = C + 2, D = M.First(1 - Side);
         M.Phase = EPlay::Loose;
         M.Gain(H);
@@ -99,6 +101,14 @@ bool FOpenBackcutTest::RunTest(const FString &)
         TestTrue(TEXT("Keep the far corner out of the lane"),
             RunRimCut(M, {M, W}) && M.Plans[W].Target == M.A[W].P);
         Ball.CrossAge = .90f;
+        // First Step gets the cutter there earlier, so he can wait a beat
+        // longer for the passer to finish the dribble.
+        if (Burst)
+        {
+            TestTrue(TEXT("A faster cutter waits for the same catch window"),
+                RunRimCut(M, {M, C}) && P.Route == ERoute::Space && M.Plans[C].Target == P.P);
+            Ball.CrossAge = 1.10f;
+        }
         M.Decide(C, M, 1.f / M.T.Decision.Hz);
         TestTrue(TEXT("Break on the last dribble before the passer is free"),
             !Ball.Free() && P.Route == ERoute::Backdoor && M.Plans[C].Run && P.Cut > 0 &&
@@ -263,6 +273,159 @@ bool FSetEntryTest::RunTest(const FString &)
         TestTrue(TEXT("Leave the play when help abandons a teammate"),S.Exit==FSetCall::Advantage);
     }
     return true;
+}
+
+CORE_TEST(FSetPassingTest, "T3.Policy.Three.SetPassing")
+bool FSetPassingTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    using namespace HoopsAI::Book;
+    for (int Team : {0,1})
+    for (int Side : {-1,1})
+    {
+        FMatch M;
+        M.Start(-1,1405083325,nullptr,300,true);
+        M.ConfigureQuickMatch();
+        const int H=M.First(Team), W=H+1, B=H+2, D=M.First(1-Team);
+        M.Phase=EPlay::Loose;
+        M.Gain(W);
+        M.Live=84;
+        M.Clock=10;
+        M.Transition=-1;
+        const V2 Hoop=M.Rim(Team), Out=-Unit(Hoop);
+        const auto Place=[&](int I,int Mark,double Depth,double Width) {
+            auto& P=M.A[I];
+            P.Cancel();
+            P.Mark=Mark;
+            P.P=P.Prev=Hoop+Out*Depth+V2(0,Width*Side);
+            P.Velocity={};
+            P.Face=M.TeamOf(I)==Team ? -Out : Out;
+            P.Route=ERoute::Space;
+            M.Plans[I]={};
+        };
+        Place(H,D,8.2,0);
+        Place(W,D+1,6.4,5.5);
+        Place(B,D+2,4.6,-2.1);
+        Place(D,H,5.8,-.6);
+        Place(D+1,W,5.2,5.4);
+        Place(D+2,B,3.4,-2.1);
+        M.Ball=M.A[W].P;
+        M.Passer=H;
+        M.A[W].Caught=.18f;
+        M.Data[H].Handle=84;
+        auto& S=M.Audit.Set;
+        S={};
+        S.Trip=M.Id;
+        S.Index=BackWingIndex;
+        S.Phase=2;
+        S.Since=M.Live;
+        S.Slots[Lead]=H;
+        S.Slots[Wing]=W;
+        S.Slots[Post]=B;
+        S.Mirror=Side;
+        auto Throws=[&](int I,int J) {
+            M.Plans[I]={};
+            RunSet(M,FPlanRead(M,I));
+            const auto& C=M.Plans[I].Edge;
+            return C.Pass && C.PassTarget==J;
+        };
+        // A defender facing the ball can pressure the passer even when
+        // there is no hand directly between the two teammates.
+        TestTrue(TEXT("Quick matches use the shared screen read"),M.PlayThroughScreens);
+        const auto Pressed=FPlanRead(M,W).DeliveryTo(H);
+        TestTrue(TEXT("There is pressure on the release"),Pressed.ExchangeLane && Pressed.Read.Risk>0);
+        TestFalse(TEXT("A pressured return gets no early release"),Throws(W,H));
+        M.A[D+1].Face=-Out;
+        const auto Lane=FPlanRead(M,W).DeliveryTo(H);
+        TestTrue(TEXT("Clean return is inside the ordinary no-repeat interval"),
+            Lane.ExchangeLane && !Lane.Unsafe && !Lane.Read.Risk && M.A[W].Caught<M.T.Pass.ReturnLockS);
+        M.PlayThroughScreens=false;
+        TestFalse(TEXT("Without the screen read the return lock applies"),Throws(W,H));
+        TestTrue(TEXT("The control stays on the return beat"),S.Phase==2);
+        M.PlayThroughScreens=true;
+        TestTrue(TEXT("Return to the lead on the first safe read"),Throws(W,H));
+        TestTrue(TEXT("A pass request is not a completed catch"),S.Phase==2 && !S.Screens);
+        Place(D,H,7.3,2.75);
+        TestFalse(TEXT("Never force the return through a defender"),Throws(W,H));
+        Place(D,H,5.8,-.6);
+        M.A[H].Down=.5f;
+        TestFalse(TEXT("A fallen receiver cannot take the return"),Throws(W,H));
+        M.A[H].Down=0;
+        S.Manual=true;
+        TestFalse(TEXT("The automatic timing exception does not drive a manual set"),Throws(W,H));
+        S.Manual=false;
+        S.Phase=-1;
+        S.Exit=FSetCall::Finish;
+        TestFalse(TEXT("A finished play cannot unlock a return"),Throws(W,H));
+        S.Exit=FSetCall::None;
+        S.Index=WeaveIndex;
+        S.Phase=1;
+        S.Slots[Lead]=W;
+        S.Slots[Wing]=H;
+        TestFalse(TEXT("A handoff must still be within reach"),Throws(W,H));
+        Place(H,D,7.2,4.2);
+        TestTrue(TEXT("A close handoff can go before the usual wait"),Throws(W,H));
+
+        // The guard can be an inside scorer playing the relay. Don't
+        // cancel the entry because the play puts the wing beyond the arc.
+        S.Index=BackLeadIndex;
+        Place(H,D,8.2,0);
+        auto& Big=M.Data[H];
+        Big.HeightInches=Big.Hidden.CourtInches=82;
+        Big.Handle=36;
+        Big.Power=88;
+        Big.Range=Big.Hidden.Long=Big.Hidden.BaseRange=25;
+        Big.Hidden.Composure=Big.Hidden.Vision=99;
+        M.Passer=-1;
+        M.PlayThroughScreens=false;
+        Throws(W,H);
+        TestTrue(TEXT("The same inside player would ordinarily decline a perimeter feed"),
+            S.Exit==FSetCall::Denied);
+        S.Phase=1;
+        S.Exit=FSetCall::None;
+        M.PlayThroughScreens=true;
+        TestTrue(TEXT("A perimeter relay keeps the inside player's back screen alive"),
+            Throws(W,H) && S.Exit==FSetCall::None);
+
+        S.Phase=0;
+        TestTrue(TEXT("The planned entry can go while the third player gets in position"),
+            Throws(W,H) && S.Phase==1 && !S.Screens && S.EarlyReceiver==H);
+        S.EarlyReceiver=-1;
+
+        // A short defender stays with the post. Only real help should
+        // draw a slip, both at the screen and during the next read.
+        S.Slots[Lead]=H;
+        S.Slots[Wing]=W;
+        S.Phase=2;
+        auto& Pick=M.Audit.Picks[B];
+        Pick.Trip=M.Id;
+        Pick.Ball=W;
+        Pick.User=H;
+        Pick.Guard=D;
+        Pick.At=Pick.Passed=M.Live;
+        M.A[W].Caught=2;
+        Place(H,D,4.5,0);
+        Place(W,D+1,7.5,4.8);
+        Place(B,D+2,3.7,-2.5);
+        Place(D,H,3.5,0);
+        Place(D+1,W,6.4,4.9);
+        Place(D+2,B,3.2,-2.4);
+        M.Ball=M.A[W].P;
+        M.Data[B].Hidden.CourtInches=82;
+        M.Data[D+2].Hidden.CourtInches=73;
+        M.A[B].Route=ERoute::Set;
+        UpdateSet(M,M);
+        TestTrue(TEXT("Take the cutter through first contact even against a short defender"),
+            S.Screens==1 && S.Phase==3 && S.AwayTarget==H && S.Break==FSetCall::Curl);
+        UpdateSet(M,M);
+        TestTrue(TEXT("Height alone cannot redirect the back cut"),
+            S.Phase==3 && S.AwayTarget==H && S.Break==FSetCall::Curl);
+        Place(D+2,B,4.1,-.7);
+        UpdateSet(M,M);
+        TestTrue(TEXT("A committed helper frees the screener"),
+            S.Phase==3 && S.AwayTarget==B && S.Break==FSetCall::SlipInside);
+    }
+    return passed;
 }
 
 CORE_TEST(FQuickSetTest, "T3.Policy.Three.QuickSets")

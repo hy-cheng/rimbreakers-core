@@ -79,6 +79,7 @@ struct FIntent
     float PickupReadUntil = -1;
     // A held post spans multiple motor ticks and ends after its first exit.
     float PostStarted = -1, SealedAt = -1;
+    float PostDepthM = -1, PostGainAt = -1;
     bool HoldPost = false;
     float RimFuel = 0, AdvantageUntil = -1;
     float RimRunUntil = -1; // Same touch only. Does not extend the defender's earned penalty.

@@ -697,5 +697,40 @@ bool FScreenPassHookTest::RunTest(const FString &)
         M.Live+=.3f;
         TestFalse(TEXT("An old crossing or cached impact cannot extend the window"),ScreenPassBonus(M,Cutter));
     }
+    // The guard hits the pick before the dribbler reaches the outside hip.
+    // The roller should leave now, with the original gate still available.
+    {
+        FMatch M;
+        M.Start(-1,404,nullptr,180,false);
+        M.Gain(0);
+        M.Live=5;
+        TestTrue(TEXT("Ball screens use the shared release rule by default"),M.PlayThroughScreens);
+        constexpr int Setter=2;
+        M.Decide(Setter,M,1.f/60);
+        auto& P=M.A[Setter];
+        auto& Pick=M.Audit.Picks[Setter];
+        Pick.Trip=M.Id;
+        Pick.Ball=Pick.User=M.Owner;
+        Pick.Guard=3;
+        Pick.At=M.Live;
+        Pick.Axis=V2(1,0);
+        Pick.Result=int(EScreenResult::Under);
+        P.P=V2::ZeroVector;
+        P.Route=ERoute::Set;
+        M.A[M.Owner].P=V2(-.25,.68);
+        M.Decide(Setter,M,1.f/60);
+        TestTrue(TEXT("Going under is not an impact"),P.Route==ERoute::Set && !M.Plans[Setter].Run);
+        Pick.Result=int(EScreenResult::Caught);
+        M.RefreshScreenPass(Setter,true);
+        M.Decide(Setter,M,1.f/60);
+        TestTrue(TEXT("Contact releases a moving target"),
+            (P.Route==ERoute::Roll || P.Route==ERoute::Pop) &&
+            M.Plans[Setter].Run && M.Plans[Setter].Urgent && P.Destination.Size()>1.);
+        P.P=V2(1.4,-.5);
+        M.Live+=.2f;
+        M.A[M.Owner].P.X=.1;
+        ScreenUse::Track(M);
+        TestTrue(TEXT("Clear the original shoulder after the setter leaves"),Pick.Passed==M.Live);
+    }
     return true;
 }

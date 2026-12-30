@@ -242,6 +242,13 @@ struct FHooper
     // Negative lift selects the regular authored fade tail.
     float PostReleaseLift=-1, PostReleaseSpeed=0;
     EScoreStyle ScoreStyle=EScoreStyle::Ordinary;
+    // Post turns and one-leg finishes share the fade clip. Cancel clears
+    // their gather state at release, when the custom lift takes over.
+    bool OrdinaryFade() const
+    {
+        return !PostTurnS && ScoreStyle!=EScoreStyle::PostTurn &&
+            ScoreStyle!=EScoreStyle::OneLegFade && (Hold || PostReleaseLift<0);
+    }
     float GatherProgress(float Target) const
     {
         return FMath::Clamp((Hold-PostTurnS)/FMath::Max(UE_SMALL_NUMBER,Target-PostTurnS),0.f,1.f);
@@ -951,7 +958,11 @@ struct FMatch
     // offense FollowReceiver always follows the teammate securing the ball.
     bool ManualDefense=false;
     int TurboAimOwner=-1;
-    bool FirstStepEnabled=false;
+    // One 3v3 policy for every host. Tests and replay controls can still
+    // turn individual rules off without changing the next match.
+    bool FirstStepEnabled=TeamSize==3;
+    bool PlayThroughScreens=TeamSize==3;
+    bool LateClockFades=TeamSize==3;
     int PossessionReceiver=INDEX_NONE;
     int Initiator=INDEX_NONE; // AI preference for this possession, independent of the current owner.
     double CatchBoundaryUntil=-1;
@@ -1053,15 +1064,20 @@ struct FMatch
     bool PickSixFallback(int I) const;
     bool WaitingForInbound(int I) const;
     bool CanUltimate(int I, V2 Move) const;
-    // Whether a card fires with no press for a person. Since 19 Dec (director) a person's scoring
-    // (offensive) Ultimate always waits for the Ultimate button; defensive AUTO answers stay automatic.
-    static bool AutoForPerson(const FAthleteRow& D) { return D.Trigger=="Auto" && !D.UltimatePoints; }
     // A person drives this athlete: the selected athlete, or an occupied local seat.
     bool HumanControlled(int I) const { return (Basics || LocalTeams) ? !Cpu[I] : I==Selected; }
-    // Fires on the first legal tick without a press. 3v3 only: a person's offensive card waits (AutoForPerson).
-    // CPU athletes and other formats keep the row's mode (CPU in earned play fires every legal Ultimate anyway).
     bool HumanGreens(int I) const { return SeatRules[I].HumanGreens && HumanControlled(I) && !Ultimate; }
-    bool AutoUltimate(int I) const { if (!HasUltimate(I)) return false; return HumanControlled(I) ? AutoForPerson(Data[I]) : Data[I].Trigger=="Auto"; }
+    // A controller owns defensive spending for the entire side, even while
+    // switching players. Spectating hands those decisions back to the CPU.
+    bool RequiresDefensiveUltPress(int I) const
+    {
+        const int Side=TeamOf(I);
+        if (Side==Team) return false;
+        if (!Basics && !LocalTeams) return Side==Human;
+        for (int J:TeamPlayers(Side)) if (!Cpu[J]) return true;
+        return false;
+    }
+    bool AutoUltimate(int I) const { return HasUltimate(I) && !HumanControlled(I) && !RequiresDefensiveUltPress(I) && Data[I].Trigger=="Auto"; }
     // A manual scoring press can use a card's optional ManualZone. Possession
     // and role always apply. Receiver and shot-track requirements are separate.
     bool PressAnywhere(int I) const { return IsPlayer(I) && Data[I].UltimatePoints>0 && HumanControlled(I); }

@@ -3079,11 +3079,16 @@ void FMatch::Step(float Delta, FCommands Input)
     }
     for (int I : Order)
     {
-        // Auto is an implicit press. Only explicit inputs receive denial feedback.
-        // A person's offensive Ultimate is never automatic (AutoUltimate); it waits for the press.
+        const bool Computer=!HumanControlled(I);
+        // Earned charges and planned counters can bypass the card's Auto
+        // setting. Only a real button press may spend on this defense.
+        if (RequiresDefensiveUltPress(I))
+        {
+            if (Computer) Cmd[I].Ultimate=false;
+            if (!Cmd[I].Ultimate) continue;
+        }
         if (A[I].DirectionLocked) continue;
         const bool Requested=Cmd[I].Ultimate;
-        const bool Computer=!HumanControlled(I);
         const auto& Plan=Plans[I];
         const bool ReadPress=Computer && !EarnedSpecials() && Plan.ActivateOnRead &&
             Plan.Id==Id && Plan.Owner==Owner && Plan.Phase==Phase && Plan.Selected==Selected;

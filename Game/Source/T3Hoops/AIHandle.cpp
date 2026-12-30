@@ -53,6 +53,47 @@ static V2 PostExit(const FPlanRead &R, bool Spin)
     return {};
 }
 
+// Measure the space won over a whole bump, including the stationary
+// recovery. Rocking back to the same spot does not buy another beat.
+static bool GainingGround(const FPlanRead &R, FIntent &N, double Range, V2 In)
+{
+    const auto &M=R.M;
+    if (!R.P.Post.Backing()) return false;
+    if (N.PostStarted<0) N.PostStarted=M.Live;
+    if (!R.P.Post.Armed || (R.P.Face|-In)<M.PostRules.BackDot) return false;
+    if (N.SealedAt<0) N.SealedAt=M.Live;
+    // Start measuring at contact. A retreating defender can still give
+    // up space while the two bodies separate during recovery.
+    if (N.PostDepthM<0)
+    {
+        if (!M.IsPlayer(R.P.Post.Contact)) return false;
+        N.PostDepthM=Range;
+    }
+    if (Range<=N.PostDepthM-.10)
+    {
+        N.PostDepthM=Range;
+        N.PostGainAt=M.Live;
+    }
+    return N.PostGainAt>=0 && M.Live-N.PostGainAt<=FPostState::BeatS+1/R.T.Decision.Hz;
+}
+
+// A defender sitting on one hip gives up the opposite shoulder. Commit
+// only if the actual drop step fits, including the rotating help and baseline.
+static V2 OpenShoulder(const FPlanRead &R, int Guard, V2 In)
+{
+    const auto &M=R.M;
+    if (!M.IsPlayer(Guard)) return {};
+    const V2 Hip=M.A[Guard].P-R.P.P;
+    const double Side=In^Hip;
+    if ((Hip|In)<0 || Hip.Size()>M.PostRules.MarkM || FMath::Abs(Side)<R.T.Body*.65) return {};
+    const double Away=Side>0 ? -1. : 1.;
+    const V2 End=R.P.P+In.GetRotated(Away*M.PostRules.DriveDeg)*M.PostRules.DropM;
+    if (End!=M.Bound(End)) return {};
+    for (int J:M.Opponents(R.I))
+        if (InDrivePath(R,M.A[J],End)) return {};
+    return Unit(In+Across(In)*(.25*Away));
+}
+
 bool PlayInterior(const FPlanRead &R, FIntent &N)
 {
     const auto &M = R.M;
@@ -95,8 +136,14 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     const V2 In = Unit(R.Hoop - P.P);
     if (!Seal && (Spot.Gap > Rules.MarkM || (P.Velocity | In) >= T.DriveSpeed ||
         M.Live <= N.AdvantageUntil || Time <= T.Shot.BestLookByS)) return false;
-    const auto Feed = R.Delivery();
-    if (Feed.Mandatory || (Feed.OpenPoints && Feed.LiveLane && Feed.Value >= 0)) return false;
+    // BreakDouble has first read on committed help. Do not give away a
+    // productive one-on-one seal for an unrelated off-ball opportunity.
+    const bool Gaining=GainingGround(R,N,Range,In);
+    if (!Gaining)
+    {
+        const auto Feed = R.Delivery();
+        if (Feed.Mandatory || (Feed.OpenPoints && Feed.LiveLane && Feed.Value >= 0)) return false;
+    }
 
     // A short-corner catch can be outside the legal post button radius.
     // Enter only through a clear lane, without expanding the input range.
@@ -111,16 +158,35 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     const int Guard=P.Post.Backing() && M.IsPlayer(P.Post.Contact) ? P.Post.Contact : Spot.Mark;
     const bool PowerEdge=Big && M.TeamOf(Guard)==1-M.Team &&
         R.D.Power>=M.Data[Guard].Power+10 && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
-    if (Seal && PowerEdge && P.Post.Age>=.34f && Range<=Rules.HookM)
+    if (Seal && (PowerEdge || Gaining) && P.Post.Age>=.34f && Range<=Rules.HookM)
     {
-        N.Edge.Post=N.Edge.Shoot=true;
-        N.Edge.ContextFamily=EFamily::PowerLay;
-        return true;
+        // Without a power mismatch, wait for a clear hook or work closer.
+        FCommands Hook;
+        Hook.Post=Hook.Shoot=true;
+        const auto Look=PowerEdge ? FLook{} : R.Look(Hook);
+        if (PowerEdge || (Look.Utility>0 && !Look.Risk && !Look.Contested))
+        {
+            N.Edge=Hook;
+            N.Edge.ContextFamily=PowerEdge ? EFamily::PowerLay : EFamily::Hook;
+            return true;
+        }
     }
-    // Work a real mismatch until the close shot opens. The clock,
-    // help read and mandatory delivery above always take precedence.
-    if (PowerEdge && Range>Rules.HookM && Time>T.Shot.BestLookByS+.6f &&
-        (!Seal || P.Post.Age<3*FPostState::BeatS))
+    // A defender can overplay the catch before giving up the first bump.
+    if (P.Post.Backing() && N.SealedAt>=0 && Range>T.Under && P.Post.Age>=.34f)
+    {
+        const V2 Turn=OpenShoulder(R,Guard,In);
+        if (!Turn.IsNearlyZero())
+        {
+            N.Edge.Post=true;
+            N.Edge.Move=Turn;
+            N.Edge.ContextFamily=EFamily::DropStep;
+            return true;
+        }
+    }
+    // A live backdown may use the last bump, subject to the same
+    // desperation deadline above. Starting a new one needs setup time.
+    if ((Gaining && Range>T.Under) ||
+        (!Seal && PowerEdge && Range>Rules.HookM && Time>T.Shot.BestLookByS+FPostState::BeatS))
     {
         N.Edge.Post=N.HoldPost=true;
         if (!Seal)
@@ -138,15 +204,12 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     if (!Seal && !FeedBig && Shot.Utility > 0 && !Shot.Risk &&
         (Shot.Finish == EFinish::Auto || Shot.Finish == EFinish::Power)) return false;
 
-    // Let the ordinary post motor turn and back down for one or two beats.
-    // A planned hold persists between decision frames in Steer.
+    // Give the hips time to turn and load before judging the first bump.
     if (Seal)
     {
-        if (N.PostStarted < 0) N.PostStarted = M.Live;
-        if (P.Post.Armed && (P.Face | -In) >= Rules.BackDot && N.SealedAt < 0)
-            N.SealedAt = M.Live;
-        if ((N.SealedAt < 0 || M.Live - N.SealedAt < Rules.DropS) &&
-            M.Live - N.PostStarted < 3 * Rules.DropS && Time > T.Shot.BestLookByS)
+        const bool Loading=N.SealedAt<0 ? M.Live-N.PostStarted<2*FPostState::BeatS :
+            M.Live-N.SealedAt<(Range>Rules.HookM ? FPostState::BeatS : Rules.DropS);
+        if (Loading && Time>T.Shot.BestLookByS)
         {
             N.Edge.Post = N.HoldPost = true;
             return true;
@@ -179,9 +242,12 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
         case EFamily::DropStep: return !Drop.IsNearlyZero();
         case EFamily::Dribble: return O.Take == ETake::Spin && !Spin.IsNearlyZero();
         case EFamily::Hook:
+            // With the defender pinned under the basket, keep a makeable
+            // contested hook in the mix alongside the fake and drop step.
+            return Seal && PostShot.Finish == EFinish::Lay &&
+                ((PostShot.Utility > 0 && !PostShot.Risk) || (Gaining && Range <= T.Under && PostShot.EV > 0));
         case EFamily::Fadeaway:
-            return Seal && PostShot.Utility > 0 && !PostShot.Risk &&
-                (O.Family == EFamily::Hook ? PostShot.Finish == EFinish::Lay : PostShot.Finish == EFinish::Fade);
+            return Seal && PostShot.Finish == EFinish::Fade && PostShot.Utility > 0 && !PostShot.Risk;
         default: return false;
         }
     });

@@ -20,6 +20,8 @@ void StartPostRoute(FMatch& m, int rotation) {
     // This recorded input sequence depends on the original paid defender approach.
     m.DefenseRules.TurboLockdown=true;
     RimBridge::ConfigureMatch(m,false);
+    // These exact stick and post press ticks predate the First Step burst.
+    m.FirstStepEnabled=false;
 }
 
 FCommands PostInput(FMatch& m, const PostRoute& r, int t) {

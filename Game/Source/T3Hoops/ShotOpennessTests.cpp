@@ -37,10 +37,215 @@ void Mark(FMatch& M,int J,double Gap,double Lateral=0)
 }
 }
 
+CORE_TEST(FClockFadeTest, "T3.Policy.Three.ClockFade")
+bool FClockFadeTest::RunTest(const FString&)
+{
+    constexpr float Dt=1.f/60;
+    for (int Side:{0,1})
+    {
+        const int I=Side*3, J=3-I;
+        auto Possession=[&](float Clock, double Gap, double Angle=0., double Range=5.2)
+        {
+            FName Six[]={"val_kovacs","mina_takahashi","amara_okafor","camille_laurent","soraia_vance","tala_dizon"};
+            if (Side) for (int K=0; K<3; ++K) Swap(Six[K],Six[K+3]);
+            FMatch M;
+            M.Start(-1,73,Six,180,false);
+            RimBridge::ConfigureMatch(M,false);
+            M.Gain(I);
+            M.Live=11;
+            M.Time=96;
+            M.Clock=Clock;
+            const V2 In=M.Rim(Side).GetSafeNormal(), At=M.Rim(Side)-In*Range;
+            for (int K:M.Players())
+            {
+                auto &P=M.A[K];
+                P.P=P.Prev=At-In*2+V2(0,K%3==1 ? 4.3 : -4.3);
+                P.Face=M.TeamOf(K)==Side ? In : -In;
+                P.Velocity={};
+                P.Mark=K<3 ? K+3 : K-3;
+                P.Caught=2;
+            }
+            M.A[I].P=M.A[I].Prev=M.Ball=At;
+            M.A[J].P=M.A[J].Prev=At+In.GetRotated(Angle)*Gap;
+            M.A[J].Face=-In.GetRotated(Angle);
+            M.A[J].Palm=.48f;
+            M.Z=M.T.Hand;
+            return M;
+        };
+        auto ReadShot=[&](FMatch &M)
+        {
+            // Feed the match's delayed decision path a stationary matchup.
+            // The first decision falls on the requested game and shot clocks.
+            const float Now=M.Live, Time=M.Time, Clock=M.Clock;
+            for (int Ticks=FMath::CeilToInt(M.T.Decision.PerceptionS/Dt); Ticks>=0; --Ticks)
+            {
+                M.Live=Now-Ticks*Dt;
+                M.Time=Time+Ticks*Dt;
+                M.Clock=Clock+Ticks*Dt;
+                M.ObserveCourt(Dt);
+            }
+            return M.Steer(I,Dt);
+        };
+        for (bool GameHorn:{false,true})
+        {
+            auto M=Possession(1.5f,1.4,GameHorn ? 90. : 0.);
+            M.Dribbling=true;
+            if (GameHorn) { M.Time=.65f; M.Clock=11; }
+            auto &P=M.A[I];
+            const V2 Start=P.P, Away=(Start-M.A[J].P).GetSafeNormal();
+            auto C=ReadShot(M);
+            TestTrue("Covered shooter fades away from the actual mark",
+                C.Shoot && M.Choose(I,C)==EFinish::Fade && (C.Move|Away)>=.7);
+            for (int Tick=0; Tick<90 && M.Phase==EPlay::Carry; ++Tick)
+            {
+                M.Act(I,Tick ? M.Steer(I,Dt) : C,Dt);
+                M.Live+=Dt;
+                M.Time-=Dt;
+                M.Clock-=Dt;
+            }
+            TestTrue("Normal gathering and release create space before either horn",
+                M.Phase==EPlay::Shot && M.Fading && M.Clock>0 && M.Time>0 &&
+                ((P.P-Start)|Away)>.4);
+        }
+        for (double Angle:{-90.,90.})
+        {
+            auto M=Possession(1.65f,1.4,Angle);
+            M.Dribbling=true;
+            auto &P=M.A[I];
+            const V2 Start=P.P, Away=(Start-M.A[J].P).GetSafeNormal();
+            for (int Tick=0; Tick<30 && !P.Hold && !P.CrossShot.Side; ++Tick)
+                M.Step(Dt,{});
+            TestTrue("A live dribbler steps across the open shoulder before gathering",
+                P.CrossShot.Side && (P.CrossShot.Step|Away)>.55 && !P.Hold);
+            int StepTicks=0;
+            for (int Tick=0; Tick<90 && M.Phase==EPlay::Carry; ++Tick)
+            {
+                if (P.CrossShot.Side) ++StepTicks;
+                M.Step(Dt,{});
+            }
+            TestEqual("Exactly one complete setup dribble",StepTicks,FMath::RoundToInt(P.CrossShot.Span/Dt));
+            TestTrue("The sidestep leads to an ordinary jumper before the horn",
+                M.Phase==EPlay::Shot && !M.Fading && P.Finish==EFinish::Jumper &&
+                M.Clock>0 && ((P.P-Start)|Away)>.55);
+
+            auto Picked=Possession(1.65f,1.4,Angle);
+            Picked.A[I].DeadDribble=true;
+            const auto &Q=Picked.A[I];
+            for (int Tick=0; Tick<30 && !Q.Hold && !Q.CrossShot.Side; ++Tick)
+                Picked.Step(Dt,{});
+            TestTrue("After pickup keep the directional fade without restarting the dribble",
+                !Q.CrossShot.Side && Q.Hold && Q.Finish==EFinish::Fade && (Q.Lean|Away)>.7);
+        }
+        auto Open=Possession(1.5f,3.5);
+        auto C=Open.Bot(I,Dt);
+        TestTrue("Open jumper stays planted",C.Shoot && Open.Choose(I,C)==EFinish::Jumper);
+        for (bool Picked:{false,true})
+        {
+            auto Marked=Possession(1.5f,1.9);
+            Marked.Dribbling=!Picked;
+            Marked.A[I].DeadDribble=Picked;
+            const auto Cover=ShotOpenness::Read(Marked,I,Marked.A[I].P,EFinish::Jumper);
+            C=ReadShot(Marked);
+            TestTrue("Take a normal jumper through a manageable contest, even after pickup",
+                Cover.Band==ShotOpenness::EBand::Contested && C.Shoot &&
+                Marked.Choose(I,C)==EFinish::Jumper);
+        }
+        auto Crowded=Possession(1.5f,.85);
+        C=ReadShot(Crowded);
+        TestTrue("Keep the jumper when the lean still leaves a worse look",
+            C.Shoot && Crowded.Choose(I,C)==EFinish::Jumper);
+        auto Rushed=Possession(.26f,1.4);
+        C=Rushed.Bot(I,Dt);
+        TestTrue("Leave time for the last quick release",C.Shoot && Rushed.Choose(I,C)==EFinish::Jumper);
+        auto Early=Possession(4.f,1.4);
+        C=Early.Bot(I,Dt);
+        TestFalse("Coverage alone does not force this shooter to shoot",C.Shoot);
+        for (double Gap:{1.4,1.9})
+        {
+            auto Game=Possession(1.5f,Gap);
+            Game.Dribbling=true;
+            auto League=Game;
+            RimBridge::ConfigureLive(League);
+            const auto Play=ReadShot(Game), Air=ReadShot(League);
+            TestTrue("The same late contest produces the same shot and escape direction on air",
+                Play.Shoot && Air.Shoot && Game.Choose(I,Play)==League.Choose(I,Air) &&
+                Play.ShotStep==Air.ShotStep && Play.Move==Air.Move);
+        }
+        auto Corner=Possession(1.5f,1.4);
+        const V2 Out=Corner.Rim(Side).GetSafeNormal();
+        const V2 Spot=Out*(Corner.T.Length*.5-.15)+V2(0,5);
+        Corner.A[I].P=Corner.A[I].Prev=Corner.Ball=Spot;
+        Corner.A[I].Face=(Corner.Rim(Side)-Spot).GetSafeNormal();
+        Corner.A[J].P=Corner.A[J].Prev=Spot-Out*1.4;
+        Corner.A[J].Face=Out;
+        C=Corner.Bot(I,Dt);
+        TestTrue("Keep the jumper when the lean would cross the baseline",
+            C.Shoot && Corner.Choose(I,C)==EFinish::Jumper);
+        auto Inside=Possession(1.5f,.85,0.,3.9);
+        C=Inside.Bot(I,Dt);
+        TestTrue("Keep a viable drive",C.Shoot && Inside.Choose(I,C)==EFinish::Lay);
+    }
+    return true;
+}
+
 CORE_TEST(FShotOpennessTest, "T3.Rules.ShotOpenness")
 bool FShotOpennessTest::RunTest(const FString&)
 {
     using namespace ShotOpenness;
+    // Match the release spot, defense and timing. Drift earns space separately.
+    for (bool Guaranteed:{false,true})
+    {
+        auto Game=OpenCourt();
+        Game.Selected=0;
+        Game.SeatRules[0].HumanGreens=Guaranteed;
+        auto& P=Game.A[0];
+        const auto Space=Read(Game,0,P.P,EFinish::Jumper);
+        P.Finish=EFinish::Jumper;
+        const auto Normal=Windows(Game,0,Space);
+        const auto Base=Game.Grade(0,P.P,P.Finish,Normal.TargetS+.1f,5,false,&Space);
+        P.Finish=EFinish::Fade;
+        const auto Lean=Windows(Game,0,Space);
+        const auto Fade=Game.Grade(0,P.P,P.Finish,Lean.TargetS+.1f,5,false,&Space);
+        TestTrue("Fades have a smaller timing window and a reachable green",
+            Lean.GreenS<Normal.GreenS && Lean.GoodS<Normal.GoodS &&
+            TimingPct(Lean,FMath::RoundToInt(Lean.TargetS*60)/60.f-Lean.TargetS)>0);
+        TestTrue("A good fade still scores but costs accuracy",
+            Base.Band==FShotGrade::EBand::Good && Fade.Band==Base.Band &&
+            Fade.Pct>40 && FMath::IsNearlyEqual(Base.Pct-Fade.Pct,16.f,.01f));
+    }
+    auto Swat=[](EFinish Kind,double Gap)
+    {
+        constexpr float Dt=1.f/60;
+        FName Six[]={"mina_takahashi","camille_laurent","soraia_vance",
+                     "amara_okafor","ishani_menon","sina_taufa"};
+        FMatch Game;
+        Game.Start(-1,73,Six,300,true);
+        RimBridge::ConfigureMatch(Game,false);
+        Game.Gain(0);
+        Game.Live=11;
+        auto& P=Game.A[0];
+        P.Face=Game.Rim(0).GetSafeNormal();
+        P.P=P.Prev=Game.Ball=Game.Rim(0)-P.Face*5.2;
+        P.PressD=5.2f;
+        P.Finish=Kind;
+        P.Hold=Game.ShotTarget(0);
+        if (Kind==EFinish::Fade) P.Lean=-P.Face;
+        auto& D=Game.A[3];
+        D.P=D.Prev=P.P+P.Face*Gap;
+        D.Face=-P.Face;
+        D.NormalJump=true;
+        D.Air=12*Dt;
+        Game.Shoot();
+        for (int Tick=0;Tick<24 && Game.Phase==EPlay::Shot;++Tick)
+        {
+            Game.Act(3,{},Dt);
+            Game.Travel(Dt);
+        }
+        return Game.Swat.Active(Game) && Game.Swat.Player==3;
+    };
+    TestTrue("The same jump catches the ordinary release but misses the fade",
+        Swat(EFinish::Jumper,1.3) && !Swat(EFinish::Fade,1.3));
+    TestTrue("A defender close enough can still block a fade",Swat(EFinish::Fade,.9));
     auto M=OpenCourt();
     const V2 At=M.A[0].P;
     auto C=[&](int J){ return Contest(M,0,J,At,EFinish::Jumper); };

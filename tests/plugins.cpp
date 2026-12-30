@@ -226,6 +226,52 @@ bool PluginUltimates::RunTest(const FString&) {
     return passed;
 }
 
+CORE_TEST(ManualDefense, "Core.Plugins.ManualDefense")
+bool ManualDefense::RunTest(const FString&) {
+    using A=FUltimateActivation;
+    struct Stop : FMatchPlugin {
+        int calls=0;
+        bool Ultimate(FMatch&,int) override { ++calls; return true; }
+    };
+    for (int side : {0,1})
+    for (bool earned : {false,true})
+    for (bool local : {false,true})
+    for (int seat : {0,1,2}) {
+        FMatch m;
+        m.Start(side,119,nullptr,180,false);
+        m.ConfigureQuickMatch();
+        m.Economy.Enabled=earned;
+        const int i=m.First(side)+seat;
+        m.Gain(m.First(1-side));
+        m.Live=m.ControlAt=2;
+        m.LocalTeams=local;
+        m.Selected=m.First(side);
+        for (int j:m.Players()) m.Cpu[j]=j!=m.Selected;
+        auto& stop=static_cast<Stop&>(m.Attach(std::make_unique<Stop>(),1<<i));
+        FAthleteRow card;
+        card.Trigger="Auto";
+        card.UltimateCost=100; // Legacy mode uses the card's own cost.
+        card.UltimatePrimary=FMatchPlugin::Custom;
+        card.UltimateActivation.Possession=A::EPossession::Defense;
+        if (!TestTrue("Equip a defensive response",RimRoster::Equip(m,i,&card))) return false;
+        m.A[i].Meter=m.ChargeCost(i);
+        if (!TestTrue("Ready defensive card",m.CanFireUltimate(i,{}))) return false;
+        m.Step(1.f/60,{});
+        TestTrue("Idle defense preserves every teammate's charge",!stop.calls && m.CanAfford(i));
+        // Give the controller to this defender, or return the side to the CPU.
+        const bool spectator=seat==2;
+        m.Human=spectator ? -1 : side;
+        m.Selected=spectator ? -1 : i;
+        for (int j:m.Players()) m.Cpu[j]=j!=m.Selected;
+        FCommands input;
+        input.Ultimate=!spectator;
+        m.Script[i]=input;
+        m.Step(1.f/60,local ? FCommands{} : input);
+        TestTrue("Manual press or full CPU takeover fires once",stop.calls==1 && !m.CanAfford(i));
+    }
+    return passed;
+}
+
 CORE_TEST(PluginActivation, "Core.Plugins.Activation")
 bool PluginActivation::RunTest(const FString&) {
     using A = FUltimateActivation;

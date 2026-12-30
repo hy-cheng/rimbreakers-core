@@ -716,8 +716,10 @@ struct FCourtRules
     float DriveSpeed = 1.5f;
     float FadeTravel = 0.75f;
     float FadeTime = 0.3f;
-    float FadePenalty = 10.0f;
-    float FadeReach = 0.8f;
+    float FadePenalty = 16.f;
+    float FadeReach = .45f;
+    float FadeSpecialPenalty = 10.f;
+    float FadeSpecialReach = .8f;
     float LayTime = 0.38f;
     float LayTravel = 1.65f;
     float LayFlight = 0.5f;
