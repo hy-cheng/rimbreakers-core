@@ -324,6 +324,9 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
 {
     auto &P = A[I];
     if (P.Lay) return AdvanceLay(I,C.Release,Dt);
+    // Button-up samples the meter already shown. The release tick can
+    // advance the gather, but must not give the shooter another green.
+    const float DisplayedHold=C.Release && HumanGreens(I) && P.ShotCue()==EShotCue::Jumper ? P.Hold : 0.f;
     const int Mode=Ultimate ? 0 : SeatRules[I].ShotMode;
     bool spinLay=false;
     // The stick can cross the dead zone just after the shoot button. Read
@@ -520,11 +523,12 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             P.JumperButtonS=Pickup.EdgeS;
         }
     }
+    const auto buttonTime=[&]{ return FMath::Min(DisplayedHold>0 ? DisplayedHold : P.Hold,ShotLimit(I)); };
     // Stop on the pump edge, before spending any more of the final stride.
     if (P.DirectionLocked && C.Release)
     {
         float& Edge=P.Finish==EFinish::StepBack ? P.StepButtonS : P.JumperButtonS;
-        if (!Edge) Edge=FMath::Min(P.Hold,ShotLimit(I));
+        if (!Edge) Edge=buttonTime();
     }
     const bool Pump=!P.DirectionLocked && C.Release && P.RimPress>=0 && P.Hold+.0001f<T.ReadTime;
     // Decelerate through one step. Use actual displacement so a collision
@@ -578,7 +582,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     if (P.Finish==EFinish::StepBack)
     {
         if (!P.StepButtonS && (C.Release || P.Hold+.0001f>=ShotLimit(I)))
-            P.StepButtonS=FMath::Min(P.Hold,ShotLimit(I));
+            P.StepButtonS=buttonTime();
         AdvanceStepBack(I,Dt,false);
         return;
     }
@@ -589,7 +593,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         !Ultimate)
     {
         if (!P.JumperButtonS && C.Release && HumanControlled(I))
-            P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
+            P.JumperButtonS=buttonTime();
         if (P.JumperButtonS)
         {
             // Preserve a legal buzzer beater with a shorter, rushed motion.
@@ -652,7 +656,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     const bool OneLeg=P.ScoreStyle==EScoreStyle::OneLegFade;
     if ((OneLeg || P.DirectionLocked || P.PostTurnS>0) && (C.Release || P.JumperButtonS))
     {
-        if (!P.JumperButtonS) P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
+        if (!P.JumperButtonS) P.JumperButtonS=buttonTime();
         if (P.Hold+.0001f<ShotTarget(I) && (OneLeg || FMath::Min(Clock,Time)>Dt+.0001f)) return;
         Shoot();
         return;

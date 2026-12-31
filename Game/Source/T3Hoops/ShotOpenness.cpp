@@ -244,6 +244,14 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
         W.GreenS=FMath::Min(W.GreenS,FMath::Max(1.f/120.f,.60f*W.GreenS));
         W.GoodS*=.8f;
     }
+    // A guaranteed jumper should reward a precise input. Keep one
+    // reachable tick at 60 Hz, with a little extra margin for open looks.
+    // Ordinary makes outside green still use the full Good window.
+    if (HumanGreen && !Lay)
+    {
+        constexpr float HalfTick=1.f/120.f;
+        W.GreenS=HalfTick+.08f*FMath::Clamp(W.GreenS-HalfTick,0.f,.08f);
+    }
     if (Hook)
         W.TargetS = M.PostRules.HookS;
     else if (Lay)
