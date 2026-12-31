@@ -263,6 +263,17 @@ bool FTrioHornFlow::RunTest(const FString&)
         for (int Frame=0;Frame<180 && M.Phase==EPlay::Shot;++Frame) M.Step(Tick,{});
         TestTrue(TEXT("Tie counted just once"),M.OT && M.Score[Side]==3 && M.Team==1-M.Opening &&
             M.Id==Trip+1 && M.Phase==EPlay::Inbound);
+        TestTrue(TEXT("Overtime starts with a new ball behind the line"),!M.Resetting &&
+            M.Time==M.OvertimeSeconds && M.Z==M.T.InboundHeight &&
+            V2::Distance(M.Ball,M.A[M.Owner].P)<.001 && FMath::Abs(M.Ball.X)>M.T.Length*.5);
+        for(int I:M.Players())
+        {
+            const auto& Q=M.A[I];
+            TestTrue(TEXT("Overtime formation is ready at the cut"),
+                V2::Distance(Q.P,I==M.Owner ? M.Origin : M.Formation[I])<.001 &&
+                V2::Distance(Q.P,Q.Prev)<.001 && !Q.Air && !Q.Landing && !Q.Down &&
+                Q.Velocity.SizeSquared()<.0001);
+        }
         if (!TestTrue(TEXT("Overtime inbound"),FinishInbound(M))) continue;
         const int Winner=M.Team;
         HoldJumper(M,M.First(Winner)+2,4);

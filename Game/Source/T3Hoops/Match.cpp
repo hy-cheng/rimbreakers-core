@@ -977,10 +977,18 @@ void FMatch::Horn()
         const int Side=(OT%2) ? 1-Opening : Opening;
         Victims=0;
         Repair=CrewTime=Grace=0;
-        for(auto& Q:ActiveAthletes()) Q.Fallen=Q.Down=0;
+        // A new period starts in the opening formation. The last ball
+        // belongs to the previous period, even when it forced overtime.
+        for(auto& Q:ActiveAthletes())
+        {
+            Q.Fallen=Q.Down=Q.Landing=Q.Air=0;
+            Q.Lock=Q.Whiff=Q.Call=Q.Retreat=Q.PoseTime=0;
+            Q.Sprinting=Q.Brace=false;
+        }
         Change(Side, true);
         Team = Side;
-        Restart(Side,false,false,true);
+        Restart(Side);
+        for(auto& Q:ActiveAthletes()) Q.Prev=Q.P;
         TrioSkills::OnBasketballEvent(*this,{TrioSkills::EEvent::Overtime,Owner,PassReceiver,Team,Id});
         Event(TEXT("OVERTIME"), Owner);
         return;
