@@ -31,11 +31,6 @@ static V2 At(const FMatch &M, const FSetCall &S, FSpot Point)
     return M.Bound(M.Rim(M.Team) + V2((M.Team ? 1 : -1)*Point.Depth, S.Mirror*Point.Side));
 }
 
-static bool RimFinisher(const FMatch &M, int I)
-{
-    return M.Data[I].Power>=75 || M.Data[I].InsideShot()>=80;
-}
-
 static ERole ScreenTarget(const FMatch &M, const FSetCall &S)
 {
     ERole Best=Nobody;
@@ -63,7 +58,7 @@ static bool PreferSetter(const FMatch &M, int Setter, int Cutter)
     const auto &A=M.Data[Setter], &B=M.Data[Cutter];
     return A.Ratings().Screening>=B.Ratings().Screening+30 &&
         A.ArcShot()<M.T.Defense.ShooterRange &&
-        (A.Power>=70 || A.CourtInches()>=77) &&
+        A.InteriorFit(&B) &&
         (B.BestJumper()>=A.BestJumper()+15 || B.Handle>=A.Handle+20);
 }
 
@@ -122,11 +117,11 @@ static float ScissorsFit(const FMatch &M,const FSetCall &S,bool &Reverse)
         const auto &R=D.Ratings();
         // The elbow has to receive under pressure, see both cutters and
         // deliver the ball. Size helps keep the passing angle open.
-        return D.Power+6*D.CourtInches()+R.Vision+R.Accuracy+
+        return D.Power+R.Vision+R.Accuracy+
             R.Security/2-D.Pace-D.InsideShot()/2;
     };
     // Preserve the natural post on close calls.
-    Reverse=Hub(W)>Hub(P)+20;
+    Reverse=Hub(W)+6*M.Data[W].InchesOver(M.Data[P])>Hub(P)+20;
     const auto &Passer=M.Data[Reverse ? W : P].Ratings();
     const auto &LeadData=M.Data[S.Slots[Lead]];
     const auto &Other=M.Data[Reverse ? P : W];
@@ -192,11 +187,11 @@ static float Split1Fit(const FMatch &M,const FSetCall &S,bool &Reverse)
         const bool SwapPair=PreferSetter(M,Partner,H);
         const auto &C=M.Data[SwapPair ? H : Partner];
         const auto &A=M.Data[SwapPair ? Partner : H];
-        return 3*D.Power+6*D.CourtInches()+R.Vision+R.Accuracy+R.Security/2+
+        return 3*D.Power+R.Vision+R.Accuracy+R.Security/2+
             C.Pace+C.InsideShot()+C.BestJumper()/2+A.Ratings().Screening/2;
     };
     // Keep the original post when the difference is marginal.
-    Reverse=Fit(W,P)>Fit(P,W)+20;
+    Reverse=Fit(W,P)+6*M.Data[W].InchesOver(M.Data[P])>Fit(P,W)+20;
     const auto &Hub=M.Data[Reverse ? W : P].Ratings();
     if (Hub.Accuracy+Hub.Vision<95) return .55f;
     return 1.f;
@@ -471,7 +466,7 @@ static bool BackPin(const FMatch &M,int Setter)
 {
     const int D=M.A[Setter].Mark;
     return M.TeamOf(D)==1-M.Team && !M.A[D].Down && !M.A[D].Stun &&
-        M.Data[Setter].CourtInches()>=M.Data[D].CourtInches()+3 && Gap(M.A[D].P,M.Rim(M.Team))<4.5;
+        M.Data[Setter].InchesOver(M.Data[D])>=3 && Gap(M.A[D].P,M.Rim(M.Team))<4.5;
 }
 
 // A late switch or a second defender on the cutter can free the setter.
@@ -742,8 +737,14 @@ void UpdateSet(FMatch &G, const FMatch &M)
         const bool Turning=G.PlayThroughScreens && BallScreen(S.Index) && !S.Phase &&
             Pick.Active(G.Id) && Pick.User==I && Pick.Ball==I && !Pick.Rejected &&
             !Pick.Reported && Pick.Passed<0 && G.Live-Pick.At<ScreenUse::MaxHoldS;
-        if (Edge.Receiver>=0 && !Turning) return End(G,FSetCall::Advantage);
-        if (Read.Delivery().Mandatory) return End(G,FSetCall::Advance);
+        const auto Outlet=Read.Delivery();
+        // A helper can recover before the pass arrives. Use the handler's
+        // scoring read before cancelling a ball screen for a rotation.
+        if (Edge.Receiver>=0 && !Turning &&
+            (!G.PlayThroughScreens || !BallScreen(S.Index) || S.Phase ||
+             ScoringOutlet(Read,Outlet,Edge.Receiver)>=0))
+            return End(G,FSetCall::Advantage);
+        if (Outlet.Mandatory) return End(G,FSetCall::Advance);
         if (Range<M.T.LayTravel || OpenSetShot(Read,Range)) return End(G,FSetCall::OpenLook);
         if (S.Index==IsoIndex)
         {
@@ -765,12 +766,18 @@ void UpdateSet(FMatch &G, const FMatch &M)
             return;
         }
         const auto& P=G.A[Setter];
-        const auto& F=G.Audit.Picks[Setter];
-        const bool Used=F.Active(G.Id) && F.Ball==I && F.User==I && F.At>=S.Since &&
-            (F.Passed>=S.Since || F.Result>=0 || F.Switched);
+        const bool Used=Pick.Active(G.Id) && Pick.Ball==I && Pick.User==I && Pick.At>=S.Since &&
+            (Pick.Passed>=S.Since || Pick.Result>=0 || Pick.Switched);
         if (Used) S.Screens=1;
         if (P.Route==ERoute::Set && P.Velocity.Size()<=M.T.PlantSpeed && S.Planted<0)
             S.Planted=M.Live;
+        // UpdateSet runs before the setter decides. When the last chase
+        // step uses the entire hold, let a used pick release on this read.
+        const bool Expired=S.Planted>=0 && M.Live-S.Planted>=ScreenUse::MaxHoldS &&
+            !ScreenUse::Hold(G,M,Setter);
+        if (Expired && G.PlayThroughScreens && Used && !Pick.Rejected && Pick.ReleaseAt<0 &&
+            P.Route==ERoute::Set && P.Free() && !P.Stun && !G.HumanControlled(Setter))
+            StartScreenExit(G,M,S);
         // The handler can turn the corner immediately. Don't cancel
         // the setter's release at the instant the pick earns daylight.
         if (P.Route==ERoute::Roll || P.Route==ERoute::Pop)
@@ -779,9 +786,7 @@ void UpdateSet(FMatch &G, const FMatch &M)
             Advance(G,M);
         }
         else if (Attacking && P.Route!=ERoute::Set) End(G,FSetCall::Advantage);
-        else if (P.Down || P.Stun || (S.Planted<0 && Age>=Beat.LimitS) ||
-                 (S.Planted>=0 && M.Live-S.Planted>=ScreenUse::MaxHoldS &&
-                  !ScreenUse::Hold(G,M,Setter)))
+        else if (P.Down || P.Stun || (S.Planted<0 && Age>=Beat.LimitS) || Expired)
             End(G,FSetCall::Denied);
         return;
     }
@@ -789,6 +794,11 @@ void UpdateSet(FMatch &G, const FMatch &M)
     // first pass. Later beats retain their intended cuts and handoffs.
     if (!S.Manual && S.Phase==0 && AttackInProgress(G,FPlanRead(M,I),true))
         return End(G,FSetCall::Advantage);
+    // A back screen has no scripted passer during contact. A pass to the
+    // cutter can beat the pick there, so free both players on the catch.
+    if (!S.Manual && Beat.Trigger==Contact && (S.Index==BackLeadIndex || S.Index==BackWingIndex) &&
+        I!=S.Slots[S.Index==BackLeadIndex ? Wing : Lead])
+        return End(G,FSetCall::Advance);
     const int From = BallRole(Beat);
     if (From>=0 && I!=S.Slots[From])
     {
@@ -1176,7 +1186,23 @@ bool RunSet(FMatch &G, const FPlanRead &R)
                 }
                 // Narrow the run-up before the plant, staying on the
                 // near side of the mark until the shoulder route takes over.
-                if (S.Index==AwayIndex && !S.Manual && S.Planted<0 && Age>=ScreenUse::PlantS)
+                if ((S.Index==BackLeadIndex || S.Index==BackWingIndex) && !S.Manual &&
+                    S.Planted<0 && !Has && Age>=ScreenUse::PlantS)
+                {
+                    // A cutter stranded beyond shooting range can meet a sagging
+                    // guard. Preserve space for the pick and stop outside the arc.
+                    const int D=M.TeamOf(R.P.Mark)==1-M.Team ? R.P.Mark : M.NearestOpponent(I);
+                    const V2 To=M.A[D].P-R.P.P;
+                    const double Range=Gap(R.P.P,R.Hoop);
+                    if ((To|In)>0 && Range>M.T.Shot.OrdinaryThreeMaxM+M.T.Gap && To.Size()>M.T.Pass.OpenM)
+                    {
+                        const double Pad=M.T.Gap+ScreenUse::HipGapM;
+                        const double Run=FMath::Min(To.Size()-Pad,Range-M.ThreeLine()-ScreenUse::ShowM);
+                        N.Target=M.Bound(R.P.P+Unit(To)*FMath::Max(0.,Run));
+                        N.Run=N.Urgent=true;
+                    }
+                }
+                else if (S.Index==AwayIndex && !S.Manual && S.Planted<0 && Age>=ScreenUse::PlantS)
                 {
                     // Meet at the weak elbow instead of chasing a moving mark.
                     N.Target=At(M,S,{5.3,-4.6});

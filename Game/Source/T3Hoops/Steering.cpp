@@ -246,7 +246,7 @@ void FMatch::MoveBy(int I, V2 Delta, double Cap)
     auto Limit=[&](V2 At)
     {
         const V2 Court=Bound(At);
-        if (!RunPast) return Court;
+        if (!RunPast && !(Phase==EPlay::Inbound && Resetting && I==Owner)) return Court;
         // Courtside space beyond the boundary. Never expand the playable
         // court or a ball trajectory to accommodate a runner.
         return Court+(At-Court).GetClampedToMaxSize(2.);
@@ -485,17 +485,12 @@ FCommands FMatch::Steer(int I, float Dt)
             C.Turbo = CanChase(true);
             return C;
         }
-        // Hold the existing plant through perception latency. Do not issue
-        // a new counter until the new phase has been observed.
-        if (Plan.Id == Id && Plan.Owner == Owner && Plan.Selected == Selected &&
-            P.Free() && (Plan.Stance ||
-                (Plan.Palm && Plan.Phase==EPlay::Carry && TeamOf(I)!=Team &&
-                 (Phase==EPlay::Shot || Phase==EPlay::Dunk))))
-        {
-            C.Stance = true;
-            C.Palm = Plan.Palm;
-            return C;
-        }
+        // A helper running with a hand up can keep the last stride
+        // toward the known target until the next read.
+        const bool HandsUp=Plan.Palm && Plan.Phase==EPlay::Carry && TeamOf(I)!=Team &&
+            (Phase==EPlay::Shot || Phase==EPlay::Dunk);
+        const bool Closing=Phase==EPlay::Dunk && Audit.Help.Id==Id &&
+            Audit.Help.Handler==Owner && Audit.Help.Helper==I && Audit.Help.Screen<0;
         // A release or a loose ball can precede the next perceived sample.
         // Hold only the last stick while its known target is still ahead.
         // Never read the new flight, start a sprint or replay an action here.
@@ -503,7 +498,7 @@ FCommands FMatch::Steer(int I, float Dt)
             (Phase == EPlay::Pass || Phase == EPlay::Shot || Phase == EPlay::Dunk);
         const bool IntoLoose = Phase == EPlay::Loose &&
             (Plan.Phase == EPlay::Shot || Plan.Phase == EPlay::Dunk || Plan.Phase == EPlay::Pass);
-        if ((IntoFlight || IntoLoose) && !Basics && !Ultimate && !HumanControlled(I) &&
+        if ((IntoFlight || IntoLoose) && (!HandsUp || Closing) && !Basics && !Ultimate && !HumanControlled(I) &&
             Plan.Id == Id && Plan.Owner == Owner && Plan.Selected == Selected &&
             Elapsed < T.Decision.PerceptionS + 1.f / T.Decision.Hz &&
             P.Free() && !P.Landing && !P.Stun && !P.Broken && !P.Whiff && !P.Sealed && !P.Stance &&
@@ -528,9 +523,17 @@ FCommands FMatch::Steer(int I, float Dt)
                 const double Taper = FMath::Clamp((Ahead - Stop) / T.Decision.ArrivalM, 0., 1.);
                 const V2 Wanted = (P.ReadMove * Cap).GetClampedToMaxSize(Limit * Taper);
                 C.Move = HoopsAI::CourtVelocity(*this, I, Wanted, Dt) / Cap;
+                C.Palm = HandsUp;
                 C.Turbo = Held && !C.Move.IsNearlyZero();
                 return C;
             }
+        }
+        if (Plan.Id==Id && Plan.Owner==Owner && Plan.Selected==Selected &&
+            P.Free() && (Plan.Stance || HandsUp))
+        {
+            C.Stance = true;
+            C.Palm = Plan.Palm;
+            return C;
         }
         Plan = {};
         if (P.Route == ERoute::Set || P.Route == ERoute::Approach)
@@ -700,29 +703,33 @@ FCommands FMatch::Steer(int I, float Dt)
         Gap(P.P, A[Owner].P) <= DefenseRules.EngageM;
     if ((Plan.PressureAssist || Holding || OnBallClose) && P.Free() && CanSprint(I) && !P.GuardState.Exhausted)
     {
-        // Stable for this possession, including repeated planning reads. A hot
-        // handler or a late clock can escalate the read without rerolling it.
         const auto& R = DefenseRules;
-        const auto& Card = Data[Owner];
-        // Use only the last perceived dribble, never the live bounce or poke window.
-        const bool Exposed = Point && Plan.PressureAssist && Plan.SawPlainDribble &&
-            !Plan.Urgent && !(Call.Id == Id && Call.Retreating) &&
-            FrameMods(A[Owner].ForwardRig).PlainDribbleExposed;
-        const float Chance = R.LockBaseChance + (Exposed ? R.LockExposedBonus : 0.f) +
-            (FMath::Max(Card.Handle, Card.Range) >= R.LockThreatRating ? R.LockThreatBonus : 0.f) +
-            (A[Owner].Hot ? R.LockHotBonus : 0.f) + (Clock <= R.LockLateS ? R.LockLateBonus : 0.f);
-        FRandomStream Pick(HashCombineFast(Audit.Seed, Id));
         C.Stance = true;
-        // AssistLockdown applies the final reserve to paid and passive pressure.
-        const float Budget = R.DrainPerS * R.LockReserveS +
-            (Gap(P.P, A[Owner].P) > R.EnterM ? R.CloseoutCost : 0.f);
-        // Beyond the legal drop stick a paid lock would pull us right
-        // back into the drive. Release it and slide to the planned depth
-        // with normal stance controls, even if we were already attached.
-        const float LockLimit = R.LockSpotM + R.DropM * R.LockFineTune * R.ReleaseDot;
-        const bool GiveRoom = Point && !Navigate && !C.Reach && Plan.GuardDepthM > LockLimit &&
-            !(Call.Id == Id && Call.Retreating);
-        C.Turbo = DefenseRules.TurboLockdown && !GiveRoom && (MatchSprint || Holding || (P.Fuel >= Budget && Pick.FRand() < Chance));
+        C.Turbo = false;
+        if (R.TurboLockdown)
+        {
+            // Stable for this possession, including repeated planning reads. A hot
+            // handler or a late clock can escalate the read without rerolling it.
+            const auto& Card = Data[Owner];
+            // Use only the last perceived dribble, never the live bounce or poke window.
+            const bool Exposed = Point && Plan.PressureAssist && Plan.SawPlainDribble &&
+                !Plan.Urgent && !(Call.Id == Id && Call.Retreating) &&
+                FrameMods(A[Owner].ForwardRig).PlainDribbleExposed;
+            const float Chance = R.LockBaseChance + (Exposed ? R.LockExposedBonus : 0.f) +
+                (FMath::Max(Card.Handle, Card.Range) >= R.LockThreatRating ? R.LockThreatBonus : 0.f) +
+                (A[Owner].Hot ? R.LockHotBonus : 0.f) + (Clock <= R.LockLateS ? R.LockLateBonus : 0.f);
+            FRandomStream Pick(HashCombineFast(Audit.Seed, Id));
+            // AssistLockdown applies the final reserve to paid and passive pressure.
+            const float Budget = R.DrainPerS * R.LockReserveS +
+                (Gap(P.P, A[Owner].P) > R.EnterM ? R.CloseoutCost : 0.f);
+            // Beyond the legal drop stick a paid lock would pull us right
+            // back into the drive. Release it and slide to the planned depth
+            // with normal stance controls, even if we were already attached.
+            const float LockLimit = R.LockSpotM + R.DropM * R.LockFineTune * R.ReleaseDot;
+            const bool GiveRoom = Point && !Navigate && !C.Reach && Plan.GuardDepthM > LockLimit &&
+                !(Call.Id == Id && Call.Retreating);
+            C.Turbo = !GiveRoom && (MatchSprint || Holding || (P.Fuel >= Budget && Pick.FRand() < Chance));
+        }
         C.Palm = Plan.Palm;
         if (C.Turbo)
             C.Move = Plan.PressureAssist ? Plan.PressureStick : V2::ZeroVector;

@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "AIAdvantage.h"
 #include "CourtReport.h"
 
 bool FMatch::CanJumpPass(int I) const
@@ -66,6 +67,7 @@ bool FMatch::TryJumpPass(int I,const FCommands& C)
     Duration=JumpPassReleaseS();
     Phase=EPlay::Carry;
     PassReceiver=J;
+    HoopsAI::AcceptPass(*this,I,C);
     if (Harness || FParse::Param(FCommandLine::Get(),TEXT("FullMatchProof")))
         COURT_REPORT(TEXT("JUMP PASS id=%d live=%.3f actor=%d target=%d dunk=%d lift=%.3f"),
             Id,Live,I,J,int(Dunk),Lift);

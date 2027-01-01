@@ -4,6 +4,7 @@
 #include "LooseRace.h"
 #include "PassBoundary.h"
 #include "AICourt.h"
+#include "AIHandle.h"
 #include "StickCurve.h"
 #include "OffenseView.h"
 #include "TripleThreatMotion.h"
@@ -524,14 +525,18 @@ void FMatch::Steal(int I)
     const bool Handle=Ok && Phase==EPlay::Carry && Q.CrossAge>0 && !Q.Lay;
     const bool Held=Handle && ReadRolls.FRand()>=DribbleRead::StripChance(*this,Owner,I);
     DribbleRead::TraceContact(*this,I,Ok);
-    // A locked-down forward's plain dribble: one poke roll per exposed bounce at the plain strip
-    // chance. A miss is an ordinary reach (FRAME_BALANCE.md 1).
-    bool Strip=true;
+    // One roll per exposed bounce. Reward reaching on the ball side.
+    bool Strip=true, Guarded=false, CleanRead=false;
     if (Ok && Phase==EPlay::Carry && !Q.CrossAge && !Q.Lay && DribbleRead::PlainOpen(*this,Owner,0))
     {
         const float Bounce=DribbleRead::BounceAt(*this,Owner);
         const float Pct=DribbleRead::PlainStripChance(*this,Owner,I);
-        Strip=FMath::Abs(Bounce-Q.PlainRolledAt)>.05f && ReadRolls.FRand()<Pct;
+        const bool Fresh=FMath::Abs(Bounce-Q.PlainRolledAt)>.05f;
+        Strip=Fresh && ReadRolls.FRand()<Pct;
+        // A timed hand inside the pocket can take the ball off the bounce.
+        // A fingertip reach still dislodges a low ball.
+        CleanRead=Strip && HumanControlled(I) && V2::Distance(P.P,Ball)<=1.;
+        Guarded=Fresh && !Strip;
         Q.PlainRolledAt=Bounce;
         if (Harness) COURT_REPORT(TEXT("PLAIN POKE actor=%d defender=%d live=%.3f pct=%.1f strip=%d"),Owner,I,Live,100*Pct,int(Strip));
     }
@@ -542,9 +547,10 @@ void FMatch::Steal(int I)
     P.Cancel();
     if (Handle) DribbleRead::Report(*this,Owner,Held ? TEXT("held") : TEXT("turnover"));
     else if (!Ok && Phase==EPlay::Carry && Q.CrossAge>0 && !Q.Lay) DribbleRead::Report(*this,Owner,TEXT("missed"));
-    if (Held)
+    if (Held || Guarded)
     {
         P.Lock = P.Whiff = T.Miss*.5f;
+        P.Retreat = P.Lock + T.Retreat*.5f;
         P.PoseTime = 0;
     }
     else if (Ok && Strip)
@@ -553,7 +559,7 @@ void FMatch::Steal(int I)
         P.PoseTime = T.Recovery;
         // A poke at a low moving dribble knocks it away. Clean catches,
         // scripted counters still take possession directly.
-        if (Phase==EPlay::Carry && (Dribbling || Handle) && Z<.7f)
+        if (!CleanRead && Phase==EPlay::Carry && (Dribbling || Handle) && Z<.55f)
         {
             PokeLoose(I);
             return;
@@ -1340,7 +1346,7 @@ void FMatch::Act(int I, FCommands C, float Dt)
         const double A=P.Post.Age, B=A+Dt;
         const double Angle=(P.Left ? 18. : -18.)*(TurnIn(B)-TurnIn(A));
         // Sweep before PostUp so Shoot sees the final step at the real origin.
-        HookStep(*this,I,Previous.GetRotated(Angle)*(Pace(B)/Pace(A)),Dt);
+        HookStep(*this,I,SeatRules[I].KeepHookMomentum ? Previous : Previous.GetRotated(Angle)*(Pace(B)/Pace(A)),Dt);
     }
     if (Has && (P.Post.Active || C.Post) && PostUp(I,C,Dt))
     {
@@ -1353,7 +1359,10 @@ void FMatch::Act(int I, FCommands C, float Dt)
             HookStep(*this,I,Motor(I,Previous,{},Dt,false),Dt);
         }
         if (Running && Phase==EPlay::Shot && Owner==I && Scoop && !P.Velocity.IsNearlyZero())
-            P.HookCarryS=HookLandingS;
+        {
+            const auto& Flight=SeatRules[I].HookFlight;
+            P.HookCarryS=Flight.Rise>0 ? Flight.Land()-Flight.Release+.1f : HookLandingS;
+        }
         if (C.Jump && P.Post.Active && Slots.Y==ESig::Post) ActivateSig(I,Slots.Y);
         return;
     }
@@ -1597,9 +1606,12 @@ void FMatch::Act(int I, FCommands C, float Dt)
                 if (P.CrossAge && !P.Stun) P.CrossEntryMps=P.Velocity=(P.P-Start)/Dt;
             }
         }
+        if (P.CrossAge && C.Pick && C.ContextFamily==SigMoves::EFamily::Dribble && !HumanControlled(I))
+            HoopsAI::RecordHandle(*this,HoopsAI::FPlanRead(*this,I),C);
         return;
     }
-    if (TeamOf(I) != Team && C.Reach)
+    // Regain footwork before another swipe. Discard presses during recovery.
+    if (TeamOf(I) != Team && C.Reach && !P.Retreat)
     {
         if (Phase == EPlay::Pass && D.ReplacesMove == "Poke:Swipe" &&
             (C.Move.GetSafeNormal() | (Ball - P.P).GetSafeNormal()) >= .6)

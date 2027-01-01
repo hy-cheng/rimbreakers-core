@@ -1,17 +1,16 @@
 #include "PostUp.h"
-#include "HeightGroups.h"
 #include "Match.h"
+#include "PostShot.h"
 #include "Misc/ConfigCacheIni.h"
 
-// Each height tier is worth three Power, so strength still wins a
-// seven-point mismatch even across the full small-to-large range.
+// Two inches of leverage are worth one Power. Limit leverage to six
+// points so a stronger post player can still move a taller defender.
 float FMatch::PostEdge(int I,int Defender) const
 {
     const auto& ARow=Data[I];
     const auto& DRow=Data[Defender];
-    const int AHeight=ARow.CourtInches(), DHeight=DRow.CourtInches();
-    const int Tiers=AHeight>0 && DHeight>0 ? CourtHeight::Tier(AHeight)-CourtHeight::Tier(DHeight) : 0;
-    return ARow.Power-DRow.Power+3.f*Tiers;
+    const float Leverage=FMath::Clamp(.5f*ARow.InchesOver(DRow),-6.f,6.f);
+    return ARow.Power-DRow.Power+Leverage;
 }
 
 float FMatch::PostYield(int I,int Defender) const
@@ -86,9 +85,12 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     if (S.Drop || S.Hook)
     {
         S.Age+=Dt;
+        const auto& Flight=SeatRules[I].HookFlight;
+        const float Release=Flight.Rise>0 ? Flight.Release : R.HookS;
+        const float Follow=Flight.Rise>0 ? Flight.Recover : R.FollowS;
         // Starting Lay before hand exit would route hooks through the running layup.
         if (S.Hook && C.Release && P.LayButton<0 && HumanControlled(I) && !Ultimate)
-            P.LayButton=FMath::Min(S.Age,R.HookS);
+            P.LayButton=FMath::Min(S.Age,Release);
         Turn(P,PostRim,Dt);
         if (S.Drop)
         {
@@ -96,16 +98,17 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
             Sweep(I,P.Stride*(R.DropM*FMath::Min(Dt,Span-S.Age+Dt)/Span),Dt);
             if (S.Age+UE_KINDA_SMALL_NUMBER>=Span) S={};
         }
-        else if (S.Age+UE_KINDA_SMALL_NUMBER>=R.HookS)
+        else if (S.Age+UE_KINDA_SMALL_NUMBER>=Release)
         {
             // Holding past hand exit misses the timing window.
-            if (P.LayButton<0 && HumanControlled(I) && !Ultimate) P.LayButton=R.HookS+R.FollowS;
+            if (P.LayButton<0 && HumanControlled(I) && !Ultimate) P.LayButton=Release+Follow;
             P.Lay=UE_SMALL_NUMBER;
             const auto Style=S.Style;
             Shoot();
             S.Style=Style; // Cancel cleared the gather. Retain only the follow-through choice.
             P.Pose="Hook_Left";
-            P.PoseTime=R.FollowS;
+            P.PoseTime=Follow;
+            if (Flight.Rise>0) P.Lock=FMath::Max(P.Lock,Follow);
         }
         return true;
     }
@@ -122,7 +125,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
     }
     if (C.Shoot)
     {
-        const bool Turning=S.Backing();
+        const auto Exit=PostShot::Resolve(*this,I,Range,In);
         S={};
         // A neutral X under the hoop would commit a layup before a tap
         // can be released. Sell the existing fake from the post instead.
@@ -136,7 +139,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         P.MoveClip=NAME_None;
         P.Planted=false;
         Attempt=0;
-        if (Range<=R.HookM && !(SeatRules[I].ForceFade && !Ultimate))
+        if (Exit.Hook)
         {
             S.Active=S.Hook=true;
             P.LayButton=C.Release && !C.ShootHeld && HumanControlled(I) && !Ultimate ? 0.f : -1.f;
@@ -151,8 +154,7 @@ bool FMatch::PostUp(int I,const FCommands& C,float Dt)
         {
             P.Finish=EFinish::Fade;
             // Reserve the pivot once so the target stays fixed as the player turns.
-            const double Degrees=FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(P.Face^In,P.Face|In)));
-            P.PostTurnS=Turning ? FMath::CeilToInt(Degrees*60./FMath::Max(1.,TurnRate(I)))/60.f : 0.f;
+            P.PostTurnS=Exit.TurnS;
             P.Hold=UE_SMALL_NUMBER;
         }
         return true;

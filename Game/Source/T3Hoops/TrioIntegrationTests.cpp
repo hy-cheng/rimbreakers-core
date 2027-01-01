@@ -14,8 +14,13 @@ bool FinishInbound(FMatch& M)
         FCommands C;
         C.Pass=M.Resetting && M.HumanControlled(M.PassReceiver) && !M.InboundRead.Called;
         const int Receiver=M.PassReceiver;
+        const int Server=M.Owner;
+        const bool WaitingForBall=M.Resetting && !M.Elapsed;
         if (M.LocalTeams) M.Script[Receiver].Pass=C.Pass;
         M.Step(Tick,C);
+        if (WaitingForBall && M.Elapsed>0 &&
+            (M.Elapsed!=M.PickupS || !M.InboundRead.Wait || M.Z!=M.T.InboundHeight ||
+             M.Ball!=M.A[Server].P || !M.OffCourt(Server))) return false;
         if (M.LocalTeams) M.Script[Receiver].Pass=false;
     }
     return M.Phase==EPlay::Carry && !M.Resetting;
@@ -51,6 +56,7 @@ bool FTrioClockFlow::RunTest(const FString&)
     TestTrue(TEXT("Tip starts without crediting a trip early"),
         M.Message==TEXT("TIPOFF") && M.Phase==EPlay::Inbound && !M.Id && M.Team==M.Opening);
     const int Catcher=M.PassReceiver;
+    TestTrue(TEXT("Opening pass starts behind the endline"),M.OffCourt(M.Owner) && M.Ball==M.A[M.Owner].P);
     if (!TestTrue(TEXT("Opening catch within deadline"),FinishInbound(M))) return false;
     TestTrue(TEXT("One first possession, full clock"),M.Id==1 && M.Owner==Catcher &&
         M.Team==M.Opening && M.Clock==M.T.Possession);
@@ -257,6 +263,17 @@ bool FTrioHornFlow::RunTest(const FString&)
         for (int Frame=0;Frame<180 && M.Phase==EPlay::Shot;++Frame) M.Step(Tick,{});
         TestTrue(TEXT("Tie counted just once"),M.OT && M.Score[Side]==3 && M.Team==1-M.Opening &&
             M.Id==Trip+1 && M.Phase==EPlay::Inbound);
+        TestTrue(TEXT("Overtime starts with a new ball behind the line"),!M.Resetting &&
+            M.Time==M.OvertimeSeconds && M.Z==M.T.InboundHeight &&
+            V2::Distance(M.Ball,M.A[M.Owner].P)<.001 && FMath::Abs(M.Ball.X)>M.T.Length*.5);
+        for(int I:M.Players())
+        {
+            const auto& Q=M.A[I];
+            TestTrue(TEXT("Overtime formation is ready at the cut"),
+                V2::Distance(Q.P,I==M.Owner ? M.Origin : M.Formation[I])<.001 &&
+                V2::Distance(Q.P,Q.Prev)<.001 && !Q.Air && !Q.Landing && !Q.Down &&
+                Q.Velocity.SizeSquared()<.0001);
+        }
         if (!TestTrue(TEXT("Overtime inbound"),FinishInbound(M))) continue;
         const int Winner=M.Team;
         HoldJumper(M,M.First(Winner)+2,4);
@@ -360,6 +377,94 @@ bool FTrioInboundRead::RunTest(const FString&)
         M.NextReceiver=M.First(Side);
         M.Ball=M.Rim(1-Side);
         M.Z=.135f;
+        M.Time=15;
+        M.Score[Side]=4;
+        M.Restart(Side,false,true);
+        const int H=M.PassReceiver, W=H+2, D=M.First(1-Side);
+        const double Sign=Side ? -1. : 1.;
+        for (int I:M.Players()) M.A[I].P=M.A[I].Prev=M.Formation[I];
+        const V2 Start=M.A[W].P;
+        M.A[D].P=M.A[D].Prev=Start+V2(Sign*.8,0);
+        M.Step(Tick,{});
+        TestTrue(TEXT("Covered second outlet commits to a cut"),M.InboundRead.Wing.Left>0);
+        for (int N=0;N<45;++N) M.Step(Tick,{});
+        TestTrue(TEXT("Unselected runner separates from original spot"),V2::Distance(Start,M.A[W].P)>1.);
+        FCommands Switch;
+        Switch.Shoot=true;
+        M.Step(Tick,Switch);
+        TestTrue(TEXT("Switch changes control without passing"),M.Selected==W && M.PassReceiver==W &&
+            !M.InboundRead.Called && M.Phase==EPlay::Inbound);
+        M.Step(Tick,{});
+        M.Step(Tick,Switch);
+        TestTrue(TEXT("Second press returns to the first outlet"),M.Selected==H && M.PassReceiver==H);
+        for (int N=0;N<240 && !M.InboundRead.Wait;++N) M.Step(Tick,{});
+        M.Step(Tick,Switch);
+        FCommands Pass;
+        Pass.Pass=true;
+        M.Step(Tick,Pass);
+        M.Step(Tick,Switch);
+        for (int N=0;N<180 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
+        TestTrue(TEXT("Pass locks the chosen outlet through flight"),M.Phase==EPlay::Carry &&
+            M.Owner==W && M.Selected==W && M.Time==15);
+    }
+    for (int Side:{0,1})
+    for (int Seconds:{120,60,15})
+    for (double Wing:{-1.,1.})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,180,false);
+        M.ConfigureQuickMatch();
+        M.Gain(M.First(1-Side));
+        M.NextReceiver=M.First(Side);
+        M.Ball=M.Rim(1-Side);
+        M.Z=.135f;
+        M.Time=float(Seconds);
+        M.Score[Side]=4;
+        M.Restart(Side,false,true);
+        const int R=M.PassReceiver;
+        const double Sign=Side ? -1. : 1.;
+        for (int I:M.Players()) M.A[I].P=M.A[I].Prev=M.Formation[I];
+        M.A[R].P=M.A[R].Prev={-6.*Sign,4.*Wing};
+        const int Server=M.Owner;
+        for (int N=0;N<360 && M.Phase==EPlay::Inbound;++N)
+        {
+            FCommands C;
+            C.Move={Sign,0.};
+            C.Turbo=true;
+            C.Pass=N==155;
+            M.Step(Tick,C);
+            if (N==150 && Seconds<=60)
+            {
+                const int Spare=M.InboundRead.PressSpare;
+                if (!TestTrue(TEXT("Two marks plus a spare"),M.IsPlayer(Spare) &&
+                    Spare!=M.InboundRead.OutletGuard)) return false;
+                TestTrue(TEXT("The safety is physically back on either press"),M.A[Spare].P.X*Sign>0);
+                for (int J:M.Opponents(R))
+                {
+                    TestTrue(TEXT("The slowest defender stays back"),M.Data[Spare].Pace<=M.Data[J].Pace);
+                    if (Seconds!=15 || J==Spare || J==M.InboundRead.OutletGuard) continue;
+                    const double Gap=V2::Distance(M.A[J].P,M.A[Server].P);
+                    TestTrue(TEXT("The second front defender pressures the passer legally"),Gap>1.4 && Gap<2.5);
+                }
+            }
+        }
+        double Gap=100;
+        for (int D:M.Opponents(R))
+            if (((M.A[D].P-M.A[R].P)|(M.Rim(Side)-M.A[R].P))>0)
+                Gap=FMath::Min(Gap,V2::Distance(M.A[D].P,M.A[R].P));
+        TestTrue(TEXT("Throw originated outside the endline"),FMath::Abs(M.Origin.X)>M.T.Length*.5);
+        TestTrue(TEXT("Deep outlet has basket-side coverage at the catch"),
+            M.Owner==R && M.Phase==EPlay::Carry && M.A[R].P.X*Sign>2 && Gap<M.DefenseRules.EngageM);
+    }
+    for (int Side:{0,1})
+    {
+        FMatch M;
+        M.Start(Side,119,nullptr,180,false);
+        M.ConfigureQuickMatch();
+        M.Gain(M.First(1-Side));
+        M.NextReceiver=M.First(Side);
+        M.Ball=M.Rim(1-Side);
+        M.Z=.135f;
         M.Restart(Side,false,true);
         const int R=M.PassReceiver;
         const double Sign=Side ? -1. : 1.;
@@ -416,6 +521,9 @@ bool FTrioInboundRead::RunTest(const FString&)
             TestTrue(TEXT("A single press releases"),M.Elapsed>M.PickupS);
             for (int N=0;N<120 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
         }
+        // Allow for the walk behind the baseline and longer throw.
+        if (!Manual)
+            for (int N=0;N<120 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
         TestTrue(TEXT("Moving outlet receives once"),M.Phase==EPlay::Carry && M.Owner==R &&
             M.Clock==M.T.Possession && (Manual || V2::Distance(M.A[R].P,M.A[D].P)>1.4));
         if (!Manual) continue;
@@ -426,7 +534,8 @@ bool FTrioInboundRead::RunTest(const FString&)
         Early.Pass=true;
         M.Step(Tick,Early);
         for (int N=0;N<360 && M.Phase==EPlay::Inbound;++N) M.Step(Tick,{});
-        TestTrue(TEXT("One early sideline call survives pickup"),M.Phase==EPlay::Carry && M.Time==Time);
+        TestTrue(TEXT("One early sideline call survives pickup"),M.Phase==EPlay::Carry && M.Time==Time &&
+            FMath::Abs(M.Origin.Y)>M.T.Width*.5);
     }
     return true;
 }
@@ -448,7 +557,7 @@ bool FTrioScoringFlow::RunTest(const FString&)
         const int Trip=M.Id;
         M.Step(Tick,{});
         if (!TestTrue(TEXT("Ordinary release"),M.Phase==EPlay::Shot && M.Points==Points)) continue;
-        M.Made=true; // Fix only the shot outcome. Keep the real travel, score and dead-ball pickup.
+        M.Made=true; // Fix only the shot outcome. Keep real travel, score and restart.
         for (int Frame=0;Frame<180 && M.Phase==EPlay::Shot;++Frame) M.Step(Tick,{});
         if (!TestTrue(TEXT("Score becomes one protected restart"),
             M.Phase==EPlay::Inbound && M.Resetting && M.ScoredReset && M.Id==Trip+1 &&

@@ -1,10 +1,11 @@
 #include "AITendencies.h"
+#include "AIHandle.h"
 #include "AITravel.h"
 #include "DriveRead.h"
-#include "HeightGroups.h"
 #include "SetBook.h"
 #include "RimProtection.h"
 #include "DunkFlight.h"
+#include "LooseRace.h"
 #include "TrioPlay.h"
 #include "FinishRead.h"
 #include "AIScreens.h"
@@ -85,9 +86,14 @@ int OpenRimCutter(const FMatch &G, const FMatch &M)
         const auto &P = M.A[I];
         const auto &D = M.Data[I];
         const auto &Role = G.A[I];
-        const auto &Other = M.A[Mates[0] == I ? Mates[1] : Mates[0]];
-        if (Role.Cut || (Role.RouteTime > 0 && Role.Route != ERoute::Space && Role.Route != ERoute::Leak) ||
-            Gap(P.P, Rim) < B.SpaceM) return INDEX_NONE;
+        const int Mate = Mates[0] == I ? Mates[1] : Mates[0];
+        const auto &Other = M.A[Mate];
+        if (Role.Cut || Gap(P.P, Rim) < B.SpaceM) return INDEX_NONE;
+        // A pop owns its route, but only ties up the cutter's lane if it
+        // approaches or crosses that lane. The popping player cannot cut too.
+        if (Role.RouteTime > 0 && Role.Route == ERoute::Pop) continue;
+        if (Role.RouteTime > 0 && Role.Route != ERoute::Space && Role.Route != ERoute::Leak)
+            return INDEX_NONE;
         if (G.HumanControlled(I) || !P.Free() || P.Stun || P.Sealed || Role.Cool ||
             !M.CanReceive(I) || !M.InFrontcourt(P.P) || Gap(P.P, Rim) > M.ThreeLine() + B.LaneClearM ||
             (P.Velocity | Unit(P.P-Rim)) > T.DriveSpeed || D.InsideShot() < 75 ||
@@ -96,6 +102,19 @@ int OpenRimCutter(const FMatch &G, const FMatch &M)
             LineGap(Other.P, P.P, Rim) < B.LaneClearM ||
             G.ContinueChoice(M, I))
             continue;
+        if (G.A[Mate].Route == ERoute::Pop && G.A[Mate].RouteTime > 0)
+        {
+            // Only the two playable segments can collide. A pop may
+            // cross the extended line behind the cutter without conflict.
+            const V2 End=G.A[Mate].Destination;
+            const V2 Reach=End-Other.P, Cut=Rim-P.P;
+            const auto Straddles=[](V2 Start,V2 Run,V2 A,V2 B) {
+                return ((A-Start)^Run)*((B-Start)^Run)<0;
+            };
+            if ((Straddles(P.P,Cut,Other.P,End) && Straddles(Other.P,Reach,P.P,Rim)) ||
+                LineGap(End,P.P,Rim)<B.LaneClearM || LineGap(P.P,Other.P,End)<B.LaneClearM ||
+                LineGap(Rim,Other.P,End)<B.LaneClearM) continue;
+        }
         // An overplay can leave the receiver covered but the basket open.
         // Read the whole cut, including help, and leave the pass to the guard.
         const FPlanRead Runner(M,I);
@@ -127,6 +146,13 @@ bool RunRimCut(FMatch &G, const FPlanRead &R)
     const auto &H = M.A[M.Owner];
     if (I != Cutter)
     {
+        if (P.Route == ERoute::Pop && P.RouteTime > 0)
+        {
+            N.Target = P.Destination;
+            N.Run = Gap(P.P, N.Target) > B.LaneClearM;
+            N.FeedFacing = Unit(H.P - P.P);
+            return true;
+        }
         // Keep a spaced outlet available. Don't arrest another player's run.
         if (Gap(P.P, R.Hoop) < B.SpaceM || Gap(P.P, H.P) < B.SpaceM ||
             P.Velocity.Size() > R.T.DriveSpeed) return false;
@@ -259,11 +285,9 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     const bool NeedThree = M.Score[1 - M.Team] - M.Score[M.Team] == T.Outside;
     if (NeedAdvanceTarget(M) && !Screening)
     {
-        // Stay on the near side to avoid crossing the handler. Split the
-        // receivers when a wing is available and keep the pass lane short.
-        const int Flank = Mates.Num() > 1 ? Weak : (P.P.Y >= H.P.Y ? 1 : -1);
+        // Split the receivers to keep the pass lane short.
         const bool Cut = Roller && !NeedThree && R.D.InsideShot() >= R.D.ArcShot();
-        V2 Target = Spot(M, Cut ? B.SpotsMDunker : B.SpotsMWing, Flank);
+        V2 Target = Spot(M, Cut ? B.SpotsMDunker : B.SpotsMWing, Weak);
         if (NeedThree && Gap(Target, Hoop) < ThreeTargetRange(M))
             Target = Hoop + Unit(Target - Hoop) * ThreeTargetRange(M);
         Start(Cut ? ERoute::Roll : ERoute::Space, Target, B.CutS);
@@ -338,14 +362,15 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
     const bool Holding=P.Route==ERoute::PostSeal && P.RouteTime>0;
     if (P.Route==ERoute::PostSeal) P.Route=ERoute::Space;
     const auto& Mark=M.Data[P.Mark];
-    const bool Bully=!Drive && !Transition(M) && Range>4.5 &&
-        M.PostEdge(I,P.Mark)>=10 && (R.D.Power>=75 || R.D.InsideShot()>=75) &&
-        (CourtHeight::Large(R.D.CourtInches()) || R.D.CourtInches()>=Mark.CourtInches()+3);
-    if ((Inside || Bully) && !Screening && !NeedOutlet && !P.Cut && P.Free() &&
+    const bool SetUp=!Drive && !Transition(M) && Range>4.5;
+    const bool HighSeal=SetUp && CanSealHigh(M,I,P.Mark);
+    const bool Bully=SetUp && SeekPost(M,I,P.Mark);
+    if ((Inside || Bully) && (Holding || CanStartPost(M,I,P.Mark)) &&
+        !Screening && !NeedOutlet && !P.Cut && P.Free() &&
         M.InFrontcourt(H.P) && Range>3.1 && !Q.Down && !Q.Air &&
-        (Bully || R.D.CourtInches()>=M.Data[P.Mark].CourtInches()+3 ||
+        (Bully || R.D.InchesOver(Mark)>=3 ||
             (Gap(P.P,Hoop)<4.5 && R.D.Power>=M.Data[P.Mark].Power)) &&
-        R.D.Power+R.D.Ratings().Contact>=140 &&
+        (HighSeal || R.D.Power+R.D.Ratings().Contact>=140) &&
         (P.Route==ERoute::Space || P.Route==ERoute::SealApproach || P.Route==ERoute::Leak || !P.RouteTime))
     {
         const V2 Out=Unit(H.P-Q.P);
@@ -495,46 +520,7 @@ void Support(FMatch &G, const FPlanRead &R, float Dt)
             Occupied = true;
     bool ActiveCut = P.Route == ERoute::Roll || P.Route == ERoute::Pop || P.Route == ERoute::Backdoor ||
                      P.Route == ERoute::Flash;
-    bool ArcThreat = false;
-    if (ArcThreat && P.Route != ERoute::Set &&
-        P.Route != ERoute::Approach && !ActiveCut)
-    {
-        // Stay wide enough to receive on the legal side of the arc. Choose
-        // the safer open wing, then keep the target stable through the catch.
-        if (!P.RouteTime || Gap(H.P, P.Destination) < B.SpaceM || Gap(P.Destination, Hoop) <= T.Arc ||
-            Gap(P.Destination, Hoop) > T.Shot.OrdinaryThreeMaxM || P.Route != ERoute::Space)
-        {
-            V2 Best = Spot(M, B.SpotsMWing, Weak);
-            double Merit = -UE_BIG_NUMBER;
-            for (int Sign : {Weak, -Weak})
-                for (auto *Pair : {&B.SpotsMWing, &B.SpotsMCorner, &B.SpotsMTop})
-                {
-                    V2 At = Spot(M, *Pair, Sign);
-                    double Score = FMath::Min(Lane(At), double(T.Pass.OpenM)) +
-                                   FMath::Min(Gap(Q.P, At), double(B.SpaceM)) - Gap(P.P, At) / B.SpaceM;
-                    // Score the actual left-handed shooting pocket as well as the catch.
-                    V2 Facing = Unit(Hoop - At);
-                    V2 Left = At - Unit(Across(Facing) + Facing) * .8;
-                    if (M.Bound(Left) == Left &&
-                        FMath::Min(LineGap(Q.P, At, Left), LineGap(M.A[H.Mark].P, At, Left)) > T.Gap)
-                    {
-                        const float EV = CatchShotPoints(M, I, Left);
-                        if (EV >= Gate(M, Deadline(M)))
-                            Score += EV;
-                    }
-                    if (Gap(H.P, At) < B.SpaceM || LineGap(At, H.P, Hoop) < B.LaneClearM)
-                        Score -= B.SpaceM;
-                    if (Score > Merit)
-                    {
-                        Best = At;
-                        Merit = Score;
-                    }
-                }
-            Start(ERoute::Space, Best, B.HoldS);
-        }
-        N.Run = true;
-    }
-    else if (Transition(M))
+    if (Transition(M))
     {
         if (P.Route != ERoute::Leak)
         {
@@ -763,6 +749,7 @@ static bool MeetDrive(FMatch& G, const FPlanRead& R)
     const double Sign=((P.P-H.P)|Side)<0 ? -1. : 1.;
     auto& N=G.Plans[I];
     N.Target=M.Bound(Front+Side*(Sign*M.T.Gap*.65));
+    N.ContestRun=true;
     N.Stance=Gap(P.P,N.Target)<=M.T.Defense.RecoveredM;
     N.Run=N.Urgent=!N.Stance;
     N.Palm=true;
@@ -921,6 +908,7 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
         const V2 From = M.Phase == EPlay::Carry ? M.A[M.Owner].P : M.Origin;
         N.Target = R.Hoop + Unit(From - R.Hoop) * (M.PosterReachM * .5) -
                    M.AngleDirection(M.Owner) * M.T.Defense.CloseoutGapM;
+        N.ContestRun=true;
         N.Palm = true;
         N.Stance = Gap(R.P.P, N.Target) <= M.T.Defense.RecoveredM;
         N.Run = !N.Stance;
@@ -934,8 +922,7 @@ static bool StopAttempt(FMatch &G, const FPlanRead &R)
 static double RecoveryGap(const FPlanRead &R, int Mark, double Range)
 {
     if (R.D.Pace>=60 || Range<=R.M.DunkLimits.RimAttackM) return 0.;
-    const auto& D=R.M.Data[Mark];
-    const int Shot=R.M.BeyondThree(Range,R.M.A[Mark].P.Y) ? D.ArcShot() : D.MidShot();
+    const int Shot=R.M.ZoneRating(Mark,Range,R.M.A[Mark].P.Y,false);
     const double Slow=FMath::Clamp((60.-R.D.Pace)/18.,0.,1.);
     const double Room=FMath::Clamp((R.T.Defense.ShooterRange-Shot)/30.,0.,1.);
     return Slow*Room*FMath::Min(1.,(Range-R.M.DunkLimits.RimAttackM)/2.);
@@ -947,11 +934,23 @@ static V2 GuardSpot(const FPlanRead &R, int Mark)
     const auto &B = R.T.Defense;
     const V2 At = R.M.A[Mark].P, Inside = R.Hoop - At;
     const auto Defense=R.D.Style.Defense;
-    double Cushion = R.M.Data[Mark].ArcShot() >= B.ShooterRange ? B.ShooterGapM : B.LowGapM;
+    const bool Shooter=R.M.ZoneRating(Mark,Inside.Size(),At.Y,false)>=B.ShooterRange;
+    double Cushion = Shooter ? B.ShooterGapM : B.LowGapM;
     if (Defense==FHeroStyle::Deny) Cushion*=.48;
-    if (Defense==FHeroStyle::Drop && R.M.Data[Mark].ArcShot()<B.ShooterRange) Cushion+=1.4;
+    if (Defense==FHeroStyle::Drop && !Shooter) Cushion+=1.4;
     const double Base=FMath::Min(Cushion, Inside.Size() * B.DenyFraction + B.MinCushionM);
-    return At + Inside.GetClampedToMaxSize(Base + .65*RecoveryGap(R,Mark,Inside.Size()));
+    const double Help=RecoveryGap(R,Mark,Inside.Size());
+    V2 Aim=Inside;
+    if (Help>0 && R.M.Phase==EPlay::Carry && Mark!=R.M.Owner &&
+        Gap(R.M.A[R.M.Owner].P,R.Hoop)<=R.M.DefenseRules.ScoringRangeM)
+    {
+        // Shift the weak-side stance toward the drive without increasing
+        // the distance to the kick-out or leaving a cutter at the rim.
+        const auto& Ball=R.M.A[R.M.Owner].P;
+        const V2 Lane=FMath::ClosestPointOnSegment2D(At,Ball,R.Hoop);
+        Aim+=(Lane-R.Hoop).GetClampedToMaxSize(Help*B.HelpInM);
+    }
+    return At + Aim.GetClampedToMaxSize(Base + .65*Help);
 }
 
 // Price the jumper the handler could take if we turned away. A nearby
@@ -1201,6 +1200,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         const V2 ToRim = R.Hoop - H.P;
         const double Reach = GatherGap(M,M.Owner,H.P);
         N.Target = H.P + ToRim.GetClampedToMaxSize(Reach);
+        N.ContestRun=true;
         N.Palm = true;
         N.Stance = Gap(P.P, N.Target) <= B.RecoveredM;
         N.Run = !N.Stance;
@@ -1210,7 +1210,6 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     {
         bool Receiver = Mark == M.PassReceiver;
         V2 Catch = M.Goal;
-        N.Target = Receiver ? Catch + (R.Hoop - Catch).GetClampedToMaxSize(B.CloseoutGapM) : M.A[Mark].P;
         N.Palm = true;
         N.Urgent = Receiver;
         P.Route = ERoute::Closeout;
@@ -1222,6 +1221,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
             N.Urgent = true;
             return;
         }
+        N.Target = Receiver ? Catch + (R.Hoop - Catch).GetClampedToMaxSize(B.CloseoutGapM) : M.A[Mark].P;
         const auto &Windows = M.PickWindows(M.LobFlight, M.BounceFlight, false);
         for (float At = M.Elapsed; At < M.Duration; At += T.Decision.RolloutStepS)
         {
@@ -1261,6 +1261,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
         (OnBall || M.Data[Mark].ArcShot()<B.ShooterRange || Gap(H.P,P.P)<2.2) && CanChallenge(M,I))
     {
         N.Target=R.Hoop-Dir*FMath::Clamp(Range-.85,.4,1.65);
+        N.ContestRun=true;
         N.Run=N.Urgent=true;
         N.Palm=true;
         return;
@@ -1309,15 +1310,14 @@ void Guard(FMatch &G, const FPlanRead &R, float)
             (Range>=M.DunkLimits.RimAttackM && FPlayerTendency::Read(M,I).Style==FPlayerTendency::Lockdown);
         const double Base=Press ? Profile.LockSpotM : Profile.SpotM;
         const double Extra=DriveRoom(R,Dir,Range)*(1.-Threat);
-        double Cushion=Base+Extra;
+        const double DriveRisk=DriverDrop(M,I,Range);
+        double Cushion=Base+FMath::Max(Extra,DriveRisk*(B.LowGapM-B.CushionM));
         if (Outside || Sag)
             Cushion=FMath::Max(Cushion,double(B.CushionM)-B.ShooterTrimM*Threat);
         N.PullUpRisk=Threat;
         // Close the gap to create legal steal opportunities without changing reach.
         if (Lead >= 4 && M.Time <= 90 && Range >= M.DunkLimits.RimAttackM)
             Cushion = FMath::Min(Cushion, double(Profile.LockSpotM));
-        if (Defense==FHeroStyle::Drop && Sag && Range>Profile.ScoringRangeM)
-            Cushion+=1.1;
         const V2 Offset = P.P - H.P;
         const double Distance = Offset.Size();
         const bool Passed = (Offset | Dir) <= 0;
@@ -1343,8 +1343,7 @@ void Guard(FMatch &G, const FPlanRead &R, float)
             P.Route = Passed ? ERoute::Recover : ERoute::Closeout;
             // A protected stopper can ask for a paid turn toward the ball
             // as soon as it arrives in reach, even before facing settles.
-            if (!Passed && Call.Id == M.Id && Call.Retreating && I == Call.Stopper &&
-                Distance <= Profile.EngageM && P.Free() && M.CanSprint(I) && !P.GuardState.Exhausted)
+            if (Call.Id == M.Id && Call.Retreating && P.Free() && M.CanSprint(I) && !P.GuardState.Exhausted)
             {
                 N.PressureAssist = true;
                 N.PressureStick = {};
@@ -1364,19 +1363,22 @@ void Guard(FMatch &G, const FPlanRead &R, float)
             P.Route = Distance > Profile.EnterM ? ERoute::Closeout : ERoute::Face;
             N.Stance = true;
             N.PressureAssist = P.Free() && !P.GuardState.Exhausted && M.CanSprint(I);
-            // LockdownSpot already shows the baseline. Ask only for the
-            // residual shade and keep the stick below the disengage cone.
-            const double Lateral = ((Edge * Profile.ShowM - Funnel * Shade) | Side) /
-                                   FMath::Max(Profile.ShadeM, UE_SMALL_NUMBER);
-            const double Drop = FMath::Max(0., Cushion - Profile.LockSpotM) /
-                                FMath::Max(Profile.DropM*Profile.LockFineTune, UE_SMALL_NUMBER);
-            const V2 Radial = Unit(Offset);
-            V2 Stick = Side * Lateral + Dir * Drop;
-            // LockdownSpot reads radial stick as a request to drop off. Keep
-            // lateral shading from accidentally adding depth on an angled matchup.
-            const double MaxDrop = Profile.ReleaseDot - UE_KINDA_SMALL_NUMBER;
-            Stick -= Radial * FMath::Max(0., (Stick | Radial) - MaxDrop);
-            N.PressureStick = Stick.GetClampedToMaxSize(1);
+            if (Profile.TurboLockdown && N.PressureAssist)
+            {
+                // LockdownSpot already shows the baseline. Ask only for the
+                // residual shade and keep the stick below the disengage cone.
+                const double Lateral = ((Edge * Profile.ShowM - Funnel * Shade) | Side) /
+                                       FMath::Max(Profile.ShadeM, UE_SMALL_NUMBER);
+                const double Drop = FMath::Max(0., Cushion - Profile.LockSpotM) /
+                                    FMath::Max(Profile.DropM*Profile.LockFineTune, UE_SMALL_NUMBER);
+                const V2 Radial = Unit(Offset);
+                V2 Stick = Side * Lateral + Dir * Drop;
+                // LockdownSpot reads radial stick as a request to drop off. Keep
+                // lateral shading from accidentally adding depth on an angled matchup.
+                const double MaxDrop = Profile.ReleaseDot - UE_KINDA_SMALL_NUMBER;
+                Stick -= Radial * FMath::Max(0., (Stick | Radial) - MaxDrop);
+                N.PressureStick = Stick.GetClampedToMaxSize(1);
+            }
         }
         // Square up first. A reaching animation here gives the driver a
         // free shoulder before the ordinary drive check gets a chance.
@@ -1393,9 +1395,10 @@ void Guard(FMatch &G, const FPlanRead &R, float)
     {
         auto &Q = M.A[Mark];
         P.Route = ERoute::Deny;
-        N.Target = GuardSpot(R, Mark);
         if (!SprintBack && Defense==FHeroStyle::Deny && Gap(Q.P,H.P)>B.HelpInM)
             N.Target=M.Bound(Q.P+Unit(H.P-Q.P)*.70+Unit(R.Hoop-Q.P)*.32);
+        else
+            N.Target=GuardSpot(R, Mark);
         if (Defense==FHeroStyle::Hedge && M.Data[Mark].ArcShot()<B.ShooterRange &&
             Gap(Q.P,H.P)<B.HelpInM && Gap(Q.P,R.Hoop)>T.Under)
             N.Target=M.Bound(N.Target+(H.P-N.Target).GetClampedToMaxSize(1.05));
@@ -1451,8 +1454,21 @@ void Board(FMatch &G, const FPlanRead &R)
     // Prefer the better rebounder on a close race. Keep the real arrival
     // time for outlet decisions and never apply this to a stripped ball.
     const bool OnGlass = !Loose || M.ReboundAvailable;
+    const float Apex = .5f*T.Jump;
+    auto PeakReach = [&](int J, float Distance=0.f) {
+        const float Lift = (T.JumpLift + M.Data[J].VerticalBonusM()) *
+                           (M.A[J].TurboExhausted() ? .85f : 1.f);
+        return M.BoardReach(J, Lift, Distance);
+    };
     auto Priority = [&](int J, float Arrival) {
-        return Arrival - (OnGlass ? .14f*FHiddenRatings::Edge(M.Data[J].Ratings().Rebounding) : 0.f);
+        if (!OnGlass) return Arrival;
+        // On a high carom, extra reach buys time as the ball falls. Limit
+        // its influence to a single read so position still wins a footrace.
+        const float Read = 1.f/FMath::Max(1.f,T.Decision.Hz);
+        const float FallSpeed = FMath::Max(1.f,T.FumbleGravity*Apex);
+        const float Edge = !Loose || (!M.Spill.Bounced && M.Z>T.Hand)
+            ? FMath::Clamp((PeakReach(J)-T.RimHeight)/FallSpeed,-Read,Read) : 0.f;
+        return Arrival - .14f*FHiddenRatings::Edge(M.Data[J].Ratings().Rebounding) - Edge;
     };
     for (int J : M.Teammates(I))
     {
@@ -1505,17 +1521,32 @@ void Board(FMatch &G, const FPlanRead &R)
         P.Route = ERoute::Outlet;
         N.Target = R.Hoop + V2((M.Team ? 1 : -1) * T.Partner.OutletDepthM, 0);
         const auto Outlets = M.Teammates(Yield ? M.Selected : Best);
-        if (Outlets.Num() > 1)
-            N.Target.Y = (I < Outlets.Last() ? -1 : 1) * T.Partner.LeakWidthM;
+        N.Target.Y = (I < Outlets.Last() ? -1 : 1) * T.Partner.LeakWidthM;
         return;
     }
     if (Attack)
         P.Route = ERoute::Crash;
     N.Target = S;
     N.Urgent = Gap(P.P, S) > T.Rebound;
+    // Read the gap at the jump apex. The approach carries through takeoff,
+    // so a ball overhead now may already be out of reach at the catch.
+    auto CanMeet = [&](V2 Spot, float Z) {
+        const double Speed=FMath::Min(double(T.JumpSpeed),M.Braking(I)*T.Land);
+        const V2 Feet=P.P+P.Velocity.GetClampedToMaxSize(Speed)*Apex;
+        const float Distance=Gap(Feet,Spot);
+        return Distance<=M.Radius(I) && Z<=PeakReach(I, Distance);
+    };
     if (Loose)
     {
         N.Edge.Jump = M.Z>1.35f && Gap(P.P, M.Ball)<T.Rebound && M.Reserved<0 && M.Elapsed<M.Duration;
+        if (OnGlass && !M.Spill.Bounced && M.Reserved<0 && M.Z>1.35f && M.Elapsed<M.Duration)
+        {
+            auto Flight=M.Spill;
+            V2 Spot=M.Ball;
+            float Z=M.Z;
+            N.Edge.Jump = !LooseRace::Advance(M,Flight,Spot,Z,Apex) &&
+                          !Flight.Bounced && CanMeet(Spot,Z);
+        }
         return;
     }
     float Left = M.Duration - M.Elapsed;
@@ -1529,11 +1560,15 @@ void Board(FMatch &G, const FPlanRead &R)
         if (Q.Sealed && Left >= T.Partner.HipTimeS && Gap(P.P, S) > T.Rebound)
             N.Target = Q.P + Across(Axis) * ((I % 2 ? 1 : -1) * T.Gap);
     }
-    // A strong box-out earns the first jump too. Previously the leader
-    // stayed grounded while the opponent reached above her.
-    if (!Attack && M.Phase==EPlay::Dunk && !M.Alley.Valid()) return;
-    if ((M.Leader != I || M.Data[I].Ratings().Rebounding>=75) &&
-        Gap(P.P, S) <= M.Radius(I) && Left > 0 && Left <= T.Jump * .5f)
-        N.Edge.Jump = true;
+    // Anticipate only a high catch on the first visible path off the iron.
+    // A short or deflected carom needs a fresh read when the ball is loose.
+    if (M.Phase!=EPlay::Shot || Left<=0 || Left>Apex-.065f) return;
+    const V2 Iron=M.Goal+Unit(S-M.Goal)*LooseRace::RimRadius;
+    const V2 Scatter=S-Iron;
+    if (Scatter.Size()<.55 || T.BounceTime<=0) return;
+    const float Rise=Apex-Left;
+    const float Pop=float(LooseRace::CaromPop(Scatter.Size()));
+    const float Z=T.RimHeight+float(LooseRace::ContactRadius)+Rise*(Pop-.5f*T.FumbleGravity*Rise);
+    if (CanMeet(Iron+Scatter*(Rise/T.BounceTime),Z)) N.Edge.Jump=true;
 }
 } // namespace HoopsAI

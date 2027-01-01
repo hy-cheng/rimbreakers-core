@@ -5,7 +5,6 @@
 #include "AITravel.h"
 #include "DriveRead.h"
 #include "FirstStep.h"
-#include "HeightGroups.h"
 #include "RimProtection.h"
 #include "TrioPlay.h"
 #include "CourtReport.h"
@@ -135,11 +134,20 @@ FCommands AimKick(const FPlanRead &R, int To, bool Lob)
 void CommitKick(FMatch &G, int From, FCommands &Pass)
 {
     Pass.Pass = true;
+    Pass.KickTarget = G.IsTeammate(From,Pass.PassTarget) ? Pass.PassTarget : INDEX_NONE;
+}
+
+void AcceptPass(FMatch &G, int From, const FCommands &Pass)
+{
     auto &A = G.Audit;
+    // An ordinary throw also ends any previous give-and-go on this trip.
+    A.KickId = INDEX_NONE;
+    if (!Pass.Pass || Pass.KickTarget != G.PassReceiver || Pass.PassTarget != G.PassReceiver ||
+        !G.IsTeammate(From,G.PassReceiver)) return;
     A.KickId = G.Id;
     A.KickAt = G.Live;
     A.KickFrom = From;
-    A.KickTo = Pass.PassTarget;
+    A.KickTo = G.PassReceiver;
 }
 
 static void Feed(FMatch &G, const FPlanRead &R, int To, bool Lob)
@@ -468,8 +476,7 @@ bool OpenPaintStep(const FPlanRead &R)
     const double GapM=Gap(P.P,R.Hoop);
     if (GapM>4.5 || GapM<=R.T.Under || P.DeadDribble || P.Committed || P.Lay || P.Hold ||
         P.Post.Active || M.Ultimate || M.HumanControlled(R.I) ||
-        !(CourtHeight::Large(R.D.CourtInches()) || R.D.Power>=75 ||
-          (R.D.CourtInches()>=77 && R.D.InsideShot()>=80)) ||
+        !RimFinisher(M,R.I) ||
         R.D.InsideShot()<R.D.MidShot() || ProtectLead(M) || LastTrip(M) ||
         (M.Audit.Set.Trip==M.Id && M.Audit.Set.Manual)) return false;
     return Deadline(M)>R.T.Shot.DesperationBelowS+GapM/M.Speed(R.I,true) && ClearRimRun(R);
@@ -513,7 +520,7 @@ bool CanDeclineReset(const FPlanRead &R)
 bool TakeOpenPaint(const FPlanRead &R, FCommands &Cmd, float &Hold)
 {
     const auto &M = R.M;
-    if (!R.P.Free() || R.P.Committed || !OpenFinish(M))
+    if (!R.P.Free() || R.P.Committed || R.P.Post.Backing() || !OpenFinish(M))
         return false;
 
     FCommands Press;

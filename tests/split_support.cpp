@@ -92,7 +92,7 @@ bool SplitExposure::RunTest(const FString&)
         const int i=side*3;
         const auto tick=[&](int t){return (t*hz+30)/60;};
         const float dt=1.f/hz;
-        const int at=tick(wrong?260:first?280:300);
+        const int at=tick(wrong?257:first?280:300);
         const double sign=side?-1.:1.;
         bool lost=false, resolved=false;
         for(int t=0;t<at+4*hz;++t)

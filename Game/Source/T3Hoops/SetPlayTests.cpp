@@ -2,6 +2,7 @@
 #include "SetBook.h"
 #include "QuickSets.h"
 #include "AIAdvantage.h"
+#include "AIDriveKick.h"
 #include "TrioPlay.h"
 
 #include "recast.h"
@@ -91,6 +92,34 @@ bool FOpenBackcutTest::RunTest(const FString &)
         M.A[W].Cut = .4f;
         TestEqual(TEXT("Do not send a second cutter"), Read(), INDEX_NONE);
         M.A[W].Cut = 0;
+        auto& Pop=M.A[W];
+        Pop.Route=ERoute::Pop;
+        Pop.RouteTime=.7f;
+        Pop.Destination=Corner;
+        TestEqual(TEXT("An unrelated pop in the corner leaves the seam free"), Read(), C);
+        Pop.Destination=Rim-In*3.;
+        TestEqual(TEXT("A pop into the seam has priority"), Read(), INDEX_NONE);
+        const auto Start=P.P;
+        P.P=Rim-In*4.7;
+        Pop.P=Rim-In*6.9+V2(0,-Flank*2.5);
+        Pop.Destination=Rim-In*7.1;
+        TestEqual(TEXT("A pop arriving behind the cutter leaves a clear run"),Read(),C);
+        Pop.Destination+=V2(0,Flank*2.5);
+        TestEqual(TEXT("Crossing behind the cutter leaves a clear run"),Read(),C);
+        Pop.P=Rim-In*4.75+V2(0,-Flank*2.5);
+        Pop.Destination=Rim-In*4.75+V2(0,Flank*2.5);
+        TestEqual(TEXT("Do not crowd the takeoff even just behind the cutter"),Read(),INDEX_NONE);
+        P.P=Start;
+        Pop.P=Corner;
+        Pop.Destination=Rim-In*4.+V2(0,Flank*5.);
+        TestEqual(TEXT("Do not cross a pop on the way to the rim"), Read(), INDEX_NONE);
+        Pop.Destination=Rim-In*4.+V2(0,-Flank*5.);
+        M.Audit.RimCutter=Read();
+        TestTrue(TEXT("The other player finishes a wide pop alongside the backcut"),
+            M.Audit.RimCutter==C && RunRimCut(M,{M,W}) && M.Plans[W].Target==Pop.Destination);
+        M.Audit.RimCutter=INDEX_NONE;
+        Pop.Route=ERoute::Space;
+        Pop.RouteTime=0;
         M.Audit.Set.Trip = M.Id;
         M.Audit.Set.Phase = 0;
         TestEqual(TEXT("A live set keeps its jobs"), Read(), INDEX_NONE);
@@ -251,7 +280,12 @@ bool FSetEntryTest::RunTest(const FString &)
         TestTrue(TEXT("Throw immediately to the planned wing"),
             RunSet(M,FPlanRead(M,Lead)) && M.Plans[Lead].Edge.Pass && M.Plans[Lead].Edge.PassTarget==Wing);
         TestTrue(TEXT("Wait for the catch before starting the screen"),S.Phase==1 && !S.Screens);
-        M.Phase=EPlay::Pass;
+        TestTrue(TEXT("A planned pass is not yet an accepted kick"),M.Audit.KickId!=M.Id);
+        M.Act(Lead,M.Plans[Lead].Edge,1.f/60);
+        for (int Tick=1; Tick<=60 && M.A[Lead].Throw.Left>0; ++Tick)
+            M.Act(Lead,{},1.f/60);
+        TestTrue(TEXT("The wing entry leaves the passer's hands"),
+            M.Phase==EPlay::Pass && M.PassReceiver==Wing);
         UpdateSet(M,M);
         TestEqual(TEXT("Flight cannot count as a catch"),S.Phase,1);
         M.Live+=.4f;
@@ -347,6 +381,51 @@ bool FSetPassingTest::RunTest(const FString &)
         M.PlayThroughScreens=true;
         TestTrue(TEXT("Return to the lead on the first safe read"),Throws(W,H));
         TestTrue(TEXT("A pass request is not a completed catch"),S.Phase==2 && !S.Screens);
+
+        for (int Index : {BackLeadIndex,BackWingIndex})
+        {
+            // W has the ball after the relay. H is the off-ball cutter
+            // regardless of which of them brought the ball up the floor.
+            FMatch G=M;
+            auto& Set=G.Audit.Set;
+            Set.Index=Index;
+            Set.Phase=Index==BackLeadIndex ? 2 : 3;
+            if (Index==BackWingIndex) Swap(Set.Slots[Lead],Set.Slots[Wing]);
+            Set.Since=G.Live-.35f;
+            auto& Cutter=G.A[H];
+            auto& Guard=G.A[D];
+            Cutter.P=Cutter.Prev=Hoop+Out*9.5;
+            Guard.P=Guard.Prev=Hoop+Out*5.;
+            G.A[B].Route=ERoute::Approach;
+            G.Plans[H]={};
+            TestTrue(TEXT("A deep cutter closes the run-up while the post approaches"),
+                RunSet(G,FPlanRead(G,H)) && G.Plans[H].Run &&
+                Gap(G.Plans[H].Target,Hoop)<G.T.Shot.OrdinaryThreeMaxM &&
+                Gap(G.Plans[H].Target,Guard.P)>G.T.Gap);
+            const auto Waits=[&] {
+                G.Plans[H]={};
+                return RunSet(G,FPlanRead(G,H)) && G.Plans[H].Target==Cutter.P;
+            };
+            Guard.P=Cutter.P-Out;
+            TestTrue(TEXT("Do not run into a tight defender"),Waits());
+            Guard.P=Hoop+Out*5.;
+            Cutter.P=Hoop+Out*(G.ThreeLine()+.25);
+            TestTrue(TEXT("An available shooter stays outside"),Waits());
+
+            // The offense took the opening before the back screen arrived.
+            // The cut is over as soon as its intended user has the ball.
+            G.Phase=EPlay::Pass;
+            G.PassReceiver=H;
+            UpdateSet(G,G);
+            TestTrue(TEXT("Keep the real pass in flight"),Set.Phase>=0 && G.PassReceiver==H);
+            G.Phase=EPlay::Carry;
+            G.Owner=H;
+            G.Ball=Cutter.P;
+            G.Passer=W;
+            UpdateSet(G,G);
+            TestTrue(TEXT("An early catch frees the old setter and the new handler"),
+                Set.Exit==FSetCall::Advance && Set.Phase<0 && !Set.Screens && G.A[B].Route==ERoute::Space);
+        }
         Place(D,H,7.3,2.75);
         TestFalse(TEXT("Never force the return through a defender"),Throws(W,H));
         Place(D,H,5.8,-.6);
@@ -481,6 +560,7 @@ bool FQuickSetTest::RunTest(const FString &)
         Big.Handle=80;
         TestTrue(TEXT("Prefer the better scorer if both have handles"), !PrimaryScorer(M,H) && PrimaryScorer(M,B));
         Big.Handle=44;
+        Big.Range=38;
         auto& S=M.Audit.Set;
         S={};
         S.Trip=M.Id;
@@ -544,6 +624,20 @@ bool FQuickSetTest::RunTest(const FString &)
             Prior.Index=ScissorsIndex;
             Prior.Phase=-1;
             Prior.Exit=FSetCall::Advance;
+            {
+                FMatch Stretch=Catch;
+                Stretch.Data[B].Range=91;
+                Stretch.Data[B].Finish=55;
+                Stretch.Data[W].Finish=88;
+                Stretch.Data[W].Range=35;
+                Stretch.Data[W].HeightInches=78;
+                bool Reverse=false;
+                TestTrue(TEXT("An inside finisher gets the block ahead of a taller shooter"),
+                    QuickChoice(Stretch,Stretch,Prior,Reverse)==IsoIndex && Reverse);
+                TestTrue(TEXT("After a completed play, use the same weak-side roles"),
+                    RunSet(Stretch,FPlanRead(Stretch,B)) && RunSet(Stretch,FPlanRead(Stretch,W)) &&
+                    Stretch.Plans[B].Target.Y*Side<-3. && Gap(Stretch.Plans[W].Target,Hoop)<3.);
+            }
             for (int J : {W,B})
                 TestTrue(TEXT("Clear a mismatch catch after the previous set"),RunSet(Catch,FPlanRead(Catch,J)));
             TestTrue(TEXT("One weak side and no second play"),
@@ -582,6 +676,15 @@ bool FQuickSetTest::RunTest(const FString &)
         M.A[W].P=M.A[W].Prev;
         M.A[B].P=M.A[B].Prev;
         M.Passer=-1;
+        // The same shooter should stay wide on either side of a height band.
+        Big.Range=91;
+        Big.Finish=55;
+        for (int Inches : {79,80})
+        {
+            Big.HeightInches=Inches;
+            TestTrue(TEXT("Stretch player clears the block"),
+                RunSet(M,FPlanRead(M,B)) && M.Plans[B].Target.Y*Side<-6.);
+        }
         Big.HeightInches=72;
         TestTrue(TEXT("Two wings leave the paint empty"),
             Gap(WeakSpot(M,S.Mirror,S.Slots[Post],Post),Hoop)>5 && WeakSpot(M,S.Mirror,S.Slots[Post],Post).Y*Side<0);
@@ -610,6 +713,133 @@ bool FQuickSetTest::RunTest(const FString &)
         TestTrue(TEXT("Roll targets the lane"),Gap(ScreenExit(M,S),Hoop)<2);
         S.Index=PickPopIndex;
         TestTrue(TEXT("Pop leaves the lane"),Gap(ScreenExit(M,S),Hoop)>4.5);
+        // Exercise the actual decision path. The handler has just cleared the
+        // hip. A navigation read is not contact, even for a shooting setter.
+        for (int CallIndex : {int(PickRollIndex),int(PickPopIndex),-1})
+        for (auto Result : {EScreenResult::Under,EScreenResult::Over,EScreenResult::Caught,EScreenResult::LaidOut})
+        {
+            FMatch G=M;
+            auto& Play=G.Audit.Set;
+            Play.Index=CallIndex;
+            Play.Phase=CallIndex<0 ? -1 : 0;
+            G.Data[W].Range=91;
+            G.Data[W].Finish=55;
+            // The plant belongs to the current touch, not a stale route
+            // from the previous ball handler.
+            G.Plans[W].Id=G.Id;
+            G.Plans[W].Owner=H;
+            G.Plans[W].Phase=G.Phase;
+            G.Plans[W].Selected=G.Selected;
+            auto& Plant=G.A[W];
+            Plant.P=Hoop+Out*6.9;
+            Plant.Route=ERoute::Set;
+            Plant.RouteTime=.5f;
+            Plant.Stationary=1;
+            G.A[H].P=Hoop+Out*6.8+V2(0,Side*.69);
+            G.A[D].P=Hoop+Out*7.1-V2(0,Side*.7);
+            G.Ball=G.A[H].P;
+            auto& Pick=G.Audit.Picks[W];
+            Pick.Trip=G.Id;
+            Pick.Ball=Pick.User=H;
+            Pick.Guard=D;
+            Pick.At=G.Live-.5f;
+            Pick.Axis=-Out;
+            Pick.Side=V2(0,Side);
+            Pick.Passed=G.Live-1.f/60;
+            Pick.Result=int(Result);
+            if (CallIndex>=0 && Result==EScreenResult::Under)
+            {
+                // The team reads before the setter. An under at the last
+                // step should keep the plant through the chase, then free
+                // the setter even if the screen tracker has just reported.
+                FMatch T=G;
+                auto& Set=T.Audit.Set;
+                auto& F=T.Audit.Picks[W];
+                const auto LastStep=[&] {
+                    T=G;
+                    Set.Since=T.Live-2;
+                    Set.Mirror=Side;
+                    Set.Planted=F.At=T.Live-ScreenUse::MaxHoldS-1.f/60;
+                };
+                LastStep();
+                UpdateSet(T,T);
+                TestTrue(TEXT("The last chase step still needs a planted pick"),
+                    Set.Phase==0 && T.A[W].Route==ERoute::Set && F.ReleaseAt<0);
+                T.Live+=14.f/60;
+                const auto Exit=CallIndex==PickRollIndex ? ERoute::Roll : ERoute::Pop;
+                const auto Destination=ScreenExit(T,Set);
+                F.Reported=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("Finish the earned route at expiry without scripting a return pass"),
+                    Set.Phase==1 && F.ReleaseAt==T.Live && T.A[W].Route==Exit &&
+                    T.Plans[W].Target==Destination && !T.Plans[H].Edge.Pass);
+                const auto Released=F.ReleaseAt;
+                T.Live+=1.f/60;
+                UpdateSet(T,T);
+                TestTrue(TEXT("Do not restart a released screen on the next read"),
+                    F.ReleaseAt==Released && T.A[W].Route==Exit);
+
+                LastStep();
+                F.Result=-1;
+                F.Passed=-1;
+                F.Reported=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("An unused pick still expires without a free cut"),
+                    Set.Exit==FSetCall::Denied && Set.Phase<0 && F.ReleaseAt<0);
+
+                LastStep();
+                F.Passed=-1;
+                F.Result=-1;
+                F.Switched=F.Reported=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("A switch earns the named exit without a collision"),
+                    Set.Phase==1 && T.A[W].Route==Exit && F.ReleaseAt==T.Live);
+
+                LastStep();
+                F.Rejected=true;
+                UpdateSet(T,T);
+                TestTrue(TEXT("A rejected pick does not restart as a roll or pop"),
+                    Set.Exit==FSetCall::Denied && F.ReleaseAt<0);
+
+                // Help can still name a player after the defense rotates
+                // back. Compare the same pass with and without that guard.
+                for (bool Covered : {true,false})
+                {
+                    LastStep();
+                    F.Passed=T.Live-.25f;
+                    T.A[B].P=Hoop+Out*2.+V2(0,Side*2.7);
+                    T.A[D+1].P=T.A[W].P-Out*.65-V2(0,Side*1.1);
+                    T.A[D+2].P=Covered ? T.A[B].P-Out*.6 : Hoop+Out*2.-V2(0,Side*4.);
+                    auto& Help=T.Audit.Help;
+                    Help.Id=T.Id;
+                    Help.Handler=H;
+                    Help.Screen=-1;
+                    Help.Vacated=B;
+                    Help.Until=T.Live+.5f;
+                    const FPlanRead Read(T,H);
+                    const int Outlet=ScoringOutlet(Read,Read.Delivery(),B);
+                    TestTrue(TEXT("Only the uncovered two is an immediate scoring outlet"),
+                        Advantage(T,H).Receiver==B && Outlet==(Covered ? -1 : B));
+                    UpdateSet(T,T);
+                    TestTrue(TEXT("A real opening beats the play and a covered outlet preserves it"),
+                        Covered ? Set.Phase==1 && T.A[W].Route==Exit :
+                        Set.Exit==FSetCall::Advantage && Set.Phase<0 && F.ReleaseAt<0);
+                }
+            }
+            if (Result==EScreenResult::Over || Result==EScreenResult::Under)
+            {
+                G.Decide(W,G,1.f/60);
+                TestTrue(TEXT("Hold the plant through the defender's chase"),
+                    Plant.Route==ERoute::Set && Pick.ReleaseAt<0 && G.Plans[W].Target==Plant.P);
+                G.Live+=14.f/60;
+            }
+            G.Decide(W,G,1.f/60);
+            const bool Roll=CallIndex==PickRollIndex;
+            TestTrue(TEXT("Respect the roll or pop call and let a freelance shooter pop"),
+                Plant.Route==(Roll ? ERoute::Roll : ERoute::Pop) && Pick.ReleaseAt==G.Live &&
+                G.Plans[W].Target==Plant.Destination &&
+                (Roll ? Gap(Plant.Destination,Hoop)<2 : Gap(Plant.Destination,Hoop)>4.5));
+        }
         M.Clock=M.T.Shot.BestLookByS+M.T.Partner.SwingS;
         M.Phase=EPlay::Pass;
         M.PassReceiver=W;

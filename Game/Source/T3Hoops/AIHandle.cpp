@@ -13,6 +13,7 @@ SigMoves::FSpotRead HandleSpot(const FPlanRead &R)
 {
     auto S = SigMoves::ReadSpot(R.M, R.I);
     const bool Big = R.D.Power >= 75 || R.D.Finish >= 80;
+    S.Mismatch |= CanSealHigh(R.M,R.I,S.Mark);
     S.PostCatch |= S.RimM <= 4.5f && Big && R.M.IsTeammate(R.I, R.M.Passer) &&
         R.P.Caught <= R.T.Partner.CutS && S.Speed < R.T.DriveSpeed;
     S.Spot = SigMoves::SpotOf(S);
@@ -26,8 +27,9 @@ void RecordHandle(FMatch &G, const FPlanRead &R, const FCommands &C)
     if (C.ContextFamily == EFamily::None || (G.LocalTeams && !G.Cpu[R.I])) return;
     if (C.ContextFamily == EFamily::Dribble)
     {
-        // Only a selected move starts the pause. A speculative bid cannot
-        // delay a finish or consume a roll from the gameplay stream.
+        // Count a committed stick take once. A post spin uses the ledger
+        // and pause but has its own post footwork, without a pick input.
+        if (C.Pick) ++G.Plans[R.I].Crosses;
         const float Skill = FMath::Clamp(R.D.Handle * .01f, 0.f, 1.f);
         const float Rhythm=FMath::Clamp(R.D.Style.Moves,.65f,2.3f);
         G.Plans[R.I].NextSizeUp = G.Live + FMath::Lerp(1.8f, 1.f, Skill)/Rhythm;
@@ -62,17 +64,16 @@ static bool GainingGround(const FPlanRead &R, FIntent &N, double Range, V2 In)
     if (N.PostStarted<0) N.PostStarted=M.Live;
     if (!R.P.Post.Armed || (R.P.Face|-In)<M.PostRules.BackDot) return false;
     if (N.SealedAt<0) N.SealedAt=M.Live;
-    // Start measuring at contact. A retreating defender can still give
-    // up space while the two bodies separate during recovery.
-    if (N.PostDepthM<0)
+    // Brief separation during recovery keeps the last earned beat. Walking
+    // through empty space cannot keep extending the backdown.
+    if (M.IsPlayer(R.P.Post.Contact))
     {
-        if (!M.IsPlayer(R.P.Post.Contact)) return false;
-        N.PostDepthM=Range;
-    }
-    if (Range<=N.PostDepthM-.10)
-    {
-        N.PostDepthM=Range;
-        N.PostGainAt=M.Live;
+        if (N.PostDepthM<0) N.PostDepthM=Range;
+        else if (Range<=N.PostDepthM-.10)
+        {
+            N.PostDepthM=Range;
+            N.PostGainAt=M.Live;
+        }
     }
     return N.PostGainAt>=0 && M.Live-N.PostGainAt<=FPostState::BeatS+1/R.T.Decision.Hz;
 }
@@ -94,7 +95,7 @@ static V2 OpenShoulder(const FPlanRead &R, int Guard, V2 In)
     return Unit(In+Across(In)*(.25*Away));
 }
 
-bool PlayInterior(const FPlanRead &R, FIntent &N)
+bool PlayInterior(const FPlanRead &R, FIntent &N, int PostOutlet)
 {
     const auto &M = R.M;
     const auto &P = R.P;
@@ -156,8 +157,10 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     const bool Big = R.D.Power >= 75 || R.D.Finish >= 80;
     const bool FeedBig = Big && Spot.PostCatch;
     const int Guard=P.Post.Backing() && M.IsPlayer(P.Post.Contact) ? P.Post.Contact : Spot.Mark;
-    const bool PowerEdge=Big && M.TeamOf(Guard)==1-M.Team &&
-        M.PostEdge(I,Guard)>=10 && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
+    const bool Entry=!Seal && CanStartPost(M,I,Guard) &&
+        !M.A[Guard].Down && !M.A[Guard].Stun && !M.A[Guard].Broken &&
+        InDrivePath(R,M.A[Guard],R.Hoop);
+    const bool PowerEdge=CanBackDown(M,I,Guard) && ((M.A[Guard].P-P.P).GetSafeNormal()|In)>.6;
     if (Seal && (PowerEdge || Gaining) && P.Post.Age>=.34f && Range<=Rules.HookM)
     {
         // Without a power mismatch, wait for a clear hook or work closer.
@@ -183,23 +186,38 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
             return true;
         }
     }
+    // Only substitute the outlet for a new backdown. A hook, turn,
+    // or live drive still has its own read. Do not spend the touch or
+    // an equipped move on a post the player never entered.
+    auto BeginPost = [&](bool Signature)
+    {
+        auto& C=N.Edge;
+        if (M.IsTeammate(I,PostOutlet))
+        {
+            C.Pass=true;
+            C.PassTarget=PostOutlet;
+            C.Move=Unit(M.A[PostOutlet].P-P.P);
+            return true;
+        }
+        C.Post=N.HoldPost=true;
+        N.PostStarted=M.Live;
+        C.ContextFamily=EFamily::PostUp;
+        if (Signature)
+            C.SigHeld=C.Jump=M.SigSlots(I).Y==SigMoves::EMove::Post && P.Fuel>=M.SigSlots(I).Cost;
+        return true;
+    };
     // A live backdown may use the last bump, subject to the same
     // desperation deadline above. Starting a new one needs setup time.
-    if ((Gaining && Range>T.Under) ||
-        (!Seal && PowerEdge && Range>Rules.HookM && Time>T.Shot.BestLookByS+FPostState::BeatS))
+    if (Entry && PowerEdge && Range>Rules.HookM && Time>T.Shot.BestLookByS+FPostState::BeatS)
+        return BeginPost(false);
+    if (Gaining && Range>T.Under)
     {
         N.Edge.Post=N.HoldPost=true;
-        if (!Seal)
-        {
-            N.Edge.ContextFamily=EFamily::PostUp;
-            N.PostStarted=M.Live;
-        }
         return true;
     }
     const int Contest = PumpMark(M);
     const bool Sell = Contest >= 0 && N.FakeMark < 0 && CanChallenge(M,Contest) &&
         !Tired(M,Contest) && Time > T.FakeTime + 2 * T.Decision.PerceptionS + T.Perfect + T.Decision.ReleaseMarginS;
-    const bool Strong = Big || Spot.Mismatch || Spot.BackToBasket;
     const auto Shot = R.BestShot();
     if (!Seal && !FeedBig && Shot.Utility > 0 && !Shot.Risk &&
         (Shot.Finish == EFinish::Auto || Shot.Finish == EFinish::Power)) return false;
@@ -233,12 +251,12 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
         switch (O.Family)
         {
         case EFamily::PostUp:
-            return !Seal && Strong && Time > 3 * Rules.DropS + T.Perfect + T.Decision.ReleaseMarginS;
+            return Entry && Time > 3 * Rules.DropS + T.Perfect + T.Decision.ReleaseMarginS;
         case EFamily::PowerDribble:
         case EFamily::ShoulderBump:
-            return Seal && Strong && PostShot.Finish == EFinish::Lay && PostShot.Utility > 0 && !PostShot.Risk;
+            return Seal && PostShot.Finish == EFinish::Lay && PostShot.Utility > 0 && !PostShot.Risk;
         case EFamily::PumpFake:
-            return Sell && (!Strong || Seal || Spot.Spot == ESpot::Rim);
+            return Sell && (!Entry || Spot.Spot == ESpot::Rim);
         case EFamily::DropStep: return !Drop.IsNearlyZero();
         case EFamily::Dribble: return O.Take == ETake::Spin && !Spin.IsNearlyZero();
         case EFamily::Hook:
@@ -253,6 +271,7 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     });
     if (!Choice.IsSet()) return false;
     const auto &O = Choice.GetValue();
+    if (O.Family==EFamily::PostUp) return BeginPost(true);
     auto &C = N.Edge;
     C.Post = true;
     C.ContextFamily = O.Family;
@@ -276,12 +295,6 @@ bool PlayInterior(const FPlanRead &R, FIntent &N)
     }
     else if (O.Family == EFamily::DropStep || O.Family == EFamily::Dribble)
         C.Move = O.Family == EFamily::DropStep ? Drop : Spin;
-    else
-    {
-        N.HoldPost = true;
-        N.PostStarted = M.Live;
-        C.SigHeld = C.Jump = M.SigSlots(I).Y == SigMoves::EMove::Post && P.Fuel >= M.SigSlots(I).Cost;
-    }
     return true;
 }
 }

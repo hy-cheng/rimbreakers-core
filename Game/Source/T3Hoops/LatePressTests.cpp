@@ -11,6 +11,9 @@ bool FLateFullCourtTest::RunTest(const FString&)
         M.Start(-1,119,nullptr,180,true);
         M.ConfigureQuickMatch();
         const int H=M.First(Side), D=M.First(1-Side);
+        M.Data[D].Pace=90;
+        M.Data[D+1].Pace=75;
+        M.Data[D+2].Pace=50;
         M.Gain(D);
         M.Live=165;
         M.Time=15;
@@ -19,16 +22,17 @@ bool FLateFullCourtTest::RunTest(const FString&)
         M.Restart(Side,false,true);
         const float Dt=1.f/60;
         M.InboundMotion(Dt);
-        const V2 Receive=M.Formation[M.PassReceiver];
-        const V2 Lane=M.Formation[M.Owner]-Receive;
-        int Front=0, Back=0;
-        for (int I:M.TeamPlayers(1-Side))
-        {
-            const V2 Offset=M.Formation[I]-Receive;
-            if (Offset.Size()<1.) ((Offset|Lane)>0 ? Front : Back)++;
-        }
-        TestTrue(TEXT("Deny inbound lane and cover upcourt shoulder"),Front==1 && Back==1);
+        const int Deny=M.InboundRead.OutletGuard==D ? D+1 : D;
+        TestTrue(TEXT("Urgent front pair deny the outlet and inbounder"),
+            M.InboundRead.PressSpare==D+2 && M.InboundRead.OutletGuard!=D+2 &&
+            V2::Distance(M.Formation[Deny],M.Formation[M.Owner])>1.4 &&
+            V2::Distance(M.Formation[Deny],M.Formation[M.Owner])<2.5);
 
+        const int FirstOutlet=M.PassReceiver;
+        M.SelectOutlet();
+        TestTrue(TEXT("Changing the inbound target keeps the same safety"),
+            M.PassReceiver!=FirstOutlet && M.InboundRead.PressSpare==D+2 &&
+            M.InboundRead.OutletGuard==Deny);
         M.Gain(D);
         M.Phase=EPlay::Loose;
         M.RimHit=true;
@@ -61,9 +65,59 @@ bool FLateFullCourtTest::RunTest(const FString&)
                 TestTrue(TEXT("Close immediately against retreat without remote steals"),
                          (C.Move|In)<0 && C.Turbo && C.Palm && !C.Reach);
             }
-            TestTrue(TEXT("Third defender splits outlets"),((Plan.Split-At)|In)>0 &&
-                ((Plan.Split-At)|In)<6 && FMath::Abs(Plan.Split.Y)<.01);
+            TestTrue(TEXT("Third defender stays between both outlets and the rim"),
+                ((Plan.Split-M.A[H+1].P)|In)>0 && FMath::Abs(Plan.Split.Y)<.01);
         }
+        // Put both outlets behind the ball, with the slowest player first
+        // matched to the handler, then nearest help, then already deepest.
+        M.A[H+1].P=At-In+V2(0,2);
+        M.A[H+2].P=At-In-V2(0,2);
+        for (int Slow:M.Opponents(H))
+        {
+            const int Pace=M.Data[Slow].Pace;
+            M.Data[Slow].Pace=35;
+            const FLatePress Plan(M);
+            FCommands C;
+            Plan.Apply(M,Slow,C);
+            TestTrue(TEXT("Faster pair press even when the slow player has the ball matchup"),
+                M.IsPlayer(Plan.Point) && M.IsPlayer(Plan.Help) && Plan.Point!=Plan.Help &&
+                Plan.Point!=Slow && Plan.Help!=Slow && Plan.Back==Slow);
+            TestTrue(TEXT("Trailing outlets cannot pull the last defender up to the trap"),
+                (C.Move|In)>0 && !C.Palm && !C.Stance && !C.Reach);
+            const V2 Start=M.A[Slow].P;
+            M.A[Slow].P=Plan.Split;
+            Plan.Apply(M,Slow,C);
+            TestTrue(TEXT("Square up with hands high on arrival"),C.Palm && !C.Turbo && C.Move.IsNearlyZero());
+            M.A[Slow].P=Start;
+            M.Data[Slow].Pace=Pace;
+        }
+        // A hand-up command used to leave the safety backpedalling even
+        // with a full sprint request. Exercise the actual motor on a drive.
+        {
+            FMatch Run=M;
+            Run.FirstStepEnabled=true;
+            Run.Cpu[H]=false;
+            Run.Script[H].Move=(In+V2(0,.7)).GetSafeNormal();
+            Run.Script[H].Turbo=true;
+            Run.Data[D].Pace=47;
+            auto& Big=Run.A[D];
+            Big.P=Big.Prev=At+In;
+            Big.Face=-In;
+            Big.Velocity={};
+            bool Turned=false;
+            for (int T=0;T<30 && Run.Phase==EPlay::Carry && Run.Owner==H;++T)
+            {
+                Run.Step(Dt,{});
+                Turned|=Big.Sprinting && (Big.Face|In)>0 && (Big.Velocity|In)>0;
+            }
+            TestTrue(TEXT("The safety turns and runs to cover a Turbo drive"),Turned);
+        }
+        M.A[H+1].P=At+In*6.+V2(0,4);
+        M.A[H+2].P=At+In*6.-V2(0,4);
+        M.A[D].Down=.5f;
+        M.A[D+1].Stun=.3f;
+        TestEqual(TEXT("The last available defender stays with the ball"),FLatePress(M).Point,D+2);
+        M.A[D].Down=M.A[D+1].Stun=0;
         for (int Lead:{-1,0})
         {
             M.Score[Side]=10+Lead;
@@ -100,8 +154,8 @@ bool FLateFullCourtTest::RunTest(const FString&)
             M.Cpu[Human]=true;
         }
         M.Step(Dt,{});
-        TestTrue(TEXT("First live tick both CPUs run upcourt to trap"),
-            (M.A[D].ReadMove|In)<0 && (M.A[D+1].ReadMove|In)<0);
+        TestTrue(TEXT("First live tick sends two to the ball and the slow defender back"),
+            (M.A[D].ReadMove|In)<0 && (M.A[D+1].ReadMove|In)<0 && (M.A[D+2].ReadMove|In)>0);
         M.Phase=EPlay::Pass;
         M.PassReceiver=H+1;
         M.Gain(H+1);

@@ -5,7 +5,9 @@ namespace DoubleCrossTiming
 {
 #include "DoubleCrossCues.inl"
 
-inline float Hz() { return CarryBounce::Rate(7.f); }
+// One more tick before the first pound (16 -> 17). The single, return,
+// input window and defensive reads all use this same source clock.
+inline float Hz() { return CarryBounce::Rate(7.f)*(16.f/17.f); }
 inline float Seconds(const HandleRhythm::FTake& Take,float Frame)
 {
     return (Take.EntryBeat(Frame)-Take.First())/Hz();

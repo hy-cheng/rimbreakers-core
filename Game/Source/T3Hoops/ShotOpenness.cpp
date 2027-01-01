@@ -32,6 +32,25 @@ float VerticalShortfall(const FMatch& M, int Shooter, int Defender, EFinish Fini
     return FMath::Max(0.f, float(M.ReleaseOffset(Shooter, Finish).Z) - M.AirHeight(M.A[Defender]) - VerticalBaseM);
 }
 
+// Apply reach to each earned contest before combining help. Perimeter
+// releases already account for socket height, so use a smaller adjustment.
+static float ReachScale(const FMatch& M,int Shooter,int Defender,bool Active,bool Inside)
+{
+    if (M.TeamSize!=3 || M.Ultimate) return 1.f;
+    const int Gap=M.Data[Shooter].InchesOver(M.Data[Defender]);
+    // Normal hand placement covers the first three inches. Beyond that,
+    // preserve a bounded, continuous effect regardless of the two heights.
+    const float Edge=FMath::Clamp((FMath::Abs(Gap)-3.f)/8.f,0.f,1.f);
+    if (!Edge) return 1.f;
+    if (Gap<0) return Active ? 1.f+.08f*Edge : 1.f;
+
+    const auto& Q=M.A[Defender];
+    const float Hand=Active ? .06f+.08f*float(RimProtection::Technique(M,Defender)) : 0.f;
+    const float Lift=Active && Q.Air ? FMath::Max(0.f,M.AirHeight(Q)-M.Height(Shooter)) : 0.f;
+    const float Recovered=(Hand+Lift)/float(8*CourtHeight::InchM);
+    return 1.f-(Inside ? .66f : .40f)*FMath::Max(0.f,Edge-Recovered);
+}
+
 float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish Finish, bool* HandUp)
 {
     const auto& Q = M.A[Defender];
@@ -72,7 +91,9 @@ float Contest(const FMatch& M, int Shooter, int Defender, FVector2D At, EFinish 
     const float FadeM=ZeroM-FullM+Extension-Extra;
     float C=FMath::Clamp(float((ZeroM+Reach+Extension-Near)/FadeM),0.f,1.f);
     if (C > 0 && Gap > .01 && (Q.Velocity | To.GetSafeNormal()) >= ClosingMps) C += ClosingAdd;
-    return Angle * FMath::Min(C * (Cap > 1 ? Cap : 1.f), Cap);
+    const float Pressure=FMath::Min(C*Cap,Cap);
+    const float Scale=Pressure>0 ? ReachScale(M,Shooter,Defender,Active,Paint || Finish==EFinish::Auto) : 1.f;
+    return Angle*FMath::Min(Pressure*Scale,Cap);
 }
 
 static void SetBand(FRead& R)
@@ -103,7 +124,8 @@ FRead Read(const FMatch& M, int Shooter, FVector2D At, EFinish Finish)
         {
             // The shot was already disrupted on the ground. Credit the
             // stronger of that contact and the live challenge, never both.
-            C=FMath::Max(C,.8f+.2f*RimProtection::Challenge(M,J).Shoulder);
+            const float Body=.8f+.2f*RimProtection::Challenge(M,J).Shoulder;
+            C=FMath::Max(C,Body*ReachScale(M,Shooter,J,false,true));
             R.WideOpen=false;
         }
         R.Contesters += C >= .5f ? 1 : 0;
@@ -221,6 +243,14 @@ FWindows Windows(const FMatch& M, int I, const FRead& Open, float RangeM, float 
     {
         W.GreenS=FMath::Min(W.GreenS,FMath::Max(1.f/120.f,.60f*W.GreenS));
         W.GoodS*=.8f;
+    }
+    // A guaranteed jumper should reward a precise input. Keep one
+    // reachable tick at 60 Hz, with a little extra margin for open looks.
+    // Ordinary makes outside green still use the full Good window.
+    if (HumanGreen && !Lay)
+    {
+        constexpr float HalfTick=1.f/120.f;
+        W.GreenS=HalfTick+.08f*FMath::Clamp(W.GreenS-HalfTick,0.f,.08f);
     }
     if (Hook)
         W.TargetS = M.PostRules.HookS;

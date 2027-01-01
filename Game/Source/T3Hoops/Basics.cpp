@@ -1,5 +1,4 @@
 #include "Match.h"
-#include "HeightGroups.h"
 #include "PassBoundary.h"
 #include "PassReceive.h"
 #include "PostEntry.h"
@@ -18,10 +17,9 @@ void FMatch::Matchups(int Receiver)
     auto gap=[&](int I,int J){ return V2::Distance(A[I].P,A[J].P); };
     const auto Home=TeamPlayers(0);
     auto Away=TeamPlayers(1);
-    // Pair opposing bigs at a dead ball. On a live change of possession
-    // take the nearest threats first, then recover through team defense.
+    // Spend up to one matchup read of travel to pair interior players
+    // at a dead ball. Live changes of possession use proximity first.
     const bool Reset=!Basics && Phase==EPlay::Inbound;
-    int BestPairs=-1;
     int Stopper=-1;
     if (!Basics && !Reset)
         for (int D:Opponents(Receiver))
@@ -32,16 +30,15 @@ void FMatch::Matchups(int Receiver)
     {
         if (Stopper>=0 && Away[FMath::Min(Receiver,Stopper)]!=FMath::Max(Receiver,Stopper)) continue;
         double Cost=0;
-        int Pairs=0;
         for (int I:Home)
         {
             const int J=Away[I-First(TeamOf(I))];
             Cost+=gap(I,J);
-            if (Reset && CourtHeight::Large(Data[I].CourtInches()) &&
-                CourtHeight::Large(Data[J].CourtInches())) ++Pairs;
+            if (Reset)
+                Cost-=T.Defense.MatchWeightS*FMath::Min(Speed(I),Speed(J))*
+                    RimProtection::InteriorMatch(Data[I],Data[J]);
         }
-        if (Pairs<BestPairs || (Pairs==BestPairs && Cost>=Best)) continue;
-        BestPairs=Pairs;
+        if (Cost>=Best) continue;
         Best=Cost;
         for (int I:Home)
         {
@@ -327,6 +324,9 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
 {
     auto &P = A[I];
     if (P.Lay) return AdvanceLay(I,C.Release,Dt);
+    // Button-up samples the meter already shown. The release tick can
+    // advance the gather, but must not give the shooter another green.
+    const float DisplayedHold=C.Release && HumanGreens(I) && P.ShotCue()==EShotCue::Jumper ? P.Hold : 0.f;
     const int Mode=Ultimate ? 0 : SeatRules[I].ShotMode;
     bool spinLay=false;
     // The stick can cross the dead zone just after the shoot button. Read
@@ -523,11 +523,12 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             P.JumperButtonS=Pickup.EdgeS;
         }
     }
+    const auto buttonTime=[&]{ return FMath::Min(DisplayedHold>0 ? DisplayedHold : P.Hold,ShotLimit(I)); };
     // Stop on the pump edge, before spending any more of the final stride.
     if (P.DirectionLocked && C.Release)
     {
         float& Edge=P.Finish==EFinish::StepBack ? P.StepButtonS : P.JumperButtonS;
-        if (!Edge) Edge=FMath::Min(P.Hold,ShotLimit(I));
+        if (!Edge) Edge=buttonTime();
     }
     const bool Pump=!P.DirectionLocked && C.Release && P.RimPress>=0 && P.Hold+.0001f<T.ReadTime;
     // Decelerate through one step. Use actual displacement so a collision
@@ -581,7 +582,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     if (P.Finish==EFinish::StepBack)
     {
         if (!P.StepButtonS && (C.Release || P.Hold+.0001f>=ShotLimit(I)))
-            P.StepButtonS=FMath::Min(P.Hold,ShotLimit(I));
+            P.StepButtonS=buttonTime();
         AdvanceStepBack(I,Dt,false);
         return;
     }
@@ -592,7 +593,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
         !Ultimate)
     {
         if (!P.JumperButtonS && C.Release && HumanControlled(I))
-            P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
+            P.JumperButtonS=buttonTime();
         if (P.JumperButtonS)
         {
             // Preserve a legal buzzer beater with a shorter, rushed motion.
@@ -617,7 +618,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
                 // Preserve the nominal distance at toe-off. A cubic push starts
                 // from rest and reaches the remaining distance / time at lift.
                 const double Plant=T.FadeTravel*(Support-T.ReadTime)/T.FadeTime;
-                const double ExitSpeed=(T.FadeTravel-Plant)/(Target-P.PostTurnS-Support);
+                const double ExitSpeed=(T.FadeTravel+P.FadePickup.ExtraTravelM-Plant)/(Target-P.PostTurnS-Support);
                 auto Distance=[&](double age) {
                     const double Span=(Support+T.ReadTime)*.5;
                     const double u=FMath::Clamp((age-Support+Span)/Span,0.,1.);
@@ -640,7 +641,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
             // travel and clock, and report the velocity after contact.
             auto Travel=[&](float Time) {
                 const float U=Time/T.FadeTime;
-                return T.FadeTravel*(P.DirectionLocked ? FMath::SmoothStep(0.f,1.f,U) : U);
+                return (T.FadeTravel+P.FadePickup.ExtraTravelM)*(P.DirectionLocked ? FMath::SmoothStep(0.f,1.f,U) : U);
             };
             const V2 Before=P.P;
             Sweep(I, P.Lean * (Travel(Now)-Travel(Prev)), Dt);
@@ -655,7 +656,7 @@ void FMatch::HandleShot(int I, FCommands C, float Dt, bool AtCatch)
     const bool OneLeg=P.ScoreStyle==EScoreStyle::OneLegFade;
     if ((OneLeg || P.DirectionLocked || P.PostTurnS>0) && (C.Release || P.JumperButtonS))
     {
-        if (!P.JumperButtonS) P.JumperButtonS=FMath::Min(P.Hold,ShotLimit(I));
+        if (!P.JumperButtonS) P.JumperButtonS=buttonTime();
         if (P.Hold+.0001f<ShotTarget(I) && (OneLeg || FMath::Min(Clock,Time)>Dt+.0001f)) return;
         Shoot();
         return;
@@ -736,8 +737,8 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
             // Ball hand side across the lean (Right=(Y,-X) as in UltimateFinish), positive toward it.
             const V2 BallSide=P.LayLeft ? V2(-P.Lean.Y,P.Lean.X) : V2(P.Lean.Y,-P.Lean.X);
             const double SideM=(Q.P-P.P)|BallSide;
-            const double HeightM=(Data[Open.Defender].HeightInches*.0254+Height(Open.Defender))-
-                (Data[I].HeightInches*.0254+Height(I));
+            const double HeightM=Data[Open.Defender].InchesOver(Data[I])*CourtHeight::InchM+
+                Height(Open.Defender)-Height(I);
             P.LayContest=ContestedLayup::Pick(Open.Top,SideM,HeightM);
             // A21 / QA Batcher marker: the latched read, matched to RimStride's LAY_CONTEST.
             static const bool LayAudit=FParse::Param(FCommandLine::Get(),TEXT("ArmAudit"));
@@ -757,7 +758,10 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
     P.Left=P.LayLeft;
     P.TravelM=FMath::Clamp(float(Range)-.6f,0.f,Clip=="OB_Euro_Step" ? DunkLimits.EuroTravelM : T.LayTravel);
     P.LeadM=LeadDistance(P.MidDrive,float(Range));
+    P.LeadTurbo=false;
+    P.LeadLaunchAge=P.LeadM>0 ? ForecastLaunchAge(I) : -1.f;
     P.LeadS=LeadSeconds(I,P.MidDrive,float(Range),&P.LeadTurbo);
+    if (P.LeadTurbo && P.LeadLaunchAge==0) P.LaunchAt=Live;
     const auto& Profile=MoveTiming(Clip);
     P.LayButton=-1;
     const float Spread=LayTiming.Spread(ZoneRating(I,0,0,true));
@@ -787,7 +791,7 @@ void FMatch::StartLay(int I,FName Clip,bool Chained)
         // opening support. The meter follows this approach and the actual lift.
         const float Early=Profile.SellS>0 ? Profile.SellS*.5f : Profile.LaneOpenS*.25f;
         const bool Ramp=!HumanControlled(I) && !Basics;
-        const float Entry=Ramp ? float(HoopsAI::PushSpeed(*this,I,FMath::Max(0.,P.RunIn|P.Lean),
+        const float Entry=Ramp ? float(PushSpeed(I,FMath::Max(0.,P.RunIn|P.Lean),
             Speed(I,P.LeadTurbo),P.LeadS,P.LeadTurbo)) : FMath::Max(float(P.RunIn.Size()),P.LeadM/P.LeadS);
         P.GroundRate=FMath::Max((Profile.LayTime-Early)*Entry/P.TravelM,
             Profile.LayTime/(P.LaySpan-P.LeadS));
@@ -915,7 +919,7 @@ void FMatch::CrossMove(int I, float Dt)
     {
         // Weight transfer remains over the supporting leg until the returning ball is reachable.
         const V2 side=V2(-P.Face.Y,P.Face.X)*(Split.Left?-1.:1.);
-        const double H=Data[I].CourtInches()*.0254;
+        const double H=CourtHeight::Metres(Data[I].CourtInches());
         const V2 offset=Ball-P.P;
         // Keep tangential footwork. Only resist increasing extension at the edge of support.
         const V2 arm=offset-P.Face*(.135*H)-side*(.14*H);

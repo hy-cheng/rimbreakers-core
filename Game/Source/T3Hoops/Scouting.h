@@ -3,19 +3,13 @@
 
 namespace HoopsAI
 {
-// Against a faster backcourt, crowd the first dribble and keep the
-// anchor deeper to cover the roll. Otherwise show high on the pull-up.
-struct FGateCoverage
+// A clear paint catch and a scripted cut ask the same question about
+// finishing. The gather itself still checks reach, timing and contact.
+inline bool RimFinisher(const FMatch &M, int I)
 {
-    double ShowM, DropM, PressureM, RollWeight;
-};
-inline FGateCoverage GateCoverage(const FMatch &M, int Anchor)
-{
-    int Attack=0, Cover=0;
-    for (int J:M.Opponents(Anchor)) Attack=FMath::Max(Attack,int(M.Data[J].Pace));
-    for (int J:M.Teammates(Anchor)) Cover=FMath::Max(Cover,int(M.Data[J].Pace));
-    return Attack>Cover ? FGateCoverage{3.2, 6., 1.15, .6} : FGateCoverage{3.9, 6.2, 1.45, .3};
+    return M.Data[I].Power>=75 || M.Data[I].InsideShot()>=80;
 }
+
 inline constexpr double TrapRelief = 3.4, CageGap = 1.5, PinGap = 2.8, TrailGap = 1.2;
 inline constexpr double ProtectDepth = 7.;
 // Shade the receiver side of the lane to arrive before the passing window closes.
@@ -187,6 +181,19 @@ int PumpTarget(const FMatch &M);
 bool PumpRoll(const FMatch &Game, int Actor, float Chance);
 bool Tired(const FMatch &M, int J);
 float Gate(const FMatch &M, float Time);
+// Leave a recovery step against a quicker live dribble. Read the jumper
+// from this spot, not the handler's best shot anywhere on the floor.
+inline double DriverDrop(const FMatch& M,int Guard,double Range)
+{
+    const auto& H=M.A[M.Owner];
+    if (H.Hold || H.Committed || H.Lay || H.Post.Active || H.DeadDribble) return 0.;
+    const double Edge=M.Data[M.Owner].Pace-M.Data[Guard].Pace;
+    const double Shot=M.ZoneRating(M.Owner,Range,H.P.Y,false);
+    const double Risk=FMath::SmoothStep(10.,35.,Edge) *
+        (1.-FMath::SmoothStep(double(M.DefenseRules.PoorShooterBelow),double(M.T.Defense.ShooterRange+10),Shot));
+    return Risk*FMath::SmoothStep(double(M.T.Close),double(M.DunkLimits.RimAttackM),Range);
+}
+
 // A pull-up from a live dribble pays for the stop before the gather.
 // Catch-and-shoot, authored hops and urgent releases have their own timing.
 float JumperPlant(const FMatch& M,int I,V2& Drift);
@@ -290,6 +297,7 @@ struct FPlanRead
 FName NextCross(const FMatch &M, int I);
 FName GatherClip(const FMatch &M, int I, float Hold);
 bool EuroApproach(const FPlanRead &R, const FLane &L, const FLook &Shot);
+bool CanPlanDribble(const FPlanRead &R);
 bool Dribble(const FPlanRead &Read, FIntent &Plan, const FLook &Shot, const FLane &Lane, float *Utility = nullptr);
 struct FPlainPressure
 {
@@ -298,6 +306,7 @@ struct FPlainPressure
 };
 FPlainPressure PlainPressure(const FMatch &Game, const FPlanRead &Read);
 bool PassAheadUnderPressure(const FPlanRead &Read, FCommands &Command);
+bool LastPossession(const FPlanRead &Read, FIntent &Plan);
 void Attack(FMatch &Game, const FPlanRead &Read, float PlainRisk = 0);
 bool AttackBreakaway(FMatch &Game, const FPlanRead &Read);
 void Support(FMatch &Game, const FPlanRead &Read, float Dt);

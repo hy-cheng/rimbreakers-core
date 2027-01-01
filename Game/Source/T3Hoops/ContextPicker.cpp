@@ -165,8 +165,8 @@ FSpotRead ReadSpot(const FMatch& M,int I)
         const auto& D=M.A[S.Mark];
         const V2 Rel=D.P-P.P;
         S.Gap=float(Rel.Size());
-        S.Mismatch=(P.ForwardRig && !D.ForwardRig) || M.Data[I].Power-M.Data[S.Mark].Power>=R.MismatchPower ||
-            M.Data[I].HeightInches-M.Data[S.Mark].HeightInches>=R.MismatchInches;
+        S.Mismatch=M.Data[I].Power-M.Data[S.Mark].Power>=R.MismatchPower ||
+            M.Data[I].InchesOver(M.Data[S.Mark])>=R.MismatchInches;
         S.DefenderAhead=(Rel|ToRim)>0 && S.Gap<S.RimM;
         const V2 Heading=P.Velocity.GetSafeNormal();
         S.OnHip=Band(S.Speed)>=EBand::Run && S.Gap<=R.CloseM && (Rel|Heading)<=R.HipDot*S.Gap;

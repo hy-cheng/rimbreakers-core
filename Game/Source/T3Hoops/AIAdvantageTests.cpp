@@ -6,6 +6,7 @@
 #include "DribbleRead.h"
 #include "recast.h"
 #include "fixture.h"
+#include "perceived_bot.h"
 
 namespace
 {
@@ -227,7 +228,7 @@ bool FAdvantageReadTest::RunTest(const FString &)
         TestFalse(TEXT("A slow switch is not a blow-by"), Lost());
         H.Velocity = H.Face * M.Speed(I);
         TestTrue(TEXT("Trailing hip"), Lost());
-        const auto C = M.Bot(I, 1.f / 60);
+        const auto C = PerceivedBot(M, I, 1.f / 60);
         TestTrue(TEXT("Drive now without chaining"), (C.Move | H.Face) > 0 && C.Flick.IsNearlyZero() &&
                  !C.Pass && !C.Shoot && M.Plans[I].Urgent);
         M.Phase = EPlay::Loose;

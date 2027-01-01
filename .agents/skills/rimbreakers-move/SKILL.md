@@ -57,6 +57,14 @@ Leave the next agent a reproducible starting point. Store the source ID and exac
 - Keep verification short. Use the saved inputs and joint traces to isolate the weakest phase. Reuse one focused set of clips for both reviewers, covering the original miss, its recovery and an unchanged control on both ends and cameras. Expand the set only for a specific visible issue. Record what was seen, what was measured and which moments were hidden.
 - Lead with a short normal-speed side-by-side film of the two sizes with names, action, camera and tick. Include a synchronized source or before/after comparison where useful. Keep the input recipes, compact joint traces, build pins, decisions and viewing cues together. Verify playback and archive hashes before cleanup.
 
+## Launch and weight transfer
+
+Review every jump from the last plant through landing. Use the smallest and largest bodies at both ends, and keep a known good finish and a failing take as controls. Check early, on-time and late releases, including the shortest available gather. Record each tick at 60 Hz. Watch normal speed in Action and Broadcast before stepping through the same frames.
+
+- Measure the displayed hips, each whole knee and both soles. Account for foot pitch. Report the last tick of support, the first clear tick, the fraction of upward speed built by last support, and the largest change in hip speed and knee angle. Use the athlete's leg length to judge travel. Exclude cuts, pauses, hit stops and falls.
+- Look for a continuous load, a decisive hip and knee drive and a final heel lift over the toe. Preserve the power of a fast launch. Flag a straightening knee that skips the drive, both feet leaving flat together, or a second acceleration after toe-off. Check that a held shot keeps moving, that the wrist finishes on release and the landing absorbs the descent.
+- On a quick pass or change of direction, look for weight crossing the planted foot before release, a free foot that steps instead of skating, and arms that finish the previous action. Follow the ball through each bounce, touch and separation with motion effects disabled as well as enabled. Verify timing, grip and trajectory before judging blur.
+
 ## Driving out of a move
 
 - Reopen the original film before judging a change. Start with the [shuttle](http://127.0.0.1:5173/experiments/toon/library.html#tt-7721604771370601759) F54–71 for braking, F72–89 for the loaded turn and F90–114 for the rise. Check the [running dribble](http://127.0.0.1:5173/experiments/toon/library.html#tt-7481334120346373394) F0–114 and the side views F146, F162 and F242. Use CMU 127_08 and 35_17 for heel recovery and a real example of the particular move for its support order.

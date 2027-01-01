@@ -8,6 +8,7 @@
 #include "LightsOut.h"
 #include "TrioUltimates.h"
 #include "FrameMods.h"
+#include "PostShot.h"
 
 namespace HoopsAI
 {
@@ -433,7 +434,7 @@ bool FPlanRead::Block(int J, float &Start, V2 &Move) const
                     // existing perception, fatigue and first active frame.
                     const float Peak=Delay+T.Jump*.5f;
                     Trial.Air=Peak;
-                    if (RimRead && B.Z>M.AirHeight(Trial)+(Q.ForwardRig?2.34:2.20)+RimProtection::Extension(M,J,Trial)) continue;
+                    if (RimRead && B.Z>RimProtection::HighPoint(M,J,Trial)) continue;
                     Age=FMath::Clamp(Peak,Age,FMath::Max(Age,At-React));
                 }
                 Start = Air ? 0 : At - Age;
@@ -575,27 +576,40 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
 {
     FLook L;
     float R = Gap(P.P, Hoop), Time = Deadline(M);
-    // Ordinary post hooks use the close-shot flight from a stationary seal.
-    const bool Seal = C.Post && C.Shoot;
-    if (Seal && (P.DeadDribble || R > M.PostRules.HookM || R > M.PostRules.RangeM ||
-        M.PostRules.HookS <= 0 || Time < M.PostRules.HookS + T.Decision.ReleaseMarginS))
+    // Contact routes *every* ordinary shot from an active seal through
+    // PostUp, even after the AI lets go of the post button to shoot.
+    const bool Post = C.Shoot && (P.Post.Backing() || C.Post) && !C.Pass && !C.Ultimate &&
+        !(M.SeatRules[I].ShotMode && !M.Ultimate);
+    if (Post && (C.ContextFamily==SigMoves::EFamily::PumpFake ||
+        (!P.Post.Backing() && (P.DeadDribble || R > M.PostRules.RangeM))))
         return L;
-    const bool MovingLay = !Seal;
-    auto Finish = (Seal) ? EFinish::Lay : M.Choose(I, C);
+    const auto Exit=Post ? PostShot::Resolve(M,I,Gap(P.P,Hoop),Unit(Hoop-P.P)) : PostShot::FExit{};
+    if (Exit.Hook && (M.PostRules.HookS <= 0 || Time < M.PostRules.HookS + T.Decision.ReleaseMarginS))
+        return L;
+    const auto Finish = Post ? (Exit.Hook ? EFinish::Lay : EFinish::Fade) : M.Choose(I, C);
     L.Finish = Finish;
     bool Dunk = Finish == EFinish::Auto || Finish == EFinish::Power, Lay = Finish == EFinish::Lay,
          Fade = Finish == EFinish::Fade;
-    const auto Mid=Lay && MovingLay ? M.MidRangeDrive(I,C) : EMidDrive::None;
+    const bool MovingLay = Lay && !Exit.Hook;
+    const auto Mid=MovingLay ? M.MidRangeDrive(I,C) : EMidDrive::None;
     const FName Gather = Mid!=EMidDrive::None ? FMatch::DriveProfile(Mid) :
-        Lay && MovingLay ? GatherClip(M, I, T.Shot.FinishHoldS) : NAME_None;
-    float Delay = Lay && MovingLay ? M.LayTiming.Span(M.MoveTiming(Gather).LayTime) : 0;
+        MovingLay ? GatherClip(M, I, 0) : NAME_None;
+    float Delay = MovingLay ? M.LayTiming.Span(M.MoveTiming(Gather).LayTime) : 0;
     if (Mid!=EMidDrive::None) Delay+=M.LeadSeconds(I,Mid,R);
     FMatch Trial = M;
     Trial.A[I].Finish = Finish;
-    // A turn out of a backdown shares the fade clip. Price its own release
-    // without adding a second pivot to the planned gather.
-    if (Fade && P.Post.Backing()) Trial.A[I].ScoreStyle=EScoreStyle::PostTurn;
-    if (!Dunk && !Lay)
+    if (Post)
+    {
+        auto& H=Trial.A[I];
+        H.Post={};
+        H.Post.Active=H.Post.Hook=Exit.Hook;
+        H.PostTurnS=Exit.TurnS;
+        H.Lean=-Unit(Hoop-P.P);
+        H.Planted=false;
+        H.MoveClip=NAME_None;
+        if (Exit.TurnS>0) H.ScoreStyle=EScoreStyle::PostTurn;
+    }
+    else if (!Dunk && !Lay)
         Trial.PrepareJumper(I);
     V2 Drift{};
     if (Finish==EFinish::Jumper)
@@ -604,7 +618,9 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         if (M.Bound(P.P+Drift)!=P.P+Drift) return L;
         if (!Drift.IsNearlyZero()) R=Gap(P.P+Drift,Hoop);
     }
-    const float Latest = Time - T.Decision.ReleaseMarginS - Delay;
+    // A moving layup starts its gather on the press. The timing button
+    // releases during that gather and never adds a second charging phase.
+    const float Latest = Time - T.Decision.ReleaseMarginS - (MovingLay ? 0.f : Delay);
     const float Target = Dunk || Lay ? T.Shot.FinishHoldS :
         ShotOpenness::Windows(Trial,I,{},R,P.P.Y+Drift.Y).TargetS;
     const bool Jumper = Finish == EFinish::Jumper;
@@ -613,8 +629,8 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     const bool OffScreen=Jumper && Pick.Id==M.Id && Pick.Cutter==I &&
         M.Live<Pick.CoverUntil && P.Caught<.8f;
     const bool AssignedCloseout = Catch || (Jumper && WideMidrange());
-    if (Catch && Latest >= Target) Hold = 0;
-    L.Hold = Seal ? M.PostRules.HookS : FMath::Min(Latest, Hold > 0 ? Hold : Target);
+    if ((Catch && Latest >= Target) || Exit.TurnS>0) Hold = 0;
+    L.Hold = Exit.Hook ? M.PostRules.HookS : FMath::Min(Latest, Hold > 0 ? Hold : Target);
     if (L.Hold+.0001f < T.ReadTime)
         return L;
     // The button grades at release input, but a step-back stays in the
@@ -622,8 +638,11 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     const bool Hop = Finish == EFinish::StepBack;
     const auto* Profile = Hop ? M.StepBackProfile(I, C.Move) : nullptr;
     if (Hop && !Profile) return L;
-    L.Release = Hop ? Profile->ShotReleaseS : Delay + L.Hold;
-    if (Hop && (L.Release + T.Decision.ReleaseMarginS > Time || L.Hold > L.Release))
+    // HandleShot advances the first frame immediately only with inward travel.
+    const bool GatherNow = (P.Velocity | (Hoop - P.P)) > 0 && !P.Velocity.IsNearlyZero();
+    const float GatherStart = GatherNow ? 0.f : 1.f / T.Verification.SimulationHz;
+    L.Release = Hop ? Profile->ShotReleaseS : MovingLay ? Delay + GatherStart : Delay + L.Hold;
+    if ((MovingLay || Hop) && (L.Release + T.Decision.ReleaseMarginS > Time || L.Hold > L.Release))
         return L;
     L.Cmd = C;
     L.Floor = Gate(M, Time);
@@ -631,9 +650,10 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     V2 Change = Hop ? M.StepBackTarget(I, *Profile) - P.P
                 : Finish==EFinish::Jumper ? Drift
                 : Fade
-                    ? Unit(C.Move) * T.FadeTravel * FMath::Clamp((L.Hold - T.ReadTime) / T.FadeTime, 0.f, 1.f)
+                    ? (Post ? Trial.A[I].Lean : Unit(C.Move)) * T.FadeTravel *
+                          FMath::Clamp((L.Hold - Exit.TurnS - T.ReadTime) / T.FadeTime, 0.f, 1.f)
                 : Mid!=EMidDrive::None ? Unit(Hoop - P.P) * (R-.6f)
-                : Lay && MovingLay ? Unit(Hoop - P.P) * (Gather=="OB_Euro_Step" ?
+                : MovingLay ? Unit(Hoop - P.P) * (Gather=="OB_Euro_Step" ?
                       FMath::Clamp(R-.6f,0.f,M.DunkLimits.EuroTravelM) : LayTravel(M,I,P.Velocity,R,Delay))
                       : V2::ZeroVector;
     // A finisher turning a pop into a drive carries her existing velocity
@@ -657,7 +677,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         Trial.A[I].Lean=Unit(Hoop-P.P);
     }
     Trial.ShotSocketOffset=Trial.ReleaseOffset(I,Finish);
-    if (!C.Move.IsNearlyZero())
+    if (!Post && !C.Move.IsNearlyZero())
         for (int J : M.RivalOrder(I))
             if (Front(M, M.A[J], P.P,
                       P.P + C.Move * M.Speed(I,C.Turbo) / T.Verification.SimulationHz, 0))
@@ -777,7 +797,9 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
         WideOpen = Open.WideOpen;
         Contest = Open.Band == ShotOpenness::EBand::Contested;
         Grade = Lay ? Trial.Grade(I, Launch, Finish, L.Hold, R, Contest, &Open)
-                    : ExpectedJumper(Trial, I, Launch, Finish, Open, L.Hold, Hop ? L.Release : Latest);
+                    : ExpectedJumper(Trial, I, Launch, Finish, Open, Exit.TurnS>0 ? Target : L.Hold, Hop ? L.Release : Latest);
+        if (Exit.Hook && !M.HumanControlled(I))
+            Grade.Pct=FMath::Max(T.MinMake,Grade.Pct-M.LayTiming.Average);
     }
     else
     {
@@ -794,7 +816,7 @@ FLook FPlanRead::Look(FCommands C, float Hold) const
     L.Range = Gap(Launch, Hoop);
     L.Points = Grade.Points;
     L.Probability = (Grade.Pct / T.Decision.RatingScale) * (1 - L.Risk);
-    const float Loss = Lay && MovingLay && M.MoveTiming(Gather).FumbleS > 0 ?
+    const float Loss = MovingLay && M.MoveTiming(Gather).FumbleS > 0 ?
         M.HandleLossPct(I) / T.Decision.RatingScale : 0.f;
     L.Probability *= 1 - Loss;
     L.EV = L.Points * L.Probability;
@@ -899,7 +921,8 @@ FLook FPlanRead::BestShot() const
     // seconds. Price all actual inputs, including the short gather, with
     // the same range, post-stop probability and deadline requirements.
     const bool LastChance = M.Owner == I && Time < T.Shot.DesperationBelowS;
-    const bool NeedThree = LastChance && LastTrip(M) && M.Score[1 - M.Team] - M.Score[M.Team] == T.Outside;
+    const bool NeedThree = M.Owner==I && LastTrip(M) && Time<=T.Shot.BestLookByS &&
+        M.Score[1 - M.Team] - M.Score[M.Team] == T.Outside;
     const auto Bias = FPlayerTendency::Read(M,I);
     auto Price = [&](FCommands Cmd, float Hold = 0.f) {
         auto L = Look(Cmd, Hold);
@@ -918,7 +941,10 @@ FLook FPlanRead::BestShot() const
     };
     FLook Straight;
     V2 Dir = Unit(Hoop - P.P);
-    for (int K = 0; K < 4; ++K)
+    // A sealed handler has one regular release. Neither a retreat press
+    // nor a paid sprint can change that release without leaving the post.
+    const int Options = P.Post.Backing() ? 1 : 4;
+    for (int K = 0; K < Options; ++K)
     {
         FCommands C;
         C.Move = K == 1 || K == 2 ? Dir
@@ -944,7 +970,7 @@ FLook FPlanRead::BestShot() const
             if (Quick.Utility > 0 && !Quick.Risk && Quick.Points == T.Outside)
                 L = Quick;
         }
-        if (L.Risk && L.Hold >= W.TargetS)
+        if (L.Risk && L.Hold >= W.TargetS && !P.Post.Backing())
         {
             // A faster release is worthwhile only if the actual timing penalty
             // costs less than the block it avoids.
@@ -979,6 +1005,18 @@ FLook FPlanRead::BestShot() const
         else if (L.Utility > Best.Utility || (L.Utility == Best.Utility && L.Release < Best.Release))
             Best = L;
     }
+    // Even an uncontested rim does not help if the gather runs past
+    // the horn. Try the short lean only when no ordinary press fits.
+    if (LastChance && !NeedThree && !P.Post.Backing() && Best.Utility <= 0 &&
+        Straight.Finish == EFinish::Lay && Straight.Release + T.Decision.ReleaseMarginS > Time)
+    {
+        FCommands Lean;
+        Lean.Stance = Lean.Shoot = true;
+        Lean.Move = -Dir;
+        const auto Quick = Price(Lean);
+        if (Quick.Finish == EFinish::Fade && Quick.Utility > 0)
+            Best = Quick;
+    }
     // A scorer may lean away from a closeout instead of stepping back
     // behind the arc. The ordinary picker and release forecast decide.
     if ((Bias.Style == FPlayerTendency::Scorer ||
@@ -990,7 +1028,8 @@ FLook FPlanRead::BestShot() const
         Lean.Stance = Lean.Shoot = true;
         Lean.Move = -Dir;
         const auto Fade = Price(Lean);
-        if (Fade.Finish == EFinish::Fade && Fade.Points == T.Inside && !Fade.Contested &&
+        if (!(NeedThree && Best.Points==T.Outside) &&
+            Fade.Finish == EFinish::Fade && Fade.Points == T.Inside && !Fade.Contested &&
             !Fade.Risk && Fade.Utility > 0 && Fade.Utility > Best.Utility && PreferFade(Straight,Fade))
             Best = Fade;
     }

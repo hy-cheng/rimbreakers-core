@@ -1,6 +1,6 @@
 #include "TrioPlay.h"
 #include "FinishRead.h"
-#include "HeightGroups.h"
+#include "RimProtection.h"
 #include <algorithm>
 #include "AIScreens.h"
 #include "DriveRead.h"
@@ -91,7 +91,6 @@ void FTrioMotionRequests::Update(const FMatch &M)
                 PublishMotion(S, M, I, S.Cue);
                 continue;
             }
-            const auto Route = M.A[I].Route;
             PublishMotion(S, M, I, Motion.RequestRoute(I));
         }
 }
@@ -193,12 +192,18 @@ static bool PaintRotation(FMatch& G,FMatch& M,FTrioCall& Call,FInteriorTrade& Tr
         return !G.HumanControlled(I) && Q.Free() && !Q.Sealed && !Q.Stun && !Q.Broken &&
             !Q.LaidOutByScreen() && !Q.Bowl.StumbleSpan && !Q.Landing;
     };
+    // A team without a designated anchor can still use its best rim
+    // defender. Keep quicker perimeter players on their closeouts.
+    float Protection=0;
+    for (int D:M.Opponents(H))
+        if (Available(D) && InKey(M,M.A[D].P))
+            Protection=FMath::Max(Protection,RimProtection::Protection(M,D));
     double Best=UE_BIG_NUMBER;
     for (int D:M.Opponents(H))
     {
         const auto& Kit=M.Data[D];
         if (!Available(D) || !InKey(M,M.A[D].P) ||
-            !(InteriorRole(Kit) || CourtHeight::Large(Kit.CourtInches()))) continue;
+            (!InteriorRole(Kit) && RimProtection::Protection(M,D)<Protection)) continue;
         const double Cost=Gap(M.A[D].P,Hoop)+.5*Gap(M.A[D].P,Ball)-(D==Previous ? .8 : 0.);
         if (Cost<Best) { Best=Cost; Call.PaintGuard=D; }
     }
@@ -299,9 +304,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
         G.Audit.Help.Vacated<0 && G.Audit.Help.Pending<0 && G.Trap.Handler<0;
     // A screen or a help rotation can earn a real mismatch. Don't
     // repair it while the offense is still using the advantage.
-    const bool MatchSize=!M.Basics && !Pickup && !Call.Retreating &&
-        M.Live>=Call.CoverUntil && M.Live>=Call.CommitUntil &&
-        G.Audit.Help.Vacated<0 && G.Trap.Handler<0;
+    const bool MatchSize=!M.Basics && Settled && !Pickup && M.Live>=Call.CoverUntil;
     const bool CanCall=Settled && M.Live-Call.InteriorAt>=1.2f;
     bool Interior[3]{};
     float Cost[3][3]{};
@@ -314,21 +317,22 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
         {
             const int J = Off[O];
             const auto &A = M.Data[J];
-            const bool Pair=MatchSize && CourtHeight::Large(Q.CourtInches()) &&
-                CourtHeight::Large(A.CourtInches());
             if (Pickup)
             {
                 Cost[D][O] = Gap(M.A[I].P, M.A[J].P);
                 continue;
             }
-            const float Mismatch = FMath::Max(0, A.ArcShot() >= B.ShooterRange ? A.Handle - Q.Steal : A.Power - Q.Power);
             const V2 At = M.A[J].P;
+            const int Skill = A.ArcShot() >= B.ShooterRange ? A.Handle - Q.Steal : A.Power - Q.Power;
+            const int Pace = Settled && Gap(At,Hoop)>B.HelpOutM ? A.Pace-Q.Pace : 0;
+            const float Mismatch = FMath::Max3(0,Skill,Pace);
             const auto Defense=Q.Style.Defense;
             const float SwitchCost=Defense==FHeroStyle::Switch ? .38f : Defense==FHeroStyle::Drop ? 1.6f : 1.f;
             const float Fit=J==M.Owner && Defense==FHeroStyle::Press ? -.44f :
                 Defense==FHeroStyle::Deny && A.ArcShot()>=B.ShooterRange ? -.32f :
                 Defense==FHeroStyle::Drop && A.Power>=75 ? -.42f : 0.f;
-            Cost[D][O] = Fit - (Pair ? B.MatchWeightS : 0.f) + ETA(M, I, At + (Hoop - At).GetClampedToMaxSize(B.CushionM)) +
+            const float Pair=MatchSize ? RimProtection::InteriorMatch(A,Q) : 0.f;
+            Cost[D][O] = Fit - B.MatchWeightS*Pair + ETA(M, I, At + (Hoop - At).GetClampedToMaxSize(B.CushionM)) +
                 B.MatchWeightS * Mismatch / M.T.Decision.RatingScale +
                 (G.A[I].Mark == J ? 0.f : M.T.Decision.SwitchGain*SwitchCost);
             // Preserve a good interior matchup against marginal perimeter
@@ -342,7 +346,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
                 Cost[D][O]-=.30f;
         }
     }
-    // Enumerate two or six assignments in stable slot order. A human
+    // Enumerate the six assignments in stable slot order. A human
     // stays on the nearest opponent and the remaining marks stay reciprocal.
     const int Handler = M.Phase == EPlay::Pass && M.IsPlayer(M.PassReceiver) ? M.PassReceiver : M.Owner;
     // Hand over a contained dribbler only when the replacement has arrived.
@@ -359,7 +363,7 @@ void AssignMarks(FMatch &G, FMatch &M, bool Pickup, const FTrioCall &Call, FInte
         {
             if (Off[Order[Call.Stopper - Def[0]]] != Handler) continue;
             // Leave the low-priority mark to the rim protector.
-            if (Def.Num() > 2 && Off[Order[Call.Protector - Def[0]]] == Call.Shooter) continue;
+            if (Off[Order[Call.Protector - Def[0]]] == Call.Shooter) continue;
         }
         else if (HumanMark >= 0 && Off[Order[M.Selected - Def[0]]] != HumanMark)
             continue;
@@ -510,18 +514,24 @@ bool ReadRetreat(const FMatch &G, const FMatch &M, FTrioCall &Call)
     {
         const V2 Cover=Range<=M.DunkLimits.RimAttackM ? Rim-In*M.T.Defense.HelpDepthM : Nail(M);
         Call.Protector = FirstTo(Cover,-1);
-        // On a make, prefer size only within one read of the fastest
-        // return. Do not wait for a trailing big to cover a live break.
-        if (G.MadePossession && Call.Protector>=0 &&
-            !CourtHeight::Large(M.Data[Call.Protector].CourtInches()))
+        // After a make, prefer the best rim coverage within one read of
+        // the fastest arrival. Never delay a live break for a trailing big.
+        if (G.MadePossession && Call.Protector>=0)
         {
-            float Latest=ETA(M,Call.Protector,Cover)+M.T.Decision.MinHoldS;
+            float Arrival=ETA(M,Call.Protector,Cover)+M.A[Call.Protector].Landing;
+            const float Latest=Arrival+M.T.Decision.MinHoldS;
+            float Best=RimProtection::Protection(M,Call.Protector);
             for (int J:Def)
-                if (Available(J) && !M.A[J].Down && !M.A[J].Stun && !M.A[J].Broken &&
-                    CourtHeight::Large(M.Data[J].CourtInches()))
+                if (Available(J) && !M.A[J].Down && !M.A[J].Stun && !M.A[J].Broken)
                 {
-                    const float Arrival=ETA(M,J,Cover)+M.A[J].Landing;
-                    if (Arrival<=Latest) { Call.Protector=J; Latest=Arrival; }
+                    const float Score=RimProtection::Protection(M,J);
+                    const float Time=ETA(M,J,Cover)+M.A[J].Landing;
+                    if (Time<=Latest && (Score>Best || (Score==Best && Time<Arrival)))
+                    {
+                        Call.Protector=J;
+                        Best=Score;
+                        Arrival=Time;
+                    }
                 }
         }
         Call.Stopper = -1;
@@ -795,10 +805,10 @@ void PlanTeam(FMatch &G, FMatch &M)
             // Leave a comparable finisher free to cut when a specialist can screen.
             return D.Finish + D.Power - D.Range - D.Handle + (D.Ratings().ScreenSpecialist() ? 32 : 0);
         };
-        if (Pair.Num() > 1 && (Inside(Pair[1]) > Inside(Pair[0]) || M.A[Pair[0]].Down))
+        if (Inside(Pair[1]) > Inside(Pair[0]) || M.A[Pair[0]].Down)
             Pair.Swap(0, 1);
         Call.Roller = Pair[0];
-        Call.Wing = Pair.Num() > 1 ? Pair[1] : INDEX_NONE;
+        Call.Wing = Pair[1];
         if (PreferNearPick(G, M, Call.Roller, Call.Wing))
             Swap(Call.Roller, Call.Wing);
         Call.Side = H.P.Y > 0 ? -1 : 1;
@@ -912,12 +922,6 @@ void PlanTeam(FMatch &G, FMatch &M)
     // the next cost comparison immediately undo the defender's commitment.
     if (Screen && G.A[Call.Cutter].Mark!=M.A[Call.Cutter].Mark)
         Call.CommitUntil=M.Live+.60f;
-    // Keep existing Scout counters and motion consumers on the same decision.
-    const auto &Read = M.Audit.Help;
-    Call.Helper = Read.Vacated >= 0 ? Read.Helper : -1;
-    Call.Switched = Read.Switched;
-    if (Call.Helper >= 0 && Read.Until != Previous.Until)
-        ++Call.Rotations;
     M.Audit.Trio = Call;
     for (int I : M.Players())
         G.A[I].Mark = M.A[I].Mark;

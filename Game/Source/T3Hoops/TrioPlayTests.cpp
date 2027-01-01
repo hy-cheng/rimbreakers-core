@@ -225,9 +225,9 @@ bool FTrioCoverageTest::RunTest(const FString &)
     PlanTeam(M, V);
     V.Live += .35f;
     PlanTeam(M, V);
-    const auto &Call = V.Audit.Trio;
+    const auto &Help = V.Audit.Help;
     TestTrue(TEXT("One helper inherits the ball after a lost hip"),
-             Call.Helper >= 0 && Call.Rotations == 1 && V.A[5].Mark == Call.Helper);
+             Help.HelpedDrive && Help.Vacated >= 0 && Help.Helper >= 0 && V.A[5].Mark == Help.Helper);
     for (int I : V.TeamPlayers(0))
         TestTrue(TEXT("No abandoned shooter"), V.A[V.A[I].Mark].Mark == I);
     V.Clock = 1;

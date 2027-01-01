@@ -41,7 +41,9 @@ if(BUILD_SIMULATION)
     target_link_libraries(core_match PRIVATE match_engine)
     if(BUILD_TESTING)
         add_executable(gameplay_tests tests/gameplay.cpp tests/plugins.cpp tests/seat_gear.cpp "${loader}")
-        target_sources(gameplay_tests PRIVATE tests/ground3.cpp)
+        target_sources(gameplay_tests PRIVATE tests/ground3.cpp tests/turbo_effort.cpp)
+        add_test(NAME match.turbo_effort COMMAND gameplay_tests Core.Turbo.Effort Core.Turbo.Commitment Core.Turbo.Threats Core.Turbo.Gather
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
         target_sources(gameplay_tests PRIVATE tests/spin_pickup.cpp tests/palm13.cpp)
         add_test(NAME match.palm13 COMMAND gameplay_tests Core.SpinPickup.Presentation
             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
@@ -58,8 +60,8 @@ if(BUILD_SIMULATION)
         target_sources(gameplay_tests PRIVATE tests/split_support.cpp)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
-        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure AIHelpDefense AIHandle AIScreens AIUltimateSpot
-                               SetPlay HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
+        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure SigMoves GuardCushion AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
+                               DribbleRead SetPlay InboundRoles LatePress AILateClock HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
         target_include_directories(gameplay_tests PRIVATE tests)
@@ -71,18 +73,20 @@ if(BUILD_SIMULATION)
         endif()
         target_link_libraries(gameplay_tests PRIVATE match_engine)
         add_test(NAME match.gameplay COMMAND gameplay_tests
-            Core.BetweenRetreat Core.StrokeContinuity Core.SplitLoss Core.SplitLossLive Core.SplitLossBoundaries Core.SplitOpenFloor Core.StepRecovery Core.RetreatLimits Core.RetreatAlignment
+            T3.Rules.FrameModsHandle Core.BetweenRetreat Core.StrokeContinuity Core.SplitLoss Core.SplitLossLive Core.SplitLossBoundaries Core.SplitOpenFloor Core.StepRecovery Core.RetreatLimits Core.RetreatAlignment
             Core.ScoreMovePair Core.ScoreMoveGuards Core.RunningHook Core.HookCarry Core.ScoreInterruptions Core.BlockMomentum
             Core.OneLegRelease Core.FadePickup Core.FadeInputs Core.FadeReach Core.OrdinaryPlant Core.FadeRhythm Core.FadeLateContest Core.OneLegInterrupt Core.ScoreRecovery Core.EuroCarry Core.EuroBlock Core.SpinLanding Core.ScoringRecovery Core.ScoringRebound Core.UserPutback
-            Core.PostClock Core.PostDeadlineContest
+            Core.ReachByInch Core.InKeyProtection Core.PostSize Core.PostClock Core.PostDeadlineContest
             Core.CrossShot Core.Downcourt Core.SharedGameplay Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
             Core.Plugins.Activation Core.Plugins.ManualDefense Core.Plugins.Equip Core.Plugins.ShotSetup Core.Plugins.SeatGear T3.Policy.Three.UltimateSpot
-            T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
+            T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch T3.Trio.PassPressure.Transfer
+            T3.Rules.StickDribble T3.Rules.CrossoverClock
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline
             T3.Trio.Integration.Regulation T3.Trio.Integration.ReleaseAndSuddenDeath
             T3.Trio.Integration.ScoreAndRestart T3.Trio.Integration.InboundRead T3.Trio.Integration.SwitchStealPass
             T3.Trio.Integration.IronAndRecovery T3.Trio.Integration.BlockTipAndCounter
             T3.Trio.Integration.ContactKeepsPossession T3.Defense.BowlThrough
+            T3.Defense.StationaryCushion T3.Defense.DropCoverage
             T3.Policy.Help.Possessions T3.Policy.Help.VisibleRun
             T3.Policy.Help.RotateAndRelease T3.Policy.Help.StayHome T3.Policy.Help.KickRecovery
             T3.Policy.Help.SharedCoverage T3.Policy.Help.BlindAndCalled T3.Policy.Help.ApproachingPick
@@ -90,13 +94,19 @@ if(BUILD_SIMULATION)
             T3.Policy.Screens.SwingAfterEscape T3.Policy.Screens.PassWindow
             T3.Policy.Screens.HumanCall T3.Policy.Screens.ContactExits
             T3.Policy.Screens.PressureAndCall T3.Policy.Screens.NearHipOnCatch
+            T3.Policy.Handle.SpotChoice T3.Policy.Handle.PostEntry
             T3.Policy.Handle.PostSequence T3.Policy.Handle.PostCommitment T3.Policy.Handle.PostHelp
+            T3.Policy.Handle.AcceptedDribble T3.Trio.Inbound.OutletChoice T3.Policy.Three.ShotPlans
+            T3.Trio.Inbound.BoundaryRoles T3.Policy.LateClock.Branches T3.Policy.LateClock.HornRelease
+            T3.Policy.LateClock.Backcourt T3.Policy.LateClock.Pressed T3.Policy.LateClock.FullCourtPress
             T3.Policy.Three.EarlyEntry T3.Policy.Three.SetPassing T3.Policy.Three.QuickSets
             T3.Policy.Three.OpenBackcut T3.Policy.Three.BackcutDelivery
             T3.Rules.HeavyLegs T3.Rules.HeavyLegsPoster
             T3.Rules.RimAttack.AIBreakaway T3.Rules.RimAttack.DunkPreference
+            T3.Rules.RimAttack.OpenDunkReach T3.Policy.Three.OpenPaintStep
             T3.Rules.ShotOpenness T3.Rules.ShoulderContest T3.Rules.RimAttack.GatherContact T3.Policy.Three.ClockFade
-            T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead
+            T3.Policy.Advantage.ShoulderRun T3.Policy.Advantage.SecondRead T3.Policy.Advantage.DriveReset
+            T3.Policy.Advantage.KickRollback T3.Policy.TripleThreat.Exit T3.Policy.TripleThreat.HelpKick
             T3.Policy.Transition.Diagonal T3.Policy.Transition.OutletLane
             T3.Policy.Transition.ShowForRecovery T3.Policy.Three.Initiator
             T3.Policy.Transition.InitiatorOutlet T3.Policy.Transition.BringUp

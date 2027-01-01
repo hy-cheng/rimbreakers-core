@@ -99,22 +99,28 @@ bool FTrioShoulderTest::RunTest(const FString &)
         PlanTeam(M, M);
         M.Live += .35f;
         PlanTeam(M, M);
-        const int Helper = M.Audit.Trio.Helper;
-        if (!TestTrue(TEXT("Lost hip draws a helper"), M.IsPlayer(Helper))) return false;
+        const auto First = M.Audit.Help;
+        const int Helper = First.Helper;
+        if (!TestTrue(TEXT("Lost hip draws a helper"),
+                      M.IsPlayer(Helper) && First.Vacated >= 0 && M.A[H].Mark == Helper)) return false;
         Guard(M, FPlanRead(M, Helper), 1 / M.T.Decision.Hz);
         const auto &Plan = M.Plans[Helper];
         TestTrue(TEXT("Helper contests from a shoulder instead of planting on the drive line"),
                  Plan.Palm && LineGap(Plan.Target, M.A[H].P, Hoop) >= M.T.Gap);
         M.Live += M.T.Defense.HelpCooldownS + 1 / M.T.Decision.Hz;
         PlanTeam(M, M);
-        TestEqual(TEXT("A stalled drive cannot keep swapping helpers"), M.Audit.Trio.Rotations, 1);
+        const auto &Stalled = M.Audit.Help;
+        TestTrue(TEXT("Returning to the point defender does not call for a second rotation"),
+                 M.A[H].Mark == First.Point && Stalled.HelpedDrive && Stalled.Helper < 0 && Stalled.Pending < 0);
         M.A[H].P = Hoop - Axis * 8.;
         PlanTeam(M, M);
         M.A[H].P = Hoop - Axis * 3.;
         PlanTeam(M, M);
         M.Live += .35f;
         PlanTeam(M, M);
-        TestEqual(TEXT("A new drive can draw a fresh helper"), M.Audit.Trio.Rotations, 2);
+        const auto &Next = M.Audit.Help;
+        TestTrue(TEXT("A new drive can draw a fresh helper"),
+                 Next.Vacated >= 0 && Next.Until > First.Until && M.A[H].Mark == Next.Helper);
     }
     return true;
 }
@@ -334,7 +340,6 @@ CORE_TEST(FTrioFinalTest, "T3.Policy.Three.FinalStride")
 bool FTrioFinalTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    constexpr int Size = 3;
         for (int Side : {0, 1})
         {
             FMatch M;

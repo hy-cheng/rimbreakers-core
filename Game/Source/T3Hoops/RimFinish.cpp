@@ -116,7 +116,7 @@ HoopsAI::FGatherStride HoopsAI::GatherStride(const FMatch& M,int I,const FHooper
         Entry=FMath::Max(0.,P.RunIn|P.Lean);
         if (LeadEnd>0)
             Entry=M.HumanControlled(I) || M.Basics ? P.LeadM/LeadEnd :
-                HoopsAI::PushSpeed(M,I,Entry,M.Speed(I,P.LeadTurbo),LeadEnd,P.LeadTurbo);
+                M.PushSpeed(I,Entry,M.Speed(I,P.LeadTurbo),LeadEnd,P.LeadTurbo);
     }
     const double Excess=Entry*(Ground+Flight)-P.TravelM;
     double Window=0, Brake=0;
@@ -241,7 +241,7 @@ void FMatch::AdvanceLay(int I,bool Release,float Dt)
         P.LayButton=P.LayElapsed;
     }
     if (P.LeadTurbo && BeforeS<LeadEnd && !P.Hot)
-        Spend(I,FMath::Min(Dt,LeadEnd-BeforeS)*T.SprintCost);
+        Spend(I,float(HoopsAI::ApproachCost(*this,I,BeforeS,FMath::Min(Dt,LeadEnd-BeforeS))));
     const V2 Before=P.P;
     float Remaining=Dt;
     if (Handoff)

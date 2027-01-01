@@ -682,9 +682,8 @@ CORE_TEST(FLateClockBackcourtTest, "T3.Policy.LateClock.Backcourt")
 bool FLateClockBackcourtTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
-    // Relay: the logged state leaves the deep relay as the only way to a legal
-    // look (Shipping 119), so the trip must complete an early forward pass
-    // and keep advancing after the catch.
+    // Shipping 119 has a catchable target but the defender denies the next drive.
+    // Back that defender off in a paired control to open the forward relay.
     struct FCase { int Seed; int Need; float Time; double Catch; FName Home[3], Away[3]; int Inbound, Receiver, Third; bool Relay; };
     // Time left at the inbounder's first touch, the receiver's catch depth and
     // the logged roles within the attacking (away) trio.
@@ -697,7 +696,9 @@ bool FLateClockBackcourtTest::RunTest(const FString &)
          {"val_kovacs", "freya_lindqvist", "soraia_vance"}, 0, 2, 1, false}};
     for (const auto &C : Cases)
     for (int Side : {1, 0})
+    for (bool OpenRelay : {false, true})
     {
+        if (OpenRelay && !C.Relay) continue;
         const bool Actual = Side == 1;
         FName Lineup[6];
         for (int K = 0; K < 3; ++K)
@@ -717,7 +718,7 @@ bool FLateClockBackcourtTest::RunTest(const FString &)
         Spots[C.Receiver] = Radial(Rim, In, Across, C.Catch, -2.5);
         Spots[C.Third] = Radial(Rim, In, Across, 7., 4.);
         Cushion[C.Inbound] = 3.;
-        Cushion[C.Receiver] = 2.5;
+        Cushion[C.Receiver] = OpenRelay ? 4. : 2.5;
         Cushion[C.Third] = 1.5;
         for (int K = 0; K < 3; ++K)
         {
@@ -730,6 +731,12 @@ bool FLateClockBackcourtTest::RunTest(const FString &)
         Clocks(M, C.Time, M.T.Possession, Side, C.Need);
         const int Guards[3] = {D, D + 1, D + 2};
         Stage(M, H + C.Inbound, Guards, Side);
+        if (C.Relay)
+        {
+            const auto Feed = FPlanRead(M, M.Owner).DeliveryTo(H + C.Receiver);
+            TestTrue(TEXT("Both passes are catchable and clear"), Feed.LiveLane && Feed.ExchangeLane && !Feed.Read.Risk);
+            TestEqual(TEXT("Only the extra cushion leaves room to advance"), Feed.Value >= 0, OpenRelay);
+        }
         const FLateOutcome Out = Play(M, Side, C.Time + .5f);
         UE_LOG(LogTemp, Display, TEXT("LATECLOCK backcourt %s seed=%d side=%d need=%d time=%.3f frames=%d ticks=%d steered=%d bestLook=%.3f first=%.3f closest=%.3f@%.3f engage=%.3f@%.3f releaseRange=%.3f elapsed=%.3f shots=%d passes=%d ultimates=%d low=%d late=%d hopeless=%d released=%d turnover=%d refused=%d endPhase=%d endTeam=%d"),
                Actual ? TEXT("actual") : TEXT("mirror"), C.Seed, Side, C.Need, C.Time, Out.Frames, Out.ClockTicks, Out.Steered, Out.BestLook, Out.FirstRange, Out.ClosestRange, Out.ClosestAt, Out.EngageRange, Out.EngageAt, Out.ReleaseRange,
@@ -746,7 +753,7 @@ bool FLateClockBackcourtTest::RunTest(const FString &)
         UE_LOG(LogTemp, Display, TEXT("LATECLOCK backcourtLooks %s seed=%d side=%d windows=%d missed=%d fleeting=%d at=[%s] relayAt=%.3f from=%.3f catch=%.3f after=%.3f"),
                Actual ? TEXT("actual") : TEXT("mirror"), C.Seed, Side, Out.LookWindows, Out.MissedLooks, Out.FleetingLooks, *Out.Missed,
                Out.RelayAt, Out.RelayFrom, Out.RelayCatch, Out.AfterCatch);
-        const FString Tag = FString::Printf(TEXT("%s seed %d side %d need %d"), Actual ? TEXT("actual") : TEXT("mirror"),
+        const FString Tag = FString::Printf(TEXT("%s seed %d side %d need %d"), OpenRelay ? TEXT("open relay") : Actual ? TEXT("actual") : TEXT("mirror"),
                                             C.Seed, Side, C.Need);
         TestTrue(*(Tag + TEXT(": the fixture advances the live clock")), Out.ClockTicks > 0 && Out.Elapsed > 0);
         TestTrue(*(Tag + TEXT(": the handler read steers the current trip")), Out.Steered > 0);
@@ -757,11 +764,17 @@ bool FLateClockBackcourtTest::RunTest(const FString &)
         TestEqual(*(Tag + TEXT(": no reachable legal look is bypassed")), Out.MissedLooks, 0);
         // Early: thrown in the first half of the trip's clock. Progress: the
         // side gets at least 2 m nearer the rim after the catch.
-        if (C.Relay)
+        if (OpenRelay)
         {
             TestTrue(*(Tag + TEXT(": an early completed forward pass")), Out.RelayAt >= 0 && Out.RelayAt <= C.Time * .5f);
             TestTrue(*(Tag + TEXT(": continued progress after the catch")),
                      Out.RelayCatch >= 0 && Out.AfterCatch >= 0 && Out.AfterCatch <= Out.RelayCatch - 2.f);
+        }
+        else if (C.Relay)
+        {
+            TestEqual(*(Tag + TEXT(": do not pass into a dead end")), Out.Passes, 0);
+            TestTrue(*(Tag + TEXT(": carry into range and release before the horn")),
+                     !Out.Turnover && Out.Released && Out.ReleaseRange > 0 && Out.ReleaseRange <= M.T.Shot.OrdinaryThreeMaxM);
         }
         if (!Out.Turnover)
         {

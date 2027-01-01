@@ -186,8 +186,12 @@ void FMatch::AssistLockdown(int D,FCommands& C,bool HumanInput)
     auto& G=P.GuardState;
     const auto& R=DefenseRules;
     G.Assisting=false;
-    if (Phase!=EPlay::Carry || TeamOf(D)==Team) G.SealLeft=G.SwingLeft=0;
-    if (Phase!=EPlay::Carry || TeamOf(D)==Team) { G.RunTarget=-1; return; }
+    if (Phase!=EPlay::Carry || TeamOf(D)==Team)
+    {
+        G.SealLeft=G.SwingLeft=0;
+        G.RunTarget=-1;
+        return;
+    }
     const auto& H=A[Owner];
     const bool Escape=H.GuardState.Burst && (H.CrossAge || H.Extra) &&
         H.TargetMark==D && Data[Owner].Handle>Data[D].Steal && !H.Read.Resolved;
@@ -242,7 +246,12 @@ void FMatch::AssistLockdown(int D,FCommands& C,bool HumanInput)
     }
     if (!DefenseRules.TurboLockdown && C.Stance) C.Turbo=false;
     const bool Wants=DefenseRules.TurboLockdown && C.Turbo && (HumanInput || C.Stance) && !Away && Gap<=R.EngageM;
-    const bool Manual=C.Stance && !C.Turbo && P.Mark==Owner && !Away && Gap<=R.EngageM;
+    // Ordinary CPU closeouts already brake at their chosen matchup depth.
+    // Only chase the default pressure spot after the driver wins the hip.
+    const auto& Plan=Plans[D];
+    const bool Spacing=!HumanInput && !Passed && !C.Palm && !C.Reach && !C.Jump &&
+        Plan.Id==Id && Plan.Phase==Phase && Plan.Owner==Owner && Plan.GuardDepthM>T.Defense.CushionM;
+    const bool Manual=C.Stance && !C.Turbo && P.Mark==Owner && !Away && Gap<=R.EngageM && !Spacing;
     const V2 Spot=LockdownSpot(D);
     const double Lag=FMath::Abs((Spot-P.P)^In);
     const bool Set=!Passed && Gap<=R.EnterM && Lag<=R.ResetLagM &&

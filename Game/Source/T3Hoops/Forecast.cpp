@@ -27,23 +27,22 @@ namespace
             const double Build=P.ForwardRig ? -.045 : .015;
             const double Load=FMath::Clamp(1.+Build+.044*Pace+.10*(Burst-1.),.88,1.10);
             const double Effort=P.TurboExhausted() ? .63 : Turbo && P.CanSprint() ? 1. : .84;
-            Drive=M.T.SharedReference.MovementAccelMps2*M.RunScale(I)*Load*Effort;
+            Drive=M.T.SharedReference.MovementAccelMps2*M.RunScale(I)*Load*Effort*M.SeatRules[I].AccelScale;
             // Quicker pickups without raising the speed cap. Reserve the
             // strongest push for the paid launch below.
             Drive*=Turbo ? 1.66 : 1.80;
             FreeSpeed=11.5*M.RunScale(I);
             if (M.FirstStepEnabled && Turbo && P.CanSprint() && !P.TurboExhausted())
             {
-                Age=M.Live-P.LaunchAt;
-                if (Forecast && M.FirstStepReady(I,P.Velocity.SizeSquared(),P.Sprinting)) Age=0;
+                Age=Forecast ? M.ForecastLaunchAge(I) : M.Live-P.LaunchAt;
                 if (Age>=0 && Age<FirstStep::End)
                     Bonus=FMath::Clamp(.83+.35*(Burst-1.)+.05*Pace-(P.ForwardRig?.05:0.),.60,1.05);
             }
         }
 
-        double Force(double V) const
+        double Force(double V,double Elapsed=0) const
         {
-            return Drive*FMath::Max(Tail,1.-FMath::Max(0.,V)/FreeSpeed)*(1.+Bonus*FirstStep::Shape(Age));
+            return Drive*FMath::Max(Tail,1.-FMath::Max(0.,V)/FreeSpeed)*(1.+Bonus*FirstStep::Shape(Age+Elapsed));
         }
 
         // Exact velocity increment for this part of the step. Beyond the
@@ -141,6 +140,17 @@ bool FMatch::FirstStepReady(int I,double SpeedSquared,bool WasRunning) const
         HoopsAI::RecentCrossExit(*this,I,PushWindow+(P.Read.Won ? T.BonusStepS : 0.f));
 }
 
+float FMatch::ForecastLaunchAge(int I) const
+{
+    if (!FirstStepEnabled) return -1;
+    const auto& P=A[I];
+    // A gather integrates the same run from pickup to each sample. Advancing
+    // the launch age again (or re-checking eligibility at the new speed)
+    // leaves unpaid distance for the final, sometimes fractional, step.
+    if (P.Lay && P.LeadTurbo) return P.LeadLaunchAge;
+    return FirstStepReady(I,P.Velocity.SizeSquared(),P.Sprinting) ? 0.f : Live-P.LaunchAt;
+}
+
 double FMatch::Acceleration(int I,bool Turbo,double SpeedMps) const
 {
     return FGroundPush(*this,I,Turbo).Force(SpeedMps);
@@ -156,16 +166,49 @@ double FMatch::PushDistance(int I,double From,double To,bool Turbo) const
     return FGroundPush(*this,I,Turbo).Distance(FMath::Max(0.,From),To);
 }
 
+double FMatch::PushSpeed(int I,double Entry,double Cap,double Seconds,bool Turbo) const
+{
+    const FGroundPush Push(*this,I,Turbo);
+    // Keep the ordinary lane estimate for tactical reads. During a paid
+    // gather we need the physical distance at every tick, including the
+    // launch taper and the split step just before takeoff.
+    if (Turbo && A[I].Lay && A[I].LeadTurbo)
+        return FMath::Min(Cap,Entry+Push.Gain(Entry,Seconds));
+    if (Seconds>=Push.Time(Entry,Cap)) return Cap;
+    double V=FMath::Min(Cap,Entry+Push.Force(Entry)*Seconds);
+    for (int K=0;K<3;++K)
+        V=FMath::Clamp(V+(Seconds-Push.Time(Entry,V))*Push.Force(V),Entry,Cap);
+    return V;
+}
+
+double FMatch::PushTravelTime(int I,double Entry,double Cap,double Distance,bool Turbo,bool Gather) const
+{
+    const FGroundPush Push(*this,I,Turbo);
+    const double ToCap=Push.Distance(Entry,Cap);
+    if (Distance>=ToCap) return Push.Time(Entry,Cap)+(Distance-ToCap)/Cap;
+    double V=FMath::Min(Cap,FMath::Sqrt(Entry*Entry+2.*Push.Force(Entry)*Distance));
+    // Solve with the acceleration at the speed in question. A driver
+    // arriving after First Step has decayed no longer has launch force.
+    for (int K=0;K<3;++K)
+    {
+        const double At=Gather && Push.Bonus ? Push.Time(Entry,V) : 0.;
+        V=FMath::Clamp(V+(Distance-Push.Distance(Entry,V))*Push.Force(V,At)/FMath::Max(.001,V),Entry,Cap);
+    }
+    return Push.Time(Entry,V);
+}
+
 double FMatch::Braking(int I) const
 {
+    // Keep the calibrated change in load per inch, including at both
+    // ends of the roster. Limit the resulting motor, never the height.
     const int Inches=Data[I].CourtInches();
-    const double Size=Inches>0 ? FMath::Clamp((Inches-69.)/15.,0.,1.) : .45;
+    const double Size=Inches>0 ? (Inches-69.)/15. : .45;
     const double Stop=Data[I].Style.Stop;
     const double Pace=FMath::Clamp((Data[I].Pace-80.)/25.,-1.,1.);
     const double Load=.185*Size+(A[I].ForwardRig ? .04 : 0.);
     // Aim for a half-second stop from a full sprint on the 3v3 court.
     const double Brake=BrakeMps2*RunScale(I)*2.8;
-    return Brake*(1.045-Load+.025*Pace+.065*(Stop-1.));
+    return Brake*FMath::Max(.5,1.045-Load+.025*Pace+.065*(Stop-1.));
 }
 
 static double DirectionChangeLimit(const FMatch& M,int I)
@@ -387,6 +430,13 @@ FShotGrade FMatch::Grade(int I, V2 From, EFinish Finish, float Hold, float Press
     if (Lay)
         Penalty*=FMath::Clamp(S.ShotLayContestMax-S.ShotLayContestSlope*(ZoneRating(I,Range,From.Y,Lay)-S.ShotLayContestPivot),
             S.ShotLayContestMin,S.ShotLayContestMax);
+    // A strong contest at the rim should separate finishers even after timing.
+    if (Lay && !Ultimate && Read.Team>.5f)
+    {
+        const float Strength=FMath::Clamp((Read.Team-.5f)*2.f,0.f,1.f);
+        const float Skill=FMath::Clamp((ZoneRating(I,Range,From.Y,Lay)-50.f)/40.f,0.f,1.f);
+        Penalty+=Strength*(15.f-9.f*Skill);
+    }
     if (Penalty > 0 && ShotOpenness::Assist(*this,I)==ShotOpenness::EAssist::Human) Penalty*=.75f;
     if (Lay && !Ultimate)
     {

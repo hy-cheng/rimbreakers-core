@@ -5,6 +5,7 @@
 
 #include "recast.h"
 #include "fixture.h"
+#include "perceived_bot.h"
 
 namespace
 {
@@ -253,7 +254,7 @@ bool FInitiatorOutletTest::RunTest(const FString &)
         UpdateSet(M,M);
         TestTrue(TEXT("Fast break has a mandatory hit-ahead and open point guard"),
             R.DeliveryTo(Wing).Mandatory && R.DeliveryTo(Guard).Open);
-        const auto Hit=M.Bot(Big,1.f/60);
+        const auto Hit=PerceivedBot(M, Big,1.f/60);
         TestTrue(TEXT("Throw to the streaking wing first"),Hit.Pass && Hit.PassTarget==Wing);
         Place(Wing,-In*5.-AcrossCourt*4.);
         M.Plans[Big]={};
@@ -261,7 +262,7 @@ bool FInitiatorOutletTest::RunTest(const FString &)
         {
             M.Transition=LiveBreak ? M.Live : -1;
             UpdateSet(M,M);
-            const auto Push=M.Bot(Big,1.f/60);
+            const auto Push=PerceivedBot(M, Big,1.f/60);
             TestTrue(TEXT("A fast carrier attacks the open lane even after the transition timer"),
                 M.Breakaway(Big) && !Push.Pass && !Push.Shoot && (Push.Move|In)>.5);
         }

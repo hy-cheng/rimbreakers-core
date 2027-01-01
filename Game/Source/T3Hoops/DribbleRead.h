@@ -91,11 +91,11 @@ float ReadTrueChance(const FMatch& M,int H,int D);
 FAnchor Tendency(float Gap);
 // AI defenders: replace the command for this tick while the handler's move is live.
 void Guard(FMatch& M,int I,FCommands& C,float Dt);
-// Forwards only: the lockdown defender engaged within PlainEngageM and facing, or -1.
+// Nearest defender in position to time a reach, or -1.
 int PlainGuard(const FMatch& M,int H);
 // Live time of the current plain-dribble floor contact.
 float BounceAt(const FMatch& M,int H);
-// A forward's locked-down plain dribble is exposed PlainWindowS after each bounce.
+// Handle determines how quickly an ordinary bounce is secured.
 bool PlainOpen(const FMatch& M,int H,float Ahead);
 // The plain-dribble strip chance, 0-1.
 float PlainStripChance(const FMatch& M,int H,int D);

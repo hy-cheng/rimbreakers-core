@@ -58,6 +58,43 @@ bool FHandleSpotChoiceTest::RunTest(const FString &)
     for (int Side : {0,1})
     {
         FMatch Court;
+        HandleCourt(Court, Side, 6.f);
+        const int H=Court.Owner, Out=H+2;
+        Court.Data[H].Handle=35;
+        Court.Data[Out].Handle=90;
+        Court.Data[Court.A[H].Mark].Steal=80;
+        Court.A[H].Velocity=Unit(Court.Rim(Side))*2.;
+        Court.Dribbling=true;
+        Court.A[Out].Lock=0;
+        Court.A[Out].P=Court.A[H].P+V2(0,4.);
+        {
+            FMatch Help=Court;
+            Help.Decide(Out,Help,1.f/Help.T.Decision.Hz);
+            TestTrue(TEXT("Open guard shows for the moving handler"),Help.Plans[Out].Urgent &&
+                (Help.Plans[Out].FeedFacing|Unit(Help.A[H].P-Help.A[Out].P))>.9);
+        }
+        {
+            FMatch Open=Court;
+            const V2 In=Unit(Open.Rim(Side));
+            Open.A[Open.A[H].Mark].P=Open.A[H].P+V2(0,-1.15);
+            Open.A[Open.A[H].Mark].Face=V2(0,1.);
+            Open.Data[H].Finish=95;
+            Open.Data[H].Power=95;
+            Open.A[H].P+=In*1.9;
+            Open.A[Open.A[H].Mark].P+=In*1.9;
+            Open.A[Out].P+=In*1.9;
+            Open.Decide(H,Open,1.f/Open.T.Decision.Hz);
+            TestTrue(TEXT("Weak handle keeps the clear lane beside pressure"),
+                !Open.Plans[H].Edge.Pass && Open.Plans[H].Target==Open.Rim(Side));
+            Open.Decide(Out,Open,1.f/Open.T.Decision.Hz);
+            TestFalse(TEXT("Outlet does not cut across the open drive"),Open.Plans[Out].Urgent &&
+                (Open.Plans[Out].FeedFacing|Unit(Open.A[H].P-Open.A[Out].P))>.9);
+            for (int t=0;t<120 && Open.Phase==EPlay::Carry && !Open.A[H].Lay;++t) Open.Step(1.f/60,{});
+            TestTrue(TEXT("Drive reaches a finish with the passing option still available"),
+                Open.Owner==H && (Open.Phase==EPlay::Dunk || Open.A[H].Lay));
+        }
+        Court.Decide(H,Court,1.f/Court.T.Decision.Hz);
+        TestTrue(TEXT("Pressured weak handler finds open guard"),Court.Plans[H].Edge.Pass && Court.Plans[H].Edge.PassTarget==Out);
         HandleCourt(Court, Side, 4.1f);
         const int Big=Court.Owner;
         const V2 Toward=Unit(Court.Rim(Side));
@@ -147,6 +184,98 @@ bool FHandleSpotChoiceTest::RunTest(const FString &)
     return true;
 }
 
+CORE_TEST(FHandlePostEntryTest, "T3.Policy.Handle.PostEntry")
+bool FHandlePostEntryTest::RunTest(const FString &)
+{
+    using namespace HoopsAI;
+    for (int Side : {0,1})
+    {
+        FMatch M;
+        HandleCourt(M,Side,2.f);
+        const int I=M.Owner, J=M.A[I].Mark;
+        auto &P=M.A[I];
+        auto &A=M.Data[I], &D=M.Data[J];
+        const V2 In=Unit(M.Rim(Side));
+        P.Face=-In;
+        P.ForwardRig=true;
+        M.A[J].ForwardRig=false;
+        A.Power=D.Power=45;
+        A.HeightInches=81;
+        D.HeightInches=76;
+        A.Hidden.CourtInches=80;
+        D.Hidden.CourtInches=78;
+        TestFalse(TEXT("Neither a rig nor rounding creates a post mismatch"),SigMoves::ReadSpot(M,I).Mismatch);
+        D.Hidden.CourtInches=77;
+        TestTrue(TEXT("Three actual inches are visible to the move picker"),SigMoves::ReadSpot(M,I).Mismatch);
+        TestTrue(TEXT("The two views of the matchup agree"),A.InchesOver(D)==3 && D.InchesOver(A)==-3);
+        D.Hidden.CourtInches=D.HeightInches=0;
+        TestFalse(TEXT("An unknown defender height grants no mismatch"),SigMoves::ReadSpot(M,I).Mismatch);
+        TestTrue(TEXT("An absent measurement is neutral"),A.InchesOver(D)==0 && D.InchesOver(A)==0);
+        A.Hidden.CourtInches=79;
+        D.Hidden.CourtInches=78;
+        A.Power=88;
+        D.Power=65;
+        A.Hidden.Close=A.Hidden.BaseFinish=A.Finish=89;
+        TestTrue(TEXT("A scorer can call for position just below the old height boundary"),SeekPost(M,I,J));
+        A.Hidden.CourtInches=80;
+        A.Hidden.Close=A.Hidden.BaseFinish=A.Finish=48;
+        TestFalse(TEXT("Crossing a height boundary alone cannot justify leaving the wing"),SeekPost(M,I,J));
+        auto Starts=[&]()
+        {
+            // Try both the interior option pool and the full planner. A
+            // different roll on the next read cannot bypass eligibility.
+            int Count=0;
+            for (int Seed=1; Seed<=32; ++Seed)
+            {
+                M.Audit.Seed=Seed;
+                FIntent Plan{};
+                PlayInterior(FPlanRead(M,I),Plan);
+                if (Plan.HoldPost) ++Count;
+                M.Plans[I]={};
+                M.Decide(I,M,1.f/M.T.Decision.Hz);
+                if (M.Plans[I].HoldPost) ++Count;
+            }
+            return Count;
+        };
+        A.Hidden.CourtInches=70;
+        D.Hidden.CourtInches=80;
+        D.HeightInches=81;
+        A.Power=36;
+        D.Power=76;
+        A.Hidden.Close=A.Hidden.BaseFinish=A.Finish=81;
+        A.Hidden.Contact=55;
+        TestEqual(TEXT("Finish alone cannot start a no-gain post"),Starts(),0);
+        D.Hidden.CourtInches=70;
+        D.Power=38;
+        A.Hidden.Close=A.Hidden.BaseFinish=A.Finish=52;
+        TestEqual(TEXT("A guard facing away can pivot without backing down"),Starts(),0);
+        A.Power=49;
+        D.Power=29;
+        TestEqual(TEXT("Power relative to a weak mark is not a post skill"),Starts(),0);
+        A.Power=80;
+        D.Power=79;
+        TestTrue(TEXT("A powerful player can work an even matchup"),Starts()>0);
+        P.P=M.Ball=M.Rim(Side)-In*3.6;
+        M.A[J].P=P.P+In*1.1;
+        D.Power=48;
+        TestTrue(TEXT("A skilled short player can still post a weaker guard"),Starts()>0);
+        M.A[J].P=P.P-In*1.1;
+        TestEqual(TEXT("Do not back down a defender left behind"),Starts(),0);
+        auto &N=M.Plans[I];
+        N={};
+        P.Post.Active=P.Post.Armed=true;
+        P.Post.Age=.7f;
+        P.Post.Contact=-1;
+        M.Decide(I,M,1.f/M.T.Decision.Hz);
+        TestTrue(TEXT("Release a vacated seal into the clear lane"),
+            !N.HoldPost && !N.Edge.Post && !N.Edge.Shoot && N.Target==M.Rim(Side) && N.Run);
+        M.Act(I,M.Steer(I,1.f/60),1.f/60);
+        TestTrue(TEXT("The actual dribble leaves the seal without a forced shot"),
+            !P.Post.Active && !P.Hold && !P.Lay && M.Owner==I);
+    }
+    return true;
+}
+
 CORE_TEST(FHandlePostSequenceTest, "T3.Policy.Handle.PostSequence")
 bool FHandlePostSequenceTest::RunTest(const FString &)
 {
@@ -223,6 +352,49 @@ bool FHandlePostCommitmentTest::RunTest(const FString &)
 {
     using namespace HoopsAI;
     using SigMoves::EFamily;
+    // Both bodies share the medium rig. Read their real heights on the catch.
+    for (int Side : {0,1})
+    {
+        FMatch M;
+        HandleCourt(M,Side,3.6f);
+        const int I=M.Owner, J=M.A[I].Mark;
+        auto &A=M.Data[I], &B=M.Data[J];
+        A.HeightInches=B.HeightInches=76;
+        A.Hidden.CourtInches=79;
+        B.Hidden.CourtInches=73;
+        M.A[I].ForwardRig=M.A[J].ForwardRig=false;
+        A.Power=B.Power=70;
+        A.Hidden.Close=A.Hidden.BaseFinish=A.Finish=76;
+        A.Hidden.Contact=65;
+        TestTrue(TEXT("Skilled finisher can seal high"),CanSealHigh(M,I,J));
+        B.Power=80;
+        TestFalse(TEXT("A stronger guard can hold position"),CanSealHigh(M,I,J));
+        B.Power=A.Power;
+        A.Hidden.Contact=40;
+        TestFalse(TEXT("Height alone cannot finish through contact"),CanSealHigh(M,I,J));
+        A.Hidden.Contact=65;
+        B.Hidden.CourtInches=0;
+        B.HeightInches=0;
+        TestFalse(TEXT("Missing size never grants priority"),CanSealHigh(M,I,J));
+        B.Hidden.CourtInches=73;
+        B.HeightInches=76;
+        const float Dt=1.f/M.T.Verification.SimulationHz;
+        M.Decide(I,M,3*Dt);
+        const auto &N=M.Plans[I];
+        TestTrue(TEXT("Equal strength and a six-inch reach edge earn a backdown"),
+            N.Edge.Post && N.HoldPost && N.Edge.ContextFamily==EFamily::PostUp);
+        auto &P=M.A[I];
+        const V2 In=Unit(M.Rim(Side));
+        P.P=M.Ball=M.Rim(Side)-In*2.;
+        P.Face=-In;
+        P.Post.Active=P.Post.Armed=true;
+        P.Post.Age=.4f;
+        P.Post.Contact=J;
+        M.A[J].P=P.P+In*.8;
+        M.Decide(I,M,3*Dt);
+        TestTrue(TEXT("Turn over the smaller defender after the first bump"),
+            N.Edge.Post && N.Edge.Shoot && N.Edge.ContextFamily==EFamily::PowerLay);
+    }
     for (int Side : {0,1})
     for (bool Power : {true,false})
     {
@@ -370,6 +542,63 @@ bool FHandlePostHelpTest::RunTest(const FString &)
         M.Decide(I,M,3*Dt);
         TestTrue(TEXT("Feed the open shooter without waiting for a trap timer"),
             N.Edge.Pass && N.Edge.PassTarget==I+1 && !N.HoldPost && !N.Edge.Post);
+        // Live 145040 t932 and 145044 t1894. The helper is already
+        // committed on the very first read, before the handler turns.
+        {
+            FMatch Fresh=M;
+            Fresh.A[I].Post={};
+            Fresh.A[I].Face=In;
+            auto& First=Fresh.Plans[I];
+            First.PostStarted=First.SealedAt=First.PostGainAt=-1;
+            Fresh.A[I+1].P=P.P-In*3.-Wing*3.;
+            Fresh.Data[I+1].Range=50;
+            const auto Feed=FPlanRead(Fresh,I).DeliveryTo(I+1);
+            TestTrue(TEXT("A safe relief pass without a mandatory finish"),
+                Feed.Open && Feed.LiveLane && Feed.ExchangeLane && !Feed.Mandatory && !Feed.OpenPoints);
+            FMatch Stunt=Fresh;
+            Stunt.Containment={};
+            Stunt.Decide(I,Fresh,3*Dt);
+            TestTrue(TEXT("A predicted double alone still permits the mismatch"),
+                Stunt.Plans[I].HoldPost && !Stunt.Plans[I].Edge.Pass);
+            Fresh.Decide(I,Fresh,3*Dt);
+            TestTrue(TEXT("Skip the empty backdown when the outlet is already visible"),
+                First.Edge.Pass && First.Edge.PassTarget==I+1 && !First.Edge.Post &&
+                !First.HoldPost && First.PostStarted<0);
+        }
+        // A pass clears the backdown before the motor chooses the throw.
+        // The forecast must see the same overhead lane over a short guard.
+        {
+            FMatch High=M;
+            High.Data[I].Hidden.CourtInches=82;
+            High.Data[I].Hidden.Accuracy=High.Data[I].Hidden.Security=95;
+            High.Data[J+1].Hidden.CourtInches=69;
+            High.A[J].Prev=High.A[J].P;
+            auto& D=High.A[J+1];
+            High.A[I+1].P=High.A[I+1].Prev=P.P-In*5.5;
+            D.P=D.Prev=P.P-In*.85;
+            D.Face=In;
+            D.Palm=.25f;
+            High.Containment={};
+            High.TrackContainment(Dt);
+            const auto Feed=FPlanRead(High,I).DeliveryTo(I+1);
+            High.A[I].Post={};
+            const auto Released=FPlanRead(High,I).DeliveryTo(I+1);
+            TestTrue(TEXT("A guard in the outlet lane permits a standing overhead pass"),
+                Released.ExchangeLane && Released.Open && Released.Value>=0);
+            TestTrue(TEXT("A post outlet prices the throw after the pivot releases"),
+                Feed.ExchangeLane==Released.ExchangeLane && Feed.Risk==Released.Risk && Feed.Open==Released.Open);
+            High.A[I].Post=P.Post;
+            High.Data[J+1].Hidden.CourtInches=82;
+            TestFalse(TEXT("The same lane stays covered against another big"),
+                FPlanRead(High,I).DeliveryTo(I+1).ExchangeLane);
+            High.Data[J+1].Hidden.CourtInches=69;
+            High.Decide(I,High,3*Dt);
+            TestTrue(TEXT("Pass over the short helper on an actual double"),
+                High.Plans[I].Edge.Pass && High.Plans[I].Edge.PassTarget==I+1);
+            High.Act(I,High.Steer(I,Dt),Dt);
+            TestTrue(TEXT("The pass command releases the seal and lifts the ball"),
+                !High.A[I].Post.Active && High.A[I].Throw.Overhead && High.PassReceiver==I+1);
+        }
         // A defender crossing in front of a real double is not part of
         // the trap. Read the other two even if this player is listed first.
         auto &Third=M.A[J+2];

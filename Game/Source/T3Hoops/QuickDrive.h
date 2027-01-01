@@ -1,7 +1,7 @@
 #pragma once
 #include "Match.h"
 
-// The full pound, sell, transfer and exit occupy 54 simulation ticks. The
+// The full pound, sell, transfer and exit occupy 57 simulation ticks. The
 // legacy take still has 45 source intervals. Both the risk windows and the
 // rendered ball should reach the same source frame on the same tick.
 namespace QuickDrive
@@ -66,7 +66,8 @@ inline void Install(FCourtRules& Rules)
     {
         if (!Uses(Pair.Key)) continue;
         auto& D=Pair.Value;
-        const float Scale=.90f/D.DurationS;
+        constexpr float DurationS=57.f/60.f;
+        const float Scale=DurationS/D.DurationS;
         for (float* Marker : {&D.DurationS,&D.GatherS,&D.SetupBounceS,&D.FumbleS,&D.SellS,&D.BiteAtS,
              &D.ChainCancelStartS,&D.ChainCancelEndS,&D.BreakResolveS,
              &D.FirstExposureSStart,&D.FirstExposureSEnd,&D.RepeatExposureSStart,&D.RepeatExposureSEnd})

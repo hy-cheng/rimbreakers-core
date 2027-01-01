@@ -275,6 +275,13 @@ FStartMessage StartMessage(FMatch::EActivationBlock Block)
     return {nullptr,nullptr};
 }
 }
+static bool MovingStartBlocked(const FMatch& M,int I)
+{
+    const float Min=M.SeatRules[I].MinLaunchSpeed;
+    const auto& P=M.A[I];
+    return Min>0 && (P.Post.Active || P.Velocity.Size()<Min);
+}
+
 bool FMatch::CanUltimate(int I, V2 Move) const
 {
     if (!HasUltimate(I)) return false;
@@ -286,8 +293,14 @@ bool FMatch::CanUltimate(int I, V2 Move) const
     const FString& K=D.UltimatePrimary;
     if(!LivePlay() || !P.Free() || !CanAfford(I) || (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected &&
         D.Trigger!="Auto")) return false;
-    if (UltimateStartBlock(I)!=EActivationBlock::None) return false;
-    if (K==FMatchPlugin::Custom) return !Ultimate;
+    if (UltimateStartBlock(I)!=EActivationBlock::None || MovingStartBlocked(*this,I)) return false;
+    if (K==FMatchPlugin::Custom)
+    {
+        const auto& R=SeatRules[I];
+        if (R.NeedsPost && (!P.Post.Backing() || !IsPlayer(P.Post.Contact))) return false;
+        return !Ultimate && !SeatEvents[I].FakeSpan && !SeatEvents[I].PairedBump &&
+            FMath::Min(Clock,Time)>R.MinSetupS;
+    }
     V2 Hoop=Rim(Team);
     double R=V2::Distance(P.P,Hoop);
     if(TeamOf(I)==Team)
@@ -368,7 +381,11 @@ FString FMatch::UltimateBlocker(int I, V2 Move) const
     if (!P.Free() || (PosterLocked && Phase==EPlay::Dunk) || PendingBlock.Counter) return TEXT("busy");
     if (!EarnedSpecials() && TeamOf(I)==Human && I!=Selected && D.Trigger!="Auto") return TEXT("not selected");
     if (const auto Why=StartMessage(UltimateStartBlock(I)); Why.Reason) return Why.Reason;
-    if (K==FMatchPlugin::Custom) return TEXT("wait");
+    if (MovingStartBlocked(*this,I)) return TEXT("on the move");
+    if (K==FMatchPlugin::Custom) {
+        if (SeatRules[I].NeedsPost && (!P.Post.Backing() || !IsPlayer(P.Post.Contact))) return TEXT("post up");
+        return TEXT("wait");
+    }
     const bool Attack=TeamOf(I)==Team;
     if (D.UltimatePoints && !Attack) return TEXT("on defense");
     if (!D.UltimatePoints && Attack) return TEXT("on offense");
@@ -918,6 +935,7 @@ FString FMatch::UltHint(int I) const
         return TEXT("FINISH CURRENT MOVE");
     if(D.UltimatePoints && (Victims || Grace>0)) return TEXT("WAIT FOR RECOVERY");
     if (const auto Why=StartMessage(UltimateStartBlock(I)); Why.Hint) return Why.Hint;
+    if (MovingStartBlocked(*this,I)) return TEXT("GET MOVING");
     if (PressAnywhere(I) && Phase==EPlay::Carry && UltimateBlocker(I,V2::ZeroVector)==TEXT("no partner"))
         return TEXT("NO TEAMMATE IN THE FRONTCOURT");
     return D.UltimateTrigger.ToUpper();

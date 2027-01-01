@@ -13,9 +13,9 @@ For studio work also follow the workspace rules (local `private-docs/STUDIO.md`)
 
 ## Shared 3v3 gameplay
 
-Apply Core gameplay and AI changes to **both Live and Circuit** by default. Keep Quickplay at localhost:5173/ on the same rules. Scope a gameplay change to one mode only when the user explicitly requests it. A report from one mode is a reproduction case.
+Implement shared 3v3 gameplay and AI rules once in Core for Live, Circuit and localhost Quickplay by default. Scope a rule change to one mode only when the user explicitly requests it. Reproduce an issue in the mode where it was reported.
 
-Implement each rule once in Core. Verify the actual Live, Circuit and Quickplay entry points at 60 Hz with matched teams, inputs and settings. Check normal startup before applying test overrides. Account for differences due to rosters, gear, run modifiers and broadcast timing. Keep product features and release workflows separate.
+**Live and Quickplay intentionally have different rosters and balance. Do not compare them or override their data to make them match.** Verify each mode independently at 60 Hz through its normal entry point with its own roster, tuning, equipment, modifiers and timing. For regression tests, replay the same inputs against that mode's own baseline. Keep product features and release workflows separate.
 
 ## Game clock
 

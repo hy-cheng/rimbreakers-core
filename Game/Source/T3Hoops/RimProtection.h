@@ -1,6 +1,5 @@
 #pragma once
 #include "Match.h"
-#include "HeightGroups.h"
 
 namespace RimProtection
 {
@@ -17,6 +16,26 @@ namespace RimProtection
         return FMath::Clamp((Rating-30.)/60.,0.,1.);
     }
 
+    // Put interior players opposite each other without sending two
+    // perimeter players across court to fix a negligible height gap.
+    inline float InteriorMatch(const FAthleteRow& A,const FAthleteRow& B)
+    {
+        auto Fit=[](const FAthleteRow& D) {
+            const float Inside=FMath::Clamp((D.Power+D.Ratings().RimHelp-100)/80.f,0.f,1.f);
+            return Inside*CourtHeight::Credit(D.CourtInches());
+        };
+        return Fit(A)*Fit(B);
+    }
+
+    // Rank only defenders who can arrive in time. Height, blocking
+    // technique and a well-timed leap all contribute to rim coverage.
+    inline float Protection(const FMatch& M,int I)
+    {
+        const auto& D=M.Data[I];
+        return .50f*CourtHeight::Credit(D.CourtInches())+
+            .30f*float(Technique(M,I))+.20f*(D.Vertical/100.f);
+    }
+
     // Lateral pressure from a real challenge. This never enlarges the
     // collision body or the blocking hand.
     struct FContest
@@ -26,29 +45,40 @@ namespace RimProtection
 
     inline FContest Challenge(const FMatch& M,int J)
     {
-        const float Size=.5f*(1+CourtHeight::Tier(M.Data[J].CourtInches()));
+        const float Size=CourtHeight::Share(M.Data[J].CourtInches());
         const float Skill=float(Technique(M,J));
         const float Frame=Size*(.25f+.75f*Skill);
         return {.24f*Frame,.25f*Skill+.75f*Frame};
     }
 
     // Maximum correction from the unassisted ball path to the reaching palm.
-    // Even matchups keep a contest. Each tier up makes the release harder
-    // to reach. A taller defender still has to read and time the play.
+    // Apply the same allowance to the same measured gap. Timing, facing
+    // and block skill still decide whether the palm gets there.
     inline double PalmAllowance(const FMatch& M,int Defender)
     {
         const auto& D=M.Data[Defender];
-        const int Size=CourtHeight::Tier(D.CourtInches());
-        const int Matchup=Size-CourtHeight::Tier(M.Data[M.Owner].CourtInches());
+        const double Gap=FMath::Clamp(D.InchesOver(M.Data[M.Owner])/11.,-1.,1.);
         const double Skill=Technique(M,Defender);
-        const double Step=Matchup<0 ? .15 : .025+.01*Skill;
-        return .64+.24*Skill+Step*Matchup;
+        return .64+.24*Skill+(Gap<0 ? .30 : .05+.02*Skill)*Gap;
+    }
+
+    // A bent elbow accounts for half of the height difference at rest.
+    // The rest comes through when the defender extends for a high ball.
+    inline double Standing(const FMatch& M,int J)
+    {
+        return 2.27+.5*CourtHeight::InchM*
+            CourtHeight::Difference(M.Data[J].CourtInches(),CourtHeight::Reference);
     }
 
     // Above-shoulder extension only. Keep the same lateral contact radius.
     inline float Extension(const FMatch& M,int J,const FHooper& P)
     {
-        if (!M.OrdinaryBlock(P) || !CourtHeight::Large(M.Data[J].CourtInches())) return 0;
-        return .14f*(P.TurboExhausted() ? .8f : 1.f)*FMath::Max(0.f,1-M.Legs.ReachLoss*M.BlockLoad(P));
+        if (!M.OrdinaryBlock(P)) return 0;
+        const float Arm=.14f*CourtHeight::Share(M.Data[J].CourtInches());
+        return Arm*(P.TurboExhausted() ? .8f : 1.f)*FMath::Max(0.f,1-M.Legs.ReachLoss*M.BlockLoad(P));
+    }
+    inline double HighPoint(const FMatch& M,int J,const FHooper& P)
+    {
+        return M.AirHeight(P)+Standing(M,J)+Extension(M,J,P);
     }
 }

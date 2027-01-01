@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "CourtHeight.h"
 #include "UltimateTiming.h"
 #include "HiddenRatings.h"
 #include "HeroStyle.h"
@@ -121,6 +122,17 @@ struct FAthleteRow
     {
         const int Inches=Ratings().CourtInches;
         return Inches>0 ? Inches : HeightInches;
+    }
+    // Compare actual players on the court. A missing measurement on
+    // either side gives no height advantage in either direction.
+    int InchesOver(const FAthleteRow& Other) const
+    {
+        return CourtHeight::Difference(CourtInches(),Other.CourtInches());
+    }
+    // Use the current mark for a seal and the other cutter for a pick.
+    bool InteriorFit(const FAthleteRow* Other) const
+    {
+        return Power>=70 || (Other && InchesOver(*Other)>=3);
     }
     int InsideShot() const { const auto& R=Ratings(); return R.Zone(R.Close,Finish,R.BaseFinish); }
     int MidShot() const { const auto& R=Ratings(); return R.Zone(R.Mid,Range,R.BaseRange); }
@@ -677,7 +689,7 @@ struct FCourtRules
     float BlockPowerScale = 0.003f;
     float Rebound = 1.2f;
     float StealRange = 1.3f;
-    float Miss = 0.90f;
+    float Miss = 0.55f;
     float Intercept = 0.35f;
     float InterceptScale = 0.006f;
     float InputMin = 0.45f;

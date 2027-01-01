@@ -10,6 +10,9 @@ struct FHeroStyle
     enum EDefense { Balanced, Press, Deny, Hedge, Drop, Switch };
     ESpot Spot=Any;
     EDefense Defense=Balanced;
+    // AI willingness to sprint, independent of ability and stamina.
+    int OffensiveEffort=70;
+    int DefensiveEffort=70;
     // Movement
     float Burst=1;
     float Stop=1;

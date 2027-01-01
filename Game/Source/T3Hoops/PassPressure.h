@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "HeightGroups.h"
+#include "CourtHeight.h"
 
 struct FPassRelease
 {
@@ -20,8 +20,7 @@ struct FPassRelease
     float Arc(float U) const { return Standing ? .43f*FMath::Sin(PI*U) : 0.f; }
     static constexpr bool Mismatch(int Passer,int Defender)
     {
-        return CourtHeight::Large(Passer) && CourtHeight::Small(Defender) &&
-               Passer-Defender>=MismatchInches;
+        return CourtHeight::Difference(Passer,Defender)>=MismatchInches;
     }
     // A raised direct pass clears short standing hands near the passer.
     // Retain normal reach downcourt and for any jumping defender.

@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "AIAdvantage.h"
 #include "PassBoundary.h"
 #include "CourtReport.h"
 
@@ -88,10 +89,12 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
     const auto& R=PassFacing;
     if (TurnState.Left<=0) PassReceiver=CommandReceiver(I,Input);
     if (!IsTeammate(I,PassReceiver)) { TurnState={}; return; }
+    if (TurnState.Left<=0) HoopsAI::AcceptPass(*this,I,Input);
     auto& Receiver=A[PassReceiver];
     const V2 AimAt=PassBoundary::Target(*this,Receiver.P);
     const V2 To=(AimAt-P.P).GetSafeNormal();
     const double Angle=FMath::RadiansToDegrees(FMath::Atan2(P.Face^To,P.Face|To));
+    const float Transfer=PassBoundary::TransferS(*this,I,Dt);
     if (TurnState.Left<=0)
     {
         TurnState={};
@@ -109,6 +112,7 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
         TurnState.Left=FMath::Abs(Angle)<=R.ToleranceDeg ? 0 : TurnState.Wrap ? R.WrapS : R.BlendS;
         TurnState.Overhead=!Input.Lob && !Receiver.Down && OverheadLane(I,Lead(Receiver));
         if (TurnState.Overhead) TurnState.Left=FMath::Max(TurnState.Left,FPassRelease::StandingWindup);
+        if (!TurnState.Lob && !TurnState.Cut) TurnState.Left=FMath::Max(TurnState.Left,Transfer);
         if (TurnState.Cut)
         {
             const float Gather=MayDunk(PassReceiver) && Receiver.Fuel>=AlleyRules.TurboCost ?
@@ -143,7 +147,8 @@ void FMatch::OrientForPass(int I,const FCommands& Input,float Dt)
     TurnState.Look=FMath::Clamp(Error,-double(R.ChestDeg),double(R.ChestDeg));
     if (TurnState.Wrap && TurnState.Span>0)
         TurnState.Hips=FMath::Sign(Angle)*R.HipLagDeg*(1.f-TurnState.Left/TurnState.Span);
-    if (TurnState.Left>UE_KINDA_SMALL_NUMBER && (TurnState.Cut || TurnState.Overhead || FMath::Abs(Error)>R.ToleranceDeg)) return;
+    if (TurnState.Left>UE_KINDA_SMALL_NUMBER && (TurnState.Cut || TurnState.Overhead ||
+        (!TurnState.Lob && Transfer>0) || FMath::Abs(Error)>R.ToleranceDeg)) return;
 
     TurnState.Left=0;
     if (Harness) COURT_REPORT(TEXT("PASS RELEASE actor=%d live=%.3f error=%.2f"),I,Live,Error);

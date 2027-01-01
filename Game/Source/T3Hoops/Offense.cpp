@@ -223,12 +223,18 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
     const auto &Facing = M.PassFacing;
     const V2 Toward = Unit((Probe ? To : PassBoundary::Target(M,Q.P)) - P.P);
     const double Yaw = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(P.Face ^ Toward, P.Face | Toward)));
+    // PostUp releases the seal before Act brakes and aims the pass.
+    // Forecast from that same state so a big can see the overhead lane.
+    FMatch Catch=M;
+    if (!Released && JumpWindupS<0 && P.Post.Backing()) Catch.A[I].Post={};
     // A jump throw pays its release animation instead of the ground pivot.
     const bool Standing=Released ? M.ReleaseLane.Standing :
-        JumpWindupS<0 && M.OverheadLane(I,To);
-    const float TurnS = JumpWindupS >= 0 ? JumpWindupS : Standing &&
-        !Released ? FPassRelease::StandingWindup : Released || Yaw <= Facing.ToleranceDeg ? 0.f :
+        JumpWindupS<0 && Catch.OverheadLane(I,To);
+    const float PivotS = Yaw <= Facing.ToleranceDeg ? 0.f :
         Yaw > Facing.WrapDeg ? Facing.WrapS : Facing.BlendS;
+    const float TurnS = JumpWindupS >= 0 ? JumpWindupS : Released ? 0.f :
+        Standing ? FPassRelease::StandingWindup :
+        FMath::Max(PivotS,PassBoundary::TransferS(M,I,1.f/T.Verification.SimulationHz));
     bool Cut = (Q.Velocity | Unit(Hoop - Q.P)) >= T.DriveSpeed;
     bool Ahead = Gap(Hoop, P.P) >= Advance.Size() + B.AheadM;
     bool Pressure = false, Denied = false;
@@ -249,7 +255,6 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
         // Read the lane from the passer's braking stride. Use only the
         // current velocity and turn budget. The actual throw still sweeps
         // for contact and checks pressure again on the release frame.
-        FMatch Catch = M;
         const float Step = 1 / T.Verification.SimulationHz;
         if (!Released && JumpWindupS<0 && PassBoundary::MovingPass(Catch,I,P.Velocity))
         {
@@ -660,7 +665,7 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
     const auto &M = R.M;
     const int I = R.I;
     const auto &P = R.P;
-    if (M.Phase != EPlay::Carry || M.Owner != I || !P.Free() || !M.Breakaway(I))
+    if (M.Phase != EPlay::Carry || M.Owner != I || !P.Free() || P.Post.Backing() || !M.Breakaway(I))
         return false;
     auto &N = G.Plans[I];
     const V2 Dir = Unit(R.Hoop - P.P);
@@ -696,7 +701,7 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
     {
         // A press is kept only when the shared evaluator says it finishes at the rim.
         const FLook Planned = R.Look(Plan, N.Hold);
-        if (RimKind(M.Choose(I, Plan)) && Planned.EV >= Floor)
+        if (Planned.Cmd.Shoot && RimKind(Planned.Finish) && Planned.EV >= Floor)
             return false;
     }
     else if (!Plan.Pass && !Plan.Jump && !Plan.Post && !Plan.Spin && Plan.Flick.IsNearlyZero())
@@ -717,7 +722,12 @@ bool AttackBreakaway(FMatch &G, const FPlanRead &R)
                      (M.MidRangeDrive(I,Go)!=EMidDrive::None ||
                       Gap(P.P,R.Hoop)<=LayReach(M,I,P.Velocity,M.LayTiming.ShortS)+.6);
     Go.Shoot = Dunk || Lay;
-    const float EV = Go.Shoot ? R.Look(Go, M.T.ReadTime).EV : 0.f;
+    const auto Take = Go.Shoot ? R.Look(Go, M.T.ReadTime) : FLook{};
+    // A zero desperation floor does not make an impossible gather valid.
+    // Leave the earlier read intact if the runner cannot beat the horn.
+    if (Left <= M.T.Shot.DesperationBelowS && !Take.Cmd.Shoot)
+        return false;
+    const float EV = Take.EV;
     N.Edge = {};
     if (G.Harness)
         G.Audit.Event(G, I, TEXT("RIMATTACK"), Go.Shoot && EV < Floor ? TEXT("driveCloser") :
@@ -866,11 +876,81 @@ bool PassAheadUnderPressure(const FPlanRead &R, FCommands &Command)
     return true;
 }
 
+// A free two cannot tie a three-point deficit. Apply this before the
+// instant catch, open-paint and freelance reads can each end the trip.
+bool LastPossession(const FPlanRead &R, FIntent &N)
+{
+    const auto &M=R.M;
+    const auto &P=R.P;
+    if (M.Owner!=R.I || M.Phase!=EPlay::Carry || !LastTrip(M) ||
+        Deadline(M)>R.T.Shot.BestLookByS || !P.Free() || P.Committed || P.Stun ||
+        M.Ultimate || M.HumanControlled(R.I)) return false;
+
+    FCommands Edge;
+    float Hold=0;
+    if (ProtectLead(M))
+    {
+        // A trap still needs a live escape. Otherwise let the game expire.
+        if (M.IsContained(R.I) || Crowded(M,R.I,R.T.Pass.PressureM)) return false;
+    }
+    else
+    {
+        if (M.Score[1-M.Team]-M.Score[M.Team]!=R.T.Outside) return false;
+        const auto Shot=R.BestShot();
+        float Value=0;
+        if (Shot.Points==R.T.Outside && Shot.Utility>0 && Shot.Cmd.Shoot)
+        {
+            Edge=Shot.Cmd;
+            Hold=Shot.Hold;
+            Value=Shot.EV;
+        }
+        // OpenPoints already reserves the turn, pass, catch read and
+        // release. A mandatory break to a two must not hide the other wing.
+        for (int J:M.Teammates(R.I))
+        {
+            if (!M.CanReceive(J) || !M.A[J].Free()) continue;
+            const auto Feed=R.DeliveryTo(J);
+            if (Feed.OpenPoints!=R.T.Outside || !Feed.ExchangeLane || Feed.Unsafe ||
+                Feed.Risk || Feed.OpenEV<=Value) continue;
+            Edge=AimKick(R,J,Feed.Lob);
+            Edge.Pass=true;
+            Hold=0;
+            Value=Feed.OpenEV;
+        }
+        // Help can close on the catch. If the usual percentage floor now
+        // rejects the three, shorten it only while another stride is safe.
+        // Carrying the ball inside the arc would take the tie off the table.
+        const double Range=Gap(P.P,R.Hoop);
+        if (!Edge.Shoot && !Edge.Pass && Deadline(M)<=R.T.Shot.DesperationBelowS &&
+            Range<=R.T.Shot.OrdinaryThreeMaxM && M.BeyondThree(Range,P.P.Y))
+        {
+            const auto Pull=R.CatchJumper();
+            const float Tick=1.f/R.T.Decision.Hz;
+            const V2 Next=P.P+P.Velocity*Tick;
+            if (Pull.Cmd.Shoot && Pull.Points==R.T.Outside && Pull.EV>0 &&
+                (P.DeadDribble || Range<=ThreeTargetRange(M)+R.T.Decision.ArrivalM ||
+                 !M.BeyondThree(Gap(Next,R.Hoop),Next.Y) ||
+                 Deadline(M)<=Pull.Release+R.T.Shot.LastReleaseBufferS+Tick))
+            {
+                Edge=Pull.Cmd;
+                Hold=Pull.Hold;
+            }
+        }
+        if (!Edge.Shoot && !Edge.Pass) return false;
+    }
+    N.Edge=Edge;
+    N.Hold=Hold;
+    N.Target=P.P;
+    N.PlantJumper=N.FollowFake=false;
+    return true;
+}
+
 void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
 {
     auto &M = R.M;
     int I = R.I;
     auto &N = G.Plans[I];
+    if (LastPossession(R,N)) return;
     auto &A = G.Audit;
     auto &P = R.P;
     auto &T = M.T;
@@ -1020,7 +1100,8 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         Time>S.DesperationBelowS && !P.Hold && !P.Lay && !P.Committed)
     {
         const auto& Mark=M.Data[ClosestRival(M,I,P.P)];
-        if (!P.DeadDribble && D.CourtInches()-Mark.CourtInches()>=8 && !Sealed &&
+        if (!P.DeadDribble && !Sealed && ((D.InchesOver(Mark)>=8) ||
+            (Range<=M.ThreeLine() && !Pass.OpenPoints && ClearRimRun(R))) &&
             DriveToRim(R,N,T.DriveSpeed)) return;
         FDelivery Outlet;
         bool CoveredOutlet=false;
@@ -1640,6 +1721,9 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
         {
             if (!Exposed && !Hurry && !Push && !Chase && !Probe && !Pick && !FreeRim && Range > T.Defense.HelpInM)
             {
+                // Don't turn an uncontested drive around to stage a new pick.
+                if (!P.DeadDribble && !P.Post.Active && Driving(M) && ClearRimRun(R) &&
+                    !NeedThree && !Protect && DriveToRim(R,N,T.DriveSpeed)) return;
                 const V2 Slot = R.Hoop - Unit(R.Hoop) * (T.Partner.SetRangeM - T.Decision.ArrivalM) -
                                 V2(0, Call.Side * T.Partner.ScreenSideM);
                 if (!BlockedDrive(R, Slot) && (Gap(Slot, P.P) <= T.Decision.ArrivalM ||
@@ -1674,6 +1758,7 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
                         Best.Index > 0;
             float Chance = 0, StepLength = 0;
             const bool StepKit = D.ReplacesMove == "Crossover:StepBack" && Range > 3. &&
+                CanPlanDribble(R) && !P.Exposed &&
                 P.MoveLedger.Last != SigMoves::FMoveLedger::Key(SigMoves::EFamily::Dribble, SigMoves::ETake::Back) &&
                 HandleSpot(R).Spot == SigMoves::ESpot::Perimeter;
             float StepLoss = 0;
@@ -1734,7 +1819,6 @@ void Attack(FMatch &G, const FPlanRead &R, float PlainRisk)
                         if (!Choice.IsSet()) break;
                         SigMoves::Apply(Choice.GetValue(), N.Edge);
                         N.Edge.Move = N.Edge.Flick = Flick;
-                        ++N.Crosses;
                         N.Bait = false;
                     }
                     else
