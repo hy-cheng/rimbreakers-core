@@ -60,7 +60,7 @@ if(BUILD_SIMULATION)
         target_sources(gameplay_tests PRIVATE tests/split_support.cpp)
         add_dependencies(gameplay_tests core_match)
         target_sources(gameplay_tests PRIVATE tests/fade_inputs.cpp tests/fade_pickup.cpp)
-        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure GuardCushion AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
+        foreach(suite IN ITEMS BowlThrough TrioIntegration PassPressure SigMoves GuardCushion AIHelpDefense AIHandle AIScreens AIUltimateSpot AITripleThreat
                                DribbleRead SetPlay InboundRoles LatePress AILateClock HeavyLegs RimAttack ShotOpenness DriveRace AIInitiator TrioUltimates PolicySetup)
             target_sources(gameplay_tests PRIVATE Game/Source/T3Hoops/${suite}Tests.cpp)
         endforeach()
@@ -79,7 +79,8 @@ if(BUILD_SIMULATION)
             Core.ReachByInch Core.InKeyProtection Core.PostSize Core.PostClock Core.PostDeadlineContest
             Core.CrossShot Core.Downcourt Core.SharedGameplay Core.Plugins.Base Core.Plugins.Scope Core.Plugins.Decisions Core.Plugins.Ultimates
             Core.Plugins.Activation Core.Plugins.ManualDefense Core.Plugins.Equip Core.Plugins.ShotSetup Core.Plugins.SeatGear T3.Policy.Three.UltimateSpot
-            T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch
+            T3.Trio.PassPressure.Roll T3.Trio.PassPressure.Touch T3.Trio.PassPressure.Transfer
+            T3.Rules.StickDribble T3.Rules.CrossoverClock
             T3.Trio.PassPressure.Errors T3.Trio.PassPressure.Sideline
             T3.Trio.Integration.Regulation T3.Trio.Integration.ReleaseAndSuddenDeath
             T3.Trio.Integration.ScoreAndRestart T3.Trio.Integration.InboundRead T3.Trio.Integration.SwitchStealPass

@@ -27,6 +27,62 @@ static void SetUp(FMatch& M)
 }
 }
 
+CORE_TEST(FPassTransfer, "T3.Trio.PassPressure.Transfer")
+bool FPassTransfer::RunTest(const FString&)
+{
+    constexpr float Dt=1.f/60;
+    for (bool Manual:{false,true})
+    for (int Angle:{0,50,170})
+    for (int Press:{1,4,6,18})
+    {
+        FMatch M;
+        PassPressureFixture::SetUp(M);
+        M.Selected=Manual ? 0 : -1;
+        M.Passer=2;
+        M.A[4].P=M.A[4].Prev={-6,4};
+        M.A[0].Face=V2(1,0).GetRotated(Angle);
+        int Release=-1;
+        for (int Tick=Press; Tick<=Press+8; ++Tick)
+        {
+            // The input edge is present for just one tick. Turn and secure
+            // concurrently, even if the target is already straight ahead.
+            M.A[0].Caught=Tick*Dt;
+            FCommands C;
+            C.Pass=Tick==Press;
+            C.PassTarget=C.Pass ? 1 : 2;
+            M.Act(0,C,Dt);
+            TestEqual(TEXT("First input locks the target"),M.PassReceiver,1);
+            if (M.Phase==EPlay::Pass) { Release=Tick; break; }
+            TestTrue(TEXT("One uninterrupted transfer"),M.Owner==0 && M.A[0].Throw.Left>0);
+        }
+        TestTrue(TEXT("Catch must finish before the next release"),Release>=6);
+        TestTrue(TEXT("The turn consumes the transfer time too"),Release<=Press+5);
+        if (!Angle) TestEqual(TEXT("An aligned feed only waits out the catch"),Release,FMath::Max(Press,6));
+    }
+    // A pickup, steal, loose recovery or authored lob must not acquire
+    // the ordinary teammate catch timer. Check the actual release edge.
+    for (int Passer:{-1,0,2,3})
+    for (bool Lob:{false,true})
+    for (bool Enabled:{false,true})
+    {
+        FMatch M;
+        PassPressureFixture::SetUp(M);
+        M.Selected=0;
+        M.Passer=Passer;
+        M.A[0].Caught=Dt;
+        M.A[4].P=M.A[4].Prev={-6,4};
+        if (!Enabled) M.PassFacing.SecureS=0;
+        FCommands C;
+        C.Pass=true;
+        C.PassTarget=1;
+        C.Lob=C.PlainLob=Lob;
+        M.Act(0,C,Dt);
+        TestEqual(TEXT("Only a fresh teammate transfer waits"),M.Phase==EPlay::Pass,
+            Passer!=2 || Lob || !Enabled);
+    }
+    return true;
+}
+
 CORE_TEST(FPassPressureTouch, "T3.Trio.PassPressure.Touch")
 bool FPassPressureTouch::RunTest(const FString&)
 {

@@ -11,6 +11,16 @@ inline V2 Target(const FMatch& M,V2 At)
     return HoopsAI::CourtTarget(M,At);
 }
 
+// Count from possession, not from the pass button. A direct return needs
+// time for the hands to absorb the delivery even when already facing the
+// target. Caught includes this step, which the turn is about to consume.
+inline float TransferS(const FMatch& M,int I,float Step)
+{
+    if (M.Phase!=EPlay::Carry || M.Owner!=I || !M.IsTeammate(I,M.Passer)) return 0;
+    const float Left=M.PassFacing.SecureS-M.A[I].Caught;
+    return Left>UE_KINDA_SMALL_NUMBER ? Left+Step : 0.f;
+}
+
 // A passer already on the move needs a braking step during the turn.
 // Planted outlets and authored jumps keep their own release point.
 inline bool MovingPass(const FMatch& M,int I,V2 Velocity)

@@ -230,9 +230,11 @@ FDelivery FPlanRead::DeliveryTo(int Mate, FOutletProbe *Probe, float JumpWindupS
     // A jump throw pays its release animation instead of the ground pivot.
     const bool Standing=Released ? M.ReleaseLane.Standing :
         JumpWindupS<0 && Catch.OverheadLane(I,To);
-    const float TurnS = JumpWindupS >= 0 ? JumpWindupS : Standing &&
-        !Released ? FPassRelease::StandingWindup : Released || Yaw <= Facing.ToleranceDeg ? 0.f :
+    const float PivotS = Yaw <= Facing.ToleranceDeg ? 0.f :
         Yaw > Facing.WrapDeg ? Facing.WrapS : Facing.BlendS;
+    const float TurnS = JumpWindupS >= 0 ? JumpWindupS : Released ? 0.f :
+        Standing ? FPassRelease::StandingWindup :
+        FMath::Max(PivotS,PassBoundary::TransferS(M,I,1.f/T.Verification.SimulationHz));
     bool Cut = (Q.Velocity | Unit(Hoop - Q.P)) >= T.DriveSpeed;
     bool Ahead = Gap(Hoop, P.P) >= Advance.Size() + B.AheadM;
     bool Pressure = false, Denied = false;

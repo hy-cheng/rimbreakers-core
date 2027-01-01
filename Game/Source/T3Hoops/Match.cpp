@@ -224,6 +224,7 @@ void FMatch::Load(const FName *Lineup)
         GConfig->GetFloat(TEXT("PassFacing"),Key,Value,GGameIni);
         Value=FMath::Clamp(Value,0.f,Max);
     };
+    ReadThrow(TEXT("SecureS"),PassFacing.SecureS,.1f);
     ReadThrow(TEXT("BlendS"),PassFacing.BlendS,.1f);
     ReadThrow(TEXT("WrapS"),PassFacing.WrapS,PassFacing.BlendS);
     ReadThrow(TEXT("WrapDeg"),PassFacing.WrapDeg,180.f);

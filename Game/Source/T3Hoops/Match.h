@@ -1211,7 +1211,7 @@ struct FMatch
     bool PostUp(int I,const FCommands& C,float Dt);
     struct FPassFacing
     {
-        float BlendS=.10f, WrapS=.083333f, WrapDeg=120, ToleranceDeg=15, ChestDeg=45, HipLagDeg=36;
+        float SecureS=.10f, BlendS=.10f, WrapS=.083333f, WrapDeg=120, ToleranceDeg=15, ChestDeg=45, HipLagDeg=36;
     } PassFacing;
     void RefreshScreenPass(int Receiver,bool Setter=false);
     FPassRelease ReleaseLane;

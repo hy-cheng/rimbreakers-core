@@ -152,6 +152,24 @@ bool FSigMovesShammgodTest::RunTest(const FString&)
     return true;
 }
 
+CORE_TEST(FCrossoverClockTest, "T3.Rules.CrossoverClock")
+bool FCrossoverClockTest::RunTest(const FString&)
+{
+    FMatch M;
+    M.Start(0,119,nullptr,180,false);
+    constexpr float Dt=1.f/60;
+    for (FName Clip : {FName("OB_Quick_L"),FName("OB_Quick_R"),FName("OB_Quick_L_Repeat"),FName("OB_Quick_R_Repeat")})
+    {
+        const auto& D=M.MoveTiming(Clip);
+        TestTrue(TEXT("Quick uses 57 ticks on both hands and repeats"),
+            FMath::IsNearlyEqual(D.DurationS,57*Dt,.0001f));
+        TestTrue(TEXT("Resolve on the last beat"),FMath::IsNearlyEqual(D.BreakResolveS,D.DurationS,.0001f));
+        TestTrue(TEXT("The plant loads opposite the exit before covering a full stride"),
+            D.Progress(.5f*D.DurationS)<0 && FMath::IsNearlyEqual(D.Progress(D.DurationS),1.f,.0001f));
+    }
+    return true;
+}
+
 CORE_TEST(FStickDribbleTest, "T3.Rules.StickDribble")
 bool FStickDribbleTest::RunTest(const FString&)
 {
@@ -213,8 +231,9 @@ bool FStickDribbleTest::RunTest(const FString&)
                 Clip==FName(StartLeft ? TEXT("OB_DoubleCross_L") : TEXT("OB_DoubleCross_R")) &&
                 M.Message==(P.Repeat ? TEXT("WIDE CROSS") : TEXT("CROSSOVER")) && P.StickCross==1);
             TestTrue(TEXT("The single transfers the ball"),P.Left!=StartLeft);
-            TestTrue(TEXT("Contract markers"),FMath::IsNearlyEqual(D.ChainCancelStartS,.266667f,.002f) &&
-                FMath::IsNearlyEqual(D.ChainCancelEndS,.533333f,.002f) && FMath::IsNearlyEqual(D.BreakResolveS,1.066667f,.002f));
+            TestTrue(TEXT("Stick return, single exit and double exit are on ticks 17, 34 and 68"),
+                FMath::IsNearlyEqual(D.ChainCancelStartS,17*Dt,.0001f) &&
+                FMath::IsNearlyEqual(D.ChainCancelEndS,34*Dt,.0001f) && FMath::IsNearlyEqual(D.BreakResolveS,68*Dt,.0001f));
         }
         const bool Started=P.CrossAge>0 && (Mode==2 || P.StickCross);
         const int Back=Mode==1 ? FMath::CeilToInt(.40f/Dt) : Mode==5 ? FMath::CeilToInt((D.ChainCancelEndS+.05f)/Dt) : 9;
